@@ -463,3 +463,160 @@ class MethodConfigSchema(BaseModel):
     steps: List[MethodStepSchema] = []
     raw_override: Optional[str] = Field(None, validation_alias=AliasChoices("raw_override", "rawOverride"))
 
+
+# Structure Viewer Schemas
+class StructureFileInfo(BaseModel):
+    filename: str
+    path: str
+    format: str  # "pdb", "cif", "mmcif", "bcif"
+    size: int
+    uploaded_at: str
+    source: str  # "upload", "rcsb", "alphafold"
+    source_id: Optional[str] = None
+
+class StructureFileListResponse(BaseModel):
+    files: List[StructureFileInfo]
+
+class UploadFileRequest(BaseModel):
+    # Handled as multipart/form-data in the endpoint
+    pass
+
+class FetchStructureRequest(BaseModel):
+    source: str  # "rcsb" | "alphafold"
+    id: str      # PDB ID or UniProt ID
+
+class StepInfo(BaseModel):
+    name: str
+    is_primary: bool
+    residue_count: int
+
+class StructureSourceInfo(BaseModel):
+    analysis_uuid: str
+    name: str
+    analysis_type: str
+    status: str
+    steps: List[StepInfo]
+    fit_mode: str
+
+class StructureSourcesResponse(BaseModel):
+    sources: List[StructureSourceInfo]
+
+class MetricInfo(BaseModel):
+    key: str
+    label: str
+    unit: str
+    scope: str  # "per_residue", "global_shared", "fixed"
+    signed: bool
+    sign_defined: bool
+    is_default: bool
+    step_specific: bool
+
+class MetricsRequest(BaseModel):
+    analysis_uuid: str
+    step: str
+
+class MetricsResponse(BaseModel):
+    metrics: List[MetricInfo]
+
+class MappedResidue(BaseModel):
+    nmr_key: str
+    nmr_res_num: int
+    nmr_symbol: Optional[str] = None
+    chain: str
+    struct_res_num: int
+    struct_ins_code: Optional[str] = None
+    struct_res_name: str
+    nmr_res_name: Optional[str] = None
+    value: Optional[float] = None
+    error: Optional[float] = None
+    has_data: bool
+    scope: str
+    probe: str
+
+class MatchReport(BaseModel):
+    total_nmr: int
+    total_struct: int
+    matched: int
+    type_matches: int
+    offset_used: int
+    chain: str
+    all_chains: bool
+    unmatched_nmr: List[str] = []
+    unmatched_struct: List[int] = []
+
+class MappingRequest(BaseModel):
+    analysis_uuid: str
+    step: str
+    metric_key: str
+    chain: str = "A"
+    offset: int = 0
+    all_chains: bool = False
+
+class MappingResponse(BaseModel):
+    residues: List[MappedResidue]
+    match_report: MatchReport
+
+class AutoOffsetRequest(BaseModel):
+    analysis_uuid: str
+    step: str
+    chain: str = "A"
+    sequence: str = ""
+
+class AutoOffsetResponse(BaseModel):
+    offset: int
+    matches: int
+    total: int
+    report: MatchReport
+
+class ExportRequest(BaseModel):
+    analysis_uuid: str
+    step: str
+    metric_key: str
+    chain: str = "A"
+    offset: int = 0
+    all_chains: bool = False
+    scale: str = "linear"  # "linear", "log", "rank"
+    range_mode: str = "auto"  # "auto", "manual"
+    manual_min: Optional[float] = None
+    manual_max: Optional[float] = None
+    palette: str = "viridis"
+    no_data_style: str = "thin_grey"  # "thin_grey", "hidden"
+    structure_file: Optional[str] = None
+
+class ViewerSettings(BaseModel):
+    structure_file: Optional[str] = None
+    analysis_uuid: Optional[str] = None
+    step: Optional[str] = None
+    metric_key: Optional[str] = None
+    chain: str = "A"
+    offset: int = 0
+    all_chains: bool = False
+    scale: str = "linear"
+    range_mode: str = "auto"
+    manual_min: Optional[float] = None
+    manual_max: Optional[float] = None
+    palette: str = "viridis"
+    no_data_style: str = "thin_grey"
+    use_abs_for_thickness: bool = True
+    color_by_signed_value: bool = True
+
+class ViewerSettingsResponse(BaseModel):
+    settings: ViewerSettings
+
+class ViewerSettingsUpdate(BaseModel):
+    structure_file: Optional[str] = None
+    analysis_uuid: Optional[str] = None
+    step: Optional[str] = None
+    metric_key: Optional[str] = None
+    chain: Optional[str] = None
+    offset: Optional[int] = None
+    all_chains: Optional[bool] = None
+    scale: Optional[str] = None
+    range_mode: Optional[str] = None
+    manual_min: Optional[float] = None
+    manual_max: Optional[float] = None
+    palette: Optional[str] = None
+    no_data_style: Optional[str] = None
+    use_abs_for_thickness: Optional[bool] = None
+    color_by_signed_value: Optional[bool] = None
+
