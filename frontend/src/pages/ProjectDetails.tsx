@@ -16,7 +16,8 @@ import {
   Clock,
   CheckCircle,
   AlertCircle,
-  Trash2
+  Trash2,
+  Box
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
@@ -82,7 +83,7 @@ const ProjectDetails: React.FC = () => {
   const [isFileBrowserOpen, setIsFileBrowserOpen] = useState(false);
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, spectrum: null as Spectrum | null });
   
-  const [activeTab, setActiveTab] = useState<'general' | 'spectra' | 'analysis'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'spectra' | 'analysis' | 'structure'>('general');
   const [isNewAnalysisModalOpen, setIsNewAnalysisModalOpen] = useState(false);
   const [newAnalysisData, setNewAnalysisData] = useState({ name: '', type: 'R1' });
   
@@ -319,6 +320,13 @@ const ProjectDetails: React.FC = () => {
                 >
                     <Activity className="w-4 h-4 mr-2" />
                     Analysis
+                </button>
+                <button 
+                  onClick={() => setActiveTab('structure')}
+                  className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'structure' ? 'border-blue-500 dark:border-indigo-500 text-blue-600 dark:text-indigo-400 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                >
+                    <Box className="w-4 h-4 mr-2" />
+                    Structure
                 </button>
             </div>
 
