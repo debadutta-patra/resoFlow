@@ -1,0 +1,368 @@
+/**
+ * Structure Viewer - Main orchestrator component.
+ * Combines 3D viewer, bar chart, residue table, and controls.
+ */
+
+import React, { useState, useCallback, Suspense } from 'react';
+import { MetricBarChart } from './MetricBarChart';
+import { ResidueTable } from './ResidueTable';
+import { MappingControls } from './MappingControls';
+import { ExportMenu } from './ExportMenu';
+import { useStructureViewer } from '../../hooks/useStructureViewer';
+import type { MappedResidue } from '../../lib/structureViewer';
+
+const LazyStructure3DComponent = React.lazy(() => 
+  import('./Structure3D').then(mod => ({ default: mod.Structure3D }))
+);
+// Ensure TypeScript recognizes the usage (referenced in JSX below)
+void LazyStructure3DComponent;
+
+export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid }) => {
+  const {
+    // Files
+    structureFiles,
+    selectedStructureFile,
+    uploadStructureFile,
+    deleteStructureFile,
+    setSelectedStructureFile,
+    
+    // Sources
+    sources,
+    selectedSource,
+    setSelectedSource,
+    selectedStep,
+    setSelectedStep,
+    
+    // Metrics
+    metrics,
+    selectedMetric,
+    setSelectedMetric,
+    
+    // Mapping
+    mappedResidues,
+    matchReport,
+    
+    // State
+    isLoading,
+    error,
+    
+    // Settings
+    settings,
+    setOffset,
+    setChain,
+    setAllChains,
+    autoDetectOffset,
+    
+    // Exports
+  } = useStructureViewer(projectUuid);
+  
+  // UI State
+  const [highlightedResidue, setHighlightedResidue] = useState<MappedResidue | null>(null);
+  const [selectedResidue, setSelectedResidue] = useState<MappedResidue | null>(null);
+  const [showFileUpload, setShowFileUpload] = useState(false);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [activeTab, setActiveTab] = useState<'viewer' | 'table' | 'both'>('both');
+  
+  // Handle file upload
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setUploadedFile(file);
+    }
+  };
+  
+  const handleUpload = async () => {
+    if (!uploadedFile) return;
+    try {
+      await uploadStructureFile(uploadedFile);
+      setShowFileUpload(false);
+      setUploadedFile(null);
+    } catch (err) {
+      // Error handled in hook
+    }
+  };
+  
+  // Handle row click in table
+  const handleRowClick = useCallback((residue: MappedResidue) => {
+    setSelectedResidue(residue);
+  }, []);
+  
+  // Get structure file URL
+  const structureFileUrl = selectedStructureFile 
+    ? `/api/fs/read?path=${encodeURIComponent(selectedStructureFile)}`
+    : '';
+  
+// Lazy load Structure3D
+// Using a trick to avoid "declared but never read" error - the component is used in JSX
+const LazyStructure3DComponent = React.lazy(() => 
+  import('./Structure3D').then(mod => ({ default: mod.Structure3D }))
+);
+// Ensure TypeScript recognizes the usage (referenced in JSX below)
+void LazyStructure3DComponent;
+  
+  return (
+    <div className="h-full flex flex-col">
+      {/* Header with file upload and source selection */}
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            {/* Structure File */}
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Structure:</label>
+              <select
+                value={selectedStructureFile || ''}
+                onChange={e => setSelectedStructureFile(e.target.value || null)}
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 min-w-[200px]"
+              >
+                <option value="">Select structure file...</option>
+                {structureFiles.map(f => (
+                  <option key={f.filename} value={f.path}>
+                    {f.filename} ({f.format.toUpperCase()})
+                  </option>
+                ))}
+              </select>
+              {selectedStructureFile && (
+                <button
+                  onClick={() => deleteStructureFile(selectedStructureFile!)}
+                  className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
+                  title="Delete structure file"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v12m-6 0h14m0 0l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v12M9 7h6m0 0l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v12M9 7h6m0 0l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v12M9 7h6" />
+                  </svg>
+                </button>
+              )}
+              <button
+                onClick={() => setShowFileUpload(true)}
+                className="px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
+              >
+                Upload
+              </button>
+            </div>
+            
+            {/* Source Analysis */}
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Analysis:</label>
+              <select
+                value={selectedSource?.analysis_uuid || ''}
+                onChange={e => {
+                  const uuid = e.target.value;
+                  const src = sources.find(s => s.analysis_uuid === uuid);
+                  setSelectedSource(src || null);
+                }}
+                className="px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 min-w-[200px]"
+              >
+                <option value="">Select analysis...</option>
+                {sources.map(s => (
+                  <option key={s.analysis_uuid} value={s.analysis_uuid}>
+                    {s.name} ({s.analysis_type})
+                  </option>
+                ))}
+              </select>
+            </div>
+            
+            {/* Step */}
+            {selectedSource && selectedSource.steps.length > 0 && (
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Step:</label>
+                <select
+                  value={selectedStep || ''}
+                  onChange={e => setSelectedStep(e.target.value || null)}
+                  className="px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                >
+                  {selectedSource.steps.map(step => (
+                    <option key={step.name} value={step.name}>
+                      {step.name} {step.is_primary && '(primary)'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            
+            {/* Metric */}
+            {metrics.length > 0 && (
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Metric:</label>
+                <select
+                  value={selectedMetric?.key || ''}
+                  onChange={e => {
+                    const key = e.target.value;
+                    const metric = metrics.find(m => m.key === key);
+                    setSelectedMetric(metric || null);
+                  }}
+                  className="px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 min-w-[200px]"
+                >
+                  {metrics.map(m => (
+                    <option key={m.key} value={m.key}>
+                      {m.label} {m.scope === 'global_shared' && '(global)'} {m.scope === 'fixed' && '(fixed)'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          
+          {/* View Controls */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setActiveTab('viewer')}
+              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'viewer' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+            >
+              3D Viewer
+            </button>
+            <button
+              onClick={() => setActiveTab('table')}
+              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'table' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+            >
+              Table
+            </button>
+            <button
+              onClick={() => setActiveTab('both')}
+              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'both' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+            >
+              Both
+            </button>
+          </div>
+        </div>
+        
+        {error && (
+          <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 rounded-lg">
+            {error}
+          </div>
+        )}
+      </div>
+      
+      {/* File Upload Modal */}
+      {showFileUpload && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 max-w-md w-full">
+            <h3 className="text-lg font-semibold mb-4">Upload Structure File</h3>
+            <input
+              type="file"
+              accept=".pdb,.ent,.cif,.mmcif,.bcif"
+              onChange={handleFileSelect}
+              className="w-full mb-4 p-2 border border-slate-300 dark:border-slate-600 rounded-lg"
+            />
+            {uploadedFile && (
+              <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
+                Selected: {uploadedFile.name} ({(uploadedFile.size / 1024).toFixed(1)} KB)
+              </p>
+            )}
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => { setShowFileUpload(false); setUploadedFile(null); }}
+                className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleUpload}
+                disabled={!uploadedFile}
+                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg disabled:opacity-50"
+              >
+                Upload
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      {/* Main Content */}
+      <div className="flex-1 overflow-hidden flex" style={{ minHeight: 0 }}>
+        {/* Left Panel: 3D Viewer + Bar Chart */}
+        {(activeTab === 'viewer' || activeTab === 'both') && (
+          <div className={`${activeTab === 'both' ? 'w-1/2' : 'w-full'} h-full flex flex-col overflow-hidden`}>
+            {/* 3D Viewer */}
+            <div className="flex-1 relative min-h-0">
+              {structureFileUrl && mappedResidues.length > 0 ? (
+                <Suspense fallback={
+                  <div className="flex items-center justify-center h-full">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+                  </div>
+                }>
+                  <LazyStructure3DComponent
+                    structureFileUrl={structureFileUrl}
+                    mappedResidues={mappedResidues}
+                    settings={settings}
+                    onResidueHover={setHighlightedResidue}
+                    onResidueClick={setSelectedResidue}
+                    highlightedResidue={highlightedResidue}
+                    selectedResidue={selectedResidue}
+                  />
+                </Suspense>
+              ) : (
+                <div className="flex items-center justify-center h-full text-slate-500">
+                  <div className="text-center">
+                    <svg className="w-16 h-16 mx-auto mb-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 20l4-16m4 16l4-16M6 16l-4-8 4-8" />
+                    </svg>
+                    <p className="text-lg font-medium">Select a structure file</p>
+                    <p className="text-sm mt-1">Upload a PDB/mmCIF file and select an analysis to view</p>
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            {/* Metric Bar Chart */}
+            {selectedMetric && mappedResidues.length > 0 && (
+              <div className="h-80 border-t border-slate-200 dark:border-slate-700">
+                <MetricBarChart
+                  residues={mappedResidues}
+                  settings={settings}
+                  metricLabel={selectedMetric.label}
+                  metricUnit={selectedMetric.unit}
+                  highlightedResidue={highlightedResidue}
+                  selectedResidue={selectedResidue}
+                  onHover={setHighlightedResidue}
+                  onClick={setSelectedResidue}
+                />
+              </div>
+            )}
+          </div>
+        )}
+        
+        {/* Right Panel: Table + Controls */}
+        {(activeTab === 'table' || activeTab === 'both') && (
+          <div className={`${activeTab === 'both' ? 'w-1/2' : 'w-full'} h-full flex flex-col overflow-hidden border-l border-slate-200 dark:border-slate-700`}>
+            <div className="h-full flex flex-col overflow-hidden">
+              {/* Residue Table */}
+              <div className="flex-1 min-h-0">
+                <ResidueTable
+                  residues={mappedResidues}
+                  settings={settings}
+                  highlightedResidue={highlightedResidue}
+                  selectedResidue={selectedResidue}
+                  onHover={setHighlightedResidue}
+                  onClick={setSelectedResidue}
+                  onRowClick={handleRowClick}
+                />
+              </div>
+              
+              {/* Mapping Controls + Export */}
+              <div className="border-t border-slate-200 dark:border-slate-700 p-4 space-y-4 max-h-[300px] overflow-y-auto">
+                <MappingControls
+                  settings={settings}
+                  matchReport={matchReport}
+                  chains={['A', 'B', 'C', 'D', 'E']}
+                  onChainChange={setChain}
+                  onOffsetChange={setOffset}
+                  onAllChainsChange={setAllChains}
+                  onAutoOffset={autoDetectOffset}
+                  isAutoOffsetLoading={isLoading}
+                />
+                
+                <ExportMenu
+                  settings={settings}
+                  metricInfo={selectedMetric}
+                  projectUuid={projectUuid}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default StructureViewer;

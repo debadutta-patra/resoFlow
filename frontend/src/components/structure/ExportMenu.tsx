@@ -1,0 +1,161 @@
+/**
+ * Export Menu - Download buttons for PyMOL, ChimeraX, CSV, PNG.
+ */
+
+import React, { useState } from 'react';
+import type { ViewerSettings, MetricInfo } from '../../lib/structureViewer';
+import { exportPyMOL, exportChimeraX, exportCSV, exportPNG } from '../../lib/structureExport';
+
+interface ExportMenuProps {
+  settings: ViewerSettings;
+  metricInfo: MetricInfo | null;
+  projectUuid: string;
+  onExportStart?: () => void;
+  onExportComplete?: () => void;
+}
+
+export const ExportMenu: React.FC<ExportMenuProps> = ({
+  settings,
+  metricInfo,
+  projectUuid,
+  onExportStart,
+  onExportComplete,
+}) => {
+  const [isExporting, setIsExporting] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  
+  const handleExport = async (type: 'pymol' | 'chimerax' | 'csv' | 'png') => {
+    if (!settings.analysis_uuid || !settings.step || !settings.metric_key) {
+      setError('Please select an analysis, step, and metric first');
+      return;
+    }
+    
+    setIsExporting(type);
+    setError(null);
+    onExportStart?.();
+    
+    try {
+      switch (type) {
+        case 'pymol':
+          await exportPyMOL(projectUuid, settings, metricInfo);
+          break;
+        case 'chimerax':
+          await exportChimeraX(projectUuid, settings, metricInfo);
+          break;
+        case 'csv':
+          await exportCSV(projectUuid, settings, metricInfo);
+          break;
+        case 'png':
+          await exportPNG(projectUuid, settings, metricInfo);
+          break;
+      }
+      onExportComplete?.();
+    } catch (err: any) {
+      setError(err.message || 'Failed to export ' + type.toUpperCase());
+      console.error('Export ' + type + ' failed:', err);
+    } finally {
+      setIsExporting(null);
+    }
+  };
+  
+  const exports = [
+    {
+      id: 'pymol',
+      label: 'PyMOL Script (.pml)',
+      description: 'Cartoon putty with B-factor coloring',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 16l4-16M6 16l-4-8 4-8" />
+        </svg>
+      ),
+    },
+    {
+      id: 'chimerax',
+      label: 'ChimeraX (.defattr + .cxc)',
+      description: 'Worm putty with attribute file (ZIP)',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+      ),
+    },
+    {
+      id: 'csv',
+      label: 'CSV Mapping Table',
+      description: 'Residue mapping with values and errors',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      ),
+    },
+    {
+      id: 'png',
+      label: 'PNG Snapshot',
+      description: 'Current viewer snapshot (requires backend)',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+      ),
+      disabled: true,
+    },
+  ];
+  
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Export</h3>
+      
+      {error && (
+        <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 rounded-lg">
+          {error}
+        </div>
+      )}
+      
+      <div className="grid grid-cols-2 gap-3">
+        {exports.map(exp => (
+          <button
+            key={exp.id}
+            onClick={() => handleExport(exp.id as any)}
+            disabled={isExporting !== null || exp.disabled}
+            className={[
+              'p-3 text-left rounded-lg border transition-all',
+              'hover:bg-slate-50 dark:hover:bg-slate-800',
+              isExporting === exp.id && 'bg-indigo-50 dark:bg-indigo-900/30 border-indigo-300',
+              exp.disabled && 'opacity-50 cursor-not-allowed',
+            ].join(' ')}
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg">
+                {exp.icon}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                  {exp.label}
+                </p>
+                <p className="text-xs text-slate-500 truncate">
+                  {exp.description}
+                </p>
+              </div>
+              {isExporting === exp.id && (
+                <svg className="animate-spin h-5 w-5 text-indigo-600" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                </svg>
+              )}
+            </div>
+          </button>
+        ))}
+      </div>
+      
+      <div className="pt-3 border-t border-slate-200 dark:border-slate-700">
+        <p className="text-xs text-slate-500">
+          Exports reproduce the current view: scale ({settings.scale}), range ({settings.range_mode}), 
+          palette ({settings.palette}), no-data style ({settings.no_data_style}).
+        </p>
+      </div>
+    </div>
+  );
+};
+
+export default ExportMenu;

@@ -4,7 +4,7 @@ import api from '../services/api';
 import { useTheme } from '../context/ThemeContext';
 import nmrSpectraDark from '../assets/nmr_spectra_dark.jpg';
 import nmrSpectraLight from '../assets/nmr_spectra_light.jpg';
-import { ChevronDown, Activity, Folder } from 'lucide-react';
+import { ChevronDown, Activity, Folder, Box } from 'lucide-react';
 
 const ProjectNavbar: React.FC = () => {
   const location = useLocation();
@@ -19,7 +19,7 @@ const ProjectNavbar: React.FC = () => {
   const match = location.pathname.match(/\/projects\/([a-zA-Z0-9-]+)/);
   const projectUuid = match ? match[1] : null;
 
-  const [activeDropdown, setActiveDropdown] = useState<'spectra' | 'analyses' | null>(null);
+  const [activeDropdown, setActiveDropdown] = useState<'spectra' | 'analyses' | 'structure' | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -149,6 +149,55 @@ const ProjectNavbar: React.FC = () => {
                     ))
                   ) : (
                     <div className="px-4 py-3 text-sm text-slate-500 italic flex justify-center">No analyses available</div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Structure Dropdown */}
+            <div className="relative">
+              <button 
+                onClick={() => setActiveDropdown(activeDropdown === 'structure' ? null : 'structure')}
+                className={`flex items-center px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
+                  location.pathname.includes('/structure') || activeDropdown === 'structure'
+                    ? 'bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400' 
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                <Box className="w-4 h-4 mr-2" />
+                Structure
+                <ChevronDown className={`w-3 h-3 ml-1 transform transition-transform ${activeDropdown === 'structure' ? 'rotate-180' : ''}`} />
+              </button>
+              {activeDropdown === 'structure' && (
+                <div className="absolute left-0 mt-1 w-64 bg-white dark:bg-slate-800 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700 py-1 z-50">
+                  {project.analyses && project.analyses.length > 0 ? (
+                    project.analyses
+                      .filter((a: any) => ['15N-CEST', 'CEST', 'CPMG', 'EXCHANGE', 'R1', 'R2', 'HETNOE', 'SDM'].includes(a.analysis_type))
+                      .map((a: any) => (
+                        <button
+                          key={a.analysis_uuid}
+                          onClick={() => {
+                            navigate(`/projects/${projectUuid}/structure`);
+                            setActiveDropdown(null);
+                          }}
+                          className={`w-full text-left px-4 py-2 text-sm truncate flex justify-between items-center ${
+                              location.pathname.includes('/structure') 
+                              ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-400 font-bold' 
+                              : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          <span className="truncate pr-2">{a.name}</span>
+                          <span className={`text-[9px] font-bold px-1 rounded uppercase shrink-0 ${
+                             a.status === 'COMPLETED' ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600' :
+                             a.status === 'FAILED' ? 'bg-red-100 dark:bg-red-900/40 text-red-600' :
+                             'bg-blue-100 dark:bg-blue-900/40 text-blue-600'
+                         }`}>
+                              {a.status}
+                          </span>
+                        </button>
+                      ))
+                  ) : (
+                    <div className="px-4 py-3 text-sm text-slate-500 italic flex justify-center">No compatible analyses</div>
                   )}
                 </div>
               )}

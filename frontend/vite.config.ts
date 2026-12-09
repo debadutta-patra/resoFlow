@@ -29,4 +29,12 @@ export default defineConfig({
       },
     },
   },
+  optimizeDeps: {
+    include: ['molstar'],
+  },
+  build: {
+    rollupOptions: {
+      external: ['molstar'],
+    },
+  },
 })

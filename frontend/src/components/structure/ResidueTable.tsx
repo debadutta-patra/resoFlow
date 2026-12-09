@@ -1,0 +1,274 @@
+/**
+ * Residue Table - Sortable, filterable table with linked hover/click.
+ */
+
+import React, { useMemo, useState } from 'react';
+import type { MappedResidue, ViewerSettings } from '../../lib/structureViewer';
+import { getColorForValue, computeValueRange } from '../../lib/structureViewer';
+
+interface ResidueTableProps {
+  residues: MappedResidue[];
+  settings: ViewerSettings;
+  highlightedResidue?: MappedResidue | null;
+  selectedResidue?: MappedResidue | null;
+  onHover?: (residue: MappedResidue | null) => void;
+  onClick?: (residue: MappedResidue | null) => void;
+  onRowClick?: (residue: MappedResidue) => void;
+}
+
+type SortConfig = { key: string; direction: 'asc' | 'desc' } | null;
+
+export const ResidueTable: React.FC<ResidueTableProps> = ({
+  residues,
+  settings,
+  highlightedResidue,
+  selectedResidue,
+  onHover,
+  onClick,
+  onRowClick,
+}) => {
+  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
+  const [filter, setFilter] = useState('');
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'per_residue' | 'global_shared' | 'fixed'>('all');
+  const [showOnlyWithData, setShowOnlyWithData] = useState(false);
+  
+  const { min, max } = useMemo(
+    () => computeValueRange(residues, settings.scale, settings.use_abs_for_thickness),
+    [residues, settings.scale, settings.use_abs_for_thickness]
+  );
+  
+  const filteredResidues = useMemo(() => {
+    let result = residues;
+    
+    if (filter) {
+      const f = filter.toLowerCase();
+      result = result.filter(r => 
+        r.nmr_key.toLowerCase().includes(f) ||
+        r.struct_res_name.toLowerCase().includes(f) ||
+        r.probe.toLowerCase().includes(f)
+      );
+    }
+    
+    if (scopeFilter !== 'all') {
+      result = result.filter(r => r.scope === scopeFilter);
+    }
+    
+    if (showOnlyWithData) {
+      result = result.filter(r => r.has_data);
+    }
+    
+    if (sortConfig) {
+      result = [...result].sort((a, b) => {
+        let aVal: any = a[sortConfig.key as keyof MappedResidue];
+        let bVal: any = b[sortConfig.key as keyof MappedResidue];
+        
+        if (aVal === null) aVal = '';
+        if (bVal === null) bVal = '';
+        
+        if (typeof aVal === 'string' && typeof bVal === 'string') {
+          aVal = aVal.toLowerCase();
+          bVal = bVal.toLowerCase();
+        }
+        
+        if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+      });
+    } else {
+      // Default sort by structure residue number
+      result = [...result].sort((a, b) => a.struct_res_num - b.struct_res_num);
+    }
+    
+    return result;
+  }, [residues, filter, scopeFilter, showOnlyWithData, sortConfig]);
+  
+  const handleSort = (key: string) => {
+    setSortConfig(prev => {
+      if (prev && prev.key === key) {
+        return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' };
+      }
+      return { key, direction: 'asc' };
+    });
+  };
+  
+  const getSortIcon = (key: string) => {
+    if (!sortConfig || sortConfig.key !== key) return '\u21C5';
+    return sortConfig.direction === 'asc' ? '\u2191' : '\u2193';
+  };
+  
+  const columns = [
+    { key: 'nmr_key', label: 'NMR Key', width: '100px' },
+    { key: 'struct_res_num', label: 'Struct Pos', width: '80px' },
+    { key: 'struct_res_name', label: 'AA', width: '50px' },
+    { key: 'chain', label: 'Chain', width: '60px' },
+    { key: 'scope', label: 'Scope', width: '100px' },
+    { key: 'value', label: 'Value', width: '100px' },
+    { key: 'error', label: 'Error', width: '80px' },
+    { key: 'probe', label: 'Probe', width: '80px' },
+  ];
+  
+  // Render value cell
+  function renderValueCell(residue: MappedResidue): React.ReactNode {
+    if (residue.has_data && residue.value !== null) {
+      return residue.value.toFixed(3);
+    }
+    return <span className="text-slate-400 italic">-</span>;
+  }
+  
+  function renderErrorCell(residue: MappedResidue): React.ReactNode {
+    if (residue.has_data && residue.error !== null) {
+      return '\u00B1' + residue.error.toFixed(3);
+    }
+    return <span className="text-slate-400 italic">-</span>;
+  }
+  
+  function renderScopeBadge(residue: MappedResidue): React.ReactNode {
+    const className = [
+      'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
+      residue.scope === 'per_residue' && 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
+      residue.scope === 'global_shared' && 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+      residue.scope === 'fixed' && 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300',
+    ].join(' ');
+    
+    const label = residue.scope === 'per_residue' ? 'Per-residue' :
+      residue.scope === 'global_shared' ? 'Global' : 'Fixed';
+    
+    return <span className={className}>{label}</span>;
+  }
+  
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+      {/* Filters */}
+      <div className="p-3 border-b border-slate-200 dark:border-slate-700 flex flex-wrap gap-3">
+        <div className="flex-1 min-w-[200px]">
+          <input
+            type="text"
+            placeholder="Filter residues..."
+            value={filter}
+            onChange={e => setFilter(e.target.value)}
+            className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+        <select
+          value={scopeFilter}
+          onChange={e => setScopeFilter(e.target.value as any)}
+          className="px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg"
+        >
+          <option value="all">All Scopes</option>
+          <option value="per_residue">Per-residue</option>
+          <option value="global_shared">Global shared</option>
+          <option value="fixed">Fixed</option>
+        </select>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={showOnlyWithData}
+            onChange={e => setShowOnlyWithData(e.target.checked)}
+            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          Only with data
+        </label>
+        <span className="text-sm text-slate-500 ml-auto">
+          {filteredResidues.length} / {residues.length} residues
+        </span>
+      </div>
+      
+      {/* Table */}
+      <div className="overflow-x-auto max-h-[500px]">
+        <table className="w-full text-sm">
+          <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
+            <tr>
+              {columns.map(col => (
+                <th
+                  key={col.key}
+                  className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 select-none"
+                  onClick={() => handleSort(col.key)}
+                  style={{ width: col.width }}
+                >
+                  <div className="flex items-center gap-1">
+                    {col.label}
+                    <span className="text-xs opacity-50">{getSortIcon(col.key)}</span>
+                  </div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+            {filteredResidues.map((residue, index) => {
+              const isHighlighted = highlightedResidue?.nmr_key === residue.nmr_key;
+              const isSelected = selectedResidue?.nmr_key === residue.nmr_key;
+              
+              return (
+                <tr
+                  key={residue.nmr_key}
+                  onMouseEnter={() => onHover?.(residue)}
+                  onMouseLeave={() => onHover?.(null)}
+                  onClick={() => {
+                    onRowClick?.(residue);
+                    onClick?.(residue);
+                  }}
+                  className={[
+                    isSelected && 'bg-indigo-50 dark:bg-indigo-900/30',
+                    isHighlighted && !isSelected && 'bg-blue-50/50 dark:bg-blue-900/10',
+                    index % 2 === 1 && 'bg-slate-50/50 dark:bg-slate-800/50',
+                    'cursor-pointer transition-colors',
+                  ].join(' ')}
+                >
+                  <td className="px-3 py-2 font-mono text-slate-900 dark:text-white">
+                    {residue.nmr_key}
+                  </td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                    {residue.struct_res_num}
+                    {residue.struct_ins_code && (
+                      <span className="text-xs text-slate-500 ml-1">{residue.struct_ins_code}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 font-medium text-slate-700 dark:text-slate-300">
+                    {residue.struct_res_name}
+                  </td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                    {residue.chain}
+                  </td>
+                  <td className="px-3 py-2">
+                    {renderScopeBadge(residue)}
+                  </td>
+                  <td className="px-3 py-2 font-mono text-slate-900 dark:text-white">
+                    {renderValueCell(residue)}
+                  </td>
+                  <td className="px-3 py-2 font-mono text-slate-700 dark:text-slate-300">
+                    {renderErrorCell(residue)}
+                  </td>
+                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                    {residue.probe}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      
+      {/* Color legend */}
+      <div className="p-3 border-t border-slate-200 dark:border-slate-700">
+        <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 flex-wrap">
+          <span>Value color scale:</span>
+          <div className="flex items-center gap-1">
+            {['viridis', 'plasma', 'cividis', 'inferno', 'magma'].map(p => (
+              <div
+                key={p}
+                className="w-24 h-4 rounded"
+                style={{ background: 'linear-gradient(90deg, ' + getColorForValue(0, p as any) + ', ' + getColorForValue(0.5, p as any) + ', ' + getColorForValue(1, p as any) + ')' }}
+                title={p}
+              />
+            ))}
+          </div>
+          <span className="ml-auto">
+            Min: {min?.toFixed(2) ?? '\u2014'} | Max: {max?.toFixed(2) ?? '\u2014'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ResidueTable;
