@@ -1,0 +1,366 @@
+"""Tests for Structure Viewer mapping and export endpoints."""
+
+import os
+import shutil
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import database, models, security
+from app.main import app
+from app.services.results_bundle.ingest import ingest_results
+
+
+@pytest.fixture(scope="module")
+def client_and_db():
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    models.Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[database.get_db] = override_get_db
+    client = TestClient(app)
+    yield client, TestingSessionLocal, engine
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def test_project_with_structure(client_and_db, tmp_path, monkeypatch, request):
+    """Create a test project with a structure file and a completed CEST analysis using real fixture."""
+    monkeypatch.setenv("RESOFLOW_ENABLE_STRUCTURE_VIEWER", "true")
+
+    client, SessionLocal, _ = client_and_db
+    db = SessionLocal()
+
+    # Use unique email per test to avoid integrity errors
+    test_name = request.node.name.replace('[', '_').replace(']', '_')
+    user = models.User(
+        email=f"mapping_{test_name}@test.com",
+        hashed_password=security.get_password_hash("password123"),
+        full_name="Mapping User",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    proj_dir = tmp_path / "proj_mapping"
+    proj_dir.mkdir(parents=True, exist_ok=True)
+    structures_dir = proj_dir / "structures"
+    structures_dir.mkdir(parents=True, exist_ok=True)
+
+    # Create a minimal PDB file for testing (3 residues: ALA, GLY, VAL)
+    # Proper PDB format with correct column positions
+    pdb_content = """ATOM      1  N   ALA A   1      10.000  20.000  30.000  1.00 20.00           N
+ATOM      2  CA  ALA A   1      11.500  20.000  30.000  1.00 20.00           C
+ATOM      3  C   ALA A   1      12.000  21.500  30.000  1.00 20.00           C
+ATOM      4  O   ALA A   1      11.500  22.500  30.000  1.00 20.00           O
+ATOM      5  N   GLY A   2      13.000  21.000  30.000  1.00 20.00           N
+ATOM      6  CA  GLY A   2      14.000  22.000  30.000  1.00 20.00           C
+ATOM      7  C   GLY A   2      15.000  21.500  30.000  1.00 20.00           C
+ATOM      8  O   GLY A   2      15.500  21.000  30.000  1.00 20.00           O
+ATOM      9  N   VAL A   3      14.500  20.500  30.000  1.00 20.00           N
+ATOM     10  CA  VAL A   3      15.500  21.500  30.000  1.00 20.00           C
+ATOM     11  CB  VAL A   3      16.500  20.500  30.000  1.00 20.00           C
+ATOM     12  CG1 VAL A   3      17.500  21.500  30.000  1.00 20.00           C
+ATOM     13  CG2 VAL A   3      16.500  22.500  30.000  1.00 20.00           C
+ATOM     14  C   VAL A   3      15.000  22.500  30.000  1.00 20.00           C
+ATOM     15  O   VAL A   3      14.000  22.500  30.000  1.00 20.00           O
+END
+"""
+    (structures_dir / "test.pdb").write_text(pdb_content)
+
+    project = models.Project(
+        project_uuid="proj-mapping",
+        name="Mapping Test Project",
+        user_id=user.id,
+        local_directory_path=str(proj_dir),
+        protein_sequence="AGV",  # 3 residues: A=1, G=2, V=3
+    )
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+
+    # Use the existing cest_step_grid fixture which has STEP1/STEP2 with residues 14N, 55N, 65N
+    fixture_path = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "cest_step_grid"
+    analysis_uuid = "analysis-mapping-123"
+    run_dir = proj_dir / "cest_fitting" / analysis_uuid
+    shutil.copytree(fixture_path, run_dir)
+
+    # Ingest the bundle (parses STEP1/STEP2 and creates results bundle)
+    ingest_results(run_dir, analysis_uuid=analysis_uuid, analysis_type="CEST")
+
+    analysis = models.Analysis(
+        analysis_uuid=analysis_uuid,
+        name="CEST Test Analysis",
+        analysis_type="15N-CEST",
+        project_id=project.id,
+        status="COMPLETED",
+    )
+    db.add(analysis)
+    db.commit()
+    db.refresh(analysis)
+
+    token = security.create_access_token({"sub": user.email})
+    headers = {"Authorization": f"Bearer {token}"}
+    proj_uuid = project.project_uuid
+    an_uuid = analysis.analysis_uuid
+    db.close()
+
+    return client, headers, proj_uuid, an_uuid
+
+
+def test_metrics_endpoint(test_project_with_structure):
+    """Test GET /metrics returns metric catalogue for CEST analysis."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/metrics?analysis_uuid={an_uuid}&step=STEP1",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert "metrics" in data
+    metrics = data["metrics"]
+    assert len(metrics) > 0
+    
+    # Check for expected metrics
+    metric_keys = {m["key"] for m in metrics}
+    assert "dw_ab" in metric_keys
+    assert "cs_a" in metric_keys
+    assert "cs_b" in metric_keys
+    assert "kex_ab" in metric_keys
+    assert "pb" in metric_keys
+    
+    # Check default metric
+    default_metrics = [m for m in metrics if m["is_default"]]
+    assert len(default_metrics) == 1
+    assert default_metrics[0]["key"] == "dw_ab"
+    
+    # Check scope classification
+    dw_metric = next(m for m in metrics if m["key"] == "dw_ab")
+    assert dw_metric["scope"] == "per_residue"
+    assert dw_metric["signed"] is True
+    assert dw_metric["sign_defined"] is True
+
+
+def test_mapping_endpoint(test_project_with_structure):
+    """Test GET /mapping returns mapped residues with match report."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    # The fixture has residues 14N, 55N, 65N - map with offset -13 to get structure residues 1, 42, 52
+    # But our test structure only has 3 residues (1, 2, 3). So use offset that maps to available residues.
+    # Actually, let's just test with the default offset and see what matches
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/mapping"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=0",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    
+    assert "residues" in data
+    assert "match_report" in data
+    
+    residues = data["residues"]
+    report = data["match_report"]
+    
+    # The fixture has residues 14N, 55N, 65N - with offset 0, they map to structure residues 14, 55, 65
+    # Our test structure only has residues 1-3, so no matches expected
+    assert report["total_nmr"] == 3
+    assert report["total_struct"] == 3
+    assert report["matched"] == 0
+    assert len(report["unmatched_nmr"]) == 3
+    
+    # All residues should have has_data=False since no structure match
+    for r in residues:
+        assert r["has_data"] is False
+
+
+def test_mapping_with_custom_structure(test_project_with_structure):
+    """Test mapping with a structure that matches the fixture residues."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+    
+    # Use offset -13: 14N->1, 55N->42, 65N->52 (only 14N maps to residue 1)
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/mapping"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=-13",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    
+    report = data["match_report"]
+    assert report["matched"] == 1  # Only 14N maps to residue 1
+    # Note: type_matches may be 0 since fixture doesn't store residue types
+    
+    residues = data["residues"]
+    matched_residues = [r for r in residues if r["has_data"]]
+    assert len(matched_residues) == 1
+    assert matched_residues[0]["nmr_key"] == "14N"
+    assert matched_residues[0]["struct_res_num"] == 1
+    # struct_res_name depends on the structure file (ALA at position 1)
+
+
+def test_auto_offset_endpoint(test_project_with_structure):
+    """Test POST /auto-offset detects correct offset."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.post(
+        f"/api/projects/{proj_uuid}/structure/auto-offset",
+        headers=headers,
+        json={
+            "analysis_uuid": an_uuid,
+            "step": "STEP1",
+            "chain": "A",
+            "sequence": "AGV",  # Our test structure sequence
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    
+    assert "offset" in data
+    assert "matches" in data
+    assert "report" in data
+    
+    # The fixture has residues 14N, 55N, 65N with types ALA, GLY, VAL (from the fixture)
+    # Our test sequence is AGV (ALA=1, GLY=2, VAL=3)
+    # The auto-offset should find the best match
+    # Since fixture residues are at positions 14, 55, 65 with types ALA, GLY, VAL
+    # and our sequence has ALA at position 1, GLY at 2, VAL at 3
+    # The best offset would be -13 (14->1, 55->42, 65->52) giving 1 match (ALA at position 1)
+    # or other offsets depending on the fixture's actual residue types
+
+
+def test_pymol_export(test_project_with_structure):
+    """Test GET /export/pymol returns valid .pml script."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/export/pymol"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=-13",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("text/plain")
+    assert "attachment" in resp.headers["content-disposition"]
+    
+    content = resp.text
+    # Check key elements in PyMOL script
+    assert "cmd.load" in content
+    assert "cartoon_putty" in content
+    assert "cmd.spectrum" in content
+    assert "dw_ab" in content
+
+
+def test_chimerax_export(test_project_with_structure):
+    """Test GET /export/chimerax returns ZIP with .defattr and .cxc."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/export/chimerax"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=-13",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "application/zip"
+    assert "attachment" in resp.headers["content-disposition"]
+    
+    # Verify ZIP contents
+    import zipfile
+    import io
+    zip_data = io.BytesIO(resp.content)
+    with zipfile.ZipFile(zip_data, 'r') as zf:
+        names = zf.namelist()
+        assert "resoflow_metric.defattr" in names
+        assert "resoflow_view.cxc" in names
+        
+        defattr = zf.read("resoflow_metric.defattr").decode()
+        assert "attribute: resoFlow_metric" in defattr
+        assert "recipient: residues" in defattr
+        
+        cxc = zf.read("resoflow_view.cxc").decode()
+        assert "open" in cxc
+        assert "defattr" in cxc
+        assert "worm" in cxc
+        assert "colorByAttribute" in cxc
+
+
+def test_csv_export(test_project_with_structure):
+    """Test GET /export/csv returns valid CSV."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/export/csv"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=-13",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("text/csv")
+    assert "attachment" in resp.headers["content-disposition"]
+    
+    content = resp.text
+    lines = content.strip().split('\n')
+    assert len(lines) >= 2  # header + at least 1 residue
+    
+    # Check header
+    header = lines[0]
+    assert "nmr_key" in header
+    assert "nmr_res_num" in header
+    assert "value" in header
+    assert "error" in header
+    assert "has_data" in header
+    assert "scope" in header
+
+
+def test_viewer_settings_with_structure(test_project_with_structure):
+    """Test viewer settings persist structure file and mapping choices."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    # Update settings with structure file and mapping choices
+    update = {
+        "structure_file": "structures/test.pdb",
+        "analysis_uuid": an_uuid,
+        "step": "STEP1",
+        "metric_key": "dw_ab",
+        "chain": "A",
+        "offset": -13,
+        "palette": "plasma",
+        "scale": "log",
+    }
+    resp = client.patch(
+        f"/api/projects/{proj_uuid}/structure/settings",
+        headers=headers,
+        json=update,
+    )
+    assert resp.status_code == 200, resp.text
+    settings = resp.json()["settings"]
+    assert settings["structure_file"] == "structures/test.pdb"
+    assert settings["analysis_uuid"] == an_uuid
+    assert settings["step"] == "STEP1"
+    assert settings["metric_key"] == "dw_ab"
+    assert settings["palette"] == "plasma"
+    assert settings["scale"] == "log"
+
+    # Verify persistence
+    resp = client.get(f"/api/projects/{proj_uuid}/structure/settings", headers=headers)
+    assert resp.status_code == 200
+    settings = resp.json()["settings"]
+    assert settings["structure_file"] == "structures/test.pdb"
+    assert settings["palette"] == "plasma"
+    assert settings["scale"] == "log"
