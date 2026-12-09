@@ -201,9 +201,10 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       });
       setStructureFiles(prev => [...prev, response.data]);
       setSelectedStructureFile(response.data.filename);
-    } catch (err) {
-      setError('Failed to upload structure file');
-      console.error(err);
+    } catch (err: any) {
+      const errMsg = err.response?.data?.detail || err.message || 'Failed to upload structure file';
+      setError(errMsg);
+      console.error('Upload failed:', err.response?.data || err);
       throw err;
     } finally {
       setIsLoading(false);
