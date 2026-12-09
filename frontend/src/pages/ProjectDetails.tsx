@@ -322,7 +322,7 @@ const ProjectDetails: React.FC = () => {
                     Analysis
                 </button>
                 <button 
-                  onClick={() => setActiveTab('structure')}
+                  onClick={() => navigate(`/projects/${projectUuid}/structure`)}
                   className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'structure' ? 'border-blue-500 dark:border-indigo-500 text-blue-600 dark:text-indigo-400 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
                     <Box className="w-4 h-4 mr-2" />
