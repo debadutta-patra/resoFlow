@@ -1,55 +1,52 @@
+import SaveButton from './chemex/SaveButton';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import StartingValuesMenu from './chemex/StartingValuesMenu';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import {
   Play, FileText,
   ChevronLeft, ChevronRight, Check, AlertCircle,
   Beaker, Loader2, RotateCcw, Square,
-  Workflow, Sparkles, Code, Copy, Download, Upload,
-  AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info,
-  RefreshCw, FileCode, Sliders, MinusCircle, PlusCircle, GitFork,
+  Workflow, Copy, Download, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info,
   Activity, ArrowUpDown, LayoutGrid, Maximize2, Search
 } from 'lucide-react';
 import Plot, { PLOT_COLORS } from './Plot';
 import { formatUncertainty } from '../lib/uncertaintyFormatter';
 import { useTheme } from '../context/ThemeContext';
 import { useOptionalUserRuns } from '../context/RunsContext';
-import type { MethodConfig, Step } from '../lib/methodConfig';
-import { createDefaultMethodConfig, createDefaultStep, KINETIC_MODELS } from '../lib/methodConfig';
-import { configToToml, tomlToConfig } from '../lib/methodToml';
-import { validateMethodConfig } from '../lib/methodValidation';
-import { METHOD_TEMPLATES, type MethodTemplate } from '../lib/methodTemplates';
-import ParameterTable, { type AvailableParamMeta } from './methods/ParameterTable';
-import ResidueSelector, { type ResidueItem } from './methods/ResidueSelector';
-import StepTabs from './methods/StepTabs';
-import StepStatisticsSection from './methods/StepStatisticsSection';
+import { KINETIC_MODELS } from '../lib/methodConfig';
+import type { ResidueItem } from './methods/ResidueSelector';
+import { MethodsTab } from './methods/MethodsTab';
+import { ParametersTab } from './parameters/ParametersTab';
+import { ConfigChangedBadge, FitModeHelp, LastCommittedBadge, LineageBadge, LiveRunBadge, StaleStartingValuesBadge } from './chemex/RunStatusBadges';
+import { FIT_MODE_HELP } from '../lib/runProgress';
+import { committedGlobalsByStep, lastCommittedStep } from '../lib/committedResults';
+import { minorPickFlag } from '../lib/residueSelection';
+import { chemexConfigHash, experimentsFingerprint, findLineage, isRunActive, preflightChemexValidation, RERUN_CONFIRM_MESSAGE } from '../lib/chemexRun';
+import { useMethodEditor } from '../hooks/useMethodEditor';
+import { useParameterEditor } from '../hooks/useParameterEditor';
+import { cestPlugin } from '../plugins/cestPlugin';
 import StatisticsResultsSection from './methods/StatisticsResultsSection';
-import type { ParameterConfig, ResidueParams } from '../lib/parameterConfig';
 import {
-  createDefaultParameterConfig,
-  computePickHash,
   canonicalizeParameterConfig,
+  seedCsAFromPeakPositions,
   isResidueExcluded,
-  toggleExcludeResidue,
   sortSpinKeys,
   deduplicateSpinKeys,
   applyGridCoordinatesToConfig,
+  startingProvenance,
 } from '../lib/parameterConfig';
 import {
-  configToToml as paramConfigToToml,
-  tomlToConfig as paramTomlToConfig,
   applyExclusionsToExperimentToml,
 } from '../lib/parameterToml';
-import { validateParameterConfig, type ParameterIssue } from '../lib/parameterValidation';
-import type { SourceRunSummary } from '../lib/compatibility';
-import { GlobalParametersCard } from './parameters/GlobalParametersCard';
-import { ResidueParametersTable } from './parameters/ResidueParametersTable';
-import { ResyncModal } from './parameters/ResyncModal';
-import { ParametersImportModal } from './parameters/ParametersImportModal';
-import { SourceRunPickerModal } from './parameters/SourceRunPickerModal';
-import { InheritParametersModal } from './parameters/InheritParametersModal';
 import { ModuleSelectorCard } from './cest/ModuleSelectorCard';
 import { NestedConfigGroup, type B1DistributionConfig } from './cest/NestedConfigGroup';
 import { ProfileFilterControls } from './cest/ProfileFilterControls';
+import { PickCestPanel, type PickKey, type CestMasks } from './cest/PickCestPanel';
+import { fittedShiftsFromResults, initPicksFromPeaks } from '../lib/cestPicking';
+import { EMPTY_REVIEW, normalizeReviewBook, type ReviewBook } from '../lib/residueReview';
+import { useProjectSettings } from '../hooks/useProjectSettings';
 import { GridSearchSection } from './grid/GridSearchSection';
 import { getNucleusInfoForModule } from '../lib/experimentPlugin';
 import nmrSpectraDark from '../assets/nmr_spectra_dark.jpg';
@@ -87,6 +84,11 @@ interface Analysis {
   spectra: Spectrum[];
   use_height: boolean;
   has_backup: boolean;
+  error_message?: string;
+  bundle_status?: string;
+  summary_redchi?: number;
+  summary_n_residues?: number;
+  completed_at?: string;
 }
 
 interface StepResidueResult {
@@ -204,7 +206,11 @@ interface CestPick {
   cs_d: number | null;
   cs_e: number | null;
   cs_f: number | null;
+  /** CS_A auto-filled from the fitted peak position, not yet confirmed. */
+  cs_a_auto?: boolean;
 }
+
+const EMPTY_CEST_PICK = { cs_a: null, cs_b: null, cs_c: null, cs_d: null, cs_e: null, cs_f: null };
 
 interface ProgressInfo {
   kind: string;
@@ -217,6 +223,7 @@ interface ProgressInfo {
   redchi?: number;
   message?: string;
   updated_at?: number;
+  step?: { name: string; index?: number; total?: number };
 }
 
 interface CestAnalysisManagerProps {
@@ -231,10 +238,6 @@ interface CestAnalysisManagerProps {
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────
-const DEFAULT_METHOD_TOML = `[STEP1]
-FIT = ["PB", "KEX_AB", "DW_AB", "CS_A"]
-CONSTRAINTS = ["[PB] < 0.5"]
-`;
 
 const STATUS_COLORS: Record<string, string> = {
   PENDING: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
@@ -242,6 +245,7 @@ const STATUS_COLORS: Record<string, string> = {
   CANCELLING: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
   CANCELLED: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
   COMPLETED: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800',
+  COMPLETED_WITH_ERRORS: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
   FAILED: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800',
 };
 
@@ -250,6 +254,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   analysis, projectUuid, availableSpectra: _availableSpectra, allAnalyses,
   onStatusChange, onUpdate, onDelete: _onDelete, onClose: _onClose,
 }) => {
+  const navigate = useNavigate();
   const { theme } = useTheme();
   const userRuns = useOptionalUserRuns();
   const isDarkTheme = theme === 'dark';
@@ -268,7 +273,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   const [activeTab, setActiveTab] = useState<TabKey>(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('tab')) return params.get('tab') as TabKey;
-    if (analysis.status === 'COMPLETED' || params.get('step')) return 'results';
+    if (analysis.status === 'COMPLETED' || analysis.status === 'COMPLETED_WITH_ERRORS' || params.get('step')) return 'results';
     return 'experiments';
   });
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem('resoFlow_sidebar_collapsed') === 'true');
@@ -293,7 +298,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
   // ── Experiment Tab State ──
   const [selectedSpectrumIds, setSelectedSpectrumIds] = useState<number[]>([]);
-  const [useHeight, setUseHeight] = useState(true);
+  const [useHeight, setUseHeight] = useState(false); // amplitude by default
   const [model, setModel] = useState('2st');
   const [fitMode, setFitMode] = useState<'global' | 'individual'>('global');
   const [r1AnalysisUuid, setR1AnalysisUuid] = useState('');
@@ -357,37 +362,62 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   const [profiles, setProfiles] = useState<CestProfile[]>([]);
   const [currentProfileIdx, setCurrentProfileIdx] = useState(0);
   const [picks, setPicks] = useState<Record<string, CestPick>>({});
-  type PickMode = 'cs_a' | 'cs_b' | 'cs_c' | 'cs_d' | 'cs_e' | 'cs_f';
-  const [pickMode, setPickMode] = useState<PickMode>('cs_a');
+  const [pickMode, setPickMode] = useState<PickKey>('cs_a');
+  const [residueReview, setResidueReview] = useState<ReviewBook>({});
+  const [cestMasks, setCestMasks] = useState<CestMasks>({});
 
-  // ── Parameter Tab State (Structured Single Source of Truth) ──
-  const [parameterConfig, setParameterConfig] = useState<ParameterConfig>(createDefaultParameterConfig);
-  const [isRawParamEditMode, setIsRawParamEditMode] = useState(false);
-  const [rawParamToml, setRawParamToml] = useState('');
-  const [unparsedParamTomlLines, setUnparsedParamTomlLines] = useState<string[]>([]);
-  const [showResyncModal, setShowResyncModal] = useState(false);
-  const [showParamImportModal, setShowParamImportModal] = useState(false);
-  const [showParamGeneratedPreview, setShowParamGeneratedPreview] = useState(false);
-  const [showSourcePickerModal, setShowSourcePickerModal] = useState(false);
-  const [showInheritModal, setShowInheritModal] = useState(false);
-  const [selectedSourceRun, setSelectedSourceRun] = useState<SourceRunSummary | null>(null);
+  const notify = (msg: string, ms = 3000) => {
+    setSuccessMsg(msg);
+    setTimeout(() => setSuccessMsg(''), ms);
+  };
 
-  // ── Methods Tab State ──
-  const [methodConfig, setMethodConfig] = useState<MethodConfig>(createDefaultMethodConfig);
-  const [activeStepIdx, setActiveStepIdx] = useState(0);
-  const [methodToml, setMethodToml] = useState(DEFAULT_METHOD_TOML);
-  const [availableParamsMeta, setAvailableParamsMeta] = useState<AvailableParamMeta[]>([]);
-  const [unparsedTomlLines, setUnparsedTomlLines] = useState<string[]>([]);
-  const [isRawEditMode, setIsRawEditMode] = useState(false);
-  const [showGeneratedPreview, setShowGeneratedPreview] = useState(false);
-  const [showTemplateModal, setShowTemplateModal] = useState(false);
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [importTomlText, setImportTomlText] = useState('');
+  // ── Parameters & Methods (shared ChemEx editors) ──
+  const parameterEditor = useParameterEditor({
+    createDefault: cestPlugin.parameters.createDefaultParameters,
+    codec: cestPlugin.parameters.codec,
+    profiles,
+    picks: picks as any,
+  });
+  const { parameterConfig, setParameterConfig } = parameterEditor;
+
+  // Selectable residues for method steps (excluding residues excluded in Pick CEST or Parameters)
+  const residueItems: ResidueItem[] = useMemo(
+    () =>
+      profiles
+        .filter(p => !isResidueExcluded(parameterConfig, p.residue, profiles))
+        .map(p => ({
+          id: p.residue,
+          number: parseInt(p.residue.replace(/\D/g, ''), 10) || 0,
+          label: p.full_residue || p.residue,
+          hasData: !!(p.experiments && p.experiments.length > 0 && !p.experiments[0].error),
+          hasMinorPick: minorPickFlag(picks, p.residue),
+        })),
+    [profiles, parameterConfig, picks]
+  );
+
+  const runLocked = isRunActive(status, isRunning);
+  const methodEditor = useMethodEditor({
+    onCatalog: parameterEditor.setCatalog,
+    projectUuid,
+    analysisUuid: analysis.analysis_uuid,
+    family: cestPlugin.endpointFamily,
+    model,
+    residueItems,
+    isResidueExcluded: parameterEditor.isExcluded,
+    exclusionKey: parameterConfig.excludedResidues,
+    inputsKey: experimentsFingerprint(generatedExperiments),
+    locked: runLocked,
+    parameterToml: parameterEditor.effectiveParameterToml,
+    notify,
+  });
+  const { methodConfig, blockingErrors } = methodEditor;
   const [lastRunConfigHash, setLastRunConfigHash] = useState<string>('');
   const [lastRunTimestamp, setLastRunTimestamp] = useState<string>('');
 
   // ── Results Tab State ──
   const [analysisResults, setAnalysisResults] = useState<AnalysisResult | null>(null);
+  const committedByStep = useMemo(() => committedGlobalsByStep(analysisResults), [analysisResults]);
+  const lastCommitted = useMemo(() => lastCommittedStep(analysisResults), [analysisResults]);
   const [selectedStep, setSelectedStep] = useState<string>('');
   const [currentResultResidue, setCurrentResultResidue] = useState<string>('');
   const [fieldColors, setFieldColors] = useState<Record<string, string>>({});
@@ -407,64 +437,6 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   // ── Preview File State ──
   const [previewFile, setPreviewFile] = useState<{ name: string; content: string } | null>(null);
 
-  // ── Fetch Method Parameters Metadata from Backend ──
-  useEffect(() => {
-    const fetchParams = async () => {
-      try {
-        const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/method-parameters`, {
-          params: { model },
-        });
-        if (res.data?.parameters) {
-          setAvailableParamsMeta(res.data.parameters);
-        }
-      } catch (err) {
-        console.warn('Failed to fetch method parameters from backend', err);
-      }
-    };
-    fetchParams();
-  }, [model, projectUuid, analysis.analysis_uuid]);
-
-  // Convert profiles to selectable ResidueItem list (excluding residues marked as excluded in Pick CEST or Parameters)
-  const residueItems: ResidueItem[] = useMemo(() => {
-    return profiles
-      .filter(p => !isResidueExcluded(parameterConfig, p.residue, profiles))
-      .map(p => {
-        const num = parseInt(p.residue.replace(/\D/g, ''), 10) || 0;
-        const hasExp = p.experiments && p.experiments.length > 0 && !p.experiments[0].error;
-        return {
-          id: p.residue,
-          number: num,
-          label: p.full_residue || p.residue,
-          hasData: !!hasExp,
-        };
-      });
-  }, [profiles, parameterConfig]);
-
-  // Automatically prune excluded residues from Method step selections when exclusions change
-  useEffect(() => {
-    if (!parameterConfig.excludedResidues || parameterConfig.excludedResidues.length === 0) return;
-
-    setMethodConfig(prevConfig => {
-      let changed = false;
-      const nextSteps = prevConfig.steps.map(step => {
-        if (!step.residues || step.residues.length === 0) return step;
-        const filteredRes = step.residues.filter(
-          resId => !isResidueExcluded(parameterConfig, resId, profiles)
-        );
-        if (filteredRes.length !== step.residues.length) {
-          changed = true;
-          return { ...step, residues: filteredRes };
-        }
-        return step;
-      });
-
-      if (!changed) return prevConfig;
-      const nextConfig = { ...prevConfig, steps: nextSteps };
-      setMethodToml(configToToml(nextConfig));
-      return nextConfig;
-    });
-  }, [parameterConfig.excludedResidues, profiles]);
-
   // Automatically update generatedExperiments to comment/uncomment excluded residues in [data.profiles]
   useEffect(() => {
     setGeneratedExperiments(prevExps => {
@@ -483,142 +455,28 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     });
   }, [parameterConfig.excludedResidues, profiles]);
 
-  const activeStep = methodConfig.steps[activeStepIdx] || methodConfig.steps[0] || createDefaultStep();
-
-  // Effective parameter TOML
-  const effectiveParameterToml = useMemo(() => {
-    return isRawParamEditMode ? rawParamToml : paramConfigToToml(parameterConfig);
-  }, [isRawParamEditMode, rawParamToml, parameterConfig]);
-
-  // Stale pick count detection across all residues
-  const staleParamCount = useMemo(() => {
-    let count = 0;
-    for (const [res, rParams] of Object.entries(parameterConfig.residues || {})) {
-      const pk = picks[res];
-      const currentHash = computePickHash(pk);
-      let resStale = false;
-      if (rParams?.cs_a?.source.kind === 'pick') {
-        const stored = (rParams.cs_a.source as any).pickSetHash;
-        if (stored && stored !== currentHash) resStale = true;
-      }
-      if (rParams?.dw_ab?.source.kind === 'pick') {
-        const stored = (rParams.dw_ab.source as any).pickSetHash;
-        if (stored && stored !== currentHash) resStale = true;
-      }
-      if (resStale) count++;
-    }
-    return count;
-  }, [parameterConfig.residues, picks]);
-
-  // Extract starting values from parameterConfig.globals for Methods tab
-  const startingValues = useMemo<Record<string, number | string>>(() => {
-    const pbVal = parameterConfig.globals.pb?.value ?? 0.05;
-    const kexVal = parameterConfig.globals.kex_ab?.value ?? 500.0;
-    const taucVal = parameterConfig.globals.tauc_a?.value ?? 4.0;
-    return {
-      pb: pbVal,
-      kex_ab: kexVal,
-      tauc_a: taucVal,
-      PB: pbVal,
-      KEX_AB: kexVal,
-      TAUC_A: taucVal,
-    };
-  }, [parameterConfig.globals]);
-
-  // Validation
-  const knownParamNames = useMemo(() => {
-    return availableParamsMeta.length > 0 ? availableParamsMeta.map(p => p.name) : ['PB', 'KEX_AB', 'DW_AB', 'CS_A', 'R1_A', 'R2_A', 'R1_B', 'R2_B', 'TAUC_A'];
-  }, [availableParamsMeta]);
-
-  const validationErrors = useMemo(() => {
-    return validateMethodConfig(methodConfig, knownParamNames, residueItems.filter(r => r.hasData).length);
-  }, [methodConfig, knownParamNames, residueItems]);
-
-  const blockingErrors = useMemo(() => {
-    return validationErrors.filter(e => e.severity === 'error');
-  }, [validationErrors]);
-
+  const effectiveParameterToml = parameterEditor.effectiveParameterToml;
+  const staleParamCount = parameterEditor.staleResidues.length;
   const nucleusInfo = useMemo(() => getNucleusInfoForModule(selectedModule), [selectedModule]);
-
-  const paramValidationIssues = useMemo<ParameterIssue[]>(() => {
-    return validateParameterConfig(parameterConfig, {
-      availableResidues: profiles.map(p => p.residue),
-      methodConfig,
-      selectedModule,
-    });
-  }, [parameterConfig, profiles, methodConfig, selectedModule]);
+  const { sequence, settings: projectSettings } = useProjectSettings(projectUuid);
+  const gapContext = useMemo(() => ({ sequence, offset: projectSettings.sequence_offset }), [sequence, projectSettings.sequence_offset]);
 
   // Run honesty hash
-  const currentConfigHash = useMemo(() => {
-    const currentMethodToml = isRawEditMode ? methodToml : configToToml(methodConfig);
-    return JSON.stringify({
-      method: currentMethodToml.trim(),
-      params: effectiveParameterToml.trim(),
-      model,
-      fitMode,
-    });
-  }, [isRawEditMode, methodToml, methodConfig, effectiveParameterToml, model, fitMode]);
-
+  const currentConfigHash = chemexConfigHash({
+    parameterToml: effectiveParameterToml,
+    methodToml: methodEditor.effectiveMethodToml,
+    model,
+    fitMode,
+  });
   const isConfigChangedSinceRun = status === 'COMPLETED' && !!lastRunConfigHash && currentConfigHash !== lastRunConfigHash;
 
-  // Provenance and Lineage tracking
-  const lineageInfo = useMemo(() => {
-    if (parameterConfig.inheritedFrom) {
-      return parameterConfig.inheritedFrom;
-    }
-    // Check globals
-    for (const gVal of Object.values(parameterConfig.globals || {})) {
-      if (gVal?.source?.kind === 'inherited') {
-        return {
-          sourceRunId: gVal.source.sourceRunId,
-          sourceRunLabel: gVal.source.sourceRunLabel,
-          at: gVal.source.at,
-        };
-      }
-    }
-    // Check residues
-    for (const rParams of Object.values(parameterConfig.residues || {})) {
-      for (const pVal of Object.values(rParams || {})) {
-        if (pVal?.source?.kind === 'inherited') {
-          return {
-            sourceRunId: pVal.source.sourceRunId,
-            sourceRunLabel: pVal.source.sourceRunLabel,
-            at: pVal.source.at,
-          };
-        }
-      }
-    }
-    return null;
-  }, [parameterConfig]);
-
-  const sourceRunStillExists = useMemo(() => {
-    if (!lineageInfo) return false;
-    return (allAnalyses || []).some(a => a.analysis_uuid === lineageInfo.sourceRunId);
-  }, [lineageInfo, allAnalyses]);
-
-  const handleSelectSourceRun = (source: SourceRunSummary) => {
-    setSelectedSourceRun(source);
-    setShowSourcePickerModal(false);
-    setShowInheritModal(true);
-  };
-
-  const handleApplyInheritedParameters = (
-    updatedParamConfig: ParameterConfig,
-    updatedMethodConfig?: MethodConfig,
-    updatedPicks?: Record<string, any>
-  ) => {
-    setParameterConfig(updatedParamConfig);
-    setRawParamToml(paramConfigToToml(updatedParamConfig));
-    if (updatedMethodConfig) {
-      setMethodConfig(updatedMethodConfig);
-      setMethodToml(configToToml(updatedMethodConfig));
-    }
-    if (updatedPicks) {
-      setPicks(updatedPicks);
-    }
-    setSuccessMsg(`Inherited parameters and CEST picks applied from "${selectedSourceRun?.name || 'source run'}"`);
-    setTimeout(() => setSuccessMsg(''), 4000);
-  };
+  // Provenance and lineage tracking
+  const lineageInfo = useMemo(() => findLineage(parameterConfig), [parameterConfig]);
+  const sourceRunStillExists = !!lineageInfo && (allAnalyses || []).some(a => a.analysis_uuid === lineageInfo.sourceRunId);
+  const catalogGlobals = useMemo(
+    () => methodEditor.availableParamsMeta.filter(p => p.scope === 'global').map(p => p.name),
+    [methodEditor.availableParamsMeta]
+  );
 
   const loadProfilesQuietly = async () => {
     try {
@@ -639,7 +497,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         setLogs(res.data.logs);
       }
       const incomingStatus = res.data.status;
-      const isTerminal = incomingStatus === 'COMPLETED' || incomingStatus === 'FAILED' || incomingStatus === 'CANCELLED';
+      const isTerminal = incomingStatus === 'COMPLETED' || incomingStatus === 'COMPLETED_WITH_ERRORS' || incomingStatus === 'FAILED' || incomingStatus === 'CANCELLED';
 
       if (res.data.progress && !isTerminal) {
         setProgressInfo(res.data.progress);
@@ -656,7 +514,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         setStatus(incomingStatus);
         onStatusChange?.(incomingStatus);
         onUpdate?.();
-        if (incomingStatus === 'COMPLETED') {
+        if (incomingStatus === 'COMPLETED' || incomingStatus === 'COMPLETED_WITH_ERRORS') {
           loadResults();
         }
       }
@@ -699,11 +557,14 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         if (c.model) setModel(c.model);
         if (c.fit_mode) setFitMode(c.fit_mode);
         if (c.picks) setPicks(c.picks);
+        if (c.residue_review) setResidueReview(normalizeReviewBook(c.residue_review));
+        if (c.cest_masks) setCestMasks(c.cest_masks);
         if (c.spectrum_ids) setSelectedSpectrumIds(c.spectrum_ids);
         if (c.generatedExperiments) setGeneratedExperiments(c.generatedExperiments);
         if (c.last_run_hash) setLastRunConfigHash(c.last_run_hash);
         if (c.last_run_timestamp) setLastRunTimestamp(c.last_run_timestamp);
         if (c.selected_module) setSelectedModule(c.selected_module);
+        if (typeof c.use_height === 'boolean') setUseHeight(c.use_height);
         if (c.module_extra_values) setModuleExtraValues(c.module_extra_values);
         if (c.module_flags) setModuleFlags(c.module_flags);
         if (c.b1_distribution) setB1Distribution(c.b1_distribution);
@@ -715,33 +576,11 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         if (c.data_error) setDataError(c.data_error);
         setHasBackup(res.data.has_backup || false);
 
-        // Handle Parameter configuration
-        if (c.parameter_config && c.parameter_config.globals) {
-          const canon = canonicalizeParameterConfig(c.parameter_config, profiles);
-          setParameterConfig(canon);
-          setRawParamToml(paramConfigToToml(canon));
-          setIsRawParamEditMode(!!c.parameter_config.rawOverride);
-        } else if (c.parameter_toml) {
-          setRawParamToml(c.parameter_toml);
-          const parsed = paramTomlToConfig(c.parameter_toml);
-          const canon = canonicalizeParameterConfig(parsed.config, profiles);
-          setParameterConfig(canon);
-          setUnparsedParamTomlLines(parsed.unparsed);
-        }
-
-        // Handle Method configuration
-        if (c.method_config && Array.isArray(c.method_config.steps) && c.method_config.steps.length > 0) {
-          setMethodConfig(c.method_config);
-          setMethodToml(configToToml(c.method_config));
-          setIsRawEditMode(!!c.method_config.rawOverride);
-        } else if (c.method_toml) {
-          setMethodToml(c.method_toml);
-          const parsed = tomlToConfig(c.method_toml);
-          setMethodConfig(parsed.config);
-          setUnparsedTomlLines(parsed.unparsed);
-        }
+        parameterEditor.restore(c, profiles);
+        methodEditor.restore(c);
       }
     } catch { /* no saved config */ }
+    markClean();
   };
 
   useEffect(() => {
@@ -817,30 +656,40 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     }
   }, [status]);
 
+  /** Parameters/Methods payload shared by save and run (same keys on every ChemEx page). */
+  const chemexPayload = (overrides: { last_run_hash?: string; last_run_timestamp?: string } = {}) => ({
+    parameter_toml: effectiveParameterToml,
+    parameter_config: parameterEditor.parameterConfigForSave,
+    method_toml: methodEditor.effectiveMethodToml,
+    method_config: methodEditor.methodConfigForSave,
+    model,
+    fit_mode: fitMode,
+    last_run_hash: overrides.last_run_hash ?? lastRunConfigHash,
+    last_run_timestamp: overrides.last_run_timestamp ?? lastRunTimestamp,
+  });
+
+  const savePayload = {
+    ...chemexPayload(),
+    picks,
+    residue_review: residueReview,
+    cest_masks: cestMasks,
+    spectrum_ids: selectedSpectrumIds,
+    generatedExperiments,
+    selected_module: selectedModule,
+    module_extra_values: moduleExtraValues,
+    module_flags: moduleFlags,
+    b1_distribution: b1Distribution,
+    filter_offsets_by_spectrum: filterOffsetsBySpectrum,
+    filter_offsets: filterOffsetsBySpectrum,
+    filter_planes: filterPlanes,
+    data_error: dataError,
+  };
+  const { dirty: unsaved, markClean } = useUnsavedChanges(savePayload);
+
   const saveConfig = async () => {
     try {
-      const effectiveMethodToml = isRawEditMode ? methodToml : configToToml(methodConfig);
-      await api.put(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/config`, {
-        parameter_toml: effectiveParameterToml,
-        parameter_config: isRawParamEditMode ? { ...parameterConfig, rawOverride: rawParamToml } : parameterConfig,
-        method_toml: effectiveMethodToml,
-        method_config: isRawEditMode ? { ...methodConfig, rawOverride: methodToml } : methodConfig,
-        model,
-        fit_mode: fitMode,
-        picks,
-        spectrum_ids: selectedSpectrumIds,
-        generatedExperiments,
-        last_run_hash: lastRunConfigHash,
-        last_run_timestamp: lastRunTimestamp,
-        selected_module: selectedModule,
-        module_extra_values: moduleExtraValues,
-        module_flags: moduleFlags,
-        b1_distribution: b1Distribution,
-        filter_offsets_by_spectrum: filterOffsetsBySpectrum,
-        filter_offsets: filterOffsetsBySpectrum,
-        filter_planes: filterPlanes,
-        data_error: dataError,
-      });
+      await api.put(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/config`, savePayload);
+      markClean();
       setSuccessMsg('Configuration saved');
       setTimeout(() => setSuccessMsg(''), 3000);
     } catch (e: any) {
@@ -848,10 +697,16 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     }
   };
 
-  const handleToggleExcludeResidue = (resKey: string) => {
-    const updated = toggleExcludeResidue(parameterConfig, resKey, profiles);
-    setParameterConfig(updated);
+  /** Initialise missing CS_A picks from the fitted peak positions (Pick CEST button). */
+  const handleInitPicksFromPeaks = (): number => {
+    const seeded = seedCsAFromPeakPositions(parameterConfig, profiles, picks);
+    if (seeded.seeded.length) setParameterConfig(seeded.config);
+    const init = initPicksFromPeaks(picks, profiles, EMPTY_CEST_PICK);
+    if (init.filled.length) setPicks(init.picks);
+    return init.filled.length;
   };
+
+  const handleToggleExcludeResidue = parameterEditor.toggleExclude;
 
   const loadProfiles = async () => {
     await saveConfig();
@@ -888,7 +743,26 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         ...moduleFlags,
       });
       setGeneratedExperiments(res.data.experiments || []);
-      setSuccessMsg(`Generated ${res.data.total_data_files} data files and ${res.data.experiments?.length || 0} experiment TOMLs`);
+      // Reload the profiles (they carry each residue's fitted peak position) and auto-fill
+      // CS_A from it where there is no pick and no user value.
+      let seededCount = 0;
+      try {
+        const pr = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/profiles`);
+        const nextProfiles: CestProfile[] = pr.data.profiles || [];
+        if (nextProfiles.length > 0) {
+          setProfiles(nextProfiles);
+          const seed = (cfg: typeof parameterConfig) =>
+            seedCsAFromPeakPositions(canonicalizeParameterConfig(cfg, nextProfiles), nextProfiles, picks);
+          setParameterConfig(prev => seed(prev).config);
+          const initPicks = initPicksFromPeaks(picks, nextProfiles, EMPTY_CEST_PICK);
+          seededCount = initPicks.filled.length;
+          if (seededCount) setPicks(initPicks.picks);
+        }
+      } catch { /* profiles load again when Pick CEST opens */ }
+      setSuccessMsg(
+        `Generated ${res.data.total_data_files} data files and ${res.data.experiments?.length || 0} experiment TOMLs` +
+          (seededCount ? ` · CS_A picks initialised from the fitted peak position for ${seededCount} residue${seededCount === 1 ? '' : 's'}` : '')
+      );
       setTimeout(() => setSuccessMsg(''), 5000);
     } catch (e: any) {
       setError(e.response?.data?.detail || 'Failed to generate CEST files');
@@ -897,111 +771,15 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     }
   };
 
-  const handleStepChange = (updatedStep: Step) => {
-    const nextSteps = [...methodConfig.steps];
-    nextSteps[activeStepIdx] = updatedStep;
-    const nextConfig = {
-      ...methodConfig,
-      steps: nextSteps,
-    };
-    setMethodConfig(nextConfig);
-    setMethodToml(configToToml(nextConfig));
-  };
-
-  const handleAddStep = () => {
-    const newStepNum = methodConfig.steps.length + 1;
-    const newStep = createDefaultStep(`STEP${newStepNum}`);
-    const nextConfig = {
-      ...methodConfig,
-      steps: [...methodConfig.steps, newStep],
-    };
-    setMethodConfig(nextConfig);
-    setActiveStepIdx(nextConfig.steps.length - 1);
-    setMethodToml(configToToml(nextConfig));
-  };
-
-  const handleDuplicateStep = (idx: number) => {
-    const src = methodConfig.steps[idx];
-    if (!src) return;
-    const dup: Step = {
-      ...JSON.parse(JSON.stringify(src)),
-      id: `step_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      name: `${src.name}_COPY`,
-    };
-    const nextSteps = [...methodConfig.steps];
-    nextSteps.splice(idx + 1, 0, dup);
-    const nextConfig = { ...methodConfig, steps: nextSteps };
-    setMethodConfig(nextConfig);
-    setActiveStepIdx(idx + 1);
-    setMethodToml(configToToml(nextConfig));
-  };
-
-  const handleDeleteStep = (idx: number) => {
-    if (methodConfig.steps.length <= 1) return;
-    const nextSteps = methodConfig.steps.filter((_, i) => i !== idx);
-    const nextConfig = { ...methodConfig, steps: nextSteps };
-    setMethodConfig(nextConfig);
-    setActiveStepIdx(Math.max(0, Math.min(activeStepIdx, nextSteps.length - 1)));
-    setMethodToml(configToToml(nextConfig));
-  };
-
-  const handleRenameStep = (idx: number, newName: string) => {
-    const nextSteps = [...methodConfig.steps];
-    if (nextSteps[idx]) {
-      nextSteps[idx] = { ...nextSteps[idx], name: newName };
-      const nextConfig = { ...methodConfig, steps: nextSteps };
-      setMethodConfig(nextConfig);
-      setMethodToml(configToToml(nextConfig));
-    }
-  };
-
-  const handleReorderSteps = (startIdx: number, endIdx: number) => {
-    const nextSteps = [...methodConfig.steps];
-    const [moved] = nextSteps.splice(startIdx, 1);
-    nextSteps.splice(endIdx, 0, moved);
-    const nextConfig = { ...methodConfig, steps: nextSteps };
-    setMethodConfig(nextConfig);
-    setActiveStepIdx(endIdx);
-    setMethodToml(configToToml(nextConfig));
-  };
-
-  const handleApplyTemplate = (template: MethodTemplate) => {
-    const cloned: MethodConfig = JSON.parse(JSON.stringify(template.config));
-    setMethodConfig(cloned);
-    setActiveStepIdx(0);
-    setMethodToml(configToToml(cloned));
-    setIsRawEditMode(false);
-    setShowTemplateModal(false);
-    setSuccessMsg(`Applied template: ${template.name}`);
-    setTimeout(() => setSuccessMsg(''), 3000);
-  };
-
-  const handleImportToml = () => {
-    if (!importTomlText.trim()) return;
-    const result = tomlToConfig(importTomlText);
-    setMethodConfig(result.config);
-    setActiveStepIdx(0);
-    setMethodToml(importTomlText);
-    setUnparsedTomlLines(result.unparsed);
-    setIsRawEditMode(false);
-    setShowImportModal(false);
-    setImportTomlText('');
-    setSuccessMsg('Imported method.toml successfully');
-    setTimeout(() => setSuccessMsg(''), 3000);
-  };
-
   const handleRun = async () => {
     if (blockingErrors.length > 0) {
       setError(`Cannot run ChemEx: ${blockingErrors[0].message}`);
       return;
     }
     if (isSubmittingRunRef.current) return;
+    if (status === 'COMPLETED' && !window.confirm(RERUN_CONFIRM_MESSAGE)) return;
+    const previousStatus = status;
     try {
-      if (status === 'COMPLETED') {
-        if (!window.confirm("Rerunning this analysis will overwrite your current results. A backup of the current results will be created. Proceed?")) {
-          return;
-        }
-      }
       isSubmittingRunRef.current = true;
       setIsRunning(true);
       setError('');
@@ -1010,22 +788,30 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       setLogs(`[${new Date().toLocaleTimeString()}] Initiating ChemEx CEST fitting...\n`);
       onStatusChange?.('PENDING');
       setActiveTab('logs');
-      const effectiveMethodToml = isRawEditMode ? methodToml : configToToml(methodConfig);
+
+      const validationError = await preflightChemexValidation({
+        projectUuid,
+        analysisUuid: analysis.analysis_uuid,
+        parameterToml: effectiveParameterToml,
+        methodToml: methodEditor.effectiveMethodToml,
+        model,
+      });
+      if (validationError) {
+        setError(validationError);
+        setIsRunning(false);
+        setStatus(previousStatus);
+        onStatusChange?.(previousStatus);
+        return;
+      }
+
       const runHash = currentConfigHash;
       const runTime = new Date().toLocaleString();
       setLastRunConfigHash(runHash);
       setLastRunTimestamp(runTime);
 
-      const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/run`, {
-        parameter_toml: effectiveParameterToml,
-        parameter_config: isRawParamEditMode ? { ...parameterConfig, rawOverride: rawParamToml } : parameterConfig,
-        method_toml: effectiveMethodToml,
-        method_config: isRawEditMode ? { ...methodConfig, rawOverride: methodToml } : methodConfig,
-        model,
-        fit_mode: fitMode,
-        last_run_hash: runHash,
-        last_run_timestamp: runTime,
-      });
+      const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/run`,
+        chemexPayload({ last_run_hash: runHash, last_run_timestamp: runTime })
+      );
 
       const nextStatus = res.data?.status || 'PENDING';
       setStatus(nextStatus);
@@ -1046,80 +832,20 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     }
   };
 
-  const handleUseFittedAsStarting = () => {
-    if (!analysisResults) return;
-    let updated = false;
-    const now = new Date().toISOString();
-    const nextConfig: ParameterConfig = {
-      ...parameterConfig,
-      globals: { ...parameterConfig.globals },
-      residues: { ...parameterConfig.residues },
-    };
-
-    if (analysisResults.global?.pb !== undefined) {
-      nextConfig.globals.pb = {
-        value: parseFloat(analysisResults.global.pb.toFixed(4)),
-        source: { kind: 'manual', at: now },
-      };
-      updated = true;
-    }
-    if (analysisResults.global?.kex_ab !== undefined) {
-      nextConfig.globals.kex_ab = {
-        value: parseFloat(analysisResults.global.kex_ab.toFixed(2)),
-        source: { kind: 'manual', at: now },
-      };
-      updated = true;
-    }
-
-    if (analysisResults.residues) {
-      for (const [res, rData] of Object.entries(analysisResults.residues)) {
-        const p = rData.parameters;
-        if (p && (p.cs_a !== undefined || p.cs_b !== undefined || p.dw_ab !== undefined)) {
-          const existing = nextConfig.residues[res] || {};
-          const cs_a = p.cs_a !== undefined ? parseFloat(p.cs_a.toFixed(3)) : existing.cs_a?.value;
-          const dw_ab = p.dw_ab !== undefined
-            ? parseFloat(p.dw_ab.toFixed(3))
-            : (p.cs_b !== undefined && cs_a !== undefined ? parseFloat((p.cs_b - cs_a).toFixed(3)) : existing.dw_ab?.value);
-
-          const updatedRes: ResidueParams = {
-            ...existing,
-            ...(cs_a !== undefined ? { cs_a: { value: cs_a, source: { kind: 'manual' as const, at: now } } } : {}),
-            ...(dw_ab !== undefined ? { dw_ab: { value: dw_ab, source: { kind: 'manual' as const, at: now } } } : {}),
-          };
-          delete (updatedRes as Record<string, unknown>).cs_b;
-          nextConfig.residues[res] = updatedRes;
-          updated = true;
-        }
-      }
-    }
-
-    if (updated) {
-      setParameterConfig(nextConfig);
-      setSuccessMsg('Updated starting parameters with values from completed fit.');
-      setTimeout(() => setSuccessMsg(''), 4000);
-    }
-  };
-
-  const handleUseGridMinAsStarting = async () => {
-    if (!analysisResults) return;
+  const handleContinueRun = async () => {
     try {
-      const stepToUse = selectedStep || analysisResults.step_order?.[0] || 'STEP1';
-      const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/steps/${stepToUse}/grid`);
-      const gridData = res.data;
-      if (gridData && gridData.min_point && gridData.min_point.coordinates) {
-        const coords = gridData.min_point.coordinates;
-        const { nextConfig, updatedCount } = applyGridCoordinatesToConfig(parameterConfig, coords, currentResultResidue || undefined);
-        if (updatedCount > 0) {
-          setParameterConfig(nextConfig);
-          setSuccessMsg(`Updated starting parameters with grid minimum (${updatedCount} parameters updated).`);
-          setTimeout(() => setSuccessMsg(''), 5000);
-        }
-      } else {
-        alert('No grid search minimum coordinates found for this step.');
+      setIsRunning(true);
+      setError('');
+      const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/continue`);
+      onUpdate?.();
+      userRuns?.refreshRuns();
+      if (res.data?.analysis_uuid) {
+        navigate(`/projects/${projectUuid}/analysis/${res.data.analysis_uuid}`);
       }
-    } catch (err) {
-      console.error('Failed to fetch grid minimum:', err);
-      alert('Failed to load grid search minimum coordinates.');
+    } catch (err: any) {
+      setError(err.response?.data?.detail || "Failed to continue from this run.");
+    } finally {
+      setIsRunning(false);
     }
   };
 
@@ -1206,29 +932,30 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     }
   };
 
-  const handleProfileClick = (event: any) => {
-    if (!profiles[currentProfileIdx]) return;
-    const residue = profiles[currentProfileIdx].residue;
-    let x: number | undefined = event.points?.[0]?.x;
-    if (event.event && event.points?.[0]?.xaxis) {
-      const xaxis = event.points[0].xaxis;
-      const xPixel = event.event.layerX - (xaxis._offset || 0);
-      const preciseX = xaxis.p2c(xPixel);
-      if (preciseX !== undefined && !isNaN(preciseX)) x = preciseX;
-    }
-    if (x === undefined) return;
-    setPicks(prevPicks => {
-      const residuePicks = prevPicks[residue] || { 
-        cs_a: null, cs_b: null, cs_c: null, cs_d: null, cs_e: null, cs_f: null 
-      };
-      return { ...prevPicks, [residue]: { ...residuePicks, [pickMode]: x } };
+  const selectProfileResidue = React.useCallback(
+    (id: string) => {
+      const i = profiles.findIndex(p => p.residue === id);
+      if (i >= 0) setCurrentProfileIdx(i);
+    },
+    [profiles]
+  );
+
+  const EMPTY_PICK: CestPick = EMPTY_CEST_PICK;
+  /** Set (or clear) one pick; returns its undo. Parameters re-sync from picks explicitly. */
+  const applyPick = (residue: string, key: PickKey, x: number | null): (() => void) => {
+    const before = picks[residue];
+    setPicks(prev => {
+      const updated: CestPick = { ...EMPTY_PICK, ...prev[residue], [key]: x };
+      if (key === 'cs_a') delete updated.cs_a_auto; // picked, moved or confirmed by the user
+      return { ...prev, [residue]: updated };
     });
-    const stateMatch = model.match(/^(\d)st/);
-    const numStates = stateMatch ? parseInt(stateMatch[1], 10) : 2;
-    const modes: PickMode[] = ['cs_a', 'cs_b', 'cs_c', 'cs_d', 'cs_e', 'cs_f'];
-    const currentModeIdx = modes.indexOf(pickMode);
-    const nextModeIdx = (currentModeIdx + 1) % numStates;
-    setPickMode(modes[nextModeIdx]);
+    return () =>
+      setPicks(prev => {
+        const next = { ...prev };
+        if (before) next[residue] = before;
+        else delete next[residue];
+        return next;
+      });
   };
 
   const tabCls = (key: TabKey) =>
@@ -1252,7 +979,6 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   const r1Analyses = (allAnalyses || []).filter(a => a.analysis_type === 'R1' && a.status === 'COMPLETED');
   const r2Analyses = (allAnalyses || []).filter(a => a.analysis_type === 'R2' && a.status === 'COMPLETED');
   const currentProfile = profiles[currentProfileIdx];
-  const currentPick = currentProfile ? picks[currentProfile.residue] : null;
 
   const toggleSpectrumSelection = (id: number) => {
     setSelectedSpectrumIds(prev => {
@@ -1279,53 +1005,11 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
             <span>{status}</span>
           </span>
 
-          {(status === 'RUNNING' || status === 'CANCELLING' || isRunning) && progressInfo && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800 flex items-center gap-1.5 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-              <span>{progressInfo.percent !== undefined ? `${progressInfo.stage || 'Progress'}: ${progressInfo.percent.toFixed(0)}%` : (progressInfo.message || progressInfo.stage)}</span>
-            </span>
-          )}
+          {(status === 'RUNNING' || status === 'CANCELLING' || isRunning) && progressInfo && <LiveRunBadge progress={progressInfo} />}
 
-          {staleParamCount > 0 && (
-            <span
-              onClick={() => setShowResyncModal(true)}
-              className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700 flex items-center gap-1 cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-900/60 transition-colors shadow-2xs"
-              title={`${staleParamCount} residue(s) have modified picks since parameters were synced. Click to review differences.`}
-            >
-              <AlertTriangle className="w-3 h-3 text-amber-500 animate-pulse" />
-              <span>{staleParamCount} Pick{staleParamCount > 1 ? 's' : ''} moved</span>
-            </span>
-          )}
-
-          {isConfigChangedSinceRun && (
-            <span
-              className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700 flex items-center gap-1"
-              title="The configuration currently on screen differs from the one that produced the completed results below."
-            >
-              <AlertTriangle className="w-3 h-3 text-amber-500" />
-              <span>Config changed since last run</span>
-            </span>
-          )}
-
-          {lineageInfo && (
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800 flex items-center gap-1.5 shadow-2xs">
-              <GitFork className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-              <span>Seeded from </span>
-              {sourceRunStillExists ? (
-                <a
-                  href={`/project/${projectUuid}/analysis/${lineageInfo.sourceRunId}`}
-                  className="font-bold underline hover:text-indigo-600 dark:hover:text-indigo-200"
-                  title={`View source run (${lineageInfo.sourceRunId})`}
-                >
-                  {lineageInfo.sourceRunLabel}
-                </a>
-              ) : (
-                <span className="font-bold" title={`Source run ID: ${lineageInfo.sourceRunId} (deleted)`}>
-                  {lineageInfo.sourceRunLabel} <span className="text-[9px] opacity-70 font-normal">(deleted)</span>
-                </span>
-              )}
-            </span>
-          )}
+          <StaleStartingValuesBadge count={staleParamCount} noun="pick" onClick={() => setActiveTab('parameters')} />
+          <ConfigChangedBadge show={isConfigChangedSinceRun} />
+          <LineageBadge lineage={lineageInfo} projectUuid={projectUuid} sourceExists={sourceRunStillExists} />
 
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase border ${
             fitMode === 'global' 
@@ -1335,16 +1019,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
             {fitMode} Fit
           </span>
 
-          {analysisResults?.global?.chi2_red !== undefined && (
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-              Red. χ²: <strong className="text-slate-800 dark:text-slate-200">{analysisResults.global.chi2_red.toFixed(2)}</strong>
-            </span>
-          )}
-
-          {lastRunTimestamp && (
-            <span className="text-[11px] text-slate-400 hidden xl:inline">
-              • {lastRunTimestamp}
-            </span>
+          {lastCommitted && (
+            <LastCommittedBadge stepName={lastCommitted.name} redchi={lastCommitted.redchi} at={analysis.completed_at} />
           )}
         </div>
 
@@ -1358,48 +1034,37 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
               <Square size={13} fill="currentColor" /> {isCancelling || status === 'CANCELLING' ? 'Cancelling...' : 'Stop Run'}
             </button>
           )}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
+          <div role="radiogroup" aria-labelledby="fit-mode-label" className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700" title={FIT_MODE_HELP}>
+            <span className="px-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300" id="fit-mode-label">Fit mode</span>
             <button onClick={() => setFitMode('global')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'global' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-500 hover:text-slate-700'}`}>Global</button>
             <button onClick={() => setFitMode('individual')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'individual' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-500 hover:text-slate-700'}`}>Individual</button>
+            <FitModeHelp />
           </div>
 
-          {status === 'COMPLETED' && analysisResults && (
-            <button
-              onClick={handleUseFittedAsStarting}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 transition-all"
-              title="Copy fitted parameters (pb, kex, chemical shifts) into the starting values of the Parameters tab"
-            >
-              <RefreshCw className="w-3 h-3 text-blue-500" />
-              <span>Use fitted as starting</span>
-            </button>
-          )}
-
-          {(status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED') &&
-            analysisResults?.steps &&
-            Object.values(analysisResults.steps).some((s: any) => s?.has_grid) && (
-            <button
-              onClick={handleUseGridMinAsStarting}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-xs font-semibold rounded-lg border border-amber-200 dark:border-amber-800 transition-all"
-              title="Copy grid search minimum coordinates into the starting values of the Parameters tab"
-            >
-              <Sparkles className="w-3 h-3 text-amber-500" />
-              <span>Use grid minimum as starting</span>
-            </button>
-          )}
+          <StartingValuesMenu
+            overview={methodEditor.runOverview.overview}
+            parameterConfig={parameterConfig}
+            onApply={(next, message) => {
+              setParameterConfig(next);
+              notify(message, 5000);
+            }}
+            onContinueFromRun={status === 'COMPLETED' ? handleContinueRun : undefined}
+            disabled={isRunning}
+          />
 
           {hasBackup && (
             <button
               onClick={handleRestore}
               disabled={isRunning}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold rounded-lg border border-amber-200 transition-all disabled:opacity-50"
-              title="Restore previous run results from backup"
+              className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:text-amber-700 text-xs font-bold rounded-lg border border-amber-200 dark:border-amber-300 transition-all disabled:opacity-50"
+              title="Swap the current results with the previous run's results (backup). Starting values are not changed."
             >
               <RotateCcw size={13} />
-              <span>Restore Last fit</span>
+              <span>Restore previous results</span>
             </button>
           )}
 
-          <button onClick={saveConfig} className={btnSecondary}>Save Config</button>
+          <SaveButton dirty={unsaved} onSave={saveConfig} className={btnSecondary} />
 
           <button
             onClick={handleRun}
@@ -1419,7 +1084,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         </div>
       </div>
 
-      {error && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm flex items-center gap-2"><AlertCircle className="w-4 h-4" /> {error}</div>}
+      {error && <div className="p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-400 text-sm flex items-start gap-2 whitespace-pre-line"><AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" /> <div>{error}</div></div>}
       {successMsg && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-sm flex items-center gap-2"><Check className="w-4 h-4" /> {successMsg}</div>}
 
       <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm flex flex-col md:flex-row min-h-[600px]">
@@ -1579,697 +1244,85 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
           )}
 
           {activeTab === 'pick_cest' && (
-            <div className="space-y-4 animate-in fade-in">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <button onClick={() => setCurrentProfileIdx(Math.max(0, currentProfileIdx - 1))} disabled={currentProfileIdx === 0} className={btnSecondary}><ChevronLeft className="w-4 h-4" /></button>
-                  <select value={currentProfileIdx} onChange={e => setCurrentProfileIdx(Number(e.target.value))} className={`${inputCls} w-48`}>
-                    {profiles.map((p, i) => {
-                      const isEx = isResidueExcluded(parameterConfig, p.residue, profiles);
-                      return (
-                        <option key={i} value={i}>
-                          {p.full_residue || p.residue} {isEx ? '(Excluded)' : (picks[p.residue]?.cs_a != null ? '✓' : '')}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  <button onClick={() => setCurrentProfileIdx(Math.min(profiles.length - 1, currentProfileIdx + 1))} disabled={currentProfileIdx >= profiles.length - 1} className={btnSecondary}><ChevronRight className="w-4 h-4" /></button>
-
-                  {currentProfile && (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleExcludeResidue(currentProfile.residue)}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 transition-all ${
-                        isResidueExcluded(parameterConfig, currentProfile.residue, profiles)
-                          ? 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-700 hover:bg-rose-100 dark:hover:bg-rose-900/50'
-                          : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-300'
-                      }`}
-                      title={
-                        isResidueExcluded(parameterConfig, currentProfile.residue, profiles)
-                          ? 'Include this residue in parameters (uncomment in parameters.toml)'
-                          : 'Exclude this residue from parameters (comment out in parameters.toml)'
-                      }
-                    >
-                      {isResidueExcluded(parameterConfig, currentProfile.residue, profiles) ? (
-                        <PlusCircle className="w-3.5 h-3.5 text-emerald-500" />
-                      ) : (
-                        <MinusCircle className="w-3.5 h-3.5 text-rose-500" />
-                      )}
-                      <span>
-                        {isResidueExcluded(parameterConfig, currentProfile.residue, profiles)
-                          ? 'Excluded (Click to Include)'
-                          : 'Exclude'}
-                      </span>
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className={`text-xs font-bold px-3 py-1 rounded-full border ${pickMode === 'cs_a' ? 'bg-blue-100 text-blue-700 border-blue-300' : 'bg-purple-100 text-purple-700 border-purple-300'}`}>Click to set: {pickMode.toUpperCase()}</span>
-                  <button onClick={() => { if (currentProfileIdx < profiles.length - 1) { setCurrentProfileIdx(currentProfileIdx + 1); setPickMode('cs_a'); } }} className={btnPrimary}>Accept & Next</button>
-                </div>
-              </div>
-              {currentProfile && (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                  <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2">
-                    {isResidueExcluded(parameterConfig, currentProfile.residue, profiles) && (
-                      <div className="mb-2 px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center justify-between">
-                        <div className="flex items-center gap-1.5">
-                          <MinusCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                          <span>This residue is excluded and commented out in the ChemEx parameter file.</span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleExcludeResidue(currentProfile.residue)}
-                          className="underline hover:text-rose-900 dark:hover:text-white cursor-pointer ml-2"
-                        >
-                          Include Residue
-                        </button>
-                      </div>
-                    )}
-                    <Plot
-                      data={currentProfile.experiments.filter(e => !e.error).map((exp, idx) => {
-                        const allPoints = exp.offsets.map((o, i) => ({
-                          o,
-                          i: exp.intensities[i],
-                          err: exp.uncertainties ? exp.uncertainties[i] : 0,
-                          planeIdx: i,
-                        }));
-                        const refPoint = allPoints.find(p => p.o < -10000);
-                        const i0 = (refPoint && refPoint.i !== 0) ? refPoint.i : 1.0;
-                        const points = allPoints.filter(p => p.o > -10000);
-                        const toPpm = (hz: number) => hz / ((exp.b0 || 600.0) * nucleusInfo.xiRatio) + (exp.carrier || 0.0);
-                        const color = idx === 0 ? PLOT_COLORS.primary : '#9333ea';
-                        return {
-                          x: points.map(p => toPpm(p.o)),
-                          y: points.map(p => Math.max(0, p.i / i0)),
-                          error_y: {
-                            type: 'data',
-                            array: points.map(p => Math.abs((p.err || 0) / i0)),
-                            visible: true,
-                            color: color,
-                            thickness: 1.5,
-                            width: 3.5,
-                          },
-                          type: 'scatter',
-                          mode: 'lines+markers',
-                          line: { shape: 'spline' },
-                          marker: {
-                            color: points.map(p => filterPlanes.includes(p.planeIdx) ? '#94a3b8' : color),
-                            size: points.map(p => filterPlanes.includes(p.planeIdx) ? 6 : 8),
-                            symbol: points.map(p => filterPlanes.includes(p.planeIdx) ? 'x' : 'circle'),
-                            line: { width: 1.2, color: '#ffffff' },
-                          },
-                          name: `B1: ${exp.b1}Hz`,
-                        };
-                      })}
-                      layout={{
-                        xaxis: { title: `Shift (${nucleusInfo.unitLabel})`, autorange: 'reversed' },
-                        yaxis: { title: 'I / I₀', autorange: true },
-                        margin: { l: 60, r: 30, t: 40, b: 60 },
-                        shapes: [
-                          ...((['cs_a', 'cs_b', 'cs_c', 'cs_d', 'cs_e', 'cs_f'] as const).slice(0, parseInt(model || '2')).map((key, idx) => {
-                            const val = currentPick?.[key];
-                            return val != null ? { type: 'line', x0: val, x1: val, y0: 0, y1: 1, yref: 'paper', line: { color: [PLOT_COLORS.primary, '#ef4444', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'][idx], width: 2, dash: 'dash' } } : null;
-                          }).filter(Boolean) as any),
-                        ]
-                      }}
-                      style={{ width: '100%', height: '400px' }}
-                      onClick={handleProfileClick}
-                    />
-                  </div>
-                  
-                  <div className="lg:col-span-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden h-[416px] flex flex-col">
-                    <div className="overflow-auto flex-1">
-                      <table className="w-full text-xs text-left">
-                        <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider z-10">
-                          <tr>
-                            <th className="px-4 py-2">Residue</th>
-                            <th className="px-4 py-2">CS_A ({nucleusInfo.unitLabel})</th>
-                            <th className="px-4 py-2">CS_B ({nucleusInfo.unitLabel})</th>
-                            {parseInt(model) >= 3 && <th className="px-4 py-2">CS_C</th>}
-                            <th className="px-4 py-2 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                          {profiles.map((p, idx) => {
-                            const pk = picks[p.residue];
-                            const isEx = isResidueExcluded(parameterConfig, p.residue, profiles);
-                            return (
-                              <tr
-                                key={p.residue}
-                                onClick={() => setCurrentProfileIdx(idx)}
-                                className={`cursor-pointer hover:bg-blue-50/50 dark:hover:bg-blue-900/10 ${
-                                  isEx
-                                    ? 'opacity-60 bg-slate-100/50 dark:bg-slate-900/50'
-                                    : currentProfile.residue === p.residue
-                                    ? 'bg-blue-50 dark:bg-blue-900/30'
-                                    : ''
-                                }`}
-                              >
-                                <td className="px-4 py-2 font-bold">
-                                  <span className={isEx ? 'line-through text-slate-400 dark:text-slate-500' : ''}>
-                                    {p.full_residue || p.residue}
-                                  </span>
-                                </td>
-                                <td className="px-4 py-2">{pk?.cs_a?.toFixed(3) || '—'}</td>
-                                <td className="px-4 py-2">{pk?.cs_b?.toFixed(3) || '—'}</td>
-                                {parseInt(model) >= 3 && <td className="px-4 py-2">{pk?.cs_c?.toFixed(3) || '—'}</td>}
-                                <td className="px-4 py-2 text-right">
-                                  <div className="flex items-center justify-end gap-1.5" onClick={e => e.stopPropagation()}>
-                                    {pk?.cs_a != null && !isEx && <Check size={14} className="text-emerald-500 inline" />}
-                                    <button
-                                      type="button"
-                                      onClick={() => handleToggleExcludeResidue(p.residue)}
-                                      className={`p-1 rounded transition-colors ${
-                                        isEx
-                                          ? 'text-rose-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
-                                          : 'text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                                      }`}
-                                      title={
-                                        isEx
-                                          ? 'Include this residue (uncomment in parameter file)'
-                                          : 'Exclude this residue (comment out in parameter file)'
-                                      }
-                                    >
-                                      {isEx ? (
-                                        <PlusCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                      ) : (
-                                        <MinusCircle className="w-3.5 h-3.5" />
-                                      )}
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            <PickCestPanel
+              profiles={profiles}
+              picks={picks}
+              onPick={applyPick}
+              onInitFromPeaks={handleInitPicksFromPeaks}
+              pickMode={pickMode}
+              setPickMode={setPickMode}
+              model={model}
+              xiRatio={nucleusInfo.xiRatio}
+              unitLabel={nucleusInfo.unitLabel}
+              filterPlanes={filterPlanes}
+              isExcluded={parameterEditor.isExcluded}
+              toggleExclude={handleToggleExcludeResidue}
+              review={residueReview.pick_cest ?? EMPTY_REVIEW}
+              setReview={update => setResidueReview(prev => ({ ...prev, pick_cest: update(prev.pick_cest ?? EMPTY_REVIEW) }))}
+              gapContext={gapContext}
+              onSelectResidue={selectProfileResidue}
+              exportName={`${analysis.name}_pick_cest`}
+              masks={cestMasks}
+              onChangeModel={m => {
+                setModel(m);
+                notify(`Kinetic model set to ${m} (Experiments tab)`, 4000);
+              }}
+              setMasks={update => setCestMasks(update)}
+              fittedShifts={fittedShiftsFromResults(analysisResults)}
+              projectUuid={projectUuid}
+              analysisUuid={analysis.analysis_uuid}
+            />
           )}
 
           {activeTab === 'parameters' && (
-            <div className="space-y-6 animate-in fade-in">
-              {/* Parameters Header & Quick Actions */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Sliders className="w-5 h-5 text-blue-500" />
-                    <span>ChemEx Parameters Configuration</span>
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Configure global kinetic settings, per-residue shifts & rates with full provenance and stale detection.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowSourcePickerModal(true)}
-                    className="px-3 py-1.5 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 hover:from-indigo-500/20 hover:to-purple-500/20 text-indigo-600 dark:text-indigo-400 text-xs font-bold rounded-lg border border-indigo-200/70 dark:border-indigo-800/70 transition-all flex items-center gap-1.5 shadow-xs"
-                    title="Seed starting parameters (kex_ab, pb, cs_a, dw_ab) from an earlier completed run"
-                  >
-                    <GitFork className="w-3.5 h-3.5" />
-                    <span>Inherit from run</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowResyncModal(true)}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all flex items-center gap-1.5 shadow-xs ${
-                      staleParamCount > 0
-                        ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600 animate-pulse'
-                        : 'bg-gradient-to-r from-blue-500/10 to-indigo-500/10 hover:from-blue-500/20 hover:to-indigo-500/20 text-blue-600 dark:text-blue-400 border-blue-200/60 dark:border-blue-800/60'
-                    }`}
-                    title="Non-destructively re-sync parameters from current CEST picks"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Re-sync from Picks</span>
-                    {staleParamCount > 0 && (
-                      <span className="ml-1 px-1.5 py-0.2 rounded-full bg-white text-amber-800 text-[10px] font-extrabold">
-                        {staleParamCount}
-                      </span>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowParamImportModal(true)}
-                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 transition-all flex items-center gap-1.5 shadow-xs"
-                    title="Import parameters from raw TOML"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Import TOML</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!isRawParamEditMode) {
-                        setRawParamToml(paramConfigToToml(parameterConfig));
-                      }
-                      setIsRawParamEditMode(!isRawParamEditMode);
-                    }}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all flex items-center gap-1.5 shadow-xs ${
-                      isRawParamEditMode
-                        ? 'bg-amber-500 text-white border-amber-600'
-                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    <Code className="w-3.5 h-3.5" />
-                    <span>{isRawParamEditMode ? 'Return to Form' : 'Edit Raw TOML'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Parameter Validation Issues Banner */}
-              {paramValidationIssues.length > 0 && (
-                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/80 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                    <span>Parameter Validation Warnings ({paramValidationIssues.length})</span>
-                  </div>
-                  <ul className="space-y-1 text-xs text-amber-700 dark:text-amber-300 pl-6 list-disc">
-                    {paramValidationIssues.map((issue, i) => (
-                      <li key={i}>
-                        {issue.residue && <strong>[{issue.residue}] </strong>}
-                        {issue.paramKey && <strong>({issue.paramKey}) </strong>}
-                        {issue.message}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Unparsed Comments / Custom Lines Banner */}
-              {unparsedParamTomlLines.length > 0 && !isRawParamEditMode && (
-                <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 flex items-start justify-between gap-3 text-xs text-blue-800 dark:text-blue-300">
-                  <div className="flex items-start gap-2.5">
-                    <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-semibold">Notice:</span> This parameter file contains{' '}
-                      <strong>{unparsedParamTomlLines.length} comment/custom lines</strong> from a previous TOML file. Structured edits will generate clean TOML. You can switch to raw mode to preserve custom lines verbatim.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRawParamToml(paramConfigToToml(parameterConfig));
-                      setIsRawParamEditMode(true);
-                    }}
-                    className="px-2.5 py-1 bg-white dark:bg-slate-800 border border-blue-300 dark:border-blue-700 rounded-md font-bold text-[11px] hover:bg-blue-50 dark:hover:bg-blue-900/40 whitespace-nowrap"
-                  >
-                    View in Raw Mode
-                  </button>
-                </div>
-              )}
-
-              {/* Stale Picks Notice Banner */}
-              {staleParamCount > 0 && !isRawParamEditMode && (
-                <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-300">
-                  <div className="flex items-center gap-2.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                    <span>
-                      <strong>Picks moved:</strong> {staleParamCount} residue{staleParamCount === 1 ? '' : 's'} have updated peak positions in the Pick CEST tab.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowResyncModal(true)}
-                    className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs shadow-xs flex items-center gap-1"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    <span>Review Diff & Re-sync</span>
-                  </button>
-                </div>
-              )}
-
-              {/* Raw TOML Mode vs Structured Form */}
-              {isRawParamEditMode ? (
-                <div className="space-y-3">
-                  <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl flex items-center justify-between text-xs text-amber-800 dark:text-amber-300">
-                    <span className="font-medium">
-                      ✏️ <strong>Raw TOML Mode Active</strong>: You are editing parameters.toml directly.
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRawParamToml(paramConfigToToml(parameterConfig));
-                          setIsRawParamEditMode(false);
-                        }}
-                        className="px-3 py-1 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 font-bold rounded-lg text-[11px]"
-                      >
-                        Discard Raw Edits
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const parsed = paramTomlToConfig(rawParamToml);
-                          setParameterConfig(parsed.config);
-                          setUnparsedParamTomlLines(parsed.unparsed);
-                          setIsRawParamEditMode(false);
-                        }}
-                        className="px-3 py-1 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 font-bold rounded-lg hover:bg-amber-50 text-[11px]"
-                      >
-                        Parse & Return to Structured Form
-                      </button>
-                    </div>
-                  </div>
-                  <textarea
-                    value={rawParamToml}
-                    onChange={(e) => setRawParamToml(e.target.value)}
-                    rows={18}
-                    className={`${inputCls} font-mono text-xs`}
-                    placeholder="Enter raw ChemEx parameters.toml content..."
-                  />
-                </div>
-              ) : (
-                <div className="space-y-6">
-                  {/* Global Parameters Card */}
-                  <GlobalParametersCard
-                    config={parameterConfig}
-                    onChange={setParameterConfig}
-                  />
-
-                  {/* Residue Parameters Table */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                        Per-Residue Chemical Shifts & Relaxation Rates
-                      </h4>
-                    </div>
-                    <ResidueParametersTable
-                      config={parameterConfig}
-                      onChange={setParameterConfig}
-                      picks={picks}
-                      profiles={profiles}
-                      methodConfig={methodConfig}
-                      activeStepIdx={activeStepIdx}
-                      onNavigateToMethods={() => setActiveTab('methods')}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Collapsible Generated parameters.toml Preview */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
-                <div className="p-3.5 bg-slate-50/80 dark:bg-slate-800/60 flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setShowParamGeneratedPreview(!showParamGeneratedPreview)}
-                    className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                  >
-                    {showParamGeneratedPreview ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    <FileCode className="w-4 h-4 text-blue-500" />
-                    <span>Generated parameters.toml Preview</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-mono">
-                      {Object.keys(parameterConfig.residues || {}).length} residue{Object.keys(parameterConfig.residues || {}).length === 1 ? '' : 's'}
-                    </span>
-                  </button>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const toml = isRawParamEditMode ? rawParamToml : paramConfigToToml(parameterConfig);
-                        navigator.clipboard.writeText(toml);
-                        setSuccessMsg('Copied parameters.toml to clipboard');
-                        setTimeout(() => setSuccessMsg(''), 2500);
-                      }}
-                      className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700 shadow-2xs"
-                      title="Copy TOML to clipboard"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const toml = isRawParamEditMode ? rawParamToml : paramConfigToToml(parameterConfig);
-                        const blob = new Blob([toml], { type: 'text/plain' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = `parameters_${analysis.analysis_uuid}.toml`;
-                        document.body.appendChild(a);
-                        a.click();
-                        a.remove();
-                        URL.revokeObjectURL(url);
-                      }}
-                      className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700 shadow-2xs"
-                      title="Download parameters.toml"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download</span>
-                    </button>
-                  </div>
-                </div>
-
-                {showParamGeneratedPreview && (
-                  <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-900 overflow-x-auto">
-                    <pre className="text-xs font-mono text-emerald-400 whitespace-pre-wrap">
-                      {isRawParamEditMode ? rawParamToml : paramConfigToToml(parameterConfig)}
-                    </pre>
-                  </div>
-                )}
-              </div>
-            </div>
+            <ParametersTab
+              editor={parameterEditor}
+              capabilities={cestPlugin.parameters}
+              projectUuid={projectUuid}
+              analysisUuid={analysis.analysis_uuid}
+              targetAnalysis={{
+                analysis_uuid: analysis.analysis_uuid,
+                name: analysis.name,
+                analysis_type: analysis.analysis_type,
+                model,
+                nucleus: nucleusInfo.nucleus,
+                static_field: profiles[0]?.experiments[0]?.b0 || 600.0,
+                temperature: 298.15,
+              }}
+              picks={picks as any}
+              profiles={profiles}
+              residueLabels={analysisResults?.residue_mapping}
+              methodConfig={methodConfig}
+              activeStepIdx={methodEditor.activeStepIdx}
+              resolvedSteps={methodEditor.resolvedRoles.report?.steps}
+              runStateKey={String(status)}
+              selectedModule={selectedModule}
+              catalogGlobals={catalogGlobals}
+              onNavigateToMethods={() => setActiveTab('methods')}
+              onApplyInherited={(params, method, newPicks) => {
+                parameterEditor.replaceConfig(params);
+                if (method) methodEditor.setMethodConfig(method);
+                if (newPicks) setPicks(newPicks as any);
+              }}
+              notify={notify}
+            />
           )}
 
           {activeTab === 'methods' && (
-            <div className="space-y-6 animate-in fade-in">
-              {/* Methods Header & Quick Actions */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100 dark:border-slate-800">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Workflow className="w-5 h-5 text-blue-500" />
-                    <span>ChemEx Method Configuration</span>
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Define multi-step fitting protocols, parameter treatments, constraints, and residue selections.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowTemplateModal(true)}
-                    className="px-3 py-1.5 bg-gradient-to-r from-blue-500/10 to-indigo-500/10 hover:from-blue-500/20 hover:to-indigo-500/20 text-blue-600 dark:text-blue-400 text-xs font-bold rounded-lg border border-blue-200/60 dark:border-blue-800/60 transition-all flex items-center gap-1.5 shadow-sm"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-blue-500" />
-                    <span>Templates</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setShowImportModal(true)}
-                    className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-700 transition-all flex items-center gap-1.5 shadow-sm"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    <span>Import TOML</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!isRawEditMode) {
-                        setMethodToml(configToToml(methodConfig));
-                      }
-                      setIsRawEditMode(!isRawEditMode);
-                    }}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg border transition-all flex items-center gap-1.5 shadow-sm ${
-                      isRawEditMode
-                        ? 'bg-amber-500 text-white border-amber-600'
-                        : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
-                    }`}
-                  >
-                    <Code className="w-3.5 h-3.5" />
-                    <span>{isRawEditMode ? 'Return to Form' : 'Edit Raw TOML'}</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Validation Errors/Warnings Banner */}
-              {validationErrors.length > 0 && (
-                <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/80 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                    <span>Method Validation Issues ({validationErrors.length})</span>
-                  </div>
-                  <ul className="space-y-1 text-xs text-amber-700 dark:text-amber-300 pl-6 list-disc">
-                    {validationErrors.map((err, i) => (
-                      <li key={i}>
-                        <strong>[{err.stepName}]</strong> {err.message}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Unparsed Comments Notice */}
-              {unparsedTomlLines.length > 0 && !isRawEditMode && (
-                <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 flex items-start justify-between gap-3 text-xs text-blue-800 dark:text-blue-300">
-                  <div className="flex items-start gap-2.5">
-                    <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <span className="font-semibold">Notice:</span> This configuration contains{' '}
-                      <strong>{unparsedTomlLines.length} comment/custom lines</strong> from a previous TOML file.
-                      Structured edits will generate clean TOML. You can switch to raw mode to preserve custom lines verbatim.
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsRawEditMode(true)}
-                    className="px-2.5 py-1 bg-white dark:bg-slate-800 border border-blue-300 dark:border-blue-700 rounded-md font-bold text-[11px] hover:bg-blue-50 dark:hover:bg-blue-900/40 whitespace-nowrap"
-                  >
-                    View in Raw Mode
-                  </button>
-                </div>
-              )}
-
-              {/* Raw TOML Mode */}
-              {isRawEditMode ? (
-                <div className="space-y-3">
-                  <div className="p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl flex items-center justify-between text-xs text-amber-800 dark:text-amber-300">
-                    <span className="font-medium">
-                      ✏️ <strong>Raw TOML Mode Active</strong>: You are editing the method.toml directly.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const parsed = tomlToConfig(methodToml);
-                        setMethodConfig(parsed.config);
-                        setUnparsedTomlLines(parsed.unparsed);
-                        setIsRawEditMode(false);
-                      }}
-                      className="px-3 py-1 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 font-bold rounded-lg hover:bg-amber-50 text-[11px]"
-                    >
-                      Parse & Return to Structured Form
-                    </button>
-                  </div>
-                  <textarea
-                    value={methodToml}
-                    onChange={e => setMethodToml(e.target.value)}
-                    rows={16}
-                    className={`${inputCls} font-mono text-xs`}
-                    placeholder="Enter raw ChemEx method.toml content..."
-                  />
-                </div>
-              ) : (
-                /* Structured Form Mode */
-                <div className="space-y-6">
-                  {/* Step Tabs Row */}
-                  <StepTabs
-                    steps={methodConfig.steps}
-                    activeStepIdx={activeStepIdx}
-                    onSelectStep={setActiveStepIdx}
-                    onAddStep={handleAddStep}
-                    onDuplicateStep={handleDuplicateStep}
-                    onDeleteStep={handleDeleteStep}
-                    onRenameStep={handleRenameStep}
-                    onReorderSteps={handleReorderSteps}
-                  />
-
-                  {/* Active Step Parameter Table */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
-                        Parameters for Step: <span className="font-mono text-blue-600 dark:text-blue-400">{activeStep.name}</span>
-                      </h4>
-                    </div>
-                    <ParameterTable
-                      step={activeStep}
-                      onChange={handleStepChange}
-                      availableParams={availableParamsMeta}
-                      startingValues={startingValues}
-                      onNavigateToParameters={() => setActiveTab('parameters')}
-                    />
-                  </div>
-
-                  {/* Active Step Residue Selector */}
-                  <ResidueSelector
-                    residues={residueItems}
-                    mode={activeStep.residueMode || 'include'}
-                    selectedIds={activeStep.residues || []}
-                    onModeChange={newMode => handleStepChange({ ...activeStep, residueMode: newMode })}
-                    onSelectionChange={newRes => handleStepChange({ ...activeStep, residues: newRes })}
-                  />
-
-                  {/* Active Step Statistics Section */}
-                  <StepStatisticsSection
-                    step={activeStep}
-                    onChange={handleStepChange}
-                  />
-                </div>
-              )}
-
-              {/* Collapsible Generated method.toml Strip */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
-                <div className="p-3.5 bg-slate-50/80 dark:bg-slate-800/60 flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setShowGeneratedPreview(!showGeneratedPreview)}
-                    className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                  >
-                    {showGeneratedPreview ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                    <FileCode className="w-4 h-4 text-blue-500" />
-                    <span>Generated method.toml Preview</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-mono">
-                      {methodConfig.steps.length} step{methodConfig.steps.length > 1 ? 's' : ''}
-                    </span>
-                  </button>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const toml = isRawEditMode ? methodToml : configToToml(methodConfig);
-                        navigator.clipboard.writeText(toml);
-                        setSuccessMsg('Copied method.toml to clipboard');
-                        setTimeout(() => setSuccessMsg(''), 2500);
-                      }}
-                      className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700 shadow-sm"
-                      title="Copy TOML to clipboard"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const toml = isRawEditMode ? methodToml : configToToml(methodConfig);
-                        const blob = new Blob([toml], { type: 'text/plain' });
-                        const url = URL.createObjectURL(blob);
-                        const link = document.createElement('a');
-                        link.href = url;
-                        link.download = `method_${analysis.analysis_uuid}.toml`;
-                        document.body.appendChild(link);
-                        link.click();
-                        link.remove();
-                        URL.revokeObjectURL(url);
-                      }}
-                      className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700 shadow-sm"
-                      title="Download method.toml"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download</span>
-                    </button>
-                  </div>
-                </div>
-
-                {showGeneratedPreview && (
-                  <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-900 overflow-x-auto">
-                    <pre className="text-xs font-mono text-emerald-400 whitespace-pre-wrap">
-                      {isRawEditMode ? methodToml : configToToml(methodConfig)}
-                    </pre>
-                  </div>
-                )}
-              </div>
-            </div>
+            <MethodsTab
+              editor={methodEditor}
+              analysisUuid={analysis.analysis_uuid}
+              residueItems={residueItems}
+              startingValues={parameterEditor.startingValues}
+              startingProvenance={startingProvenance(parameterConfig, cestPlugin.dataPrepTabLabel ?? 'pick')}
+              committedByStep={committedByStep}
+              resultsSteps={analysisResults?.steps}
+              profiles={profiles}
+              picks={picks}
+              onNavigateToParameters={() => setActiveTab('parameters')}
+              notify={notify}
+              readOnly={runLocked}
+            />
           )}
 
           {activeTab === 'logs' && (
@@ -2449,6 +1502,20 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
             return (
               <div className="space-y-6 animate-in fade-in">
+                {status === 'COMPLETED_WITH_ERRORS' && (
+                  <div className="p-4 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 flex items-start gap-3">
+                    <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-amber-900 dark:text-amber-200 text-sm">
+                        Fit completed with warnings / post-processing issues
+                      </div>
+                      <div className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                        {analysis.error_message || 'Results bundle was partially generated. Raw ChemEx output files remain intact.'}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Results Header & Controls */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                   <div className="flex items-center gap-3 flex-wrap">
@@ -3428,228 +2495,6 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         </div>
       )}
 
-      {/* ── Method Template Modal ── */}
-      {showTemplateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 max-h-[85vh] overflow-hidden">
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
-                  <Sparkles size={20} />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Method Strategy Templates</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Select a predefined fitting strategy for your ChemEx analysis.</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowTemplateModal(false)}
-                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4 overflow-y-auto">
-              {METHOD_TEMPLATES.map(tmpl => {
-                const stepCount = tmpl.config.steps.length;
-                const fitParams = Array.from(
-                  new Set(
-                    tmpl.config.steps.flatMap(s =>
-                      s.parameters.filter(p => p.mode === 'fit').map(p => p.name)
-                    )
-                  )
-                );
-
-                return (
-                  <div
-                    key={tmpl.id}
-                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800/40 hover:border-blue-300 dark:hover:border-blue-700 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 group"
-                  >
-                    <div className="space-y-1.5 flex-grow">
-                      <div className="flex items-center gap-2">
-                        <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                          {tmpl.name}
-                        </h4>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-bold">
-                          {stepCount} Step{stepCount > 1 ? 's' : ''}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed max-w-lg">
-                        {tmpl.description}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1 pt-1">
-                        <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mr-1">Fitted:</span>
-                        {fitParams.map(p => (
-                          <span
-                            key={p}
-                            className="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono text-[10px] font-bold"
-                          >
-                            {p}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleApplyTemplate(tmpl)}
-                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm whitespace-nowrap transition-colors flex-shrink-0"
-                    >
-                      Use Template
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowTemplateModal(false)}
-                className={btnSecondary}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Import method.toml Modal ── */}
-      {showImportModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 max-h-[85vh] overflow-hidden">
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400">
-                  <Upload size={20} />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Import method.toml</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Upload a .toml file or paste method configuration text.</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowImportModal(false)}
-                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4 overflow-y-auto">
-              <div>
-                <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-2">
-                  Upload file or paste TOML:
-                </label>
-                <input
-                  type="file"
-                  accept=".toml,.txt"
-                  onChange={e => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      const reader = new FileReader();
-                      reader.onload = ev => {
-                        const text = ev.target?.result as string;
-                        if (text) setImportTomlText(text);
-                      };
-                      reader.readAsText(file);
-                    }
-                  }}
-                  className="mb-3 block w-full text-xs text-slate-500 file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-900/30 dark:file:text-blue-300"
-                />
-                <textarea
-                  value={importTomlText}
-                  onChange={e => setImportTomlText(e.target.value)}
-                  rows={10}
-                  placeholder={`[STEP1]\nFIT = ["PB", "KEX_AB", "DW_AB", "CS_A"]\nCONSTRAINTS = ["[PB] < 0.5"]`}
-                  className={`${inputCls} font-mono text-xs`}
-                />
-              </div>
-            </div>
-
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowImportModal(false)}
-                className={btnSecondary}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!importTomlText.trim()}
-                onClick={handleImportToml}
-                className={btnPrimary}
-              >
-                Parse & Apply Configuration
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Re-sync Parameters Modal */}
-      <ResyncModal
-        isOpen={showResyncModal}
-        onClose={() => setShowResyncModal(false)}
-        config={parameterConfig}
-        picks={picks}
-        profiles={profiles}
-        residueLabels={Object.fromEntries(profiles.map(p => [p.residue, p.full_residue || p.residue]))}
-        onApply={(updated) => {
-          setParameterConfig(updated);
-          setSuccessMsg('Re-synced parameters from picks successfully');
-          setTimeout(() => setSuccessMsg(''), 3000);
-        }}
-      />
-
-      {/* Import Parameters TOML Modal */}
-      <ParametersImportModal
-        isOpen={showParamImportModal}
-        onClose={() => setShowParamImportModal(false)}
-        onImport={(imported, unparsed) => {
-          setParameterConfig(imported);
-          setUnparsedParamTomlLines(unparsed);
-          setIsRawParamEditMode(false);
-          setSuccessMsg('Imported parameters.toml successfully');
-          setTimeout(() => setSuccessMsg(''), 3000);
-        }}
-      />
-
-      {/* Source Run Picker Modal */}
-      <SourceRunPickerModal
-        isOpen={showSourcePickerModal}
-        onClose={() => setShowSourcePickerModal(false)}
-        projectUuid={projectUuid}
-        targetAnalysis={{
-          analysis_uuid: analysis.analysis_uuid,
-          name: analysis.name,
-          analysis_type: analysis.analysis_type,
-          model,
-          nucleus: '15N',
-          static_field: profiles[0]?.experiments[0]?.b0 || 600.0,
-          temperature: 298.15,
-        }}
-        onSelectRun={handleSelectSourceRun}
-      />
-
-      {/* Inherit Parameters Diff & Apply Modal */}
-      {selectedSourceRun && (
-        <InheritParametersModal
-          isOpen={showInheritModal}
-          onClose={() => setShowInheritModal(false)}
-          projectUuid={projectUuid}
-          sourceRun={selectedSourceRun}
-          currentParamConfig={parameterConfig}
-          currentMethodConfig={methodConfig}
-          currentPicks={picks}
-          profiles={profiles}
-          residueLabels={analysisResults?.residue_mapping}
-          onApply={handleApplyInheritedParameters}
-        />
-      )}
     </div>
   );
 };

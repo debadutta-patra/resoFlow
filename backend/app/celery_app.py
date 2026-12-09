@@ -18,7 +18,9 @@ celery_app = Celery(
         "app.services.fitting.cest_tasks",
         "app.services.fitting.cpmg_tasks",
         "app.services.fitting.exchange_tasks",
+        "app.services.fitting.test_run",
         "app.services.reporting.tasks",
+        "app.services.results_bundle.tasks",
     ]  # Ensure tasks are discovered
 )
 
@@ -38,11 +40,14 @@ celery_app.conf.task_routes = {
     "app.services.fitting.cest_tasks.run_cest_analysis_task": {"queue": "chemex"},
     "app.services.fitting.cpmg_tasks.run_cpmg_analysis_task": {"queue": "chemex"},
     "app.services.fitting.exchange_tasks.run_exchange_analysis_task": {"queue": "chemex"},
+    "app.services.fitting.test_run.run_test_fit_task": {"queue": "chemex"},
     "app.services.fitting.service.fit_cluster_task": {"queue": "peakfit"},
     "app.services.fitting.service.compile_results_task": {"queue": "peakfit"},
     "app.services.fitting.relaxation_tasks.run_relaxation_analysis_task": {"queue": "stats"},
     "app.services.reporting.tasks.generate_report_pdf_task": {"queue": "stats"},
     "app.services.reporting.tasks.export_plots_zip_task": {"queue": "stats"},
+    "app.services.results_bundle.tasks.ingest_results_task": {"queue": "stats"},
+    "app.services.results_bundle.tasks.prebuild_artifacts_task": {"queue": "stats"},
 }
 
 @worker_process_init.connect

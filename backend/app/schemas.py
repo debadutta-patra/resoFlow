@@ -1,6 +1,7 @@
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from typing import List, Optional
+from .services.fitting.method_emitter import U64Seed
 
 class Token(BaseModel):
     access_token: str
@@ -381,6 +382,9 @@ class Analysis(AnalysisBase):
     chemex_version: Optional[str] = None
     celery_task_id: Optional[str] = None
     cancel_requested: bool = False
+    bundle_status: Optional[str] = "NONE"
+    summary_redchi: Optional[float] = None
+    summary_n_residues: Optional[int] = None
     spectra: List[Spectrum] = []
 
     class Config:
@@ -400,51 +404,62 @@ class McmcSettingsSchema(BaseModel):
     burn: Optional[str | int] = "auto"
     thin: int = 1
     walkers: Optional[int] = None
-    seed: Optional[int] = None
+    seed: U64Seed = None
     workers: Optional[int] = None
     update_parameters: bool = False
 
 class StatisticsSchema(BaseModel):
-    mc: Optional[int] = None
-    bs: Optional[int] = None
-    bsn: Optional[int] = None
+    # int (compact) or {replicates, seed} (expanded v2 request)
+    mc: Optional[int | dict] = None
+    bs: Optional[int | dict] = None
+    bsn: Optional[int | dict] = None
     mcmc: Optional[int | McmcSettingsSchema] = None
 
 class ParamSettingSchema(BaseModel):
     name: str
-    mode: str = "default"  # default, fit, fix, constrain, grid
+    mode: str = "default"  # default, fit, fix, constrain (legacy: grid)
     value: Optional[float] = None
     bounds: Optional[str] = None
     expression: Optional[str] = None
     grid: Optional[dict] = None
 
+class SearchAxisSchema(BaseModel):
+    id: Optional[str] = None
+    param: str
+    qualifier: Optional[str] = None
+    fn: str = "lin"  # lin | log | values
+    low: float = 0.0
+    high: float = 1.0
+    count: int = 0
+    values: Optional[List[float]] = None
+
+class StepSearchSchema(BaseModel):
+    mode: str = "none"  # none | grid | de
+    axes: List[SearchAxisSchema] = []
+    seed: U64Seed = None
+
+class RoleRuleSchema(BaseModel):
+    id: Optional[str] = None
+    action: str  # FIT | FIX | CONSTRAIN
+    entries: List[str] = []
+
 class MethodStepSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     id: Optional[str] = None
     name: str = "STEP1"
     parameters: List[ParamSettingSchema] = []
-    residue_mode: str = "include"
+    residue_mode: str = Field("all", validation_alias=AliasChoices("residue_mode", "residueMode"))
     residues: List[int | str] = []
+    roles_from_step_id: Optional[str] = Field(None, validation_alias=AliasChoices("roles_from_step_id", "rolesFromStepId"))
+    roles_from: Optional[str] = Field(None, validation_alias=AliasChoices("roles_from", "rolesFrom"))
+    role_rules: List[RoleRuleSchema] = Field([], validation_alias=AliasChoices("role_rules", "roleRules"))
+    search: Optional[StepSearchSchema] = None
     statistics: Optional[StatisticsSchema] = None
 
 class MethodConfigSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     steps: List[MethodStepSchema] = []
-    raw_override: Optional[str] = None
-
-class MethodValidationIssue(BaseModel):
-    id: str
-    stepIndex: int
-    stepName: str
-    field: str
-    severity: str  # "error" | "warning"
-    message: str
-
-class MethodValidationRequest(BaseModel):
-    config: Optional[MethodConfigSchema] = None
-    toml: Optional[str] = None
-    available_params: Optional[List[str]] = None
-
-class MethodValidationResponse(BaseModel):
-    valid: bool
-    issues: List[MethodValidationIssue] = []
-    emitted_toml: Optional[str] = None
+    raw_override: Optional[str] = Field(None, validation_alias=AliasChoices("raw_override", "rawOverride"))
 

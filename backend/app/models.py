@@ -1,7 +1,7 @@
 import os
 import uuid
 
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, DateTime, Float, Table
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, DateTime, Float, Table, JSON
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -16,6 +16,8 @@ class User(Base):
     full_name = Column(String, index=True)
     is_active = Column(Boolean, default=False)
     is_superuser = Column(Boolean, default=False)
+    # User-level preferences, e.g. method templates (see services/project_settings.py).
+    preferences = Column(JSON, nullable=True)
 
     projects = relationship("Project", back_populates="owner")
 
@@ -34,6 +36,8 @@ class Project(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     user_id = Column(Integer, ForeignKey("users.id"))
     is_archived = Column(Boolean, default=False, index=True)
+    # resoFlow-only Methods-page metadata (see services/project_settings.py).
+    settings = Column(JSON, nullable=True)
 
     owner = relationship("User", back_populates="projects")
     spectra = relationship("Spectrum", back_populates="project", cascade="all, delete-orphan")
@@ -186,6 +190,12 @@ class Analysis(Base):
     chemex_version = Column(String, nullable=True)
     celery_task_id = Column(String, nullable=True)
     cancel_requested = Column(Boolean, default=False)
+    launcher_handle = Column(JSON, nullable=True)
+
+    # Results bundle metadata
+    bundle_status = Column(String, default="NONE", nullable=True, server_default="NONE")
+    summary_redchi = Column(Float, nullable=True)
+    summary_n_residues = Column(Integer, nullable=True)
 
     @property
     def has_backup(self):

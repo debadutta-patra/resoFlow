@@ -5,7 +5,7 @@ import uuid
 import shutil
 from typing import Optional, List, Dict, Any
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -16,7 +16,10 @@ from ..services.fitting.experiments.cest_builder import build_cest_experiment
 from ..services.fitting.experiments.cpmg_builder import build_cpmg_experiment
 from ..services.fitting.chemex_runner import run_chemex_job, cancel_chemex_job, is_chemex_container_running
 from ..services.path_utils import to_container_path, to_host_path
+from ..services.inspection.cest_sources import sync_masks_into_experiments, write_experiment_tomls
 from .deps import get_analysis
+from ..services.fitting.param_catalog import method_parameters_response
+from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
 
 router = APIRouter(
     prefix="/api/projects/{project_uuid}/analysis/{analysis_uuid}/exchange",
@@ -68,14 +71,14 @@ def generate_exchange_files(
     if os.path.exists(config_path):
         try:
             with open(config_path, "r") as f:
-                existing_cfg = json.load(f)
+                existing_cfg = normalize_chemex_config(json.load(f))
         except Exception:
             pass
 
     cest_module_name = request.get("cest_module_name") or existing_cfg.get("cest_module_name") or "cest_15n"
     cpmg_module_name = request.get("cpmg_module_name") or existing_cfg.get("cpmg_module_name") or "cpmg_15n_ip"
     model = request.get("model") or existing_cfg.get("model") or "2st"
-    use_height = request.get("use_height", existing_cfg.get("use_height", True))
+    use_height = request.get("use_height", existing_cfg.get("use_height", False))
 
     param_cfg_temp = existing_cfg.get("parameter_config") or {}
     excluded_residues = list(set(
@@ -93,6 +96,7 @@ def generate_exchange_files(
 
     # Data structures for Pick CEST and Inspect Dispersion
     grouped_cest_profiles: Dict[str, List[Dict[str, Any]]] = {}
+    hsqc_shifts: Dict[str, float] = {}
     grouped_cpmg_profiles: Dict[str, Dict[str, Any]] = {}
 
     for spectrum in spectra:
@@ -224,6 +228,8 @@ def generate_exchange_files(
                     fr = ip.get("full_residue")
                     if r and fr:
                         residue_mapping[r] = fr
+                    if r and ip.get("cs_hsqc") is not None:
+                        hsqc_shifts.setdefault(r, ip["cs_hsqc"])
 
             except Exception as e:
                 logger.warning(f"Failed to build CEST experiment for {spectrum.name}: {e}")
@@ -296,6 +302,7 @@ def generate_exchange_files(
         cest_profiles.append({
             "residue": r,
             "full_residue": residue_mapping.get(r, r),
+            "cs_hsqc": hsqc_shifts.get(r),
             "experiments": grouped_cest_profiles[r],
         })
 
@@ -321,7 +328,7 @@ def generate_exchange_files(
     else:
         unified_param_config["excludedResidues"] = excluded_residues
 
-    parameters_toml = existing_cfg.get("parameters_toml", "")
+    parameters_toml = normalize_chemex_config(existing_cfg).get("parameter_toml", "")
     if not parameters_toml:
         globals_dict = unified_param_config.get("globals", {})
         toml_lines = [
@@ -355,7 +362,13 @@ def generate_exchange_files(
         "method_config": existing_cfg.get("method_config"),
         "excluded_residues": excluded_residues,
         "picks": request.get("picks") or existing_cfg.get("picks", {}),
+        # Review state survives regeneration.
+        "residue_review": request.get("residue_review") or existing_cfg.get("residue_review", {}),
+        "cest_masks": request.get("cest_masks") or existing_cfg.get("cest_masks", {}),
+        "filter_planes": request.get("filter_planes") or existing_cfg.get("filter_planes", []),
+        "rex_seed": existing_cfg.get("rex_seed"),
     }
+    write_experiment_tomls(sync_masks_into_experiments(cfg_to_save))
 
     with open(config_path, "w") as f:
         json.dump(cfg_to_save, f, indent=2, default=str)
@@ -393,7 +406,7 @@ def get_exchange_config(
     if os.path.exists(cfg_path):
         try:
             with open(cfg_path, "r") as f:
-                return json.load(f)
+                return normalize_chemex_config(json.load(f))
         except Exception as e:
             logger.warning(f"Failed to read exchange config: {e}")
     return {}
@@ -417,7 +430,9 @@ def update_exchange_config(
         except Exception:
             pass
 
-    existing_cfg.update(request)
+    existing_cfg = merge_chemex_config(existing_cfg, request)
+    # Offset masks (Pick CEST) → filter_planes of each CEST experiment TOML.
+    write_experiment_tomls(sync_masks_into_experiments(existing_cfg))
     with open(cfg_path, "w") as f:
         json.dump(existing_cfg, f, indent=2, default=str)
 
@@ -458,216 +473,7 @@ def get_exchange_method_parameters(
     current_user: models.User = Depends(security.get_current_user),
 ):
     """Return available parameters for method step configuration."""
-    params_2st = [
-        {
-            "name": "PB",
-            "gloss": "Population of minor state B (0 - 0.5)",
-            "scope": "global",
-            "default_mode": "default",
-            "default_bounds": "< 0.5",
-            "category": "kinetic",
-            "is_primary": True,
-        },
-        {
-            "name": "KEX_AB",
-            "gloss": "Exchange rate between states A and B (s⁻¹)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True,
-        },
-        {
-            "name": "CS_A",
-            "gloss": "Chemical shift of major state A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True,
-        },
-        {
-            "name": "DW_AB",
-            "gloss": "Chemical shift difference between states B and A: CS_B - CS_A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True,
-        },
-        {
-            "name": "R1_A",
-            "gloss": "Longitudinal relaxation rate of state A (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "R2_A",
-            "gloss": "Transverse relaxation rate of state A (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "R1_B",
-            "gloss": "Longitudinal relaxation rate of state B (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R1_A]",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "R2_B",
-            "gloss": "Transverse relaxation rate of state B (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R2_A]",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "TAUC_A",
-            "gloss": "Rotational correlation time of state A (ns)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "hydrodynamic",
-            "is_primary": False,
-        },
-    ]
-
-    params_3st = [
-        {
-            "name": "PB",
-            "gloss": "Population of state B (0 - 1)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True,
-        },
-        {
-            "name": "PC",
-            "gloss": "Population of state C (0 - 1)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True,
-        },
-        {
-            "name": "KEX_AB",
-            "gloss": "Exchange rate between states A and B (s⁻¹)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True,
-        },
-        {
-            "name": "KEX_AC",
-            "gloss": "Exchange rate between states A and C (s⁻¹)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True,
-        },
-        {
-            "name": "KEX_BC",
-            "gloss": "Exchange rate between states B and C (s⁻¹)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": False,
-        },
-        {
-            "name": "CS_A",
-            "gloss": "Chemical shift of major state A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True,
-        },
-        {
-            "name": "DW_AB",
-            "gloss": "Chemical shift difference CS_B - CS_A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True,
-        },
-        {
-            "name": "DW_AC",
-            "gloss": "Chemical shift difference CS_C - CS_A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True,
-        },
-        {
-            "name": "R1_A",
-            "gloss": "Longitudinal relaxation rate of state A (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "R2_A",
-            "gloss": "Transverse relaxation rate of state A (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "R1_B",
-            "gloss": "Longitudinal relaxation rate of state B (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R1_A]",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "R2_B",
-            "gloss": "Transverse relaxation rate of state B (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R2_A]",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "R1_C",
-            "gloss": "Longitudinal relaxation rate of state C (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R1_A]",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "R2_C",
-            "gloss": "Transverse relaxation rate of state C (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R2_A]",
-            "category": "relaxation",
-            "is_primary": True,
-        },
-        {
-            "name": "TAUC_A",
-            "gloss": "Rotational correlation time of state A (ns)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "hydrodynamic",
-            "is_primary": False,
-        },
-    ]
-
-    model_clean = (model or "2st").lower()
-    if "3st" in model_clean or "3" in model_clean:
-        return {"model": model, "parameters": params_3st}
-
-    return {"model": model, "parameters": params_2st}
+    return method_parameters_response(model)
 
 
 @router.post("/run")
@@ -688,10 +494,11 @@ def run_exchange_analysis(
         except Exception:
             pass
 
-    existing_config.update(request)
+    existing_config = merge_chemex_config(existing_config, request)
     with open(config_path, "w") as f:
         json.dump(existing_config, f, indent=2, default=str)
 
+    task_id = str(uuid.uuid4())
     log_path = os.path.join(run_dir, "chemex.log")
     analysis.log_path = log_path
     analysis.results_path = os.path.join(run_dir, "results.json")
@@ -699,6 +506,14 @@ def run_exchange_analysis(
     analysis.cancel_requested = False
     analysis.completed_at = None
     analysis.error_message = None
+    analysis.celery_task_id = task_id
+    analysis.bundle_status = "NONE"
+    analysis.summary_redchi = None
+    analysis.summary_n_residues = None
+
+    # Backup previous outputs immediately so no stale outputs exist during the run
+    from ..services.fitting.cest_tasks import _backup_output_directory
+    _backup_output_directory(run_dir)
 
     try:
         with open(log_path, "w") as f:
@@ -706,10 +521,10 @@ def run_exchange_analysis(
     except Exception:
         pass
 
-    task_id = str(uuid.uuid4())
     params = json.loads(analysis.parameters) if analysis.parameters else {}
     params["task_id"] = task_id
     params["config_path"] = config_path
+    params["queued_at"] = datetime.now(timezone.utc).isoformat()
     analysis.parameters = json.dumps(params)
     db.commit()
 
@@ -752,16 +567,25 @@ def get_exchange_logs(
     analysis: models.Analysis = Depends(get_analysis),
     current_user: models.User = Depends(security.get_current_user),
 ):
-    """Retrieve contents of chemex.log."""
+    """Retrieve chemex.log plus the live progress state (same shape as the CEST/CPMG log routes)."""
     run_dir = _get_exchange_run_dir(analysis)
+    progress = None
+    progress_path = os.path.join(run_dir, "progress.json")
+    if os.path.exists(progress_path):
+        try:
+            with open(progress_path, "r", encoding="utf-8") as pf:
+                progress = json.load(pf)
+        except Exception:
+            progress = None
     log_path = os.path.join(run_dir, "chemex.log")
+    logs = ""
     if os.path.exists(log_path):
         try:
             with open(log_path, "r", encoding="utf-8", errors="replace") as f:
-                return {"logs": f.read()}
+                logs = f.read()
         except Exception as e:
-            return {"logs": f"Error reading log file: {e}"}
-    return {"logs": ""}
+            logs = f"Error reading log file: {e}"
+    return {"logs": logs, "status": analysis.status, "progress": progress}
 
 
 @router.post("/restore")

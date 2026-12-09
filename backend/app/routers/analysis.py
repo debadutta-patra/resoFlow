@@ -1,13 +1,14 @@
 from ..services.fitting.experiments.cest_builder import build_cest_experiment
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 from typing import List, Optional, Tuple, Dict, Any
 import os
 import re
 import json
 import math
+import shutil
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 import logging
 
@@ -27,6 +28,10 @@ from .deps import get_project, get_analysis
 from ..celery_app import celery_app
 from ..services.fitting.cest_report import generate_cest_pdf_report
 from ..services.fitting.cest_tasks import _update_experiment_toml_exclusions
+from ..services.inspection.cest_sources import sync_masks_into_experiments, write_experiment_tomls
+from ..services.fitting.param_catalog import method_parameters_response
+from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
+from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config
 from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse, Response
 from ..services.reporting.model import build_report_model
 from ..services.reporting.render import render_html, render_pdf
@@ -127,6 +132,72 @@ def update_analysis(
     db.commit()
     db.refresh(analysis)
     return analysis
+
+
+@router.post("/{analysis_uuid}/continue", response_model=schemas.Analysis)
+def continue_from_run(
+    analysis: models.Analysis = Depends(get_analysis),
+    name: Optional[str] = None,
+    db: Session = Depends(database.get_db),
+):
+    """Create a new analysis initialized from <source>/run_info/restart.toml."""
+    source_dir = _locate_analysis_run_dir(analysis)
+    restart_toml = source_dir / "run_info" / "restart.toml"
+    if not restart_toml.exists():
+        restart_toml = source_dir / "Output" / "run_info" / "restart.toml"
+
+    if not restart_toml.exists():
+        raise HTTPException(
+            status_code=400,
+            detail=f"No restart.toml found in {source_dir}. Source run must have completed or created a checkpoint.",
+        )
+
+    new_uuid = str(uuid.uuid4())
+    new_name = name or f"{analysis.name} (continued)"
+
+    new_analysis = models.Analysis(
+        analysis_uuid=new_uuid,
+        name=new_name,
+        analysis_type=analysis.analysis_type,
+        project_id=analysis.project_id,
+        status="PENDING",
+        parameters=analysis.parameters,
+        use_height=analysis.use_height,
+    )
+    if hasattr(analysis, "spectra"):
+        new_analysis.spectra = list(analysis.spectra)
+
+    db.add(new_analysis)
+    db.commit()
+    db.refresh(new_analysis)
+
+    new_run_dir = _locate_analysis_run_dir(new_analysis)
+    new_run_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Copy Experiments and Data
+    if (source_dir / "Experiments").exists():
+        shutil.copytree(source_dir / "Experiments", new_run_dir / "Experiments", dirs_exist_ok=True)
+    if (source_dir / "Data").exists():
+        shutil.copytree(source_dir / "Data", new_run_dir / "Data", dirs_exist_ok=True)
+
+    # 2. Copy Methods
+    if (source_dir / "Methods").exists():
+        shutil.copytree(source_dir / "Methods", new_run_dir / "Methods", dirs_exist_ok=True)
+
+    # 3. Parameters: copy restart.toml as parameters.toml
+    new_param_dir = new_run_dir / "Parameters"
+    new_param_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(restart_toml, new_param_dir / "parameters.toml")
+
+    # 4. Copy config.json if exists
+    if (source_dir / "config.json").exists():
+        try:
+            cfg_text = (source_dir / "config.json").read_text(encoding="utf-8")
+            (new_run_dir / "config.json").write_text(cfg_text, encoding="utf-8")
+        except Exception:
+            pass
+
+    return new_analysis
 
 @router.put("/{analysis_uuid}/spectra")
 def update_analysis_spectra(
@@ -316,30 +387,96 @@ def sanitize_floats_for_json(obj: Any) -> Any:
 
 @router.get("/{analysis_uuid}/results")
 def get_analysis_results(
+    request: Request,
+    response: Response,
     analysis: models.Analysis = Depends(get_analysis)
 ):
-    if analysis.status in ["RUNNING", "PENDING"]:
+    if analysis.status in ["RUNNING", "PENDING", "CANCELLING"]:
         return {"status": analysis.status, "results": None}
 
-    if analysis.analysis_type.lower() in ["cest", "15n-cest", "cpmg", "exchange"]:
-        run_dir = os.path.dirname(analysis.results_path) if analysis.results_path else None
-        if run_dir and os.path.exists(run_dir):
+    if analysis.status in ["FAILED", "CANCELLED"]:
+        return {"status": analysis.status, "error_message": analysis.error_message, "results": None}
+
+    run_dir = _get_analysis_run_dir(analysis)
+    from ..services.results_bundle import store, is_bundle_valid
+    from ..services.results_bundle.tasks import ingest_results_task
+
+    ingest_failed = analysis.status == "COMPLETED_WITH_ERRORS" and analysis.bundle_status == "ERROR"
+
+    # 1. If valid bundle exists, serve directly from bundle with ETag
+    if run_dir and os.path.exists(run_dir) and is_bundle_valid(run_dir):
+        if ingest_failed:
+            # A concurrent ingest built the bundle after this one failed; re-ingest reuses it and clears the error.
             try:
-                from ..services.fitting.cest_tasks import _parse_chemex_output
-                parsed = _parse_chemex_output(run_dir)
-                if parsed and parsed.get("residues"):
-                    results_data = {
-                        "analysis_uuid": analysis.analysis_uuid,
-                        "timestamp": datetime.now().isoformat(),
-                        "fit_mode": parsed.get("fit_mode", "global"),
-                        **parsed
-                    }
-                    temp_path = f"{analysis.results_path}.tmp"
-                    with open(temp_path, "w") as f:
-                        json.dump(sanitize_floats_for_json(results_data), f, indent=2, default=str)
-                    os.replace(temp_path, analysis.results_path)
-            except Exception as e:
-                print(f"Error refreshing analysis results: {e}")
+                ingest_results_task.delay(analysis.analysis_uuid)
+            except Exception as q_exc:
+                logger.debug("Could not queue ingest retry: %s", q_exc)
+        etag = store.get_etag(run_dir)
+        response.headers["ETag"] = etag
+        inm = request.headers.get("if-none-match")
+        if inm and inm.strip() == etag:
+            return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers={"ETag": etag})
+
+        results = store.get_summary(run_dir)
+        config_name = "cpmg_config.json" if analysis.analysis_type.upper() == "CPMG" else "config.json"
+        config_path = os.path.join(run_dir, config_name)
+        residue_mapping = {}
+        if os.path.exists(config_path):
+            try:
+                with open(config_path, "r") as cf:
+                    config = json.load(cf)
+                    residue_mapping = config.get("residue_mapping", {})
+            except Exception:
+                pass
+
+        if isinstance(results, dict):
+            results["residue_mapping"] = residue_mapping
+
+        return JSONResponse(
+            content={"status": analysis.status, "results": sanitize_floats_for_json(results)},
+            headers={"ETag": etag},
+        )
+
+    # 2. Lazy migration fallback: bundle missing or stale for completed runs
+    # Parse raw tree once, return results, and enqueue background ingest
+    if (
+        (analysis.status == "COMPLETED" or ingest_failed)
+        and run_dir
+        and os.path.exists(run_dir)
+        and analysis.analysis_type
+        and analysis.analysis_type.lower() in ["cest", "15n-cest", "cpmg", "exchange"]
+    ):
+        try:
+            from ..services.fitting.cest_tasks import _parse_chemex_output
+            parsed = _parse_chemex_output(run_dir)
+            if parsed and parsed.get("residues"):
+                results_data = {
+                    "analysis_uuid": analysis.analysis_uuid,
+                    "timestamp": datetime.now().isoformat(),
+                    "fit_mode": parsed.get("fit_mode", "global"),
+                    **parsed
+                }
+                config_name = "cpmg_config.json" if analysis.analysis_type.upper() == "CPMG" else "config.json"
+                config_path = os.path.join(run_dir, config_name)
+                residue_mapping = {}
+                if os.path.exists(config_path):
+                    try:
+                        with open(config_path, "r") as cf:
+                            config = json.load(cf)
+                            residue_mapping = config.get("residue_mapping", {})
+                    except Exception:
+                        pass
+                results_data["residue_mapping"] = residue_mapping
+
+                # Enqueue background migration
+                try:
+                    ingest_results_task.delay(analysis.analysis_uuid)
+                except Exception as q_exc:
+                    logger.debug("Could not queue background ingest migration: %s", q_exc)
+
+                return {"status": analysis.status, "results": sanitize_floats_for_json(results_data)}
+        except Exception as e:
+            logger.warning(f"Error parsing raw analysis results fallback: {e}")
 
     if not analysis.results_path or not os.path.exists(analysis.results_path):
         return {"status": analysis.status, "results": None}
@@ -347,7 +484,6 @@ def get_analysis_results(
     with open(analysis.results_path, "r") as f:
         results = json.load(f)
         
-    run_dir = _get_analysis_run_dir(analysis)
     config_name = "cpmg_config.json" if analysis.analysis_type.upper() == "CPMG" else "config.json"
     config_path = os.path.join(run_dir, config_name)
     residue_mapping = {}
@@ -363,6 +499,79 @@ def get_analysis_results(
         results["residue_mapping"] = residue_mapping
         
     return {"status": analysis.status, "results": sanitize_floats_for_json(results)}
+
+
+@router.get("/{analysis_uuid}/results/summary")
+def get_analysis_results_summary(
+    request: Request,
+    response: Response,
+    analysis: models.Analysis = Depends(get_analysis)
+):
+    """Serve eager summary payload (< 200 kB) with ETag support."""
+    if analysis.status in ["RUNNING", "PENDING", "CANCELLING"]:
+        raise HTTPException(status_code=409, detail="Analysis is currently running")
+    if analysis.status in ["FAILED", "CANCELLED"]:
+        raise HTTPException(status_code=400, detail="Analysis failed; results unavailable")
+
+    run_dir = _get_analysis_run_dir(analysis)
+    if not run_dir or not os.path.exists(run_dir):
+        raise HTTPException(status_code=404, detail="Analysis results directory not found")
+
+    from ..services.results_bundle import store, is_bundle_valid
+    from ..services.results_bundle.tasks import ingest_results_task
+
+    if not is_bundle_valid(run_dir):
+        if analysis.status != "COMPLETED":
+            raise HTTPException(status_code=404, detail="Results bundle not available")
+        try:
+            from ..services.results_bundle.ingest import ingest_results
+            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST")
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to generate summary: {e}")
+
+    etag = store.get_etag(run_dir)
+    inm = request.headers.get("if-none-match")
+    if inm and inm.strip() == etag:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers={"ETag": etag})
+
+    summary = store.get_summary(run_dir)
+    return JSONResponse(
+        content=sanitize_floats_for_json(summary),
+        headers={"ETag": etag},
+    )
+
+
+@router.get("/{analysis_uuid}/results/residues/{residue}")
+def get_analysis_residue_details(
+    residue: str,
+    step: Optional[str] = None,
+    analysis: models.Analysis = Depends(get_analysis),
+):
+    """Lazy query for a single residue's parameters, profiles, and residuals from results.sqlite."""
+    if analysis.status in ["RUNNING", "PENDING", "CANCELLING"]:
+        raise HTTPException(status_code=409, detail="Analysis is currently running")
+    if analysis.status in ["FAILED", "CANCELLED"]:
+        raise HTTPException(status_code=400, detail="Analysis failed; results unavailable")
+
+    run_dir = _get_analysis_run_dir(analysis)
+    if not run_dir or not os.path.exists(run_dir):
+        raise HTTPException(status_code=404, detail="Analysis results directory not found")
+
+    from ..services.results_bundle import store, is_bundle_valid
+    if not is_bundle_valid(run_dir):
+        if analysis.status != "COMPLETED":
+            raise HTTPException(status_code=404, detail="Results bundle not available")
+        try:
+            from ..services.results_bundle.ingest import ingest_results
+            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST")
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to ingest bundle: {e}")
+
+    try:
+        data = store.get_residue(run_dir, residue=residue, step=step)
+        return sanitize_floats_for_json(data)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Error querying residue: {exc}")
 
 
 @router.delete("/{analysis_uuid}")
@@ -474,7 +683,7 @@ def run_cest_analysis(
             existing_config = json.load(f)
     
     # Merge new fit parameters into config
-    existing_config.update(request)
+    existing_config = merge_chemex_config(existing_config, request)
     
     with open(config_path, "w") as f:
         json.dump(existing_config, f, indent=2)
@@ -498,6 +707,13 @@ def run_cest_analysis(
     analysis.completed_at = None
     analysis.error_message = None
     analysis.celery_task_id = task_id
+    analysis.bundle_status = "NONE"
+    analysis.summary_redchi = None
+    analysis.summary_n_residues = None
+
+    # Backup previous outputs immediately so no stale outputs exist during the run
+    from ..services.fitting.cest_tasks import _backup_output_directory
+    _backup_output_directory(run_dir)
 
     # Initialize / clear log for the new run
     try:
@@ -509,6 +725,7 @@ def run_cest_analysis(
     params = json.loads(analysis.parameters) if analysis.parameters else {}
     params["config_path"] = config_path
     params["task_id"] = task_id
+    params["queued_at"] = datetime.now(timezone.utc).isoformat()
     analysis.parameters = json.dumps(params)
     db.commit()
 
@@ -625,7 +842,7 @@ def get_cest_config(
         config = json.load(f)
     
     output_bak = os.path.join(run_dir, "Output_bak")
-    return {"config": config, "has_backup": os.path.exists(output_bak)}
+    return {"config": normalize_chemex_config(config), "has_backup": os.path.exists(output_bak)}
 
 
 @router.get("/{analysis_uuid}/cest/method-parameters")
@@ -636,304 +853,13 @@ def get_cest_method_parameters(
     """
     Return the parameter definitions, glosses, and metadata for a given kinetic model in ChemEx.
     """
-    # Base parameters available for 2-state models
-    params_2st = [
-        {
-            "name": "PB",
-            "gloss": "Population of minor state B (0 - 0.5)",
-            "scope": "global",
-            "default_mode": "default",
-            "default_bounds": "< 0.5",
-            "category": "kinetic",
-            "is_primary": True
-        },
-        {
-            "name": "KEX_AB",
-            "gloss": "Exchange rate between states A and B (s⁻¹)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True
-        },
-        {
-            "name": "CS_A",
-            "gloss": "Chemical shift of major ground state A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True
-        },
-        {
-            "name": "DW_AB",
-            "gloss": "Chemical shift difference between states B and A: CS_B - CS_A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True
-        },
-        {
-            "name": "R1_A",
-            "gloss": "Longitudinal relaxation rate of state A (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "R2_A",
-            "gloss": "Transverse relaxation rate of state A (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "R1_B",
-            "gloss": "Longitudinal relaxation rate of state B (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R1_A]",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "R2_B",
-            "gloss": "Transverse relaxation rate of state B (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R2_A]",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "TAUC_A",
-            "gloss": "Rotational correlation time of state A (s)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "hydrodynamic",
-            "is_primary": False
-        },
-    ]
-
-    # Parameters for 3-state models
-    params_3st = [
-        {
-            "name": "PB",
-            "gloss": "Population of state B (0 - 1)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True
-        },
-        {
-            "name": "PC",
-            "gloss": "Population of state C (0 - 1)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True
-        },
-        {
-            "name": "KEX_AB",
-            "gloss": "Exchange rate between states A and B (s⁻¹)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True
-        },
-        {
-            "name": "KEX_AC",
-            "gloss": "Exchange rate between states A and C (s⁻¹)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": True
-        },
-        {
-            "name": "KEX_BC",
-            "gloss": "Exchange rate between states B and C (s⁻¹)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "kinetic",
-            "is_primary": False
-        },
-        {
-            "name": "CS_A",
-            "gloss": "Chemical shift of major state A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True
-        },
-        {
-            "name": "DW_AB",
-            "gloss": "Chemical shift difference CS_B - CS_A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True
-        },
-        {
-            "name": "DW_AC",
-            "gloss": "Chemical shift difference CS_C - CS_A (ppm)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "chemical_shift",
-            "is_primary": True
-        },
-        {
-            "name": "R1_A",
-            "gloss": "Longitudinal relaxation rate of state A (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "R2_A",
-            "gloss": "Transverse relaxation rate of state A (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "R1_B",
-            "gloss": "Longitudinal relaxation rate of state B (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R1_A]",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "R2_B",
-            "gloss": "Transverse relaxation rate of state B (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R2_A]",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "R1_C",
-            "gloss": "Longitudinal relaxation rate of state C (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R1_A]",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "R2_C",
-            "gloss": "Transverse relaxation rate of state C (s⁻¹)",
-            "scope": "residue",
-            "default_mode": "default",
-            "default_expression": "[R2_A]",
-            "category": "relaxation",
-            "is_primary": True
-        },
-        {
-            "name": "TAUC_A",
-            "gloss": "Rotational correlation time of state A (s)",
-            "scope": "global",
-            "default_mode": "default",
-            "category": "hydrodynamic",
-            "is_primary": False
-        },
-    ]
-
-    model_clean = (model or "2st").lower()
-    if "3st" in model_clean or "3" in model_clean:
-        return {"model": model, "parameters": params_3st}
-    
-    return {"model": model, "parameters": params_2st}
-
-
-@router.post("/{analysis_uuid}/methods/validate", response_model=schemas.MethodValidationResponse)
-def validate_method_endpoint(
-    req: schemas.MethodValidationRequest,
-    analysis: models.Analysis = Depends(get_analysis),
-):
-    """
-    Validate method configuration or raw method.toml and return validation issues and preview.
-    """
-    from ..services.fitting.method_emitter import (
-        MethodConfigModel,
-        emit_method_toml,
-        parse_method_toml,
-        validate_method_config,
-    )
-
-    if req.config is not None:
-        try:
-            config_model = MethodConfigModel(**req.config.model_dump())
-            issues = validate_method_config(config_model, req.available_params)
-            emitted = emit_method_toml(config_model)
-            has_errors = any(i.get("severity") == "error" for i in issues)
-            return schemas.MethodValidationResponse(
-                valid=not has_errors,
-                issues=[schemas.MethodValidationIssue(**i) for i in issues],
-                emitted_toml=emitted,
-            )
-        except Exception as e:
-            return schemas.MethodValidationResponse(
-                valid=False,
-                issues=[
-                    schemas.MethodValidationIssue(
-                        id="validation-exception",
-                        stepIndex=-1,
-                        stepName="",
-                        field="",
-                        severity="error",
-                        message=str(e),
-                    )
-                ],
-                emitted_toml=None,
-            )
-    elif req.toml is not None:
-        try:
-            config_model = parse_method_toml(req.toml)
-            issues = validate_method_config(config_model, req.available_params)
-            emitted = emit_method_toml(config_model)
-            has_errors = any(i.get("severity") == "error" for i in issues)
-            return schemas.MethodValidationResponse(
-                valid=not has_errors,
-                issues=[schemas.MethodValidationIssue(**i) for i in issues],
-                emitted_toml=emitted,
-            )
-        except Exception as e:
-            return schemas.MethodValidationResponse(
-                valid=False,
-                issues=[
-                    schemas.MethodValidationIssue(
-                        id="parse-exception",
-                        stepIndex=-1,
-                        stepName="",
-                        field="",
-                        severity="error",
-                        message=f"Failed to parse method TOML: {e}",
-                    )
-                ],
-                emitted_toml=req.toml,
-            )
-
-    return schemas.MethodValidationResponse(valid=True, issues=[], emitted_toml="")
+    return method_parameters_response(model)
 
 
 def _get_analysis_run_metadata(analysis: models.Analysis) -> Dict[str, Any]:
     """Extract metadata for an analysis from its config.json, database, and spectra."""
-    project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
-    config_path = os.path.join(run_dir, "config.json")
-
-    config = {}
-    if os.path.exists(config_path):
-        try:
-            with open(config_path, "r") as cf:
-                config = json.load(cf)
-        except Exception:
-            pass
+    run_dir = chemex_run_dir(analysis)
+    config = load_chemex_config(analysis)
 
     # Extract model
     model = config.get("model") or "2st"
@@ -1128,7 +1054,7 @@ def get_cest_source_parameters(
         raise HTTPException(status_code=400, detail="Source analysis is not completed")
 
     from ..services.fitting.chemex_parser import parse_chemex_run_parameters
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", source_analysis.analysis_uuid)
+    run_dir = chemex_run_dir(source_analysis)
     if not os.path.exists(run_dir):
         raise HTTPException(status_code=404, detail="Source analysis run directory not found on disk")
 
@@ -1159,7 +1085,10 @@ def save_cest_config(
         with open(config_path, "r") as f:
             existing_config = json.load(f)
 
-    existing_config.update(request)
+    existing_config = merge_chemex_config(existing_config, request)
+
+    # Offset masks (Pick CEST) → filter_planes of each experiment TOML (written below).
+    sync_masks_into_experiments(existing_config)
 
     # Sync exclusions to experiment TOML files on disk
     param_cfg = existing_config.get("parameter_config") or {}
@@ -1252,6 +1181,23 @@ def restore_cest_analysis(
             os.rename(results_bak, results_path)
         if os.path.exists(results_tmp):
             os.rename(results_tmp, results_bak)
+
+        # Swap Results bundle directories
+        bundle_dir = os.path.join(run_dir, "results")
+        bundle_bak = os.path.join(run_dir, "results_bak")
+        bundle_tmp = os.path.join(run_dir, "results_bundle_tmp")
+        if os.path.exists(bundle_dir):
+            os.rename(bundle_dir, bundle_tmp)
+        if os.path.exists(bundle_bak):
+            os.rename(bundle_bak, bundle_dir)
+        if os.path.exists(bundle_tmp):
+            os.rename(bundle_tmp, bundle_bak)
+
+        try:
+            from ..services.results_bundle.fingerprint import invalidate_fingerprint_cache
+            invalidate_fingerprint_cache(run_dir)
+        except Exception:
+            pass
 
         # Swap Log files
         if os.path.exists(log_path):
@@ -1348,8 +1294,10 @@ def _render_analysis_json(analysis: models.Analysis) -> Response:
             excluded_residues=excluded,
             noe_threshold=_sdm_noe_threshold(analysis),
         )
+        from ..services.results_bundle import store
+        etag = store.get_etag(run_dir)
         json_str = json.dumps(model.to_dict())
-        return Response(content=json_str, media_type="application/json")
+        return Response(content=json_str, media_type="application/json", headers={"ETag": etag})
     except Exception as e:
         logger.exception("Failed to generate report JSON for %s: %s", analysis.analysis_uuid, e)
         raise HTTPException(status_code=500, detail="Failed to generate report data. Please check server logs.")
@@ -1372,44 +1320,24 @@ def _render_or_serve_pdf(
     report_atype = "CPMG" if atype == "CPMG" else ("CEST" if atype in ("CEST", "15N-CEST") else atype)
     type_name = report_atype.lower()
 
-    if palette and palette != "okabe_ito":
-        safe_palette = "".join(c for c in palette if c.isalnum() or c in ("_", "-"))
-        pdf_path = os.path.join(run_dir, f"report_{safe_palette}.pdf")
-    else:
-        pdf_path = os.path.join(run_dir, "report.pdf")
-
-    if os.path.exists(pdf_path):
-        return FileResponse(
-            pdf_path,
-            media_type="application/pdf",
-            filename=f"{type_name}_{analysis.analysis_uuid}_report.pdf",
-        )
-
     try:
+        from ..services.results_bundle.artifacts import get_or_render_artifact
         excluded = _extract_excluded_residues(analysis)
-        pdf_buf = generate_modern_pdf_report(
-            analysis_dir=run_dir,
+        pdf_path = get_or_render_artifact(
+            run_dir=run_dir,
+            kind="report",
             analysis_name=analysis.name,
             analysis_type=report_atype,
             style=style,
-            palette=palette,
-            chemex_image_digest=analysis.chemex_image_digest,
+            palette=palette or "okabe_ito",
             excluded_residues=excluded,
             noe_threshold=_sdm_noe_threshold(analysis),
+            chemex_image_digest=analysis.chemex_image_digest,
         )
-        try:
-            with open(pdf_path, "wb") as f:
-                f.write(pdf_buf.getvalue())
-            pdf_buf.seek(0)
-        except Exception:
-            pass
-
-        return StreamingResponse(
-            pdf_buf,
+        return FileResponse(
+            str(pdf_path),
             media_type="application/pdf",
-            headers={
-                "Content-Disposition": f"attachment; filename={type_name}_{analysis.analysis_uuid}_report.pdf"
-            },
+            filename=f"{type_name}_{analysis.analysis_uuid}_report.pdf",
         )
     except Exception as e:
         logger.exception("Failed to generate PDF report for %s: %s", analysis.analysis_uuid, e)
@@ -1547,32 +1475,27 @@ def _render_or_serve_plots_zip(
 
     chosen_palette = palette or "okabe_ito"
     safe_palette = "".join(c for c in chosen_palette if c.isalnum() or c in ("_", "-"))
-    zip_path = os.path.join(run_dir, f"plots_{safe_palette}.zip")
     clean_name = re.sub(r"[^A-Za-z0-9_-]", "_", analysis.name.strip()).lower()
     filename = f"{clean_name}_{analysis.analysis_uuid[:8]}_plots_{safe_palette}.zip"
 
-    if os.path.exists(zip_path):
-        return FileResponse(
-            zip_path,
-            media_type="application/zip",
-            filename=filename,
-        )
-
     try:
+        from ..services.results_bundle.artifacts import get_or_render_artifact
         report_atype = "CPMG" if atype == "CPMG" else ("CEST" if atype in ("CEST", "15N-CEST") else atype)
-        buf = export_all_plots_zip(
-            analysis_dir=run_dir,
+        excluded = _extract_excluded_residues(analysis)
+        zip_path = get_or_render_artifact(
+            run_dir=run_dir,
+            kind="plots",
             analysis_name=analysis.name,
             analysis_type=report_atype,
-            palette=chosen_palette,
             style=style,
+            palette=chosen_palette,
+            excluded_residues=excluded,
             chemex_image_digest=analysis.chemex_image_digest,
-            output_path=zip_path,
         )
-        return StreamingResponse(
-            buf,
+        return FileResponse(
+            str(zip_path),
             media_type="application/zip",
-            headers={"Content-Disposition": f"attachment; filename={filename}"},
+            filename=filename,
         )
     except Exception as e:
         logger.exception("Failed to generate plots ZIP export for %s: %s", analysis.analysis_uuid, e)
@@ -2080,71 +2003,11 @@ def download_statistics_plots(
 
 
 def _locate_all_statistics_method_dirs(analysis: models.Analysis, method_name: str, step_name: Optional[str] = None):
-    from pathlib import Path
+    from ..services.fitting.chemex_output import locate
     run_dir = _locate_analysis_run_dir(analysis)
-
-    method_dir_map = {
-        "covariance": "Covariance",
-        "cov": "Covariance",
-        "mc": "MonteCarlo",
-        "monte_carlo": "MonteCarlo",
-        "montecarlo": "MonteCarlo",
-        "bs": "Bootstrap",
-        "bootstrap": "Bootstrap",
-        "bootstrap_case": "Bootstrap",
-        "bs_case": "Bootstrap",
-        "bootstrap_residuals": "Bootstrap",
-        "bsn": "BootstrapNS",
-        "bootstrap_ns": "BootstrapNS",
-        "bootstrapns": "BootstrapNS",
-        "mcmc": "MCMC",
-    }
-    dir_name = method_dir_map.get(method_name.lower(), method_name)
-
-    # 1. Check top-level single statistics directories
-    top_candidates = []
-    if step_name:
-        top_candidates.extend([
-            run_dir / step_name / "Statistics" / dir_name,
-            run_dir / "Output" / step_name / "Statistics" / dir_name,
-        ])
-    top_candidates.extend([
-        run_dir / "Output" / "STEP2" / "Statistics" / dir_name,
-        run_dir / "STEP2" / "Statistics" / dir_name,
-        run_dir / "Output" / "STEP1" / "Statistics" / dir_name,
-        run_dir / "STEP1" / "Statistics" / dir_name,
-        run_dir / "Output" / "Statistics" / dir_name,
-        run_dir / "Statistics" / dir_name,
-    ])
-    for p in top_candidates:
-        if p.is_dir():
-            return [p]
-
-    # 2. Check for Groups/ folders across potential roots
-    group_parents = []
-    if step_name:
-        group_parents.extend([
-            run_dir / step_name / "Groups",
-            run_dir / "Output" / step_name / "Groups",
-        ])
-    group_parents.extend([
-        run_dir / "Output" / "Groups",
-        run_dir / "Groups",
-        run_dir / "Output" / "STEP2" / "Groups",
-        run_dir / "STEP2" / "Groups",
-        run_dir / "Output" / "STEP1" / "Groups",
-        run_dir / "STEP1" / "Groups",
-    ])
-    for g_parent in group_parents:
-        if g_parent.is_dir():
-            group_dirs = []
-            for g_dir in sorted(g_parent.iterdir()):
-                stat_sub = g_dir / "Statistics" / dir_name
-                if stat_sub.is_dir():
-                    group_dirs.append(stat_sub)
-            if group_dirs:
-                return group_dirs
-
+    dirs = locate.all_statistics_dirs(run_dir, method_name, step_name)
+    if dirs:
+        return dirs
     raise HTTPException(status_code=404, detail=f"No {method_name} statistics directory found.")
 
 
@@ -2154,75 +2017,29 @@ def _locate_statistics_method_dir(analysis: models.Analysis, method_name: str, s
 
 
 def _get_step_deterministic_values(analysis: models.Analysis, step_name: Optional[str] = None) -> Dict[str, float]:
-    from pathlib import Path
     import tomllib
+    from ..services.fitting.chemex_output import locate
     run_dir = _locate_analysis_run_dir(analysis)
 
-    fitted_candidates = []
-    if step_name:
-        fitted_candidates.extend([
-            run_dir / step_name / "Parameters" / "fitted.toml",
-            run_dir / "Output" / step_name / "Parameters" / "fitted.toml",
-            run_dir / step_name / "All" / "Parameters" / "fitted.toml",
-            run_dir / "Output" / step_name / "All" / "Parameters" / "fitted.toml",
-        ])
-    fitted_candidates.extend([
-        run_dir / "Output" / "All" / "Parameters" / "fitted.toml",
-        run_dir / "All" / "Parameters" / "fitted.toml",
-        run_dir / "Output" / "STEP2" / "Parameters" / "fitted.toml",
-        run_dir / "STEP2" / "Parameters" / "fitted.toml",
-        run_dir / "Output" / "STEP1" / "Parameters" / "fitted.toml",
-        run_dir / "STEP1" / "Parameters" / "fitted.toml",
-        run_dir / "Output" / "Parameters" / "fitted.toml",
-        run_dir / "Parameters" / "fitted.toml",
-    ])
-
     det_map: Dict[str, float] = {}
-    for p in fitted_candidates:
-        if p.is_file():
-            try:
-                data = tomllib.loads(p.read_text(encoding="utf-8"))
-                for section, val in data.items():
-                    if isinstance(val, dict):
-                        for sub_k, sub_v in val.items():
-                            if isinstance(sub_v, (int, float)):
-                                det_map[f"{section}, {sub_k}"] = float(sub_v)
-                                det_map[f"{section}, NUC->{sub_k}"] = float(sub_v)
-                                det_map[sub_k] = float(sub_v)
-                                det_map[f"{section}_{sub_k}"] = float(sub_v)
-                    elif isinstance(val, (int, float)):
-                        det_map[section] = float(val)
-                if det_map:
-                    return det_map
-            except Exception:
-                pass
-
-    # Per-group fitted.toml
-    group_parents = [
-        run_dir / "Output" / "Groups",
-        run_dir / "Groups",
-        run_dir / "Output" / "STEP2" / "Groups",
-        run_dir / "STEP2" / "Groups",
-    ]
-    for g_parent in group_parents:
-        if g_parent.is_dir():
-            for g_dir in g_parent.iterdir():
-                fitted_f = g_dir / "Parameters" / "fitted.toml"
-                if fitted_f.is_file():
-                    try:
-                        data = tomllib.loads(fitted_f.read_text(encoding="utf-8"))
-                        for section, val in data.items():
-                            if isinstance(val, dict):
-                                for sub_k, sub_v in val.items():
-                                    if isinstance(sub_v, (int, float)):
-                                        det_map[f"{section}, {sub_k}"] = float(sub_v)
-                                        det_map[f"{section}, NUC->{sub_k}"] = float(sub_v)
-                                        det_map[sub_k] = float(sub_v)
-                                        det_map[f"{section}_{sub_k}"] = float(sub_v)
-                            elif isinstance(val, (int, float)):
-                                det_map[section] = float(val)
-                    except Exception:
-                        pass
+    fitted_f = locate.fitted_params(run_dir, step_name)
+    if fitted_f and fitted_f.is_file():
+        try:
+            data = tomllib.loads(fitted_f.read_text(encoding="utf-8"))
+            for section, val in data.items():
+                if isinstance(val, dict):
+                    for sub_k, sub_v in val.items():
+                        if isinstance(sub_v, (int, float)):
+                            det_map[f"{section}, {sub_k}"] = float(sub_v)
+                            det_map[f"{section}, NUC->{sub_k}"] = float(sub_v)
+                            det_map[sub_k] = float(sub_v)
+                            det_map[f"{section}_{sub_k}"] = float(sub_v)
+                elif isinstance(val, (int, float)):
+                    det_map[section] = float(val)
+            if det_map:
+                return det_map
+        except Exception:
+            pass
     if det_map:
         return det_map
 
@@ -2601,10 +2418,12 @@ def get_cest_profiles(
     # Convert dictionary to sorted list of profiles
     profiles = []
     residue_mapping = config.get("residue_mapping", {})
+    hsqc_shifts = config.get("hsqc_shifts", {})
     for res in sorted(grouped_profiles.keys()):
         profiles.append({
             "residue": res,
             "full_residue": residue_mapping.get(res, res),
+            "cs_hsqc": hsqc_shifts.get(res),
             "experiments": grouped_profiles[res]
         })
 
@@ -2659,6 +2478,7 @@ def generate_cest_files(
     experiment_tomls = []
     metadata = {}
     skipped_reasons = []
+    hsqc_shifts: dict = {}
 
     config_path = os.path.join(run_dir, "config.json")
     existing_cfg_temp = {}
@@ -2753,6 +2573,9 @@ def generate_cest_files(
             
             for res_label, fp in gen_exp.written_data_files.items():
                 generated_data_files[f"{res_label}:{b1_label}"] = fp
+            for ip in gen_exp.inspection_profiles:
+                if ip.get("cs_hsqc") is not None and ip.get("residue") not in hsqc_shifts:
+                    hsqc_shifts[ip["residue"]] = ip["cs_hsqc"]
                 
             metadata[b1_label] = {
                 "b1": b1,
@@ -2777,6 +2600,9 @@ def generate_cest_files(
     existing_config["spectrum_ids"] = spectrum_ids
     existing_config["generatedExperiments"] = experiment_tomls
     existing_config["metadata"] = metadata
+    existing_config["hsqc_shifts"] = hsqc_shifts
+    existing_config["use_height"] = bool(request.get("use_height", False))
+    write_experiment_tomls(sync_masks_into_experiments(existing_config))
 
     with open(config_path, "w") as f:
         json.dump(existing_config, f, indent=2)
@@ -2801,25 +2627,8 @@ def generate_cest_files(
 
 
 def _locate_step_grid_dir(run_dir: Path, step_name: str) -> Optional[Path]:
-    clean_step = step_name.strip()
-    candidates = []
-    if clean_step and clean_step.lower() != "root":
-        candidates.extend([
-            run_dir / clean_step / "Grid",
-            run_dir / "Output" / clean_step / "Grid",
-            run_dir / clean_step / "All" / "Grid",
-            run_dir / "Output" / clean_step / "All" / "Grid",
-        ])
-    candidates.extend([
-        run_dir / "Grid",
-        run_dir / "Output" / "Grid",
-        run_dir / "All" / "Grid",
-        run_dir / "Output" / "All" / "Grid",
-    ])
-    for p in candidates:
-        if p.is_dir():
-            return p
-    return None
+    from ..services.fitting.chemex_output import locate
+    return locate.grid_dir(run_dir, step_name)
 
 
 def _get_analysis_residue_mapping(run_dir: Path) -> dict[str, str]:
@@ -2922,27 +2731,39 @@ def get_step_grid_info(
 
     min_point = None
     fitted_point = {}
-    try:
-        from ..services.fitting.chemex_output import load_grid_file
-        global_params, agg_data, _ = get_grid_data_for_group(grid_dir, None, residue_mapping=res_map)
-        global_min = compute_grid_minimum(global_params, agg_data)
-        all_min_coords = dict(global_min["coordinates"])
+    from ..services.fitting.chemex_output.grid_parser_v2 import (
+        is_v2_grid_dir,
+        load_v2_1d_profiles,
+        load_v2_2d_surface,
+    )
+    if is_v2_grid_dir(grid_dir):
+        if grid_res.best_point:
+            min_point = {
+                "chisqr": grid_res.best_point.chisqr,
+                "coordinates": grid_res.best_point.values,
+            }
+    else:
+        try:
+            from ..services.fitting.chemex_output import load_grid_file
+            global_params, agg_data, _ = get_grid_data_for_group(grid_dir, None, residue_mapping=res_map)
+            global_min = compute_grid_minimum(global_params, agg_data)
+            all_min_coords = dict(global_min["coordinates"])
 
-        out_files = sorted((grid_dir / "Groups").glob("*.out"))
-        for f in out_files:
-            pnames, g_data = load_grid_file(f)
-            g_min = compute_grid_minimum(pnames, g_data)
-            for p in pnames:
-                if p not in global_params and p in g_min["coordinates"]:
-                    all_min_coords[p] = g_min["coordinates"][p]
+            out_files = sorted((grid_dir / "Groups").glob("*.out"))
+            for f in out_files:
+                pnames, g_data = load_grid_file(f)
+                g_min = compute_grid_minimum(pnames, g_data)
+                for p in pnames:
+                    if p not in global_params and p in g_min["coordinates"]:
+                        all_min_coords[p] = g_min["coordinates"][p]
 
-        min_point = {
-            "chisqr": global_min["chisqr"],
-            "coordinates": all_min_coords,
-            "point_index": global_min.get("point_index"),
-        }
-    except Exception:
-        pass
+            min_point = {
+                "chisqr": global_min["chisqr"],
+                "coordinates": all_min_coords,
+                "point_index": global_min.get("point_index"),
+            }
+        except Exception:
+            pass
 
     # Extract fitted point for this step if available
     try:
@@ -3028,6 +2849,25 @@ def get_grid_1d_profiles(
     except Exception:
         pass
     step_res = out_tree.steps.get(step_name) if out_tree else None
+
+    from ..services.fitting.chemex_output.grid_parser_v2 import (
+        is_v2_grid_dir,
+        load_v2_1d_profiles,
+        load_v2_2d_surface,
+    )
+    if is_v2_grid_dir(grid_dir):
+        profiles = load_v2_1d_profiles(grid_dir, target_param=param)
+        for prof in profiles:
+            prof["fitted_val"] = _lookup_fitted_param(step_res, prof["parameter"]) if step_res else None
+        min_coords = {p["parameter"]: p["min_val"] for p in profiles}
+        min_chi2 = min((p["min_chisqr"] for p in profiles), default=0.0)
+        return sanitize_floats_for_json({
+            "step_name": step_name,
+            "group": group or "All Groups",
+            "parameters": [p["parameter"] for p in profiles],
+            "profiles": profiles,
+            "min_point": {"chisqr": min_chi2, "coordinates": min_coords},
+        })
 
     if group:
         try:
@@ -3131,6 +2971,28 @@ def get_grid_2d_surface(
         raise HTTPException(status_code=404, detail="Grid directory not found for this step.")
 
     res_map = _get_analysis_residue_mapping(run_dir)
+    out_tree = None
+    try:
+        out_tree = parse_output_tree(run_dir if (run_dir / "run_info").exists() else (run_dir / "Output"))
+    except Exception:
+        pass
+    step_res = out_tree.steps.get(step_name) if out_tree else None
+
+    from ..services.fitting.chemex_output.grid_parser_v2 import is_v2_grid_dir, load_v2_2d_surface
+    if is_v2_grid_dir(grid_dir):
+        try:
+            surf_data = load_v2_2d_surface(grid_dir, x_param=x, y_param=y)
+            x_p = surf_data["x_param"]
+            y_p = surf_data["y_param"]
+            surf_data["fitted_point"] = {
+                "x": _lookup_fitted_param(step_res, x_p) if step_res else None,
+                "y": _lookup_fitted_param(step_res, y_p) if step_res else None,
+            }
+            surf_data["group"] = group or "All Groups"
+            return sanitize_floats_for_json(surf_data)
+        except Exception as e:
+            raise HTTPException(status_code=404, detail=str(e))
+
     out_files = sorted((grid_dir / "Groups").glob("*.out"))
 
     # Map parameters to group stems

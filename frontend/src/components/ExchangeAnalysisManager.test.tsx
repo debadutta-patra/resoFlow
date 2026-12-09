@@ -3,6 +3,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { within } from '@testing-library/react';
 import { ExchangeAnalysisManager } from './ExchangeAnalysisManager';
 
 vi.mock('../services/api', () => ({
@@ -11,6 +12,10 @@ vi.mock('../services/api', () => ({
     post: vi.fn().mockResolvedValue({ data: { status: 'success' } }),
     put: vi.fn().mockResolvedValue({ data: { status: 'success' } }),
   },
+}));
+
+vi.mock('react-router-dom', () => ({
+  useNavigate: () => vi.fn(),
 }));
 
 vi.mock('../context/RunsContext', () => ({
@@ -34,14 +39,22 @@ vi.mock('./Plot', () => ({
   PLOT_COLORS: { primary: '#2563eb', secondary: '#9333ea' },
 }));
 
+/** Route a mocked GET of the saved exchange config; other GETs resolve empty. */
+const mockExchangeConfig = (api: any, data: any) =>
+  (api.get as any).mockImplementation((url: string) =>
+    Promise.resolve({ data: url.endsWith('/exchange/config') ? data : {} })
+  );
+
 describe('ExchangeAnalysisManager', () => {
   beforeEach(() => {
     window.alert = vi.fn();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     cleanup();
     vi.clearAllMocks();
+    const api = (await import('../services/api')).default;
+    (api.get as any).mockImplementation(() => Promise.resolve({ data: {} }));
   });
 
   const baseAnalysis = {
@@ -171,7 +184,7 @@ describe('ExchangeAnalysisManager', () => {
     fireEvent.click(methodsBtn);
     expect(screen.getByText(/ChemEx Method Configuration/i)).toBeDefined();
     expect(screen.getByText(/Templates/i)).toBeDefined();
-    expect(screen.getByText(/Generated method\.toml Preview/i)).toBeDefined();
+    expect(screen.getByRole('region', { name: /Generated method\.toml/i })).toBeDefined();
 
     // Click Logs tab
     const logsBtn = screen.getByRole('button', { name: /^Logs/i });
@@ -181,11 +194,9 @@ describe('ExchangeAnalysisManager', () => {
 
   it('calls exchange/run endpoint when Run ChemEx is clicked', async () => {
     const api = (await import('../services/api')).default;
-    (api.get as any).mockResolvedValueOnce({
-      data: {
-        generatedExperiments: [{ filename: 'exp1.toml', path: '/work/exp1.toml' }],
-        spectrum_ids: [1],
-      },
+    mockExchangeConfig(api, {
+      generatedExperiments: [{ filename: 'exp1.toml', path: '/work/exp1.toml' }],
+      spectrum_ids: [1],
     });
 
     render(
@@ -206,12 +217,14 @@ describe('ExchangeAnalysisManager', () => {
     const runBtn = screen.getAllByText(/Run ChemEx/i)[0];
     fireEvent.click(runBtn);
 
-    expect(api.post).toHaveBeenCalledWith(
-      '/api/projects/proj-123/analysis/test-uuid-123/exchange/run',
-      expect.objectContaining({
-        model: '2st',
-      })
-    );
+    await waitFor(() => {
+      expect(api.post).toHaveBeenCalledWith(
+        '/api/projects/proj-123/analysis/test-uuid-123/exchange/run',
+        expect.objectContaining({
+          model: '2st',
+        })
+      );
+    });
   });
 
   it('calls exchange/cancel endpoint when Stop Run is clicked during RUNNING status', async () => {
@@ -240,7 +253,7 @@ describe('ExchangeAnalysisManager', () => {
 
   it('calls exchange/config endpoint when Save Config is clicked', async () => {
     const api = (await import('../services/api')).default;
-    render(
+    const { container } = render(
       <ExchangeAnalysisManager
         projectUuid="proj-123"
         analysis={baseAnalysis}
@@ -249,13 +262,22 @@ describe('ExchangeAnalysisManager', () => {
       />
     );
 
-    const saveBtn = screen.getByRole('button', { name: /Save Config/i });
-    fireEvent.click(saveBtn);
+    // Save is disabled until something changed (baseline captured after loading the config).
+    await new Promise(r => setTimeout(r, 500));
+    const saveBtn = screen.getByRole('button', { name: /^Save/ }) as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+    expect(screen.queryByTestId('unsaved-dot')).toBeNull();
+
+    const intensity = Array.from(container.querySelectorAll('select')).find(sel => (sel as HTMLSelectElement).value === 'amp') as HTMLSelectElement; // amplitude is the default
+    fireEvent.change(intensity, { target: { value: 'height' } });
+    expect(screen.getByTestId('unsaved-dot')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: /Save \(unsaved changes\)/ }));
 
     expect(api.put).toHaveBeenCalledWith(
       '/api/projects/proj-123/analysis/test-uuid-123/exchange/config',
       expect.objectContaining({
         model: '2st',
+        use_height: true,
         cest_module_name: 'cest_15n',
         cpmg_module_name: 'cpmg_15n_ip',
       })
@@ -299,11 +321,9 @@ describe('ExchangeAnalysisManager', () => {
       },
     ];
 
-    (api.get as any).mockResolvedValueOnce({
-      data: {
-        cest_profiles: mockProfiles,
-        picks: {},
-      },
+    mockExchangeConfig(api, {
+      cest_profiles: mockProfiles,
+      picks: {},
     });
 
     render(
@@ -339,8 +359,8 @@ describe('ExchangeAnalysisManager', () => {
     fireEvent.click(acceptBtn);
 
     // Selected residue dropdown should now be VAL-16N
-    const select = screen.getByRole('combobox') as HTMLSelectElement;
-    expect(select.value).toBe('1');
+    const select = screen.getByRole('combobox', { name: 'Residue' }) as HTMLSelectElement;
+    expect(select.value).toBe('16N');
   });
 
   it('supports raw TOML editing and preview toggle in Parameters tab', async () => {
@@ -384,18 +404,18 @@ describe('ExchangeAnalysisManager', () => {
     // Click Templates button
     const templatesBtn = screen.getByRole('button', { name: /Templates/i });
     fireEvent.click(templatesBtn);
-    expect(screen.getByText(/Choose a pre-configured fitting protocol preset/i)).toBeDefined();
+    // Same Templates dialog as the CEST and CPMG pages
+    expect(screen.getByText(/^Method Templates$/i)).toBeDefined();
 
     // Apply template
     const useTemplateBtns = screen.getAllByRole('button', { name: /Use Template/i });
     expect(useTemplateBtns.length).toBeGreaterThan(0);
     fireEvent.click(useTemplateBtns[0]);
 
-    // Check preview button
-    const previewBtn = screen.getByRole('button', { name: /Generated method\.toml Preview/i });
-    fireEvent.click(previewBtn);
-    expect(screen.getByTitle(/Copy TOML to clipboard/i)).toBeDefined();
-    expect(screen.getByTitle(/Download method\.toml/i)).toBeDefined();
+    // The generated TOML lives in the side panel with copy / download.
+    const panel = screen.getByRole('region', { name: /Generated method\.toml/i });
+    expect(within(panel).getByRole('button', { name: /Copy method\.toml/i })).toBeDefined();
+    expect(within(panel).getByRole('button', { name: /Download method\.toml/i })).toBeDefined();
   });
 
   it('renders Results tab with summary cards, separate CEST and CPMG plots, and forward CPMG axis', async () => {
@@ -557,9 +577,9 @@ describe('ExchangeAnalysisManager', () => {
     const templatesBtn = screen.getByRole('button', { name: /Templates/i });
     fireEvent.click(templatesBtn);
 
-    expect(screen.getByText(/Method Templates/i)).toBeDefined();
-    expect(screen.getByText(/2-State Combined Exchange \(CEST \+ CPMG\)/i)).toBeDefined();
-    expect(screen.getByText(/Grid Search → Refinement \(Exchange\)/i)).toBeDefined();
+    expect(screen.getByText(/^Method Templates$/i)).toBeDefined();
+    expect(screen.getByText(/^2-state CEST \+ CPMG$/i)).toBeDefined();
+    expect(screen.getByText(/GRID → TRF refine \(CEST \+ CPMG\)/i)).toBeDefined();
   });
 });
 

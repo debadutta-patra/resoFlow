@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import {
   Search,
   ArrowUpDown,
@@ -17,6 +17,7 @@ import type {
   ParameterConfig,
   ResidueParams,
   PickSetData,
+  ProfileRef,
 } from '../../lib/parameterConfig';
 import {
   computePickHash,
@@ -25,22 +26,116 @@ import {
   getCanonicalResidueKey,
   isResidueExcluded,
   toggleExcludeResidue,
+  isPickSourceStale,
+  withBound,
+  withValue,
+  editResidueValue,
+  bulkEditResidues,
+  unsetStartingParams,
+  type ResidueCell,
 } from '../../lib/parameterConfig';
+import { fallbackDefaults, fmtDefault, type ParamDefaultsLookup } from '../../lib/chemexDefaults';
+import { NumericField } from './NumericField';
+import { residueTreatment, resolvedStepFor } from '../../lib/parameterRoleChip';
+import type { ParameterIssue } from '../../lib/parameterValidation';
+import { tcDerived } from '../../lib/tcModel';
+
+const DEFAULT_START_NAMES = ['cs_a', 'dw_ab'];
+import type { ResolvedStep } from '../../lib/resolvedRoles';
 import type { MethodConfig } from '../../lib/methodConfig';
+import type { ResidueProfileCell } from '../../lib/experimentPlugin';
 import { ParameterBadge } from './ParameterBadge';
 import { ProfileThumbnail, type CestProfile } from './ProfileThumbnail';
 
-interface ResidueParametersTableProps {
+export type { ResidueProfileCell };
+
+export interface ResidueParametersTableProps {
   config: ParameterConfig;
   onChange: (updatedConfig: ParameterConfig) => void;
+  /** Starting-value "picks" per residue: CEST dip picks, or CPMG peak-fit CS_A. */
   picks: Record<string, PickSetData>;
-  profiles: CestProfile[];
+  profiles: ProfileRef[];
   methodConfig?: MethodConfig;
   activeStepIdx?: number;
   onNavigateToMethods?: () => void;
+  /**
+   * Experiment capabilities (declared by the experiment plugin). Defaults reproduce
+   * the CEST table: picks carry a B-state shift, rows show a CEST profile.
+   */
+  expectsBPicks?: boolean;
+  profileTitle?: string;
+  pickNoun?: string;
+  pickedLabel?: string;
+  staleLabel?: string;
+  renderProfile?: (row: ResidueProfileCell, size: 'thumb' | 'large') => React.ReactNode;
+  /** Optional override for excluding a residue (defaults to toggling config.excludedResidues). */
+  onToggleExclude?: (resKey: string) => void;
+  /** ChemEx default values and bounds (backend catalogue); defaults to the static table. */
+  defaults?: ParamDefaultsLookup;
+  /** |DW_AB| above which the cell is highlighted (nucleus-aware, from the module). */
+  maxDwWarn?: number;
+  /** ChemEx-resolved roles per method step (authoritative for the Method Step column). */
+  resolvedSteps?: ResolvedStep[];
+  /** Validation issues per residue key (shown as a row badge). */
+  issuesByResidue?: Record<string, ParameterIssue[]>;
+  /** Scroll to and highlight this residue (nonce changes on every request). */
+  focus?: { resKey: string; nonce: number } | null;
+  /** `.tc` model: edit CS0_A/CS1_A/DW0_AB/DW1_AB; CS_A/DW_AB are derived at `temperatureC`. */
+  tc?: { tref: number; temperatureC: number };
+  /** Per-residue starting parameters counted for "ChemEx default" (default CS_A, DW_AB). */
+  startNames?: string[];
 }
 
-export type FilterSource = 'all' | 'picked' | 'manual' | 'stale' | 'no_b' | 'imported' | 'excluded';
+const TC_COLUMNS: Array<{ key: 'cs0_a' | 'cs1_a' | 'dw0_ab' | 'dw1_ab'; label: string; title: string }> = [
+  { key: 'cs0_a', label: 'CS0_A (ppm)', title: 'State-A shift at TREF' },
+  { key: 'cs1_a', label: 'CS1_A (ppm/°C)', title: 'State-A shift temperature coefficient' },
+  { key: 'dw0_ab', label: 'DW0_AB (ppm)', title: 'CS_B − CS_A at TREF' },
+  { key: 'dw1_ab', label: 'DW1_AB (ppm/°C)', title: 'Temperature coefficient of CS_B − CS_A' },
+];
+
+const BOUND_PARAMS: Array<{ key: 'cs_a' | 'dw_ab' | 'r1_a' | 'r2_a'; label: string }> = [
+  { key: 'cs_a', label: 'CS_A' },
+  { key: 'dw_ab', label: 'DW_AB' },
+  { key: 'r1_a', label: 'R1_A' },
+  { key: 'r2_a', label: 'R2_A' },
+];
+
+const defaultRenderProfile = (row: ResidueProfileCell, size: 'thumb' | 'large') => (
+  <ProfileThumbnail
+    profile={row.profile as CestProfile | undefined}
+    csA={row.cs_a}
+    csB={row.cs_b}
+    width={size === 'thumb' ? 130 : 480}
+    height={size === 'thumb' ? 34 : 120}
+    className={size === 'large' ? 'w-full' : undefined}
+  />
+);
+
+export type FilterSource =
+  | 'all'
+  | 'picked'
+  | 'manual'
+  | 'stale'
+  | 'no_b'
+  | 'imported'
+  | 'excluded'
+  | 'chemex_default'
+  | 'issues';
+
+const COLUMNS_STORAGE_KEY = 'resoflow.parameters.showRelaxationColumns';
+const readShowRates = (): boolean => {
+  try {
+    return localStorage.getItem(COLUMNS_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const BULK_FIELDS: Array<{ key: ResidueCell; label: string }> = [
+  { key: 'cs_a', label: 'CS_A' },
+  { key: 'dw_ab', label: 'DW_AB' },
+  { key: 'r1_a', label: 'R1_A' },
+  { key: 'r2_a', label: 'R2_A' },
+];
 export type SortField = 'residue' | 'cs_a' | 'cs_b' | 'dw_ab' | 'source';
 
 interface TableRowData {
@@ -58,7 +153,15 @@ interface TableRowData {
   hasPick: boolean;
   isExcluded: boolean;
   methodTreatment?: string;
-  profile?: CestProfile;
+  profile?: ProfileRef;
+  /** The residue's stored parameters (for bounds). */
+  params: ResidueParams;
+  /** Values actually written to parameters.toml (null = ChemEx default applies). */
+  cfgCsA: number | null;
+  cfgDw: number | null;
+  /** Pick values not yet applied to the config (shown as a hint). */
+  pickCsA: number | null;
+  pickDw: number | null;
 }
 
 export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
@@ -69,12 +172,43 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
   methodConfig,
   activeStepIdx = 0,
   onNavigateToMethods,
+  expectsBPicks = true,
+  profileTitle = 'CEST Profile',
+  pickNoun = 'pick',
+  pickedLabel = 'Picked',
+  staleLabel = 'Pick Moved',
+  renderProfile = defaultRenderProfile,
+  onToggleExclude,
+  defaults = fallbackDefaults,
+  maxDwWarn = 15,
+  resolvedSteps,
+  issuesByResidue = {},
+  focus = null,
+  tc,
+  startNames = DEFAULT_START_NAMES,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [sourceFilter, setSourceFilter] = useState<FilterSource>('all');
   const [sortField, setSortField] = useState<SortField>('residue');
   const [sortAsc, setSortAsc] = useState(true);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulkField, setBulkField] = useState<ResidueCell>('cs_a');
+  const [bulkValue, setBulkValue] = useState<number | undefined>(undefined);
+  const [showRates, setShowRates] = useState<boolean>(readShowRates);
+  const toggleRates = () =>
+    setShowRates(prev => {
+      try {
+        localStorage.setItem(COLUMNS_STORAGE_KEY, prev ? '0' : '1');
+      } catch {
+        /* per-viewer convenience only */
+      }
+      return !prev;
+    });
+  const issuesFor = (resKey: string): ParameterIssue[] =>
+    Object.entries(issuesByResidue)
+      .filter(([k]) => k === resKey || getCanonicalResidueKey(k, profiles) === resKey)
+      .flatMap(([, v]) => v);
 
   // Pagination for fast rendering with 300+ residues
   const pageSize = 50;
@@ -82,7 +216,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
 
   // Quick lookup for profiles
   const profileMap = useMemo(() => {
-    const map: Record<string, CestProfile> = {};
+    const map: Record<string, ProfileRef> = {};
     for (const p of profiles) {
       map[p.residue] = p;
       if (p.full_residue) map[p.full_residue] = p;
@@ -90,41 +224,19 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
     return map;
   }, [profiles]);
 
-  // Method treatment for active step
+  // Method treatment for the active step: ChemEx's resolved roles, else the step's table/rules.
   const activeStep = methodConfig?.steps?.[activeStepIdx];
+  const resolvedActive = resolvedStepFor(resolvedSteps, activeStep, activeStepIdx);
   const methodTreatmentMap = useMemo(() => {
     const map: Record<string, string> = {};
     if (!activeStep) return map;
-
-    const fitNames = activeStep.parameters.filter(p => p.mode === 'fit').map(p => p.name.toUpperCase());
-    const fixNames = activeStep.parameters.filter(p => p.mode === 'fix').map(p => p.name.toUpperCase());
-
-    const isFit = fitNames.includes('CS_A') || fitNames.includes('DW_AB');
-    const isFix = fixNames.includes('CS_A') && fixNames.includes('DW_AB');
-
-    const excludedSet = new Set(
-      activeStep.residueMode === 'exclude' ? (activeStep.residues || []) : []
-    );
-    const includedSet = new Set(
-      activeStep.residueMode === 'include' ? (activeStep.residues || []) : []
-    );
-
-    const allRes = Object.keys(config.residues || {});
-    for (const res of allRes) {
-      if (excludedSet.has(res)) {
-        map[res] = 'Excluded';
-      } else if (activeStep.residueMode === 'include' && includedSet.size > 0 && !includedSet.has(res)) {
-        map[res] = 'Excluded';
-      } else if (isFit) {
-        map[res] = 'Fit';
-      } else if (isFix) {
-        map[res] = 'Fixed';
-      } else {
-        map[res] = 'Active';
-      }
+    const keys = new Set([...Object.keys(config.residues || {}), ...profiles.map(p => p.residue)]);
+    for (const res of keys) {
+      const t = residueTreatment(activeStep, resolvedActive, res, defaults);
+      if (t) map[res] = t;
     }
     return map;
-  }, [activeStep, config.residues]);
+  }, [activeStep, resolvedActive, config.residues, profiles, defaults]);
 
   // Transform config & picks into deduplicated TableRowData
   const allRows = useMemo<TableRowData[]>(() => {
@@ -133,7 +245,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
       canonicalKey: string;
       label: string;
       aliases: string[];
-      profile?: CestProfile;
+      profile?: ProfileRef;
     }>();
 
     // 1. Register from profiles (ground truth experiment files)
@@ -222,23 +334,10 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
       }
 
       // Check staleness
-      let isStale = false;
-      const currentHash = computePickHash(pk);
-      if (rParams.cs_a?.source.kind === 'pick') {
-        const storedHash = (rParams.cs_a.source as any).pickSetHash;
-        if (storedHash && storedHash !== currentHash) {
-          isStale = true;
-        }
-      }
-      if (rParams.dw_ab?.source.kind === 'pick') {
-        const storedHash = (rParams.dw_ab.source as any).pickSetHash;
-        if (storedHash && storedHash !== currentHash) {
-          isStale = true;
-        }
-      }
+      const isStale = isPickSourceStale(rParams.cs_a?.source, pk) || isPickSourceStale(rParams.dw_ab?.source, pk);
 
       const hasPick = pk?.cs_a != null;
-      const hasNoBPick = pk?.cs_a != null && (pk.cs_b == null || isNaN(pk.cs_b));
+      const hasNoBPick = expectsBPicks && pk?.cs_a != null && (pk.cs_b == null || isNaN(pk.cs_b));
 
       // Method treatment
       let methodTreatment = methodTreatmentMap[canonicalKey];
@@ -262,17 +361,22 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
         dw_ab: dw_ab_val,
         r1_a: rParams.r1_a?.value ?? null,
         r2_a: rParams.r2_a?.value ?? null,
-        sourceCsA: rParams.cs_a?.source || (hasPick ? { kind: 'default' } : undefined),
-        sourceDw: rParams.dw_ab?.source || (hasPick ? { kind: 'default' } : undefined),
+        sourceCsA: rParams.cs_a?.source,
+        sourceDw: rParams.dw_ab?.source ?? config.globals?.dw_ab?.source,
         isStale,
         hasNoBPick,
         hasPick,
         isExcluded,
         methodTreatment,
         profile: prof,
+        params: rParams,
+        cfgCsA: rParams.cs_a?.value ?? null,
+        cfgDw: rParams.dw_ab?.value ?? config.globals?.dw_ab?.value ?? null,
+        pickCsA: pk?.cs_a != null && !isNaN(pk.cs_a) ? pk.cs_a : null,
+        pickDw: hasBPick && pk?.cs_a != null ? parseFloat((pk.cs_b! - pk.cs_a).toFixed(3)) : null,
       };
     });
-  }, [config.residues, config.excludedResidues, picks, profiles, profileMap, methodTreatmentMap]);
+  }, [config.residues, config.globals, config.excludedResidues, picks, profiles, profileMap, methodTreatmentMap, expectsBPicks]);
 
   // Aggregate Counts for Summary Header
   const counts = useMemo(() => {
@@ -282,8 +386,14 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
     let no_b = 0;
     let imported = 0;
     let excluded = 0;
+    let chemexDefault = 0;
+    let staleAll = 0;
+    let withIssues = 0;
 
     for (const r of allRows) {
+      if (!r.isExcluded && unsetStartingParams(config, r.resKey, startNames).length > 0) chemexDefault++;
+      if (r.isStale && !r.isExcluded) staleAll++;
+      if (issuesFor(r.resKey).length > 0) withIssues++;
       if (r.isExcluded) {
         excluded++;
       } else if (r.isStale) {
@@ -306,8 +416,12 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
       no_b,
       imported,
       excluded,
+      chemexDefault,
+      staleAll,
+      withIssues,
     };
-  }, [allRows]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- issuesFor reads issuesByResidue/profiles
+  }, [allRows, config, issuesByResidue, profiles, startNames]);
 
   // Filter & Sort
   const filteredRows = useMemo(() => {
@@ -335,6 +449,12 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
       }
       if (sourceFilter === 'no_b') {
         return row.hasNoBPick && !row.isExcluded;
+      }
+      if (sourceFilter === 'chemex_default') {
+        return !row.isExcluded && unsetStartingParams(config, row.resKey, startNames).length > 0;
+      }
+      if (sourceFilter === 'issues') {
+        return issuesFor(row.resKey).length > 0;
       }
       if (sourceFilter === 'imported') {
         return (row.sourceCsA?.kind === 'imported' || row.sourceDw?.kind === 'imported') && !row.isExcluded;
@@ -366,7 +486,8 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
       }
       return sortAsc ? cmp : -cmp;
     });
-  }, [allRows, searchTerm, sourceFilter, sortField, sortAsc]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- issuesFor reads issuesByResidue/profiles
+  }, [allRows, searchTerm, sourceFilter, sortField, sortAsc, config, issuesByResidue, profiles, startNames]);
 
   // Paginated slice
   const paginatedRows = useMemo(() => {
@@ -377,58 +498,8 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
   const totalPages = Math.ceil(filteredRows.length / pageSize);
 
   // Cell Edit Handlers
-  const handleCellEdit = (
-    resKey: string,
-    field: 'cs_a' | 'cs_b' | 'dw_ab',
-    newVal: number
-  ) => {
-    const canonicalKey = getCanonicalResidueKey(resKey, profiles);
-    const existing = config.residues?.[canonicalKey] || {};
-    const now = new Date().toISOString();
-
-    const currentCsA = existing.cs_a?.value ?? allRows.find(r => r.resKey === canonicalKey)?.cs_a ?? 0;
-    const currentDw = existing.dw_ab?.value ?? allRows.find(r => r.resKey === canonicalKey)?.dw_ab ?? null;
-
-    let updatedCsA = currentCsA;
-    let updatedDw = currentDw;
-
-    if (field === 'cs_a') {
-      updatedCsA = newVal;
-      // If dw was present, keep cs_b unchanged: dw_ab = cs_b - cs_a
-      if (currentDw !== null) {
-        const cs_b = currentCsA + currentDw;
-        updatedDw = parseFloat((cs_b - updatedCsA).toFixed(3));
-      }
-    } else if (field === 'cs_b') {
-      // dw_ab recomputes: dw_ab = cs_b - cs_a
-      updatedDw = parseFloat((newVal - currentCsA).toFixed(3));
-    } else if (field === 'dw_ab') {
-      updatedDw = newVal;
-    }
-
-    // Clean up any duplicate alias keys for this physical residue
-    const nextResidues = { ...config.residues };
-    for (const key of Object.keys(nextResidues)) {
-      if (getCanonicalResidueKey(key, profiles) === canonicalKey && key !== canonicalKey) {
-        delete nextResidues[key];
-      }
-    }
-
-    const updatedResEntry: ResidueParams = {
-      ...existing,
-      cs_a: { value: updatedCsA, source: { kind: 'manual' as const, at: now } },
-    };
-
-    if (updatedDw !== null) {
-      updatedResEntry.dw_ab = { value: updatedDw, source: { kind: 'manual' as const, at: now } };
-    }
-
-    nextResidues[canonicalKey] = updatedResEntry;
-
-    onChange({
-      ...config,
-      residues: nextResidues,
-    });
+  const handleCellEdit = (resKey: string, field: ResidueCell, newVal: number | undefined) => {
+    onChange(editResidueValue(config, getCanonicalResidueKey(resKey, profiles), field, newVal, profiles));
   };
 
   const handleResyncSingleRow = (resKey: string) => {
@@ -460,12 +531,12 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
 
     const updatedResEntry: ResidueParams = {
       ...existing,
-      cs_a: { value: cs_a, source: { kind: 'pick' as const, pickSetHash: pHash, at: now } },
+      cs_a: withValue(existing.cs_a, cs_a, { kind: 'pick', pickSetHash: pHash, at: now }),
     };
 
     if (hasBPick) {
       const dw_ab = parseFloat((pk.cs_b! - cs_a).toFixed(3));
-      updatedResEntry.dw_ab = { value: dw_ab, source: { kind: 'pick' as const, pickSetHash: pHash, at: now } };
+      updatedResEntry.dw_ab = withValue(existing.dw_ab, dw_ab, { kind: 'pick', pickSetHash: pHash, at: now });
     } else {
       // If there is No B-pick, do nothing for DW_AB / do not set DW_AB to 0.0 or CS_B to CS_A
       delete updatedResEntry.dw_ab;
@@ -480,8 +551,72 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
   };
 
   const handleToggleExclude = (resKey: string) => {
-    const updated = toggleExcludeResidue(config, resKey, profiles);
-    onChange(updated);
+    if (onToggleExclude) {
+      onToggleExclude(resKey);
+      return;
+    }
+    onChange(toggleExcludeResidue(config, resKey, profiles));
+  };
+
+  const handleBoundEdit = (
+    row: TableRowData,
+    paramKey: 'cs_a' | 'dw_ab' | 'r1_a' | 'r2_a',
+    side: 'lower' | 'upper',
+    bound: number | undefined
+  ) => {
+    const existing = config.residues?.[row.resKey] || {};
+    const displayed = (row[paramKey] as number | null | undefined) ?? defaults(paramKey)?.value;
+    const next = withBound(existing[paramKey] ?? row.params[paramKey], side, bound, displayed);
+    const entry: ResidueParams = { ...existing };
+    if (next) entry[paramKey] = next;
+    else delete entry[paramKey];
+    onChange({ ...config, residues: { ...config.residues, [row.resKey]: entry } });
+  };
+
+  const shiftColumns = tc ? TC_COLUMNS.length : expectsBPicks ? 3 : 2;
+  const columnCount = 6 + shiftColumns + 1 + (showRates ? 2 : 0);
+
+  // ── Focus a residue (from a validation item): show it, then scroll & highlight. ──
+  const [focusNonce, setFocusNonce] = useState<number | null>(null);
+  if (focus && focus.nonce !== focusNonce) {
+    setFocusNonce(focus.nonce);
+    const target = getCanonicalResidueKey(focus.resKey, profiles);
+    setSourceFilter('all');
+    setSearchTerm('');
+    const idx = allRows
+      .slice()
+      .sort((a, b) => extractResidueNumber(a.resKey) - extractResidueNumber(b.resKey) || a.resKey.localeCompare(b.resKey))
+      .findIndex(r => r.resKey === target);
+    setSortField('residue');
+    setSortAsc(true);
+    if (idx >= 0) setPage(Math.floor(idx / pageSize));
+  }
+  const focusKey = focus ? getCanonicalResidueKey(focus.resKey, profiles) : null;
+  useEffect(() => {
+    if (!focus || !focusKey) return;
+    const el = document.getElementById(`param-row-${focusKey}`);
+    el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [focus, focusKey, page]);
+
+  // ── Multi-select & bulk edit ──
+  const visibleKeys = filteredRows.map(r => r.resKey);
+  const allVisibleSelected = visibleKeys.length > 0 && visibleKeys.every(k => selected.has(k));
+  const toggleSelected = (key: string) =>
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const toggleAllVisible = () =>
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (allVisibleSelected) visibleKeys.forEach(k => next.delete(k));
+      else visibleKeys.forEach(k => next.add(k));
+      return next;
+    });
+  const applyBulk = (value: number | undefined) => {
+    onChange(bulkEditResidues(config, Array.from(selected), bulkField, value, profiles));
   };
 
   const toggleSort = (field: SortField) => {
@@ -520,7 +655,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             }`}
           >
             <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-            Picked ({counts.picked})
+            {pickedLabel} ({counts.picked})
           </button>
           <button
             onClick={() => { setSourceFilter('manual'); setPage(0); }}
@@ -533,7 +668,6 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             <Sparkles className="w-3 h-3 text-blue-500" />
             Edited ({counts.manual})
           </button>
-          {counts.stale > 0 && (
             <button
               onClick={() => { setSourceFilter('stale'); setPage(0); }}
               className={`px-2.5 py-1 rounded-md border font-bold transition-all flex items-center gap-1.5 ${
@@ -542,8 +676,31 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                   : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100/50'
               }`}
             >
-              <AlertTriangle className="w-3 h-3 text-amber-500 animate-pulse" />
-              Pick Moved ({counts.stale})
+              <AlertTriangle className={`w-3 h-3 text-amber-500 ${counts.stale > 0 ? 'animate-pulse' : ''}`} />
+              {staleLabel} ({counts.staleAll})
+            </button>
+          <button
+            onClick={() => { setSourceFilter('chemex_default'); setPage(0); }}
+            title="Residues whose CS_A or DW_AB is not in parameters.toml, so ChemEx starts them at its default"
+            className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
+              sourceFilter === 'chemex_default'
+                ? 'bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 border-slate-400 dark:border-slate-500 shadow-2xs'
+                : 'text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-200/50'
+            }`}
+          >
+            ChemEx default ({counts.chemexDefault})
+          </button>
+          {counts.withIssues > 0 && (
+            <button
+              onClick={() => { setSourceFilter('issues'); setPage(0); }}
+              className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
+                sourceFilter === 'issues'
+                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 border-amber-400 dark:border-amber-600 shadow-2xs'
+                  : 'text-amber-700 dark:text-amber-400 border-transparent hover:bg-amber-50/50'
+              }`}
+            >
+              <AlertTriangle className="w-3 h-3" />
+              Issues ({counts.withIssues})
             </button>
           )}
           {counts.no_b > 0 && (
@@ -576,6 +733,10 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
 
         {/* Search & Filter Controls */}
         <div className="flex items-center gap-2.5">
+          <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer" title="Show R1_A / R2_A columns">
+            <input type="checkbox" checked={showRates} onChange={toggleRates} />
+            <span>R1_A/R2_A columns</span>
+          </label>
           <div className="relative">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
@@ -589,12 +750,68 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
         </div>
       </div>
 
+      {selected.size > 0 && (
+        <div
+          role="toolbar"
+          aria-label="Bulk edit"
+          className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200"
+        >
+          <span className="font-bold">{selected.size} selected</span>
+          <select
+            aria-label="Bulk parameter"
+            value={bulkField}
+            onChange={e => setBulkField(e.target.value as ResidueCell)}
+            className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-md font-mono text-slate-800 dark:text-slate-200"
+          >
+            {BULK_FIELDS.map(f => (
+              <option key={f.key} value={f.key}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+          <NumericField
+            ariaLabel="Bulk value"
+            value={bulkValue}
+            onCommit={setBulkValue}
+            placeholder={`ChemEx ${fmtDefault(defaults(bulkField)?.value)}`}
+            className="w-28 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-md font-mono text-slate-800 dark:text-slate-200"
+          />
+          <button
+            type="button"
+            disabled={bulkValue === undefined}
+            onClick={() => applyBulk(bulkValue)}
+            className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-40"
+          >
+            Set
+          </button>
+          <button
+            type="button"
+            onClick={() => applyBulk(undefined)}
+            className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-semibold"
+            title="Remove the value so ChemEx's default (or [GLOBAL]) applies"
+          >
+            Clear
+          </button>
+          <button type="button" onClick={() => setSelected(new Set())} className="ml-auto underline">
+            Deselect all
+          </button>
+        </div>
+      )}
+
       {/* Main Table Container */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto max-h-[550px]">
           <table className="w-full text-xs text-left">
             <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider z-20 border-b border-slate-200 dark:border-slate-700">
               <tr>
+                <th className="px-2 py-2.5 w-8 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all visible residues"
+                    checked={allVisibleSelected}
+                    onChange={toggleAllVisible}
+                  />
+                </th>
                 <th className="px-3 py-2.5 w-10 text-center"></th>
                 <th
                   onClick={() => toggleSort('residue')}
@@ -605,6 +822,16 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                     <ArrowUpDown className="w-3 h-3" />
                   </div>
                 </th>
+                {tc ? (
+                  <>
+                    {TC_COLUMNS.map(c => (
+                      <th key={c.key} className="px-3 py-2.5" title={c.title}>
+                        {c.label}
+                      </th>
+                    ))}
+                  </>
+                ) : (
+                  <>
                 <th
                   onClick={() => toggleSort('cs_a')}
                   className="px-3 py-2.5 cursor-pointer hover:text-slate-900 dark:hover:text-white"
@@ -614,25 +841,33 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                     <ArrowUpDown className="w-3 h-3" />
                   </div>
                 </th>
-                <th
-                  onClick={() => toggleSort('cs_b')}
-                  className="px-3 py-2.5 cursor-pointer hover:text-slate-900 dark:hover:text-white"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span>CS_B (ppm)</span>
-                    <span className="text-[9px] font-normal text-slate-400 lowercase">(calc)</span>
-                    <ArrowUpDown className="w-3 h-3" />
-                  </div>
-                </th>
+                {expectsBPicks && (
+                  <th
+                    onClick={() => toggleSort('cs_b')}
+                    className="px-3 py-2.5 cursor-pointer hover:text-slate-900 dark:hover:text-white"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span>CS_B (ppm)</span>
+                      <span className="text-[9px] font-normal text-slate-400 lowercase">(calc)</span>
+                      <ArrowUpDown className="w-3 h-3" />
+                    </div>
+                  </th>
+                )}
                 <th
                   onClick={() => toggleSort('dw_ab')}
                   className="px-3 py-2.5 cursor-pointer hover:text-slate-900 dark:hover:text-white"
                 >
                   <div className="flex items-center gap-1.5">
-                    <span>Δω_AB (ppm)</span>
+                    <span title="DW_AB = CS_B − CS_A (ppm). Negative values are valid: state B is upfield of A. CPMG alone is insensitive to the sign; CEST is not.">
+                      DW_AB (CS_B − CS_A, ppm)
+                    </span>
                     <ArrowUpDown className="w-3 h-3" />
                   </div>
                 </th>
+                  </>
+                )}
+                {showRates && <th className="px-3 py-2.5">R1_A (s⁻¹)</th>}
+                {showRates && <th className="px-3 py-2.5">R2_A (s⁻¹)</th>}
                 <th className="px-3 py-2.5">Profile</th>
                 <th
                   onClick={() => toggleSort('source')}
@@ -650,7 +885,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             <tbody className="divide-y divide-slate-150 dark:divide-slate-800">
               {paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={columnCount} className="py-12 text-center text-slate-400 text-xs">
                     No residues found matching the current filter.
                   </td>
                 </tr>
@@ -660,7 +895,10 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                   return (
                     <React.Fragment key={row.resKey}>
                       <tr
+                        id={`param-row-${row.resKey}`}
                         className={`group hover:bg-blue-50/40 dark:hover:bg-blue-900/10 transition-colors ${
+                          focusKey === row.resKey ? 'ring-2 ring-inset ring-amber-400 dark:ring-amber-500 ' : ''
+                        }${
                           row.isExcluded
                             ? 'opacity-60 bg-slate-100/60 dark:bg-slate-950/40'
                             : row.isStale
@@ -670,6 +908,14 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                             : ''
                         }`}
                       >
+                        <td className="px-2 py-2 text-center">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${row.label}`}
+                            checked={selected.has(row.resKey)}
+                            onChange={() => toggleSelected(row.resKey)}
+                          />
+                        </td>
                         {/* Expand toggle */}
                         <td className="px-2 py-2 text-center">
                           <button
@@ -691,66 +937,119 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                           <span className={row.isExcluded ? 'line-through text-slate-400 dark:text-slate-500' : ''}>
                             {row.label}
                           </span>
+                          {(() => {
+                            const rowIssues = issuesFor(row.resKey);
+                            return rowIssues.length > 0 ? (
+                              <span
+                                className="ml-1.5 inline-flex items-center gap-0.5 px-1 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300"
+                                title={rowIssues.map(i => `${i.paramKey ? `(${i.paramKey}) ` : ''}${i.message}`).join('\n')}
+                                aria-label={`${rowIssues.length} validation issue${rowIssues.length === 1 ? '' : 's'}`}
+                              >
+                                <AlertTriangle className="w-2.5 h-2.5" />
+                                {rowIssues.length}
+                              </span>
+                            ) : null;
+                          })()}
                         </td>
 
+                        {tc ? (
+                          <>
+                            {TC_COLUMNS.map(c => (
+                              <td key={c.key} className="px-3 py-2">
+                                <NumericField
+                                  ariaLabel={`${c.label} for ${row.label}`}
+                                  value={row.params[c.key]?.value}
+                                  onCommit={v => handleCellEdit(row.resKey, c.key, v)}
+                                  placeholder={`ChemEx ${fmtDefault(defaults(c.key)?.value)}`}
+                                  className="w-24 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-800 dark:text-slate-200"
+                                />
+                                {c.key === 'dw0_ab' && (() => {
+                                  const d = tcDerived(row.params, tc.tref, tc.temperatureC);
+                                  return (
+                                    <div className="text-[9px] text-slate-400 mt-0.5" title={`Derived by ChemEx at ${tc.temperatureC} °C (TREF ${tc.tref} °C)`}>
+                                      @{fmtDefault(tc.temperatureC)} °C: CS_A {d.cs_a === null ? '—' : d.cs_a.toFixed(3)} · DW_AB {d.dw_ab === null ? '—' : d.dw_ab.toFixed(3)}
+                                    </div>
+                                  );
+                                })()}
+                              </td>
+                            ))}
+                          </>
+                        ) : (
+                          <>
                         {/* CS_A Input */}
                         <td className="px-3 py-2">
-                          <input
-                            type="number"
-                            step="0.001"
-                            value={row.cs_a != null && !isNaN(row.cs_a) ? row.cs_a : ''}
-                            onChange={(e) =>
-                              handleCellEdit(row.resKey, 'cs_a', parseFloat(e.target.value) || 0)
-                            }
-                            className="w-24 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-800 dark:text-slate-200 focus:ring-1 focus:ring-blue-500"
-                            placeholder="—"
+                          <NumericField
+                            ariaLabel={`CS_A for ${row.label}`}
+                            value={row.cfgCsA}
+                            onCommit={v => handleCellEdit(row.resKey, 'cs_a', v)}
+                            className="w-24 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-800 dark:text-slate-200 focus:ring-1 focus:ring-blue-500 placeholder:text-amber-500/80"
+                            placeholder={`ChemEx ${fmtDefault(defaults('cs_a')?.value)}`}
+                            title={row.cfgCsA == null ? `Not in parameters.toml: ChemEx starts CS_A at ${fmtDefault(defaults('cs_a')?.value)} ppm` : undefined}
                           />
+                          {row.cfgCsA == null && row.pickCsA != null && (
+                            <div className="text-[9px] text-slate-400 mt-0.5" title={`A ${pickNoun} exists but is not applied; use re-sync to write it`}>
+                              {pickNoun} {row.pickCsA.toFixed(3)} · not applied
+                            </div>
+                          )}
                         </td>
 
                         {/* CS_B Input (Computed display helper: dw_ab = cs_b - cs_a) */}
-                        <td className="px-3 py-2">
-                          <input
-                            type="number"
-                            step="0.001"
-                            value={row.cs_b != null && !isNaN(row.cs_b) ? row.cs_b : ''}
-                            onChange={(e) =>
-                              handleCellEdit(row.resKey, 'cs_b', parseFloat(e.target.value) || 0)
-                            }
+                        {expectsBPicks && <td className="px-3 py-2">
+                          <NumericField
+                            ariaLabel={`CS_B for ${row.label}`}
+                            value={row.cfgCsA != null && row.cfgDw != null ? parseFloat((row.cfgCsA + row.cfgDw).toFixed(3)) : null}
+                            onCommit={v => handleCellEdit(row.resKey, 'cs_b', v)}
+                            disabled={row.cfgCsA == null}
                             className="w-24 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-700 dark:text-slate-300 focus:ring-1 focus:ring-blue-500"
                             placeholder="—"
-                            title="Editing CS_B updates Δω_AB = CS_B - CS_A"
+                            title={row.cfgCsA == null ? 'Set CS_A first: CS_B is derived as CS_A + DW_AB' : 'Editing CS_B updates DW_AB = CS_B − CS_A'}
                           />
-                        </td>
+                        </td>}
 
                         {/* DW_AB Input */}
                         <td className="px-3 py-2">
-                          <input
-                            type="number"
-                            step="0.001"
-                            value={row.dw_ab != null && !isNaN(row.dw_ab) ? row.dw_ab : ''}
-                            onChange={(e) =>
-                              handleCellEdit(row.resKey, 'dw_ab', parseFloat(e.target.value) || 0)
+                          <NumericField
+                            ariaLabel={`DW_AB for ${row.label}`}
+                            value={row.params.dw_ab?.value}
+                            onCommit={v => handleCellEdit(row.resKey, 'dw_ab', v)}
+                            title={
+                              row.params.dw_ab
+                                ? undefined
+                                : config.globals?.dw_ab
+                                  ? `Not set for this residue: starts from [GLOBAL] DW_AB = ${fmtDefault(config.globals.dw_ab.value)} ppm`
+                                  : `Not in parameters.toml: ChemEx starts DW_AB at ${fmtDefault(defaults('dw_ab')?.value)} ppm`
                             }
                             className={`w-24 px-2 py-1 bg-white dark:bg-slate-950 border rounded text-xs font-mono font-semibold focus:ring-1 focus:ring-blue-500 ${
-                              row.dw_ab != null && Math.abs(row.dw_ab) > 6.0
+                              row.dw_ab != null && Math.abs(row.dw_ab) > maxDwWarn
                                 ? 'border-amber-400 text-amber-700 dark:text-amber-300'
                                 : 'border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200'
                             }`}
-                            placeholder="—"
+                            placeholder={config.globals?.dw_ab ? `[GLOBAL] ${fmtDefault(config.globals.dw_ab.value)}` : `ChemEx ${fmtDefault(defaults('dw_ab')?.value)}`}
                           />
+                          {!row.params.dw_ab && row.pickDw != null && (
+                            <div className="text-[9px] text-slate-400 mt-0.5">{pickNoun} {row.pickDw.toFixed(3)} · not applied</div>
+                          )}
                         </td>
+
+                          </>
+                        )}
+
+                        {showRates &&
+                          (['r1_a', 'r2_a'] as const).map(k => (
+                            <td key={k} className="px-3 py-2">
+                              <NumericField
+                                ariaLabel={`${k.toUpperCase()} column for ${row.label}`}
+                                value={row.params[k]?.value}
+                                onCommit={v => handleCellEdit(row.resKey, k, v)}
+                                placeholder={config.globals?.[k] ? `[GLOBAL] ${fmtDefault(config.globals[k].value)}` : `ChemEx ${fmtDefault(defaults(k)?.value)}`}
+                                className="w-20 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-800 dark:text-slate-200"
+                              />
+                            </td>
+                          ))}
 
                         {/* Profile Thumbnail */}
                         <td className="px-3 py-2">
-                          <div className="inline-block">
-                            <ProfileThumbnail
-                              profile={row.profile}
-                              csA={row.cs_a}
-                              csB={row.cs_b}
-                              width={130}
-                              height={34}
-                            />
-                          </div>
+                          <div className="inline-block">{renderProfile(row, 'thumb')}</div>
                         </td>
 
                         {/* Provenance Badge */}
@@ -760,6 +1059,8 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                             isStale={row.isStale}
                             hasNoBPick={row.hasNoBPick}
                             isExcluded={row.isExcluded}
+                            chemexDefault={defaults('cs_a')?.value}
+                            unit="ppm"
                           />
                         </td>
 
@@ -794,7 +1095,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                 type="button"
                                 onClick={() => handleResyncSingleRow(row.resKey)}
                                 className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded transition-colors"
-                                title="Re-sync this row from its peak pick"
+                                title={`Re-sync this row from its ${pickNoun}`}
                               >
                                 <RefreshCw className="w-3.5 h-3.5" />
                               </button>
@@ -809,8 +1110,8 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                               }`}
                               title={
                                 row.isExcluded
-                                  ? 'Include this residue (uncomment in parameter file)'
-                                  : 'Exclude this residue (comment out in parameter file)'
+                                  ? 'Include this residue again (its profile returns to the experiment files)'
+                                  : 'Exclude this residue (its profile is left out of the experiment files)'
                               }
                             >
                               {row.isExcluded ? (
@@ -826,15 +1127,15 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                       {/* Expanded Row View */}
                       {isExpanded && (
                         <tr className="bg-slate-50/70 dark:bg-slate-850/70 border-b border-slate-200 dark:border-slate-800">
-                          <td colSpan={9} className="p-4">
+                          <td colSpan={columnCount} className="p-4">
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                               {/* Enlarged Profile Preview */}
                               <div className="md:col-span-2 bg-slate-900 p-3 rounded-xl border border-slate-700 flex flex-col justify-between">
                                 <div className="flex items-center justify-between mb-2">
                                   <span className="text-xs font-bold text-white flex items-center gap-2">
-                                    <span>CEST Profile: {row.label}</span>
+                                    <span>{profileTitle}: {row.label}</span>
                                     <span className="text-[10px] font-normal text-slate-400">
-                                      (A: {row.cs_a?.toFixed(3) || '—'} ppm | B: {row.cs_b?.toFixed(3) || '—'} ppm | Δω: {row.dw_ab?.toFixed(3) || '—'} ppm)
+                                      (A: {row.cs_a?.toFixed(3) || '—'} ppm{expectsBPicks && <> | B: {row.cs_b?.toFixed(3) || '—'} ppm</>} | Δω: {row.dw_ab?.toFixed(3) || '—'} ppm)
                                     </span>
                                   </span>
                                   {row.dw_ab != null ? (
@@ -843,18 +1144,11 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                     </span>
                                   ) : (
                                     <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
-                                      No B-Pick
+                                      {expectsBPicks ? 'No B-Pick' : 'No Δω'}
                                     </span>
                                   )}
                                 </div>
-                                <ProfileThumbnail
-                                  profile={row.profile}
-                                  csA={row.cs_a}
-                                  csB={row.cs_b}
-                                  width={480}
-                                  height={120}
-                                  className="w-full"
-                                />
+                                {renderProfile(row, 'large')}
                               </div>
 
                               {/* Additional Parameters (R1, R2, etc.) */}
@@ -867,62 +1161,61 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                     <label className="block text-[10px] font-semibold text-slate-500 mb-1">
                                       R1_A (s⁻¹)
                                     </label>
-                                    <input
-                                      type="number"
-                                      step="0.01"
-                                      value={row.r1_a ?? ''}
-                                      onChange={(e) => {
-                                        const val = parseFloat(e.target.value);
-                                        const existing = config.residues?.[row.resKey] || {};
-                                        onChange({
-                                          ...config,
-                                          residues: {
-                                            ...config.residues,
-                                            [row.resKey]: {
-                                              ...existing,
-                                              r1_a: isNaN(val)
-                                                ? undefined
-                                                : { value: val, source: { kind: 'manual', at: new Date().toISOString() } },
-                                            },
-                                          },
-                                        });
-                                      }}
+                                    <NumericField
+                                      ariaLabel={`R1_A for ${row.label}`}
+                                      value={row.r1_a}
+                                      onCommit={v => handleCellEdit(row.resKey, 'r1_a', v)}
                                       className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono"
-                                      placeholder="Auto / Fit"
+                                      placeholder={`ChemEx ${fmtDefault(defaults('r1_a')?.value)}`}
                                     />
                                   </div>
                                   <div>
                                     <label className="block text-[10px] font-semibold text-slate-500 mb-1">
                                       R2_A (s⁻¹)
                                     </label>
-                                    <input
-                                      type="number"
-                                      step="0.1"
-                                      value={row.r2_a ?? ''}
-                                      onChange={(e) => {
-                                        const val = parseFloat(e.target.value);
-                                        const existing = config.residues?.[row.resKey] || {};
-                                        onChange({
-                                          ...config,
-                                          residues: {
-                                            ...config.residues,
-                                            [row.resKey]: {
-                                              ...existing,
-                                              r2_a: isNaN(val)
-                                                ? undefined
-                                                : { value: val, source: { kind: 'manual', at: new Date().toISOString() } },
-                                            },
-                                          },
-                                        });
-                                      }}
+                                    <NumericField
+                                      ariaLabel={`R2_A for ${row.label}`}
+                                      value={row.r2_a}
+                                      onCommit={v => handleCellEdit(row.resKey, 'r2_a', v)}
                                       className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono"
-                                      placeholder="Auto / Fit"
+                                      placeholder={`ChemEx ${fmtDefault(defaults('r2_a')?.value)}`}
                                     />
                                   </div>
                                 </div>
 
+                                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                                  <h6 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" title="ChemEx [init, lower, upper]: explicit bounds replace ChemEx's default bounds (and the MCMC prior support)">
+                                    Bounds
+                                  </h6>
+                                  {BOUND_PARAMS.map(({ key, label }) => {
+                                    const pv = row.params[key];
+                                    const def = defaults(key);
+                                    return (
+                                      <div key={key} className="grid grid-cols-[3.5rem_1fr_1fr] items-center gap-1.5">
+                                        <span className="text-[10px] font-semibold text-slate-500">{label}</span>
+                                        <NumericField
+                                          ariaLabel={`${label} lower bound for ${row.label}`}
+                                          value={pv?.lower}
+                                          onCommit={v => handleBoundEdit(row, key, 'lower', v)}
+                                          placeholder={fmtDefault(def?.lower)}
+                                          title={`Lower bound (ChemEx default ${fmtDefault(def?.lower)})`}
+                                          className="w-full px-1.5 py-0.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-[11px] font-mono text-slate-800 dark:text-slate-200"
+                                        />
+                                        <NumericField
+                                          ariaLabel={`${label} upper bound for ${row.label}`}
+                                          value={pv?.upper}
+                                          onCommit={v => handleBoundEdit(row, key, 'upper', v)}
+                                          placeholder={fmtDefault(def?.upper)}
+                                          title={`Upper bound (ChemEx default ${fmtDefault(def?.upper)})`}
+                                          className="w-full px-1.5 py-0.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-[11px] font-mono text-slate-800 dark:text-slate-200"
+                                        />
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+
                                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400">
-                                  <span>CS_A source: {row.sourceCsA?.kind || 'default'}</span>
+                                  <span>CS_A source: {row.sourceCsA?.kind ?? 'ChemEx default'}</span>
                                   {row.sourceCsA && 'at' in row.sourceCsA && (
                                     <span className="block text-[9px] text-slate-400">
                                       Modified: {new Date(row.sourceCsA.at).toLocaleString()}

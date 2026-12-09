@@ -5,9 +5,45 @@
  * Transfer (CEST) experiments in resoFlow.
  */
 
-import { registerExperimentPlugin, type ExperimentPlugin } from "../lib/experimentPlugin";
+import {
+  getNucleusInfoForModule,
+  registerExperimentPlugin,
+  type ExperimentPlugin,
+  type ParameterTabCapabilities,
+} from "../lib/experimentPlugin";
 import { createDefaultParameterConfig } from "../lib/parameterConfig";
+import { mainDipPpm, type CestProfileLike } from "../lib/cestProfileSeed";
+
+/** CS_A from a CEST profile's main (deepest) dip, in the module's observed-nucleus ppm. */
+export const estimateCsAFromCestProfile = (profile: unknown, ctx: { selectedModule?: string }): number | null =>
+  mainDipPpm(profile as CestProfileLike, getNucleusInfoForModule(ctx.selectedModule ?? "cest_15n").xiRatio);
 import { createDefaultMethodConfig } from "../lib/methodConfig";
+
+/** Parameters-tab capabilities for CEST picks (also reused by the combined EXCHANGE page). */
+export const CEST_PARAMETER_CAPABILITIES: ParameterTabCapabilities = {
+  description: "Configure global kinetic settings, per-residue shifts & rates with full provenance and stale detection.",
+  createDefaultParameters: createDefaultParameterConfig,
+  resync: {
+    buttonLabel: "Re-sync from Picks",
+    buttonTitle: "Non-destructively re-sync parameters from current CEST picks",
+    staleBanner: (n) => `${n} residue${n === 1 ? "" : "s"} have updated peak positions in the Pick CEST tab.`,
+    successMessage: "Re-synced parameters from picks successfully",
+  },
+  residueTable: {
+    heading: "Per-Residue Chemical Shifts & Relaxation Rates",
+    expectsBPicks: true,
+    profileTitle: "CEST Profile",
+    pickNoun: "peak pick",
+    pickedLabel: "Picked",
+    staleLabel: "Pick Moved",
+  },
+  seedFromProfiles: {
+    label: "Seed CS_A from profiles",
+    title:
+      "Set CS_A from each residue's main (deepest) CEST dip, for residues without a pick. Picked, edited, imported and inherited values are never overwritten.",
+    estimate: estimateCsAFromCestProfile,
+  },
+};
 
 export const cestPlugin: ExperimentPlugin = {
   id: "cest",
@@ -27,6 +63,8 @@ export const cestPlugin: ExperimentPlugin = {
   ],
   hasDataPrepTab: true,
   dataPrepTabLabel: "Pick CEST",
+  endpointFamily: "cest",
+  parameters: CEST_PARAMETER_CAPABILITIES,
 
   getDefaultParameters: () => createDefaultParameterConfig(),
 

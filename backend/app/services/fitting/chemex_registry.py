@@ -6,17 +6,26 @@ from functools import lru_cache
 from typing import Any, Dict, List, Literal, Optional, Sequence, Set, Tuple, Union
 
 import pydantic
+import logging
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
 
-# Import ChemEx loaders and factories
+from chemex.experiments.experiment_types import registered_experiment_types
+from chemex.runtime.session import ensure_plugins_registered
+
+logger = logging.getLogger(__name__)
+CHEMEX_AVAILABLE: bool = False
+CHEMEX_ERROR: Optional[str] = None
+
 try:
-    import chemex.experiments.factories as factories
-    import chemex.experiments.loader as loader
-    loader.register_experiments()
+    ensure_plugins_registered()
+    from resoflow.chemex_api.plugins import ensure_registered
+    ensure_registered()
     CHEMEX_AVAILABLE = True
-except Exception:
+except Exception as exc:
+    logger.exception("Failed to initialize ChemEx experiment registry")
     CHEMEX_AVAILABLE = False
+    CHEMEX_ERROR = str(exc)
 
 
 # Units mapping by parameter / field name conventions
@@ -119,7 +128,7 @@ MODULE_METADATA: Dict[str, Dict[str, Any]] = {
         "unit_label": "ppm (¹⁵N)",
         "sanity_range": [100.0, 135.0],
         "default_zoom_span": 20.0,
-        "max_dw_warn": 6.0,
+        "max_dw_warn": 15.0,
         "spin_system_format": "single_15n",
         "docs_url": "https://chemex.readthedocs.io/en/latest/experiments/cest_15n.html",
         "description": "Pure in-phase 15N chemical exchange saturation transfer (CEST) experiment.",
@@ -134,7 +143,7 @@ MODULE_METADATA: Dict[str, Dict[str, Any]] = {
         "unit_label": "ppm (¹⁵N)",
         "sanity_range": [100.0, 135.0],
         "default_zoom_span": 20.0,
-        "max_dw_warn": 6.0,
+        "max_dw_warn": 15.0,
         "spin_system_format": "single_15n",
         "docs_url": "https://chemex.readthedocs.io/en/latest/experiments/cest_15n_cw.html",
         "description": "15N CEST experiment with 1H continuous-wave decoupling during relaxation.",
@@ -149,7 +158,7 @@ MODULE_METADATA: Dict[str, Dict[str, Any]] = {
         "unit_label": "ppm (¹⁵N)",
         "sanity_range": [100.0, 135.0],
         "default_zoom_span": 20.0,
-        "max_dw_warn": 6.0,
+        "max_dw_warn": 15.0,
         "spin_system_format": "two_spin_15n_1h",
         "flags": ["antitrosy"],
         "docs_url": "https://chemex.readthedocs.io/en/latest/experiments/cest_15n_tr.html",
@@ -167,7 +176,7 @@ MODULE_METADATA: Dict[str, Dict[str, Any]] = {
         "unit_label": "ppm (¹³C)",
         "sanity_range": [0.0, 220.0],
         "default_zoom_span": 15.0,
-        "max_dw_warn": 8.0,
+        "max_dw_warn": 20.0,
         "spin_system_format": "single_13c",
         "docs_url": "https://chemex.readthedocs.io/en/latest/experiments/cest_13c.html",
         "description": "Pure in-phase 13C CEST experiment for aliphatic or carbonyl resonances.",
@@ -184,7 +193,7 @@ MODULE_METADATA: Dict[str, Dict[str, Any]] = {
         "unit_label": "ppm (¹H)",
         "sanity_range": [6.0, 11.5],
         "default_zoom_span": 2.0,
-        "max_dw_warn": 1.5,
+        "max_dw_warn": 3.0,
         "spin_system_format": "two_spin_1h_15n",
         "docs_url": "https://chemex.readthedocs.io/en/latest/experiments/cest_1hn_ap.html",
         "description": "Anti-phase 1H-15N CEST experiment for amide protons.",
@@ -199,7 +208,7 @@ MODULE_METADATA: Dict[str, Dict[str, Any]] = {
         "unit_label": "ppm (¹H)",
         "sanity_range": [6.0, 11.5],
         "default_zoom_span": 2.0,
-        "max_dw_warn": 1.5,
+        "max_dw_warn": 3.0,
         "spin_system_format": "two_spin_1h_15n",
         "flags": ["eta_block"],
         "docs_url": "https://chemex.readthedocs.io/en/latest/experiments/cest_1hn_ip_ap.html",
@@ -217,7 +226,7 @@ MODULE_METADATA: Dict[str, Dict[str, Any]] = {
         "unit_label": "ppm (¹H)",
         "sanity_range": [-0.5, 4.0],
         "default_zoom_span": 1.5,
-        "max_dw_warn": 1.5,
+        "max_dw_warn": 3.0,
         "spin_system_format": "methyl_1h",
         "docs_url": "https://chemex.readthedocs.io/en/latest/experiments/cest_ch3_1h_ip_ap.html",
         "description": "In-phase/anti-phase 1H CEST experiment for 13CH3 methyl side-chains.",
@@ -234,7 +243,7 @@ MODULE_METADATA: Dict[str, Dict[str, Any]] = {
         "unit_label": "ppm (¹⁵N)",
         "sanity_range": [100.0, 135.0],
         "default_zoom_span": 20.0,
-        "max_dw_warn": 6.0,
+        "max_dw_warn": 15.0,
         "spin_system_format": "single_15n",
         "docs_url": "https://chemex.readthedocs.io/en/latest/experiments/dcest_15n.html",
         "description": "D-CEST 15N experiment using DANTE pulse trains.",
@@ -249,7 +258,7 @@ MODULE_METADATA: Dict[str, Dict[str, Any]] = {
         "unit_label": "ppm (¹³C)",
         "sanity_range": [0.0, 220.0],
         "default_zoom_span": 15.0,
-        "max_dw_warn": 8.0,
+        "max_dw_warn": 20.0,
         "spin_system_format": "single_13c",
         "docs_url": "https://chemex.readthedocs.io/en/latest/experiments/dcest_13c.html",
         "description": "D-CEST 13C experiment using DANTE pulse trains.",
@@ -628,11 +637,15 @@ def _introspect_model_schema(model_cls: type[BaseModel]) -> Dict[str, Any]:
 
 
 def _introspect_experiment_module(module_name: str) -> Optional[Dict[str, Any]]:
-    if not CHEMEX_AVAILABLE or module_name not in factories.factories.creators_registry:
+    if not CHEMEX_AVAILABLE:
         return None
 
-    creator = factories.factories.creators_registry[module_name]
-    cfg_cls = creator.config_creator
+    exp_types = registered_experiment_types()
+    if module_name not in exp_types:
+        return None
+
+    creator = exp_types[module_name]
+    cfg_cls = creator.config_type
     meta = MODULE_METADATA.get(module_name, {})
 
     sections: Dict[str, Any] = {}
@@ -674,7 +687,7 @@ def _introspect_experiment_module(module_name: str) -> Optional[Dict[str, Any]]:
         "unit_label": meta.get("unit_label", "ppm (¹⁵N)"),
         "sanity_range": meta.get("sanity_range", [100.0, 135.0]),
         "default_zoom_span": meta.get("default_zoom_span", 20.0),
-        "max_dw_warn": meta.get("max_dw_warn", 6.0),
+        "max_dw_warn": meta.get("max_dw_warn", 15.0),
         "flags": meta.get("flags", []),
         "description": meta.get("description") or (cfg_cls.__doc__ or "").strip(),
         "docs_url": meta.get("docs_url", f"https://chemex.readthedocs.io/en/latest/experiments/{module_name}.html"),
@@ -693,7 +706,7 @@ def get_chemex_module_registry() -> Dict[str, Any]:
     if not CHEMEX_AVAILABLE:
         return registry
 
-    for mod_name in sorted(factories.factories.creators_registry.keys()):
+    for mod_name in sorted(registered_experiment_types().keys()):
         if mod_name.startswith("wip") or mod_name.endswith("_test"):
             continue
         mod_info = _introspect_experiment_module(mod_name)

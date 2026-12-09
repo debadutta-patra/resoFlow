@@ -19,6 +19,8 @@ from ...celery_app import celery_app
 from ... import models, database
 from .cest_tasks import _update_experiment_toml_exclusions, _backup_output_directory, _parse_chemex_output
 from .chemex_runner import run_chemex_job, get_chemex_image_info
+from .chemex_jobs import build_fit_spec
+from .config_normalizer import normalize_chemex_config
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +35,7 @@ def _setup_cpmg_directory(run_dir: str, config: dict):
     """
     Create the ChemEx directory structure and write all config files for CPMG.
     """
+    config = normalize_chemex_config(config)
     experiments_dir = os.path.join(run_dir, "experiments")
     experiments_dir_cap = os.path.join(run_dir, "Experiments")
     parameters_dir = os.path.join(run_dir, "Parameters")
@@ -126,37 +129,7 @@ def _setup_cpmg_directory(run_dir: str, config: dict):
     }
 
 
-def _build_cpmg_chemex_command(dirs: dict, config: dict) -> list:
-    """Build the chemex fit command line arguments for CPMG."""
-    cmd = ["fit"]
 
-    # Experiment files
-    experiments_dir = dirs["experiments_dir"]
-    toml_files = [
-        os.path.join(experiments_dir, f)
-        for f in os.listdir(experiments_dir)
-        if f.endswith(".toml")
-    ]
-    if toml_files:
-        cmd.extend(["-e"] + toml_files)
-
-    # Parameter files - only pass parameters.toml to avoid mixing output files
-    parameters_dir = dirs["parameters_dir"]
-    param_path = os.path.join(parameters_dir, "parameters.toml")
-    if os.path.exists(param_path) and os.path.getsize(param_path) > 0:
-        cmd.extend(["-p", param_path])
-
-    # Method files (optional) - only pass method.toml if exists and non-empty
-    methods_dir = dirs["methods_dir"]
-    method_path = os.path.join(methods_dir, "method.toml")
-    if os.path.exists(method_path) and os.path.getsize(method_path) > 0:
-        cmd.extend(["-m", method_path])
-
-    # Kinetic model
-    model = config.get("model", "2st")
-    cmd.extend(["-d", model])
-
-    return cmd
 
 
 @celery_app.task(bind=True)
@@ -245,19 +218,20 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
                 with open(log_path, "a") as log_file:
                     log_file.write(f"\n--- Fitting Residue {idx+1}/{len(residues_to_fit)}: {residue} ---\n")
 
-            cmd = _build_cpmg_chemex_command(dirs, run_config)
-            cmd.extend(["-o", output_dir])
+            run_spec = build_fit_spec(dirs, run_config, job_dir=run_dir)
+            if fit_mode == "individual" and residue:
+                run_spec.output_dir = f"Output/{residue}"
 
-            # Run ChemEx via ephemeral container runner
+            # Run ChemEx via ephemeral container/local runner
             return_code = run_chemex_job(
                 job_id=analysis_uuid,
                 work_dir=run_dir,
-                cmd_args=cmd,
+                spec=run_spec,
                 log_file=log_path,
             )
 
-            # Check for cancellation (SIGKILL=137, SIGTERM=143)
-            if return_code in (137, 143):
+            # Check for cancellation (SIGINT=130, SIGKILL=137, SIGTERM=143)
+            if return_code in (130, 137, 143):
                 logger.info(f"CPMG Analysis {analysis_uuid} was cancelled by user (exit code {return_code})")
                 analysis.status = "CANCELLED"
                 analysis.error_message = "Cancelled by user"
@@ -272,25 +246,31 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
             log_file.write(f"\n{'=' * 60}\n")
             log_file.write(f"Completed at: {datetime.now().isoformat()}\n")
 
-        # Parse output results
-        output_results = _parse_chemex_output(run_dir)
+        # Ingest results bundle and chain artifact prebuilding
+        try:
+            from celery import chain
+            from app.services.results_bundle.tasks import ingest_results_task, prebuild_artifacts_task
 
-        with open(results_path, "w") as f:
-            json.dump(
-                {
-                    "analysis_uuid": analysis_uuid,
-                    "timestamp": datetime.now().isoformat(),
-                    "fit_mode": fit_mode,
-                    **output_results,
-                },
-                f,
-                indent=4,
-                default=str,
+            chain(
+                ingest_results_task.si(analysis_uuid),
+                prebuild_artifacts_task.si(analysis_uuid),
+            ).apply_async()
+        except Exception as queue_exc:
+            logger.warning(f"Could not queue ingest chain for {analysis_uuid}, executing directly: {queue_exc}")
+            from app.services.results_bundle.ingest import ingest_results
+            meta = ingest_results(
+                run_dir=run_dir,
+                analysis_uuid=analysis_uuid,
+                chemex_version=analysis.chemex_version,
+                analysis_name=analysis.name,
+                analysis_type="CPMG",
             )
-
-        analysis.status = "COMPLETED"
-        analysis.completed_at = datetime.now()
-        db.commit()
+            analysis.status = "COMPLETED"
+            analysis.bundle_status = "VALID"
+            analysis.summary_redchi = meta.get("summary_redchi")
+            analysis.summary_n_residues = meta.get("summary_n_residues")
+            analysis.completed_at = datetime.now()
+            db.commit()
 
     except Exception as e:
         logger.exception(f"CPMG Analysis {analysis_uuid} failed")
