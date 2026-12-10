@@ -11,6 +11,7 @@ import { ColorControls } from './ColorControls';
 import { ViewControls } from './ViewControls';
 import { SavedViews } from './SavedViews';
 import { ResidueHoverCard } from './ResidueHoverCard';
+import { SequenceTrack } from './SequenceTrack';
 import { ExportMenu } from './ExportMenu';
 import { useStructureViewer } from '../../hooks/useStructureViewer';
 import type { MappedResidue } from '../../lib/structureViewer';
@@ -146,6 +147,10 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
   
   // A stored structure named after an RCSB entry (9jmt.cif) knows its PDB id,
   // which is the natural default when re-fetching.
+  const chainInfo = chains.find(c => c.id === settings.chain);
+  const chainRange =
+    settings.numbering === 'label' ? chainInfo?.label_range : chainInfo?.auth_range;
+
   const selectedFilename = selectedStructureFile?.split('/').pop() ?? null;
   const selectedFileInfo = structureFiles.find(
     f => f.filename === selectedFilename || f.path === selectedStructureFile
@@ -535,6 +540,22 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                 </div>
               )}
             </div>
+
+            {/* Sequence track: coverage along the chain, linked to the selection */}
+            {selectedMetric && mappedResidues.length > 0 && (
+              <div className="flex-none border-t border-slate-200 dark:border-slate-700 px-3 py-2">
+                <SequenceTrack
+                  residues={mappedResidues}
+                  settings={settings}
+                  chain={settings.chain}
+                  chainAuthRange={chainRange}
+                  highlightedResidue={highlightedResidue}
+                  selectedResidue={selectedResidue}
+                  onHover={setHighlightedResidue}
+                  onClick={selectResidue}
+                />
+              </div>
+            )}
             
             {/* Metric Bar Chart */}
             {selectedMetric && mappedResidues.length > 0 && (

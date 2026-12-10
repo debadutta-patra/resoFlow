@@ -365,6 +365,7 @@ Residues with values are always at least several times thicker than the grey tra
 
 - **3D Viewer** — the structure as a putty tube. Tube width and colour follow the selected metric; residues without data are thin grey. The view follows the app's light/dark theme.
 - **Table** — one row per mapped residue with value, error, and mapping scope. Sortable and filterable; a **probe** filter separates backbone and side-chain probes.
+- **Sequence track** — a strip under the 3D view with one cell per residue position in the selected chain, coloured like the structure. Positions that exist in the structure but are not in the NMR assignment are shown pale, so coverage gaps are visible at a glance.
 - **Bar chart** — the metric along the sequence.
 - The three views are linked both ways: hovering a row or a bar highlights the residue in 3D, clicking a row or a bar selects it **and moves the camera to it**, and clicking a residue in the 3D view selects it in the table and chart. Clicking empty space clears the selection.
 - Hovering (or selecting) a residue shows a card in the 3D view with its value ± error, fit status and probe, and a link to the analysis that produced it.
