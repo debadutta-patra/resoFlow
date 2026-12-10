@@ -10,6 +10,7 @@ import {
   resolveMagnitudeRange,
   resolvePalette,
   resolveTransform,
+  residuesAboveThreshold,
   statusColor,
   STATUS_LABELS,
   typeMismatches,
@@ -397,3 +398,25 @@ describe('normalizeValue', () => {
   });
 });
 
+describe('residuesAboveThreshold', () => {
+  const residues = [
+    ...withValues([6.52, -4.23, 1.5]),
+    residue({ nmr_key: '30N', struct_res_num: 30, status: 'failed' }),
+  ];
+
+  it('compares a signed metric on magnitude, both directions', () => {
+    const above = residuesAboveThreshold(residues, 4, true).map(r => r.nmr_key);
+    // 6.52 and -4.23 pass; 1.5 does not.
+    expect(above).toEqual(['14N', '15N']);
+  });
+
+  it('compares an unsigned metric directly', () => {
+    const above = residuesAboveThreshold(residues, 4, false).map(r => r.nmr_key);
+    expect(above).toEqual(['14N']);
+  });
+
+  it('highlights nothing without a threshold, and never a residue without a value', () => {
+    expect(residuesAboveThreshold(residues, null, true)).toEqual([]);
+    expect(residuesAboveThreshold(residues, -1, true).some(r => r.status !== 'ok')).toBe(false);
+  });
+});

@@ -8,7 +8,8 @@
  * the viewer.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 // Everything the mock factories need must be hoisted: vi.mock calls run before
 // the module body, so they cannot reference ordinary imports or consts.
@@ -242,8 +243,18 @@ vi.mock('../../hooks/useStructureViewer', () => ({
 
 import { StructureViewer } from './StructureViewer';
 
+function renderViewer() {
+  // The hover card renders a router Link, so the viewer needs a router context.
+  return render(
+    <MemoryRouter>
+      <StructureViewer projectUuid="p1" />
+    </MemoryRouter>
+  );
+}
+
 function selectedRow(key: string): HTMLElement {
-  return screen.getByText(key).closest('tr') as HTMLElement;
+  // The hover card also shows the NMR key, so scope the query to the table.
+  return within(screen.getByRole('table')).getByText(key).closest('tr') as HTMLElement;
 }
 
 beforeEach(() => h.focusResidue.mockClear());
@@ -251,7 +262,7 @@ afterEach(cleanup);
 
 describe('linked selection', () => {
   it('selects a residue in the table when it is picked in 3D', async () => {
-    render(<StructureViewer projectUuid="p1" />);
+    renderViewer();
     const pick = await screen.findByText('pick-first');
 
     expect(selectedRow('14N').getAttribute('data-selected')).toBe('false');
@@ -263,7 +274,7 @@ describe('linked selection', () => {
   });
 
   it('clears the selection when the background is clicked', async () => {
-    render(<StructureViewer projectUuid="p1" />);
+    renderViewer();
     const pick = await screen.findByText('pick-first');
 
     fireEvent.click(pick);
@@ -273,7 +284,7 @@ describe('linked selection', () => {
   });
 
   it('highlights the residue hovered in 3D', async () => {
-    render(<StructureViewer projectUuid="p1" />);
+    renderViewer();
 
     fireEvent.click(await screen.findByText('hover-second'));
 
@@ -282,10 +293,10 @@ describe('linked selection', () => {
   });
 
   it('frames a residue in 3D when its table row is clicked', async () => {
-    render(<StructureViewer projectUuid="p1" />);
+    renderViewer();
     await screen.findByText('pick-first');
 
-    fireEvent.click(screen.getByText('23N'));
+    fireEvent.click(within(screen.getByRole('table')).getByText('23N'));
 
     expect(h.focusResidue).toHaveBeenCalledTimes(1);
     expect((h.focusResidue.mock.calls[0][0] as { nmr_key: string }).nmr_key).toBe('23N');

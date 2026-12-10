@@ -137,6 +137,26 @@ export interface StructureChainsResponse {
 }
 
 /**
+ * Residues whose value passes a highlight threshold.
+ *
+ * A signed metric is compared on magnitude (|Δω| > X), because the direction of
+ * a shift is rarely what you want to filter on; unsigned metrics compare
+ * directly.
+ */
+export function residuesAboveThreshold(
+  residues: MappedResidue[],
+  threshold: number | null,
+  signed: boolean
+): MappedResidue[] {
+  if (threshold === null || !Number.isFinite(threshold)) return [];
+  return residues.filter(residue => {
+    if (residue.status !== 'ok' || residue.value === null) return false;
+    const value = signed ? Math.abs(residue.value) : residue.value;
+    return value > threshold;
+  });
+}
+
+/**
  * Mapped residues whose NMR type does not match the structure residue type.
  *
  * A non-empty list is the clearest sign that the offset is wrong: the residue

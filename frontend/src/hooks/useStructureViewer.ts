@@ -103,6 +103,8 @@ export interface UseStructureViewerActions {
   setRepresentation: (patch: Partial<ViewSpec['representation']>) => void;
   /** Patch the scene (background, projection, outline). */
   setScene: (patch: Partial<ViewSpec['scene']>) => void;
+  /** Patch the highlight (threshold, residue labels). */
+  setHighlight: (patch: Partial<ViewSpec['highlight']>) => void;
   
   // Persistence
   loadSettings: () => Promise<void>;
@@ -610,6 +612,10 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   const setScene = useCallback((patch: Partial<ViewSpec['scene']>) => {
     setViewSpec(prev => setSection(prev, 'scene', patch));
   }, []);
+
+  const setHighlight = useCallback((patch: Partial<ViewSpec['highlight']>) => {
+    setViewSpec(prev => setSection(prev, 'highlight', patch));
+  }, []);
   
   // ---- Named saved views ---------------------------------------------------
   // A saved view is a full copy of the spec, so applying one restores the
@@ -758,6 +764,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setTransform,
     setRepresentation,
     setScene,
+    setHighlight,
     loadSettings,
     saveSettings,
     saveCurrentView,

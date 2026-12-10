@@ -17,6 +17,7 @@ interface ViewControlsProps {
   onRememberCamera: () => void;
   /** Re-frame the scene and forget the stored camera. */
   onResetCamera: () => void;
+  onHighlightChange: (patch: Partial<ViewSpec['highlight']>) => void;
 }
 
 const BASES: Array<{ value: BaseRepresentation; label: string }> = [
@@ -43,6 +44,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
   onSceneChange,
   onRememberCamera,
   onResetCamera,
+  onHighlightChange,
 }) => {
   const { representation, scene } = viewSpec;
   // Width cannot be encoded on a surface, and a colour-only view must not vary
@@ -113,6 +115,46 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
         />
         Show sidechains as sticks
       </label>
+
+      <div className="border-t border-slate-200 dark:border-slate-700 pt-4 space-y-3">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Highlight</h3>
+
+        <div>
+          <label
+            htmlFor="structure-threshold"
+            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          >
+            Highlight residues above
+          </label>
+          <input
+            id="structure-threshold"
+            type="number"
+            value={viewSpec.highlight.threshold ?? ''}
+            onChange={e => {
+              const raw = e.target.value.trim();
+              const parsed = raw === '' ? null : Number(raw);
+              onHighlightChange({
+                threshold: parsed !== null && Number.isFinite(parsed) ? parsed : null,
+              });
+            }}
+            placeholder="off"
+            className="w-32 px-3 py-1.5 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg"
+          />
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            A signed metric compares |value|, so a threshold catches both directions.
+          </p>
+        </div>
+
+        <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={viewSpec.highlight.label_residues}
+            onChange={e => onHighlightChange({ label_residues: e.target.checked })}
+            className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          Label highlighted residues
+        </label>
+      </div>
 
       <div className="border-t border-slate-200 dark:border-slate-700 pt-4 space-y-4">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Scene</h3>

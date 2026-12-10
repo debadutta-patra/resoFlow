@@ -367,6 +367,7 @@ Residues with values are always at least several times thicker than the grey tra
 - **Table** — one row per mapped residue with value, error, and mapping scope. Sortable and filterable; a **probe** filter separates backbone and side-chain probes.
 - **Bar chart** — the metric along the sequence.
 - The three views are linked both ways: hovering a row or a bar highlights the residue in 3D, clicking a row or a bar selects it **and moves the camera to it**, and clicking a residue in the 3D view selects it in the table and chart. Clicking empty space clears the selection.
+- Hovering (or selecting) a residue shows a card in the 3D view with its value ± error, fit status and probe, and a link to the analysis that produced it.
 
 Display options in **Colour**:
 
@@ -388,6 +389,7 @@ Display options in **Scene**:
 - **Orthographic projection** — removes perspective foreshortening.
 - **Outline silhouette** — draws a dark outline around the model.
 - **Colour bar** — shows the metric's colour scale in the corner of the view, and includes it in image exports.
+- **Highlight** — enter a threshold to mark every residue above it (a signed metric compares `|value|`, so both directions are caught) and optionally label those residues in 3D.
 
 Display options in **Residue Mapping**:
 

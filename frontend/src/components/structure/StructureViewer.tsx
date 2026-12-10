@@ -10,6 +10,7 @@ import { MappingControls } from './MappingControls';
 import { ColorControls } from './ColorControls';
 import { ViewControls } from './ViewControls';
 import { SavedViews } from './SavedViews';
+import { ResidueHoverCard } from './ResidueHoverCard';
 import { ExportMenu } from './ExportMenu';
 import { useStructureViewer } from '../../hooks/useStructureViewer';
 import type { MappedResidue } from '../../lib/structureViewer';
@@ -62,6 +63,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     setTransform,
     setRepresentation,
     setScene,
+    setHighlight,
     savedViews,
     saveCurrentView,
     applySavedView,
@@ -515,6 +517,23 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                   </div>
                 </div>
               )}
+              {/* Hover / selection card: the hovered residue wins, the
+                  selected one stays visible after a click. */}
+              {(highlightedResidue || selectedResidue) && selectedMetric && (
+                <div className="absolute top-3 right-3 z-20">
+                  <ResidueHoverCard
+                    residue={(highlightedResidue || selectedResidue) as MappedResidue}
+                    metricLabel={selectedMetric.label}
+                    metricUnit={selectedMetric.unit}
+                    analysisHref={
+                      selectedSource
+                        ? `/projects/${projectUuid}/analysis/${selectedSource.analysis_uuid}`
+                        : null
+                    }
+                    hovered={Boolean(highlightedResidue)}
+                  />
+                </div>
+              )}
             </div>
             
             {/* Metric Bar Chart */}
@@ -567,6 +586,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                 onSceneChange={setScene}
                 onRememberCamera={handleRememberCamera}
                 onResetCamera={handleResetCamera}
+                onHighlightChange={setHighlight}
               />
 
               <SavedViews

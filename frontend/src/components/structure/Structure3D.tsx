@@ -19,6 +19,7 @@ import type { Location } from 'molstar/lib/mol-model/location.js';
 import { MolScriptBuilder as MS } from 'molstar/lib/mol-script/language/builder.js';
 import {
   isPolymerComponentData,
+  residuesAboveThreshold,
   normalizeMagnitude,
   resolveColorSpec,
   resolveMagnitudeRange,
@@ -76,6 +77,8 @@ const COLOR_THEME_NAME = 'resoflow-metric';
 const SIZE_THEME_NAME = 'resoflow-metric';
 /** Label used to find (and replace) the sidechain component on rebuild. */
 const SIDECHAIN_LABEL = 'resoFlow sidechains';
+/** Label for the residue-label component (threshold highlighting). */
+const LABEL_COMPONENT_LABEL = 'resoFlow labels';
 
 /**
  * Mol* representation for a base style.
@@ -596,6 +599,8 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     viewSpec.representation.data_mode,
     viewSpec.representation.show_sidechains,
     viewSpec.representation.sphere_scale,
+    viewSpec.highlight.label_residues,
+    viewSpec.highlight.threshold,
   ]);
 
   // Mirror picks and hovers in Mol* back into the app, so clicking a residue in
@@ -664,7 +669,13 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     if (!ready || !plugin) return;
     void highlightResidues(plugin, [highlightedResidue, selectedResidue], mappedResidues, settings);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, highlightedResidue, selectedResidue]);
+  }, [
+    ready,
+    highlightedResidue,
+    selectedResidue,
+    viewSpec.highlight.threshold,
+    mappedResidues,
+  ]);
 
   /** Register the metric-driven themes and swap the polymer representation to putty. */
   const rebuildRepresentation = async (plugin: PluginContext) => {
@@ -770,9 +781,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       console.warn('Failed to register custom Mol* themes', err);
     }
 
-    // Remove the sidechain component from the previous rebuild: it is polymer,
-    // so it would otherwise be treated as a base component and drawn twice.
-    await removeSidechainComponent(plugin);
+    // Remove helper components from the previous rebuild: they are polymer, so
+    // they would otherwise be treated as base components and drawn twice.
+    await removeExtraComponent(plugin, SIDECHAIN_LABEL);
+    await removeExtraComponent(plugin, LABEL_COMPONENT_LABEL);
 
     // Collect polymer component cells, then drop their representations.
     // Non-polymer components (ions, ligands, waters) are removed outright: they
@@ -844,11 +856,23 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       await addSidechainComponent(plugin, representationSpec.sphere_scale);
     }
 
+    const highlightSpec = currentViewSpec.highlight;
+    if (highlightSpec.label_residues) {
+      await addLabelComponent(
+        plugin,
+        residuesAboveThreshold(
+          residues,
+          highlightSpec.threshold,
+          currentSettings.transform === 'signed'
+        )
+      );
+    }
+
     lastReprRef.current = { components };
   };
 
-  /** Remove the sidechain component created by a previous rebuild, if any. */
-  const removeSidechainComponent = async (plugin: PluginContext) => {
+  /** Remove a helper component created by a previous rebuild, if any. */
+  const removeExtraComponent = async (plugin: PluginContext, label: string) => {
     const structureRefs = plugin.managers.structure.hierarchy.current?.structures ?? [];
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const stale: any[] = [];
@@ -856,14 +880,57 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       for (const component of structure.components) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const params = (component.cell as any)?.transform?.params;
-        if (params?.label === SIDECHAIN_LABEL) stale.push(component);
+        if (params?.label === label) stale.push(component);
       }
     }
     if (stale.length === 0) return;
     try {
       await plugin.managers.structure.hierarchy.remove(stale);
     } catch (err) {
-      console.warn('[Structure3D] could not remove sidechain component', err);
+      console.warn(`[Structure3D] could not remove ${label}`, err);
+    }
+  };
+
+  /**
+   * Label the threshold residues.
+   *
+   * A `label` representation only covers the component it is added to, so the
+   * residues are selected into their own component first. Best effort: a failed
+   * expression leaves the highlight intact.
+   */
+  const addLabelComponent = async (plugin: PluginContext, residues: MappedResidue[]) => {
+    if (residues.length === 0) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
+    if (!structureRef?.cell) return;
+
+    // Mol* matches on the structure's own (auth) numbering.
+    const numbers = residues.map(r => r.struct_auth_res_num ?? r.struct_res_num);
+    const query = MS.struct.generator.atomGroups({
+      'residue-test': MS.core.set.has([MS.ammp('auth_seq_id'), ...numbers]),
+    });
+
+    try {
+      const created = await plugin.builders.structure.tryCreateComponentFromExpression(
+        structureRef.cell,
+        query,
+        'resoflow-labels',
+        { label: LABEL_COMPONENT_LABEL }
+      );
+      if (!created) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await plugin.builders.structure.representation.addRepresentation(created.cell as any, {
+        type: 'label',
+        typeParams: {
+          level: 'residue',
+          visuals: ['label-text'],
+          sizeFactor: 1,
+          background: true,
+          backgroundOpacity: 0.5,
+        },
+      });
+    } catch (err) {
+      console.warn('[Structure3D] could not add residue labels', err);
     }
   };
 
@@ -938,18 +1005,25 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     return lociList;
   };
 
-  /** Highlight hovered/selected residues in the 3D view. */
+  /** Highlight hovered/selected residues, plus anything above the threshold. */
   const highlightResidues = async (
     plugin: PluginContext,
     targets: (MappedResidue | null | undefined)[],
     residues: MappedResidue[],
-    _currentSettings: ViewerSettings
+    currentSettings: ViewerSettings
   ) => {
     const wanted = new Set<string>();
     for (const target of targets) {
       if (target) wanted.add(`${target.chain}|${target.struct_res_num}`);
     }
-    void residues;
+    const highlightSpec = latestRef.current.viewSpec.highlight;
+    for (const residue of residuesAboveThreshold(
+      residues,
+      highlightSpec.threshold,
+      currentSettings.transform === 'signed'
+    )) {
+      wanted.add(`${residue.chain}|${residue.struct_res_num}`);
+    }
 
     if (wanted.size === 0) {
       plugin.managers.interactivity.lociHighlights.clearHighlights();
