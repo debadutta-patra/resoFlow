@@ -16,12 +16,8 @@ interface Structure3DProps {
   selectedResidue?: any | null;
 }
 
-export const Structure3D: React.FC<Structure3DProps> = ({
-  structureFileUrl,
-  mappedResidues,
-  settings,
-  ..._rest
-}) => {
+export const Structure3D: React.FC<Structure3DProps> = (props) => {
+  const { structureFileUrl, mappedResidues, settings } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
