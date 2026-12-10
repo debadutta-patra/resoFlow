@@ -364,3 +364,29 @@ def test_viewer_settings_with_structure(test_project_with_structure):
     assert settings["structure_file"] == "structures/test.pdb"
     assert settings["palette"] == "plasma"
     assert settings["scale"] == "log"
+
+def test_auto_offset_without_sequence_aligns_numbering():
+    """Without a project sequence, the offset should still align NMR numbering
+    with a differently numbered structure (e.g. 1..N -> 100..M)."""
+    from app.services.structure.mapping import StructureResidue, auto_detect_offset
+
+    structure_chains = {
+        "A": [
+            StructureResidue("A", n, "", "ALA", "A") for n in range(100, 140)
+        ]
+    }
+    nmr_residues = [
+        ("14N", 14, "A", "N"),
+        ("23N", 23, "A", "N"),
+        ("31N", 31, "A", "N"),
+    ]
+
+    offset, report = auto_detect_offset(
+        nmr_residues=nmr_residues,
+        structure_chains=structure_chains,
+        chain="A",
+        project_sequence="",
+    )
+
+    assert offset == 86  # 14 -> 100
+    assert report.matched == 3

@@ -23,6 +23,7 @@ import {
   type PaletteName,
   type ViewerSettings,
 } from '../../lib/structureViewer';
+import api from '../../services/api';
 
 interface Structure3DProps {
   structureFileUrl: string;
@@ -146,6 +147,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   useEffect(() => {
     let cancelled = false;
     let plugin: PluginContext | null = null;
+    let resizeObserver: ResizeObserver | null = null;
 
     const init = async () => {
       try {
@@ -164,9 +166,21 @@ export const Structure3D: React.FC<Structure3DProps> = ({
 
         pluginRef.current = plugin;
 
+
         if (plugin.canvas3d) {
           plugin.canvas3d.setProps({ renderer: { backgroundColor: Color(0xffffff) } });
         }
+
+        // The container may have had zero size while mounting; force a resize
+        // so the drawing buffer matches the element.
+        plugin.handleResize();
+
+        // Keep the canvas in sync with its container.
+        const mounted = plugin;
+        resizeObserver = new ResizeObserver(() => {
+          mounted.handleResize();
+        });
+        resizeObserver.observe(containerRef.current);
 
         setReady(true);
         setIsLoading(false);
@@ -183,6 +197,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
 
     return () => {
       cancelled = true;
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+        resizeObserver = null;
+      }
       const p = pluginRef.current;
       pluginRef.current = null;
       loadedUrlRef.current = null;
@@ -202,13 +220,31 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const load = async () => {
       setIsLoading(true);
       try {
+        const prevUrl = loadedUrlRef.current;
         loadedUrlRef.current = structureFileUrl;
 
-        // Remove anything already in the state so re-loads are idempotent.
-        await plugin.clear();
+        // Remove anything already in the state so switching files is clean.
+        if (prevUrl) {
+          await plugin.clear();
+        }
 
-        const data = await plugin.builders.data.download(
-          { url: structureFileUrl, isBinary: structureFileUrl.toLowerCase().endsWith('.bcif') },
+        // Fetch the structure text through the authenticated API client.
+        // Mol*'s own downloader would hit /api/fs/read without the Bearer
+        // token and get a 401, so we hand Mol* the payload directly instead.
+        const response = await api.get(structureFileUrl, {
+          responseType: 'text',
+          transformResponse: [(data) => data],
+        });
+        if (cancelled) return;
+
+        const text =
+          typeof response.data === 'string' ? response.data : String(response.data);
+        if (!text.trim()) {
+          throw new Error('Structure file is empty');
+        }
+
+        const data = await plugin.builders.data.rawData(
+          { data: text, label: structureFileUrl.split('/').pop() },
           { state: { isGhost: true } }
         );
         if (cancelled) return;
@@ -224,6 +260,16 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         if (cancelled) return;
 
         await rebuildRepresentation(plugin);
+        if (cancelled) return;
+
+        // Frame the whole scene; a headless mount has no UI focus behaviour.
+        try {
+          plugin.handleResize();
+          plugin.canvas3d?.requestCameraReset();
+        } catch (focusErr) {
+          console.warn('[Structure3D] camera reset failed', focusErr);
+        }
+
         if (!cancelled) {
           setIsLoading(false);
           setError(null);
@@ -287,57 +333,65 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       (PALETTES[palette]?.diverging ?? false) ||
       (currentSettings.color_by_signed_value && range.min < 0 && range.max > 0);
 
+    const colorFactory = () => ({
+      // 'group' = one colour per residue, which is what per-residue metrics
+      // need. ('location' is not a valid Mol* colour granularity and makes
+      // ColorData.create return undefined.)
+      factory: colorFactory,
+      granularity: 'group' as const,
+      color: (location: Location) => {
+        const keys = residueKeys(location);
+        for (const key of keys) {
+          const residue = residueIndex.get(key);
+          if (residue && residue.value !== null) {
+            const t = normalizedFor(residue, currentSettings, range);
+            return Color.fromHexStyle(getColorForValue(t, palette, diverging));
+          }
+        }
+        return currentSettings.no_data_style === 'hidden'
+          ? Color(0x3a3a3a)
+          : NO_DATA_COLOR;
+      },
+      props: {},
+      description:
+        'Colours residues by the selected NMR metric. Residues without data are grey.',
+    });
+
     const colorTheme = {
       name: COLOR_THEME_NAME,
       label: 'resoFlow metric',
       category: 'Residue',
-      factory: () => ({
-        factory: () => undefined,
-        granularity: 'location' as const,
-        color: (location: Location) => {
-          const keys = residueKeys(location);
-          for (const key of keys) {
-            const residue = residueIndex.get(key);
-            if (residue && residue.value !== null) {
-              const t = normalizedFor(residue, currentSettings, range);
-              return Color.fromHexStyle(getColorForValue(t, palette, diverging));
-            }
-          }
-          return currentSettings.no_data_style === 'hidden'
-            ? Color(0x3a3a3a)
-            : NO_DATA_COLOR;
-        },
-        props: {},
-        description:
-          'Colours residues by the selected NMR metric. Residues without data are grey.',
-      }),
+      factory: colorFactory,
       getParams: () => ({}),
       defaultValues: {},
       isApplicable: () => true,
     };
 
+    const sizeFactory = () => ({
+      factory: sizeFactory,
+      granularity: 'group' as const,
+      size: (location: Location) => {
+        const keys = residueKeys(location);
+        for (const key of keys) {
+          const residue = residueIndex.get(key);
+          if (residue && residue.value !== null) {
+            const t = normalizedFor(residue, currentSettings, range);
+            // 0.3 .. 2.2 (× sizeFactor below) keeps the tube readable while
+            // still showing a clear visual difference across the value range.
+            return 0.3 + t * 1.9;
+          }
+        }
+        return currentSettings.no_data_style === 'hidden' ? 0.02 : NO_DATA_SIZE;
+      },
+      props: {},
+      description: 'Scales putty tube width by the selected NMR metric.',
+    });
+
     const sizeTheme = {
       name: SIZE_THEME_NAME,
       label: 'resoFlow metric size',
       category: '',
-      factory: () => ({
-        factory: () => undefined,
-        granularity: 'location' as const,
-        size: (location: Location) => {
-          const keys = residueKeys(location);
-          for (const key of keys) {
-            const residue = residueIndex.get(key);
-            if (residue && residue.value !== null) {
-              const t = normalizedFor(residue, currentSettings, range);
-              // 0.35 .. 2.2 keeps the tube visible at low values.
-              return 0.35 + t * 1.85;
-            }
-          }
-          return currentSettings.no_data_style === 'hidden' ? 0.02 : NO_DATA_SIZE;
-        },
-        props: {},
-        description: 'Scales putty tube width by the selected NMR metric.',
-      }),
+      factory: sizeFactory,
       getParams: () => ({}),
       defaultValues: {},
       isApplicable: () => true,
@@ -380,7 +434,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const props: any = {
           type: 'putty',
-          typeParams: { sizeFactor: 0.9, visuals: 'polymer-tube' },
+          typeParams: { sizeFactor: 0.45, visuals: 'polymer-tube' },
           color: COLOR_THEME_NAME,
           colorParams: {},
           size: SIZE_THEME_NAME,

@@ -488,32 +488,50 @@ def auto_detect_offset(
     project_sequence: str,
     search_range: Tuple[int, int] = (-100, 100)
 ) -> Tuple[int, MatchReport]:
-    """Auto-detect the best residue number offset by maximizing type matches."""
-    
-    if not project_sequence:
-        return 0, MatchReport(
-            total_nmr=0, total_struct=0, matched=0, type_matches=0,
-            offset_used=0, chain=chain, all_chains=False,
-            unmatched_nmr=[], unmatched_struct=[]
-        )
-    
+    """Auto-detect the best residue number offset.
+
+    With a project sequence available the offset is chosen by maximising
+    residue-type matches. Without one we fall back to maximising the number of
+    NMR residues that land on an existing structure residue, which is enough
+    for the common case of a differently numbered structure file.
+    """
+
     best_offset = 0
-    best_matches = -1
+    best_score = -1
     best_report = None
-    
+
+    # Offset that aligns the first NMR residue with the first structure
+    # residue. Used as a tie-break so, e.g., NMR 14..N lines up with a
+    # structure numbered 100..M instead of an arbitrary shift that happens to
+    # land the experiment's residues on existing ones.
+    start_aligned_offset = 0
+    nmr_numbers = [r[1] for r in nmr_residues]
+    struct_numbers = [
+        residue.auth_seq_id
+        for residues in structure_chains.values()
+        for residue in residues
+    ]
+    if nmr_numbers and struct_numbers:
+        start_aligned_offset = min(struct_numbers) - min(nmr_numbers)
+
     for offset in range(search_range[0], search_range[1] + 1):
         _, report = map_nmr_to_structure(
             nmr_residues, structure_chains, chain, offset,
-            all_chains=False, project_sequence=project_sequence
+            all_chains=False, project_sequence=project_sequence or ""
         )
-        if report.type_matches > best_matches:
-            best_matches = report.type_matches
+        score = report.type_matches if project_sequence else report.matched
+        if score > best_score:
+            best_score = score
             best_offset = offset
             best_report = report
-        elif report.type_matches == best_matches and abs(offset) < abs(best_offset):
-            # Tie-break: prefer smaller absolute offset
-            best_offset = offset
-            best_report = report
+        elif score == best_score:
+            best_distance = abs(best_offset - start_aligned_offset)
+            distance = abs(offset - start_aligned_offset)
+            if distance < best_distance or (
+                distance == best_distance and abs(offset) < abs(best_offset)
+            ):
+                best_offset = offset
+                best_report = report
     
     return best_offset, best_report or MatchReport(
         total_nmr=0, total_struct=0, matched=0, type_matches=0,

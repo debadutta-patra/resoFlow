@@ -173,6 +173,46 @@ def fetch_structure_file(
     )
 
 
+@router.get("/files/{filename}")
+def download_structure_file(
+    filename: str,
+    project: models.Project = Depends(get_project),
+):
+    """Serve a structure file from the project's structures/ directory.
+
+    Exists because the generic ``/api/fs/read`` endpoint is confined to the
+    configured browse roots, while Mol* needs the raw coordinates. Ownership is
+    enforced by ``get_project``; the basename check blocks path traversal.
+    """
+    _check_feature_enabled()
+
+    if os.path.basename(filename) != filename or filename in ("", ".", ".."):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid structure file name",
+        )
+
+    structures_dir = os.path.join(project.local_directory_path, "structures")
+    fpath = os.path.join(structures_dir, filename)
+
+    if not os.path.isfile(fpath):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Structure file not found",
+        )
+
+    ext = filename.lower().rsplit(".", 1)[-1]
+    media_type = {
+        "pdb": "chemical/x-pdb",
+        "ent": "chemical/x-pdb",
+        "cif": "chemical/x-mmcif",
+        "mmcif": "chemical/x-mmcif",
+        "bcif": "application/octet-stream",
+    }.get(ext, "application/octet-stream")
+
+    return FileResponse(fpath, media_type=media_type, filename=filename)
+
+
 @router.delete("/files/{filename}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_structure_file(
     filename: str,
@@ -427,15 +467,26 @@ def auto_detect_offset(
         raise HTTPException(status_code=404, detail="Analysis not found")
     
     # Determine structure file
-    if request.chain:  # Use first structure file if not specified
+    # Determine structure file: explicit request wins, then first file on disk.
+    structure_path = None
+    if request.structure_file:
+        structure_path = os.path.join(
+            project.local_directory_path, request.structure_file
+        )
+    else:
         structures_dir = os.path.join(project.local_directory_path, "structures")
-        if not os.path.exists(structures_dir):
-            raise HTTPException(status_code=404, detail="No structure files in project")
-        files = [f for f in os.listdir(structures_dir) if os.path.isfile(os.path.join(structures_dir, f))]
-        if not files:
-            raise HTTPException(status_code=404, detail="No structure files in project")
-        structure_path = os.path.join(structures_dir, files[0])
-    
+        if os.path.exists(structures_dir):
+            files = [
+                f
+                for f in sorted(os.listdir(structures_dir))
+                if os.path.isfile(os.path.join(structures_dir, f))
+            ]
+            if files:
+                structure_path = os.path.join(structures_dir, files[0])
+
+    if not structure_path:
+        raise HTTPException(status_code=404, detail="No structure files in project")
+
     structure_path = resolve_existing_path(structure_path) or structure_path
     
     if not os.path.exists(structure_path):
@@ -449,17 +500,13 @@ def auto_detect_offset(
         if not project_sequence and project.protein_sequence:
             project_sequence = ''.join(c for c in project.protein_sequence if c.isalpha()).upper()
         
-        if not project_sequence:
-            raise HTTPException(
-                status_code=400,
-                detail="Project protein sequence required for auto-offset detection"
-            )
-        
+        # A protein sequence improves the match (residue-type check), but is
+        # not required: without one we fall back to residue-number overlap.
         best_offset, report = mapping_auto_detect_offset(
             nmr_residues=nmr_residues,
             structure_chains=structure_chains,
             chain=request.chain,
-            project_sequence=project_sequence,
+            project_sequence=project_sequence or "",
         )
         
         return AutoOffsetResponse(

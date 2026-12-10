@@ -561,6 +561,7 @@ class AutoOffsetRequest(BaseModel):
     step: str
     chain: str = "A"
     sequence: str = ""
+    structure_file: Optional[str] = None
 
 class AutoOffsetResponse(BaseModel):
     offset: int

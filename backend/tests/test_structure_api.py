@@ -179,6 +179,23 @@ def test_structure_files_crud_when_enabled(client_and_db, tmp_path, monkeypatch)
     assert len(files_list) == 1
     assert files_list[0]["filename"] == "test.pdb"
 
+    # Test download serves the raw coordinates (used by the Mol* viewer)
+    resp = client.get(f"/api/projects/{proj_uuid}/structure/files/test.pdb", headers=headers)
+    assert resp.status_code == 200
+    assert "ATOM" in resp.text
+    assert "chemical/x-pdb" in resp.headers.get("content-type", "")
+
+    # Traversal attempts are rejected
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/files/%2E%2E%2Fsecret.pdb",
+        headers=headers,
+    )
+    assert resp.status_code in (400, 404)
+
+    # Missing files return 404
+    resp = client.get(f"/api/projects/{proj_uuid}/structure/files/nope.pdb", headers=headers)
+    assert resp.status_code == 404
+
     # Test delete file
     resp = client.delete(f"/api/projects/{proj_uuid}/structure/files/test.pdb", headers=headers)
     assert resp.status_code == 204

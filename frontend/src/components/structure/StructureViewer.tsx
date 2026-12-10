@@ -87,18 +87,14 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     setSelectedResidue(residue);
   }, []);
   
-  // Get structure file URL
-  const structureFileUrl = selectedStructureFile 
-    ? `/api/fs/read?path=${encodeURIComponent(selectedStructureFile)}`
+  // Get structure file URL (dedicated authenticated download endpoint;
+  // /api/fs/read is confined to the configured browse roots and would 403).
+  const structureFilename = selectedStructureFile
+    ? selectedStructureFile.split('/').pop()
+    : null;
+  const structureFileUrl = structureFilename
+    ? `/api/projects/${projectUuid}/structure/files/${encodeURIComponent(structureFilename)}`
     : '';
-  
-// Lazy load Structure3D
-// Using a trick to avoid "declared but never read" error - the component is used in JSX
-const LazyStructure3DComponent = React.lazy(() => 
-  import('./Structure3D').then(mod => ({ default: mod.Structure3D }))
-);
-// Ensure TypeScript recognizes the usage (referenced in JSX below)
-void LazyStructure3DComponent;
   
   return (
     <div className="h-full flex flex-col">

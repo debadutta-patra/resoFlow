@@ -2,7 +2,7 @@
  * Structure Viewer - React hook for state management and API calls.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 import { useProjectSettings } from './useProjectSettings';
 import type {
@@ -111,9 +111,20 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   
   const [settings, setSettings] = useState<ViewerSettings>(DEFAULT_VIEWER_SETTINGS);
   const [isSettingsLoaded, setIsSettingsLoaded] = useState(false);
-  
+  // Structure file we have already tried to auto-detect an offset for, so a
+  // failed detection does not retry in a loop.
+  const autoOffsetTriedFor = useRef<string | null>(null);
+  // Persisted settings are applied exactly once at startup. Re-applying them
+  // later would clobber an offset the user set or one that was auto-detected.
+  const didLoadSettings = useRef(false);
+
   // Load viewer settings from backend
   const loadSettings = useCallback(async () => {
+    if (didLoadSettings.current) return;
+    // Wait until the analysis list is known so the saved source can be resolved.
+    if (sources.length === 0) return;
+
+    didLoadSettings.current = true;
     try {
       const response = await api.get(`/api/projects/${projectUuid}/structure/settings`);
       const backendSettings = response.data.settings;
@@ -130,41 +141,61 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
         if (metric) setSelectedMetric(metric);
       }
     } catch (err) {
+      didLoadSettings.current = false;
       console.warn('Failed to load viewer settings:', err);
     } finally {
       setIsSettingsLoaded(true);
     }
   }, [projectUuid, sources, metrics]);
   
+  // Keep the latest values in a ref so saveSettings never goes stale and can
+  // stay stable (an unstable callback would retrigger the autosave effect).
+  const saveStateRef = useRef({
+    settings,
+    selectedStructureFile,
+    selectedSource,
+    selectedStep,
+    selectedMetric,
+  });
+  saveStateRef.current = {
+    settings,
+    selectedStructureFile,
+    selectedSource,
+    selectedStep,
+    selectedMetric,
+  };
+
   // Save viewer settings to backend
   const saveSettings = useCallback(async () => {
+    const current = saveStateRef.current;
     const update: ViewerSettingsUpdate = {
-      structure_file: selectedStructureFile,
-      analysis_uuid: selectedSource?.analysis_uuid || null,
-      step: selectedStep,
-      metric_key: selectedMetric?.key || null,
-      chain: settings.chain,
-      offset: settings.offset,
-      all_chains: settings.all_chains,
-      scale: settings.scale,
-      range_mode: settings.range_mode,
-      manual_min: settings.manual_min,
-      manual_max: settings.manual_max,
-      palette: settings.palette,
-      no_data_style: settings.no_data_style,
-      use_abs_for_thickness: settings.use_abs_for_thickness,
-      color_by_signed_value: settings.color_by_signed_value,
+      structure_file: current.selectedStructureFile,
+      analysis_uuid: current.selectedSource?.analysis_uuid || null,
+      step: current.selectedStep,
+      metric_key: current.selectedMetric?.key || null,
+      chain: current.settings.chain,
+      offset: current.settings.offset,
+      all_chains: current.settings.all_chains,
+      scale: current.settings.scale,
+      range_mode: current.settings.range_mode,
+      manual_min: current.settings.manual_min,
+      manual_max: current.settings.manual_max,
+      palette: current.settings.palette,
+      no_data_style: current.settings.no_data_style,
+      use_abs_for_thickness: current.settings.use_abs_for_thickness,
+      color_by_signed_value: current.settings.color_by_signed_value,
     };
-    
+
     try {
       await api.patch(`/api/projects/${projectUuid}/structure/settings`, update);
-      // Update local state with saved settings
-      setSettings(prev => ({ ...prev, ...update }));
+      // Intentionally do NOT setSettings here: local state already holds these
+      // values, and writing them back changes the object identity, which used
+      // to retrigger this effect in an endless save loop.
     } catch (err) {
       console.error('Failed to save viewer settings:', err);
       throw err;
     }
-  }, [projectUuid, settings, selectedStructureFile, selectedSource, selectedStep, selectedMetric]);
+  }, [projectUuid]);
   
   // Auto-save settings when they change (debounced)
   useEffect(() => {
@@ -287,6 +318,39 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       );
       setMappedResidues(response.data.residues);
       setMatchReport(response.data.match_report);
+
+      // Structures are often numbered differently from the NMR assignment
+      // (e.g. 1..N vs 100..199). If nothing matched at the current offset,
+      // detect one automatically, once per structure file.
+      const report = response.data.match_report;
+      if (
+        report &&
+        report.matched === 0 &&
+        settings.offset === 0 &&
+        !settings.all_chains &&
+        selectedStructureFile &&
+        autoOffsetTriedFor.current !== selectedStructureFile
+      ) {
+        autoOffsetTriedFor.current = selectedStructureFile;
+        try {
+          const autoResp = await api.post(
+            `/api/projects/${projectUuid}/structure/auto-offset`,
+            {
+              analysis_uuid: selectedSource.analysis_uuid,
+              step: selectedStep,
+              chain: settings.chain,
+              sequence: projectSequence || '',
+              structure_file: selectedStructureFile,
+            }
+          );
+          const detected = autoResp.data?.offset;
+          if (typeof detected === 'number' && detected !== settings.offset) {
+            setSettings(prev => ({ ...prev, offset: detected }));
+          }
+        } catch (autoErr) {
+          console.warn('Auto-offset detection failed', autoErr);
+        }
+      }
     } catch (err) {
       setError('Failed to load residue mapping');
       console.error(err);
@@ -295,7 +359,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     } finally {
       setIsLoading(false);
     }
-  }, [projectUuid, selectedSource, selectedStep, selectedMetric, selectedStructureFile, settings]);
+  }, [projectUuid, selectedSource, selectedStep, selectedMetric, selectedStructureFile, settings, projectSequence]);
   
   // Auto-detect offset
   const autoDetectOffset = useCallback(async () => {
@@ -308,6 +372,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
           step: selectedStep,
           chain: settings.chain,
           sequence: projectSequence || '',
+          structure_file: selectedStructureFile,
         }
       );
       setSettings(prev => ({ ...prev, offset: response.data.offset }));
@@ -315,7 +380,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       setError('Auto-offset detection failed');
       console.error(err);
     }
-  }, [projectUuid, selectedSource, selectedStep, settings.chain, projectSequence]);
+  }, [projectUuid, selectedSource, selectedStep, settings.chain, projectSequence, selectedStructureFile]);
   
   // Setters that trigger mapping reload
   const setOffset = useCallback((offset: number) => {
