@@ -61,8 +61,8 @@ const Navbar: React.FC = () => {
               to="/dashboard"
               className={`flex items-center px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                 isActive('/dashboard')
-                  ? 'bg-blue-50 text-blue-700 dark:bg-indigo-900/40 dark:text-indigo-300'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
+                  ? 'bg-blue-50 text-blue-700 dark:bg-indigo-900/40 dark:text-indigo-500'
+                  : 'text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
               <LayoutDashboard className="w-4 h-4 mr-2" />
@@ -74,8 +74,8 @@ const Navbar: React.FC = () => {
                 to="/admin"
                 className={`flex items-center px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
                   isActive('/admin')
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-500'
+                    : 'text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 <ShieldCheck className="w-4 h-4 mr-2" />
@@ -91,10 +91,10 @@ const Navbar: React.FC = () => {
                 onClick={togglePanel}
                 className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border shadow-sm ${
                   activeCount > 0
-                    ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300 ring-2 ring-blue-500/20'
+                    ? 'bg-blue-50 dark:bg-blue-950/60 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-500 ring-2 ring-blue-500/20'
                     : queuedCount > 0
-                    ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
-                    : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+                    ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-400'
+                    : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
                 title="View active and recent runs"
               >
@@ -104,17 +104,17 @@ const Navbar: React.FC = () => {
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
                       <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
                     </span>
-                    <Zap className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <Zap className="w-3.5 h-3.5 text-blue-700 dark:text-blue-500" />
                     <span>{activeCount} Running</span>
                   </>
                 ) : queuedCount > 0 ? (
                   <>
-                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <Clock className="w-3.5 h-3.5 text-amber-800 dark:text-amber-400" />
                     <span>{queuedCount} Queued</span>
                   </>
                 ) : (
                   <>
-                    <Activity className="w-3.5 h-3.5 text-slate-400" />
+                    <Activity className="w-3.5 h-3.5 text-slate-900 dark:text-slate-200" />
                     <span>Runs</span>
                   </>
                 )}
@@ -134,7 +134,7 @@ const Navbar: React.FC = () => {
               <span className="text-sm font-semibold text-slate-900 dark:text-white truncate max-w-[120px]">
                 {user?.full_name || 'User'}
               </span>
-              <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">
+              <span className="text-[10px] text-slate-900 dark:text-slate-200 uppercase tracking-wider font-bold">
                 {user?.is_superuser ? 'Administrator' : 'Researcher'}
               </span>
             </div>
@@ -142,7 +142,7 @@ const Navbar: React.FC = () => {
             <button
               onClick={logout}
               title="Sign Out"
-              className="text-slate-500 hover:text-red-500 dark:hover:text-red-400 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
+              className="text-slate-900 dark:text-slate-200 hover:text-red-500 dark:hover:text-red-400 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
             >
               <LogOut className="w-5 h-5" />
             </button>

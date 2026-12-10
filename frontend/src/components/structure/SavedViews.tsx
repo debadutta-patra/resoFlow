@@ -40,7 +40,7 @@ export const SavedViews: React.FC<SavedViewsProps> = ({
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Saved views</h3>
         <button
           onClick={onReset}
-          className="text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white underline"
+          className="text-xs text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white underline"
           title="Restore every viewer setting to its default"
         >
           Reset view
@@ -68,7 +68,7 @@ export const SavedViews: React.FC<SavedViewsProps> = ({
       </div>
 
       {savedViews.length === 0 ? (
-        <p className="text-xs text-slate-500 dark:text-slate-400">
+        <p className="text-xs text-slate-900 dark:text-slate-200">
           No saved views yet. A saved view keeps the metric, colours, representation and camera
           together.
         </p>
@@ -78,19 +78,19 @@ export const SavedViews: React.FC<SavedViewsProps> = ({
             <li key={view.id} className="py-2 flex items-center gap-2">
               <div className="flex-1 min-w-0">
                 <p className="text-sm text-slate-900 dark:text-white truncate">{view.name}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-xs text-slate-900 dark:text-slate-200 truncate">
                   {describeView(view.spec)}
                 </p>
               </div>
               <button
                 onClick={() => onApply(view.id)}
-                className="px-2 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded"
+                className="px-2 py-1 text-xs font-medium text-indigo-800 dark:text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded"
               >
                 Apply
               </button>
               <button
                 onClick={() => onDelete(view.id)}
-                className="px-2 py-1 text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
+                className="px-2 py-1 text-xs font-medium text-red-700 dark:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"
                 aria-label={`Delete ${view.name}`}
               >
                 Delete

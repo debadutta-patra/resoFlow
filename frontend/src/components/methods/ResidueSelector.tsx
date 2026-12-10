@@ -262,7 +262,7 @@ export const ResidueSelector: React.FC<ResidueSelectorProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
         {/* Search Input */}
         <div className="md:col-span-4 relative">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-900" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-900 dark:text-slate-200" />
           <input
             type="text"
             value={filterText}
@@ -384,7 +384,7 @@ export const ResidueSelector: React.FC<ResidueSelectorProps> = ({
                         </span>
                       </button>
                       {onDeleteSelection && !readOnly && (
-                        <button type="button" aria-label={`Delete selection ${sel.name}`} onClick={() => onDeleteSelection(sel.id)} className="p-1 text-slate-900 hover:text-red-600">
+                        <button type="button" aria-label={`Delete selection ${sel.name}`} onClick={() => onDeleteSelection(sel.id)} className="p-1 text-slate-900 dark:text-slate-200 hover:text-red-600">
                           <Trash2 className="w-3 h-3" />
                         </button>
                       )}
@@ -463,7 +463,7 @@ export const ResidueSelector: React.FC<ResidueSelectorProps> = ({
       {/* Chip Grid with Accessible Checkmarks & Shift-click Contiguous Select */}
       <div className="flex flex-wrap gap-2 p-2 rounded-xl bg-slate-50/75 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/80 max-h-72 overflow-y-auto">
         {visibleResidues.length === 0 ? (
-          <div className="w-full text-center py-6 text-xs text-slate-900">
+          <div className="w-full text-center py-6 text-xs text-slate-900 dark:text-slate-200">
             No residues match the current filter.
           </div>
         ) : (

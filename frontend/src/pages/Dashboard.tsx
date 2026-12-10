@@ -93,7 +93,7 @@ const Dashboard: React.FC = () => {
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="text-center space-y-3">
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 dark:border-indigo-500 mx-auto"></div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Loading workspace dashboard...</p>
+          <p className="text-xs text-slate-900 dark:text-slate-200">Loading workspace dashboard...</p>
         </div>
       </div>
     );
@@ -109,7 +109,7 @@ const Dashboard: React.FC = () => {
             </svg>
           </div>
           <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-2">Error Loading Dashboard</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">{error}</p>
+          <p className="text-sm text-slate-900 dark:text-slate-200 mb-4">{error}</p>
           <button 
             onClick={() => fetchDashboardData(true)}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
@@ -131,20 +131,20 @@ const Dashboard: React.FC = () => {
             <div className="flex items-center space-x-2">
               <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Workspace Dashboard</h1>
               {isRefreshing && (
-                <RefreshCw className="w-4 h-4 text-blue-500 animate-spin" />
+                <RefreshCw className="w-4 h-4 text-blue-700 animate-spin" />
               )}
             </div>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Active fitting runs, error diagnostics, and recent relaxation analyses for <span className="font-semibold text-slate-700 dark:text-slate-300">{user?.full_name || user?.email}</span>.
+            <p className="text-sm text-slate-900 dark:text-slate-200 mt-1">
+              Active fitting runs, error diagnostics, and recent relaxation analyses for <span className="font-semibold text-slate-900 dark:text-slate-200">{user?.full_name || user?.email}</span>.
             </p>
           </div>
 
           <div className="flex gap-3">
             <button
               onClick={() => setIsImportModalOpen(true)}
-              className="inline-flex items-center px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium rounded-lg shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 whitespace-nowrap"
+              className="inline-flex items-center px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-medium rounded-lg shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 whitespace-nowrap"
             >
-              <FolderPlus className="w-4 h-4 mr-2 text-slate-500" />
+              <FolderPlus className="w-4 h-4 mr-2 text-slate-900 dark:text-slate-200" />
               Import Project
             </button>
             <button

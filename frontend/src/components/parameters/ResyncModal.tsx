@@ -306,21 +306,21 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
         {/* Header */}
         <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-500">
               <RefreshCw className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
                 Re-sync Parameters from Picks
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-900 dark:text-slate-200 mt-0.5">
                 Review differences before updating. Manual edits are protected by default.
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-white rounded-lg transition-colors"
+            className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-white rounded-lg transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -329,11 +329,11 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
         {/* Summary Info Bar */}
         <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
-            <span className="font-semibold text-slate-700 dark:text-slate-300">
+            <span className="font-semibold text-slate-900 dark:text-slate-200">
               {changedCount} total change{changedCount === 1 ? '' : 's'}
             </span>
             {manualChangedCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 font-bold flex items-center gap-1">
+              <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-500 font-bold flex items-center gap-1">
                 <Edit3 className="w-3 h-3" />
                 {manualChangedCount} manual edit{manualChangedCount === 1 ? '' : 's'} (unchecked)
               </span>
@@ -349,7 +349,7 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
             </button>
             <button
               onClick={handleResetToSafe}
-              className="px-2.5 py-1 text-[11px] font-semibold bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors text-blue-600 dark:text-blue-400"
+              className="px-2.5 py-1 text-[11px] font-semibold bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors text-blue-700 dark:text-blue-500"
             >
               Reset to Safe Default
             </button>
@@ -365,13 +365,13 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
         {/* Diff Table */}
         <div className="flex-1 overflow-y-auto p-4">
           {displayedItems.length === 0 ? (
-            <div className="p-8 text-center text-slate-400 text-sm">
-              <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500 mb-2" />
+            <div className="p-8 text-center text-slate-900 dark:text-slate-200 text-sm">
+              <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-800 dark:text-emerald-700 mb-2" />
               All parameters are in sync with your current picks!
             </div>
           ) : (
             <table className="w-full text-xs text-left">
-              <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider z-10">
+              <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200 font-bold uppercase tracking-wider z-10">
                 <tr>
                   <th className="px-3 py-2 w-10 text-center">Sync</th>
                   <th className="px-3 py-2">Residue</th>
@@ -401,22 +401,22 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
                         <button
                           type="button"
                           onClick={() => toggleSelect(globalIdx)}
-                          className="text-blue-600 dark:text-blue-400 focus:outline-hidden"
+                          className="text-blue-700 dark:text-blue-500 focus:outline-hidden"
                         >
                           {item.selected ? (
                             <CheckSquare className="w-4 h-4" />
                           ) : (
-                            <Square className="w-4 h-4 text-slate-300 dark:text-slate-600" />
+                            <Square className="w-4 h-4 text-slate-900 dark:text-slate-200" />
                           )}
                         </button>
                       </td>
-                      <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-200">
+                      <td className="px-3 py-2 font-bold text-slate-900 dark:text-slate-200">
                         {item.displayLabel || residueLabels[item.residue] || item.residue}
                       </td>
-                      <td className="px-3 py-2 font-mono font-semibold text-blue-600 dark:text-blue-400 uppercase">
+                      <td className="px-3 py-2 font-mono font-semibold text-blue-700 dark:text-blue-500 uppercase">
                         {item.paramKey}
                       </td>
-                      <td className="px-3 py-2 font-mono text-slate-600 dark:text-slate-300">
+                      <td className="px-3 py-2 font-mono text-slate-900 dark:text-slate-200">
                         {item.oldValue != null ? item.oldValue.toFixed(3) : '—'}
                       </td>
                       <td className="px-3 py-2">
@@ -427,7 +427,7 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
                       </td>
                       <td className="px-3 py-2">
                         {item.status === 'added' && (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold">
+                          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-800 dark:text-emerald-700 font-bold">
                             <PlusCircle className="w-3 h-3" /> Added
                           </span>
                         )}
@@ -437,12 +437,12 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
                           </span>
                         )}
                         {item.status === 'changed' && (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 font-bold">
+                          <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 font-bold">
                             <RefreshCw className="w-3 h-3" /> Changed
                           </span>
                         )}
                         {item.status === 'unchanged' && (
-                          <span className="text-[10px] text-slate-400">Unchanged</span>
+                          <span className="text-[10px] text-slate-900 dark:text-slate-200">Unchanged</span>
                         )}
                       </td>
                     </tr>
@@ -455,7 +455,7 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
 
         {/* Footer Actions */}
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900">
-          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+          <label className="flex items-center gap-2 text-xs text-slate-900 dark:text-slate-200 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={filterChangedOnly}
@@ -468,7 +468,7 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
-              className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg transition-colors"
+              className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 text-xs font-semibold rounded-lg transition-colors"
             >
               Cancel
             </button>

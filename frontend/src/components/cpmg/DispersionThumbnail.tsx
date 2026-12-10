@@ -15,7 +15,7 @@ export const DispersionThumbnail: React.FC<{
     return (
       <div
         style={{ width, height }}
-        className={`rounded bg-slate-100 dark:bg-slate-800/50 flex items-center justify-center text-[9px] text-slate-400 ${className}`}
+        className={`rounded bg-slate-100 dark:bg-slate-800/50 flex items-center justify-center text-[9px] text-slate-900 dark:text-slate-200 ${className}`}
       >
         No dispersion
       </div>

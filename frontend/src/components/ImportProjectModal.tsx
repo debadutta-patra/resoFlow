@@ -55,24 +55,24 @@ const ImportProjectModal: React.FC<ImportProjectModalProps> = ({ isOpen, onClose
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 w-full max-w-md overflow-hidden transform transition-all">
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
           <h3 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center">
-            <FolderOpen className="w-5 h-5 mr-2 text-blue-600 dark:text-indigo-400" />
+            <FolderOpen className="w-5 h-5 mr-2 text-blue-700 dark:text-indigo-500" />
             Import Project
           </h3>
           <button 
             onClick={handleClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
+            className="text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-sm text-slate-900 dark:text-slate-200">
             Enter the absolute path to the project directory containing <code>project.json</code>.
           </p>
 
           <div className="space-y-2">
-            <label htmlFor="directory" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+            <label htmlFor="directory" className="block text-sm font-medium text-slate-900 dark:text-slate-200">
               Directory Path
             </label>
               <div className="flex gap-2">
@@ -88,7 +88,7 @@ const ImportProjectModal: React.FC<ImportProjectModalProps> = ({ isOpen, onClose
                 <button
                   type="button"
                   onClick={() => setIsFileBrowserOpen(true)}
-                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-indigo-400 transition-colors"
+                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 hover:text-blue-600 dark:hover:text-indigo-400 transition-colors"
                   title="Browse files"
                 >
                   <Search className="w-4 h-4" />
@@ -97,14 +97,14 @@ const ImportProjectModal: React.FC<ImportProjectModalProps> = ({ isOpen, onClose
           </div>
 
           {error && (
-            <div className="flex items-start p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/40 rounded-lg text-red-600 dark:text-red-400 text-sm">
+            <div className="flex items-start p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/40 rounded-lg text-red-600 dark:text-red-500 text-sm">
               <AlertCircle className="w-4 h-4 mr-2 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {success && (
-            <div className="flex items-start p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-900/40 rounded-lg text-emerald-600 dark:text-emerald-400 text-sm">
+            <div className="flex items-start p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-900/40 rounded-lg text-emerald-800 dark:text-emerald-500 text-sm">
               <CheckCircle2 className="w-4 h-4 mr-2 shrink-0 mt-0.5" />
               <span>Project imported successfully!</span>
             </div>
@@ -114,7 +114,7 @@ const ImportProjectModal: React.FC<ImportProjectModalProps> = ({ isOpen, onClose
             <button
               type="button"
               onClick={handleClose}
-              className="flex-1 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-medium transition-colors"
+              className="flex-1 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-medium transition-colors"
             >
               Cancel
             </button>

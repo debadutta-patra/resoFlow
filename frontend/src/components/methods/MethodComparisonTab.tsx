@@ -18,7 +18,7 @@ export const MethodComparisonTab: React.FC<MethodComparisonTabProps> = ({
 
   if (methodKeys.length === 0) {
     return (
-      <div className="p-8 text-center text-slate-900 text-sm">
+      <div className="p-8 text-center text-slate-900 dark:text-slate-200 text-sm">
         No completed sampling methods available for comparison.
       </div>
     );
@@ -47,7 +47,7 @@ export const MethodComparisonTab: React.FC<MethodComparisonTabProps> = ({
         <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">
           Cross-Technique Method Comparison (MC vs Bootstrap vs MCMC)
         </h4>
-        <span className="text-xs text-slate-900">
+        <span className="text-xs text-slate-900 dark:text-slate-200">
           Comparing {methodKeys.length} techniques across {allParams.length} parameters
         </span>
       </div>
@@ -65,7 +65,7 @@ export const MethodComparisonTab: React.FC<MethodComparisonTabProps> = ({
                   <div className="font-bold text-slate-900 dark:text-slate-200">
                     {methods[k].method_name}
                   </div>
-                  <div className="text-xs font-normal text-slate-900">
+                  <div className="text-xs font-normal text-slate-900 dark:text-slate-200">
                     N = {methods[k].sample_count || methods[k].retained_samples || '—'}
                   </div>
                 </th>
@@ -84,7 +84,7 @@ export const MethodComparisonTab: React.FC<MethodComparisonTabProps> = ({
                   <td className="py-2.5 px-3.5 font-bold text-slate-900 dark:text-white sticky left-0 bg-white dark:bg-slate-900 z-10">
                     <div className="flex items-center gap-1.5">
                       <span>{parsed.displaySymbol}</span>
-                      <span className="text-xs text-slate-900 font-normal">
+                      <span className="text-xs text-slate-900 dark:text-slate-200 font-normal">
                         ({parsed.unit || '—'})
                       </span>
                     </div>
@@ -98,7 +98,7 @@ export const MethodComparisonTab: React.FC<MethodComparisonTabProps> = ({
                       return (
                         <td
                           key={k}
-                          className="py-2.5 px-3 text-center text-slate-900 border-l border-slate-100 dark:border-slate-800/60"
+                          className="py-2.5 px-3 text-center text-slate-900 dark:text-slate-200 border-l border-slate-100 dark:border-slate-800/60"
                         >
                           —
                         </td>

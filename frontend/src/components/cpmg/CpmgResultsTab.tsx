@@ -478,9 +478,9 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
   if (!sortedResidueKeys || sortedResidueKeys.length === 0) {
     return (
-      <div className="p-12 text-center bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl text-slate-500">
+      <div className="p-12 text-center bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-slate-200">
         <p className="font-semibold text-sm">No fit results found.</p>
-        <p className="text-xs text-slate-400 mt-1">Run fitting from the top action bar to view results.</p>
+        <p className="text-xs text-slate-900 dark:text-slate-200 mt-1">Run fitting from the top action bar to view results.</p>
       </div>
     );
   }
@@ -549,7 +549,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
       {/* ── Header: Title, Multi-Step Selector, View Mode & PDF Download ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3 flex-wrap">
-          <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest flex items-center gap-2">
+          <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
             {fitMode === 'individual' && currentResultResidue
               ? `Metrics for ${effectiveResidueMapping[currentResultResidue] || currentResultResidue}`
@@ -559,11 +559,11 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           {/* Multi-Step Dropdown Selector */}
           {analysisResults?.step_order && analysisResults.step_order.length > 1 && (
             <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs">
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Step:</span>
+              <span className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">Step:</span>
               <select
                 value={selectedStep}
                 onChange={(e) => setSelectedStep(e.target.value)}
-                className="text-xs font-bold bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                className="text-xs font-bold bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
               >
                 {analysisResults.step_order.map((sname: string) => {
                   const sObj = analysisResults.steps?.[sname];
@@ -606,8 +606,8 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               onClick={() => setResultsViewMode('single')}
               className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
                 resultsViewMode === 'single'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                  : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
               }`}
               title="Single residue detailed profile"
             >
@@ -619,8 +619,8 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               onClick={() => setResultsViewMode('grid')}
               className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
                 resultsViewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                  : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
               }`}
               title="Small-multiples thumbnail layout of all residues"
             >
@@ -631,16 +631,16 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
           {/* Provisional State Badge */}
           {analysisResults?.is_provisional && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-              <AlertTriangle className="w-3 h-3 text-amber-500" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+              <AlertTriangle className="w-3 h-3 text-amber-800" />
               Provisional
             </span>
           )}
 
           {/* Partial Step Badge */}
           {isStepPartial && !analysisResults?.is_provisional && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-              <AlertTriangle className="w-3 h-3 text-amber-500" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+              <AlertTriangle className="w-3 h-3 text-amber-800" />
               Partial Step
             </span>
           )}
@@ -650,7 +650,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           <button
             onClick={handleDownloadReport}
             disabled={isDownloadingReport || !projectUuid || !analysisUuid}
-            className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 shadow-xs disabled:opacity-50"
+            className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 shadow-xs disabled:opacity-50"
           >
             {isDownloadingReport ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -663,7 +663,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           <button
             onClick={handleDownloadZip}
             disabled={!projectUuid || !analysisUuid}
-            className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 shadow-xs disabled:opacity-50"
+            className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-800 dark:text-indigo-500 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 shadow-xs disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             Download Output (ZIP)
@@ -686,9 +686,9 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
       {/* ── Lineage / Seeded Notice ── */}
       {lineageInfo && (
-        <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-900 dark:text-indigo-300 shadow-2xs">
+        <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-900 dark:text-indigo-500 shadow-2xs">
           <div className="flex items-center gap-2">
-            <GitFork className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <GitFork className="w-4 h-4 text-indigo-800 dark:text-indigo-500 shrink-0" />
             <span>
               This analysis was seeded from completed run{' '}
               {sourceRunStillExists && projectUuid ? (
@@ -715,22 +715,22 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               key={idx}
               className={`p-3.5 rounded-xl border flex items-start gap-3 text-xs ${
                 w.severity === 'error'
-                  ? 'bg-red-50 border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-900 dark:text-red-300'
+                  ? 'bg-red-50 border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-900 dark:text-red-500'
                   : w.severity === 'warning'
-                  ? 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/40 dark:border-amber-900 dark:text-amber-300'
-                  : 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-950/40 dark:border-blue-900 dark:text-blue-300'
+                  ? 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/40 dark:border-amber-900 dark:text-amber-400'
+                  : 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-950/40 dark:border-blue-900 dark:text-blue-500'
               }`}
             >
               {w.severity === 'error' ? (
                 <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
               ) : w.severity === 'warning' ? (
-                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
               ) : (
-                <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
               )}
               <div>
                 {w.title && <span className="font-bold block">{w.title}</span>}
-                {w.message && <p className="text-slate-600 dark:text-slate-300 mt-0.5">{w.message}</p>}
+                {w.message && <p className="text-slate-900 dark:text-slate-200 mt-0.5">{w.message}</p>}
               </div>
             </div>
           ))}
@@ -740,13 +740,13 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
       {/* ── Missing Step Empty State ── */}
       {isStepMissing ? (
         <div className="p-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-500">
+          <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-800">
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+          <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">
             Step '{selectedStep}' was not reached
           </h4>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+          <p className="text-xs text-slate-900 dark:text-slate-200 max-w-md mx-auto">
             This step was planned in the method configuration, but the fit was interrupted or halted before this step was executed.
           </p>
         </div>
@@ -756,7 +756,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
             {/* Card 1: k_ex (ab) */}
             <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+              <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 k_ex (ab)
               </div>
               <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -766,7 +766,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
             {/* Card 2: p_b */}
             <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+              <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 p_b
               </div>
               <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -776,7 +776,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
             {/* Card 3: k_ab */}
             <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+              <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 k_ab (forward)
               </div>
               <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -786,7 +786,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
             {/* Card 4: k_ba */}
             <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+              <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 k_ba (backward)
               </div>
               <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -797,24 +797,24 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
             {/* Card 5: τ_B (Excited state lifetime, resoFlow-derived) */}
             <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 shadow-xs relative">
               <div className="flex items-center justify-between gap-1 mb-1">
-                <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-widest">
+                <div className="text-[10px] font-bold text-indigo-800 dark:text-indigo-500 uppercase tracking-widest">
                   τ_B (Lifetime)
                 </div>
                 <span
-                  className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800 cursor-help"
+                  className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-500 font-bold border border-indigo-200 dark:border-indigo-800 cursor-help"
                   title="resoFlow-derived: τ_B = 1/k_BA with error σ(τ_B) = σ(k_BA)/k_BA²"
                 >
                   derived*
                 </span>
               </div>
-              <div className="text-lg font-extrabold text-indigo-900 dark:text-indigo-200 font-mono">
+              <div className="text-lg font-extrabold text-indigo-900 dark:text-indigo-500 font-mono">
                 {formattedTauB.formatted}
               </div>
             </div>
 
             {/* Card 6: Reduced χ² */}
             <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+              <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 Reduced χ²
               </div>
               <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -824,13 +824,13 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
             {/* Card 7: Overall χ² */}
             <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-              <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+              <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 Overall χ²
               </div>
               <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono flex items-baseline gap-1.5">
                 <span>{chisqrVal != null ? chisqrVal.toFixed(1) : '—'}</span>
                 {ndataVal != null && (
-                  <span className="text-[10px] font-normal text-slate-400 font-sans">
+                  <span className="text-[10px] font-normal text-slate-900 dark:text-slate-200 font-sans">
                     (N={ndataVal}, p={nvarysVal ?? '—'})
                   </span>
                 )}
@@ -840,7 +840,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
             {/* Card 8: AIC (if available) */}
             {aicVal != null && (
               <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                   AIC (Akaike)
                 </div>
                 <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -871,21 +871,21 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               {/* Table Header & Search */}
               <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200 flex items-center gap-1.5">
                     <span>Residues</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-200">
                       {filteredSortedResKeys.length} / {Object.keys(activeResidues).length}
                     </span>
                   </h5>
                 </div>
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-900 dark:text-slate-200" />
                   <input
                     type="text"
                     value={resultsSearchQuery}
                     onChange={(e) => setResultsSearchQuery(e.target.value)}
                     placeholder="Filter residues (e.g. 55N)..."
-                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
                   />
                 </div>
               </div>
@@ -893,7 +893,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               {/* Residues Table */}
               <div className="overflow-y-auto max-h-[480px]">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 z-10">
+                  <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 z-10">
                     <tr>
                       <th
                         onClick={() => handleToggleSort('res')}
@@ -951,11 +951,11 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                       const r2Err = getR2AErr(resObj);
                       const formattedR2 = formatUncertainty(r2Val, r2Err, { unit: '' });
 
-                      let redChiBadgeCls = 'text-emerald-600 dark:text-emerald-400';
+                      let redChiBadgeCls = 'text-emerald-800 dark:text-emerald-500';
                       if (rChi2Red != null && rChi2Red > 2.0) {
-                        redChiBadgeCls = 'text-red-600 dark:text-red-400 font-bold';
+                        redChiBadgeCls = 'text-red-600 dark:text-red-500 font-bold';
                       } else if (rChi2Red != null && rChi2Red > 1.2) {
-                        redChiBadgeCls = 'text-amber-600 dark:text-amber-400';
+                        redChiBadgeCls = 'text-amber-800 dark:text-amber-400';
                       }
 
                       return (
@@ -965,7 +965,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                           className={`cursor-pointer transition-colors ${
                             isSelected
                               ? 'bg-blue-600 text-white font-bold'
-                              : 'hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                              : 'hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-200'
                           }`}
                         >
                           <td className="px-3 py-2 font-sans font-medium">
@@ -977,7 +977,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                           <td className={`px-2 py-2 ${isSelected ? 'text-white' : redChiBadgeCls}`}>
                             {rChi2Red != null ? rChi2Red.toFixed(2) : '—'}
                           </td>
-                          <td className="px-2 py-2 text-slate-500 dark:text-slate-400">
+                          <td className="px-2 py-2 text-slate-900 dark:text-slate-200">
                             {formattedR2.formatted}
                           </td>
                         </tr>
@@ -988,16 +988,16 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               </div>
 
               {/* Footnote */}
-              <div className="p-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-[10px] text-slate-400 italic">
+              <div className="p-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-[10px] text-slate-900 dark:text-slate-200 italic">
                 Δω from DW_AB; Reduced χ² and R₂ with covariance error bars. τ_B = 1/k_BA is resoFlow-derived.
               </div>
 
               {/* Colors Customization */}
               <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center justify-between">
+                <h5 className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-2 flex items-center justify-between">
                   <span>B₀ Fields & Colors</span>
                   <RotateCcw
-                    className="w-3 h-3 cursor-pointer hover:rotate-180 transition-transform text-slate-400 hover:text-slate-600"
+                    className="w-3 h-3 cursor-pointer hover:rotate-180 transition-transform text-slate-900 dark:text-slate-200 hover:text-slate-600"
                     onClick={() => setFieldColors({})}
                   />
                 </h5>
@@ -1010,7 +1010,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                         onChange={(e) => setFieldColors({ ...fieldColors, [label]: e.target.value })}
                         className="w-3.5 h-3.5 rounded cursor-pointer border-none bg-transparent p-0"
                       />
-                      <span className="text-[9px] font-bold text-slate-700 dark:text-slate-300 font-mono">{label}</span>
+                      <span className="text-[9px] font-bold text-slate-900 dark:text-slate-200 font-mono">{label}</span>
                     </div>
                   ))}
                 </div>
@@ -1023,10 +1023,10 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                 /* Thumbnail Grid View (Small Multiples) */
                 <div className="space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                    <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">
                       All Residues Thumbnail Grid ({filteredSortedResKeys.length} items)
                     </h4>
-                    <p className="text-[10px] text-slate-400">Click any thumbnail to promote to single view</p>
+                    <p className="text-[10px] text-slate-900 dark:text-slate-200">Click any thumbnail to promote to single view</p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 max-h-[640px] overflow-y-auto pr-1">
                     {filteredSortedResKeys.map(res => {
@@ -1046,7 +1046,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                           className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-500 hover:shadow-md cursor-pointer transition-all bg-slate-50/50 dark:bg-slate-800/40 group"
                         >
                           <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-xs font-bold text-slate-800 dark:text-white group-hover:text-blue-600">
+                            <span className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-blue-600">
                               {effectiveResidueMapping[res] || res}
                             </span>
                             <div className="flex items-center gap-1">
@@ -1056,7 +1056,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                                 </span>
                               )}
                               {itemChi2 != null && (
-                                <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${itemChi2 > 2.0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                                <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${itemChi2 > 2.0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-800 dark:text-emerald-700'}`}>
                                   χ²: {itemChi2.toFixed(2)}
                                 </span>
                               )}
@@ -1114,19 +1114,19 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                       <h4 className="text-lg font-bold text-slate-900 dark:text-white leading-none mb-1">
                         {effectiveResidueMapping[resToUse] || resToUse || 'Select a Residue'}
                       </h4>
-                      <p className="text-[10px] font-medium text-slate-500 italic">
+                      <p className="text-[10px] font-medium text-slate-900 dark:text-slate-200 italic">
                         Multi-field CPMG dispersion profile (R₂,eff vs ν_CPMG) with experimental points and fitted curves
                       </p>
                     </div>
                     <div className="flex items-center gap-2 text-xs font-mono flex-wrap">
                       {resR2A != null && (
-                        <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-semibold flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-500 border border-blue-200 dark:border-blue-800 font-semibold flex items-center gap-1">
                           <span className="w-2 h-0.5 bg-blue-600 inline-block" />
                           R₂⁰(A): {formattedResR2A.formatted}
                         </span>
                       )}
                       {resR2B != null && (
-                        <span className="px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 font-semibold flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-500 border border-red-200 dark:border-red-800 font-semibold flex items-center gap-1">
                           <span className="w-2 h-0.5 border-t-2 border-dashed border-red-600 inline-block" />
                           R₂⁰(B): {formattedResR2B.formatted}
                         </span>
@@ -1287,7 +1287,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
             {/* Panel 1: Reduced χ² vs Residue */}
             <div className={sectionCls}>
-              <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+              <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
                 <span className="w-1.5 h-4 bg-blue-500 rounded-full" /> Reduced χ² vs Residue
               </h4>
               <Plot
@@ -1317,7 +1317,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
             {/* Panel 2: R₂ Values vs Residue */}
             <div className={sectionCls}>
-              <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+              <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
                 <span className="w-1.5 h-4 bg-emerald-500 rounded-full" /> R₂ (s⁻¹) vs Residue
               </h4>
               <Plot
@@ -1367,7 +1367,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
             {/* Panel 3: Δω vs Residue */}
             <div className={sectionCls}>
-              <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+              <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
                 <span className="w-1.5 h-4 bg-purple-500 rounded-full" /> Δω (ppm) vs Residue
               </h4>
               <Plot
@@ -1417,7 +1417,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
           {/* Chart 4: Kinetic Correlation (k_ex vs p_b) */}
           <div className={`${sectionCls} mt-6`}>
-            <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+            <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
               <span className="w-1.5 h-4 bg-indigo-500 rounded-full" /> Kinetic Correlation (k_ex vs p_b)
             </h4>
             <Plot
@@ -1479,25 +1479,25 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               <button
                 type="button"
                 onClick={() => setShowProvenance(prev => !prev)}
-                className="w-full p-3 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                className="w-full p-3 flex items-center justify-between text-xs font-bold text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
               >
                 <div className="flex items-center gap-2">
-                  <Info className="w-4 h-4 text-slate-400" />
+                  <Info className="w-4 h-4 text-slate-900 dark:text-slate-200" />
                   <span>Run Provenance & Execution Details</span>
                 </div>
-                {showProvenance ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                {showProvenance ? <ChevronUp className="w-4 h-4 text-slate-900 dark:text-slate-200" /> : <ChevronDown className="w-4 h-4 text-slate-900 dark:text-slate-200" />}
               </button>
               {showProvenance && (
                 <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-xs font-mono space-y-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600 dark:text-slate-400">
-                    <div><strong className="text-slate-800 dark:text-slate-200 font-sans">ChemEx Version:</strong> {analysisResults.provenance.chemex_version || '2026.6.1'}</div>
-                    <div><strong className="text-slate-800 dark:text-slate-200 font-sans">Execution Date:</strong> {analysisResults.provenance.date || '—'}</div>
-                    <div className="sm:col-span-2"><strong className="text-slate-800 dark:text-slate-200 font-sans">Command:</strong> {analysisResults.provenance.command || 'chemex fit'}</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-900 dark:text-slate-200">
+                    <div><strong className="text-slate-900 dark:text-slate-200 font-sans">ChemEx Version:</strong> {analysisResults.provenance.chemex_version || '2026.6.1'}</div>
+                    <div><strong className="text-slate-900 dark:text-slate-200 font-sans">Execution Date:</strong> {analysisResults.provenance.date || '—'}</div>
+                    <div className="sm:col-span-2"><strong className="text-slate-900 dark:text-slate-200 font-sans">Command:</strong> {analysisResults.provenance.command || 'chemex fit'}</div>
                     {analysisResults.provenance.root_seed && (
-                      <div><strong className="text-slate-800 dark:text-slate-200 font-sans">Root Seed:</strong> {analysisResults.provenance.root_seed}</div>
+                      <div><strong className="text-slate-900 dark:text-slate-200 font-sans">Root Seed:</strong> {analysisResults.provenance.root_seed}</div>
                     )}
                     {analysisResults.provenance.git_commit && (
-                      <div><strong className="text-slate-800 dark:text-slate-200 font-sans">Git Commit:</strong> {analysisResults.provenance.git_commit}</div>
+                      <div><strong className="text-slate-900 dark:text-slate-200 font-sans">Git Commit:</strong> {analysisResults.provenance.git_commit}</div>
                     )}
                   </div>
                 </div>

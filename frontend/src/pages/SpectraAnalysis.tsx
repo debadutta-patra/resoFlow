@@ -294,7 +294,7 @@ const SpectraAnalysis: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-slate-50 dark:bg-slate-900/50">
         {plotTypes.map((pt, idx) => (
           <div key={pt.key} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2">
-            <h5 className="text-xs font-bold text-center mb-2 text-slate-700 dark:text-slate-300 uppercase tracking-wider">{pt.title}</h5>
+            <h5 className="text-xs font-bold text-center mb-2 text-slate-900 dark:text-slate-200 uppercase tracking-wider">{pt.title}</h5>
             <Plot
               data={[{
                 z: data[pt.key],
@@ -723,17 +723,17 @@ const SpectraAnalysis: React.FC = () => {
     if (!spectrumData || !hasValidData) {
       return (
         <div className="flex flex-col items-center justify-center p-12 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800">
-           <Activity className="w-12 h-12 text-slate-300 dark:text-slate-700 mb-4" />
-           <p className="text-slate-500 dark:text-slate-400 text-sm font-medium">No contours found at the current threshold.</p>
-           <button onClick={() => setBaseLevel(prev => prev / 2)} className="mt-4 text-blue-600 dark:text-blue-400 text-xs font-bold hover:underline">
+           <Activity className="w-12 h-12 text-slate-900 dark:text-slate-200 mb-4" />
+           <p className="text-slate-900 dark:text-slate-200 text-sm font-medium">No contours found at the current threshold.</p>
+           <button onClick={() => setBaseLevel(prev => prev / 2)} className="mt-4 text-blue-700 dark:text-blue-500 text-xs font-bold hover:underline">
              Lower Threshold
            </button>
         </div>
       );
     }
 
-    const inputClass = "w-full text-sm px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-md focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-slate-800 dark:text-slate-200";
-    const labelClass = "block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1";
+    const inputClass = "w-full text-sm px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-md focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-slate-900 dark:text-slate-200";
+    const labelClass = "block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1";
     const sectionClass = "bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-700";
 
     const selectedPeaks = peakPositions.filter((_, i) => selectedPeakIndicesSet.has(i));
@@ -747,7 +747,7 @@ const SpectraAnalysis: React.FC = () => {
           <div className="lg:w-[320px] space-y-3 flex-shrink-0 overflow-y-auto max-h-[calc(100vh-200px)]">
             {/* Plot Controls */}
             <div className={sectionClass}>
-              <h4 className="text-sm font-semibold mb-2 text-slate-800 dark:text-slate-200">Plot Controls</h4>
+              <h4 className="text-sm font-semibold mb-2 text-slate-900 dark:text-slate-200">Plot Controls</h4>
               <div className="space-y-2">
                 <div>
                   <div className="flex justify-between items-center mb-1">
@@ -755,7 +755,7 @@ const SpectraAnalysis: React.FC = () => {
                     {spectrumData?.estimated_noise && (
                       <button 
                         onClick={() => setBaseLevel(spectrumData.estimated_noise * 6.0)}
-                        className="text-[10px] text-blue-600 hover:underline"
+                        className="text-[10px] text-blue-700 hover:underline"
                       >
                         Auto (6σ)
                       </button>
@@ -782,7 +782,7 @@ const SpectraAnalysis: React.FC = () => {
 
             {/* Fitting Controls */}
             <div className={sectionClass}>
-              <h4 className="text-sm font-semibold mb-2 text-slate-800 dark:text-slate-200">Peak Fitting</h4>
+              <h4 className="text-sm font-semibold mb-2 text-slate-900 dark:text-slate-200">Peak Fitting</h4>
               <div className="space-y-2">
                 <div>
                   <label className={labelClass}>
@@ -829,13 +829,13 @@ const SpectraAnalysis: React.FC = () => {
                     })));
                     updateFitConfig('x_radius_ppm', xRad);
                     updateFitConfig('y_radius_ppm', yRad);
-                  }} className="w-full text-xs py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 rounded-md transition-colors">
+                  }} className="w-full text-xs py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 rounded-md transition-colors">
                     Apply to All Peaks
                   </button>
                 )}
 
                 <div className="pt-2 pb-2 border-b border-slate-200 dark:border-slate-700">
-                  <label className="flex items-center gap-2 text-xs cursor-pointer text-slate-700 dark:text-slate-200 font-bold">
+                  <label className="flex items-center gap-2 text-xs cursor-pointer text-slate-900 dark:text-slate-200 font-bold">
                     <input 
                       type="checkbox" 
                       checked={fitConfig.use_persistent_peaktable}
@@ -844,9 +844,9 @@ const SpectraAnalysis: React.FC = () => {
                     />
                     Use persistent peaktable (JSON)
                   </label>
-                  <p className="mt-1 text-[10px] text-slate-500 italic leading-tight">
+                  <p className="mt-1 text-[10px] text-slate-900 dark:text-slate-200 italic leading-tight">
                     If enabled, the app will load/save peaks from the JSON sidecar file instead of the source peaklist.
-                    {spectrum?.peaktable_json_path && <span className="text-emerald-500 font-bold block mt-1">✓ Persistent file detected</span>}
+                    {spectrum?.peaktable_json_path && <span className="text-emerald-800 dark:text-emerald-700 font-bold block mt-1">✓ Persistent file detected</span>}
                   </p>
                 </div>
 
@@ -872,11 +872,11 @@ const SpectraAnalysis: React.FC = () => {
                 <div>
                   <label className={labelClass}>Clustering</label>
                   <div className="flex gap-3">
-                    <label className="flex items-center gap-1 text-xs cursor-pointer text-slate-600 dark:text-slate-400">
+                    <label className="flex items-center gap-1 text-xs cursor-pointer text-slate-900 dark:text-slate-200">
                       <input type="radio" name="cluster_v" value="auto" checked={fitConfig.clustering_method === 'auto'}
                         onChange={() => updateFitConfig('clustering_method', 'auto')} className="accent-blue-600" /> Auto
                     </label>
-                    <label className="flex items-center gap-1 text-xs cursor-pointer text-slate-600 dark:text-slate-400">
+                    <label className="flex items-center gap-1 text-xs cursor-pointer text-slate-900 dark:text-slate-200">
                       <input type="radio" name="cluster_v" value="mask" checked={fitConfig.clustering_method === 'mask'}
                         onChange={() => updateFitConfig('clustering_method', 'mask')} className="accent-blue-600" /> Mask
                     </label>
@@ -893,7 +893,7 @@ const SpectraAnalysis: React.FC = () => {
             {/* Advanced (collapsible) */}
             <div className={sectionClass}>
               <button onClick={() => setShowAdvanced(!showAdvanced)}
-                className="flex items-center justify-between w-full text-xs font-semibold text-slate-800 dark:text-slate-200">
+                className="flex items-center justify-between w-full text-xs font-semibold text-slate-900 dark:text-slate-200">
                 Advanced {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
               {showAdvanced && (
@@ -909,7 +909,7 @@ const SpectraAnalysis: React.FC = () => {
                   <div><label className={labelClass}>Fix Params</label>
                     <div className="flex flex-wrap gap-2 mt-1">
                       {['fraction', 'sigma', 'center'].map(p => (
-                        <label key={p} className="flex items-center gap-1 text-xs cursor-pointer text-slate-600 dark:text-slate-400">
+                        <label key={p} className="flex items-center gap-1 text-xs cursor-pointer text-slate-900 dark:text-slate-200">
                           <input type="checkbox" checked={fitConfig.to_fix.includes(p)}
                             onChange={() => toggleFixParam(p)} className="accent-blue-600 rounded" /> {p}
                         </label>
@@ -960,7 +960,7 @@ const SpectraAnalysis: React.FC = () => {
                     }
                   }}
                   disabled={isSaving}
-                  className="w-full bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold py-2 px-4 rounded-lg transition-all flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-700 text-xs font-semibold py-2 px-4 rounded-lg transition-all flex items-center justify-center gap-2 shadow-sm"
                 >
                   {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   Save Peaks to JSON Sidecar
@@ -970,7 +970,7 @@ const SpectraAnalysis: React.FC = () => {
             
             {spectrum?.has_backup && (
               <button onClick={handleRestoreFitting} disabled={isFitting || isLoading}
-                className="w-full mt-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-[10px] font-black uppercase tracking-widest py-2 rounded-lg transition-all flex items-center justify-center gap-2">
+                className="w-full mt-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/30 text-blue-700 dark:text-blue-500 text-[10px] font-black uppercase tracking-widest py-2 rounded-lg transition-all flex items-center justify-center gap-2">
                 <Activity className="w-3 h-3" /> Restore Backup Fitting
               </button>
             )}
@@ -996,13 +996,13 @@ const SpectraAnalysis: React.FC = () => {
             )}
 
             {fitError && (
-              <div className="mt-2 p-2 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded text-red-700 dark:text-red-400 text-xs flex items-start gap-1">
+              <div className="mt-2 p-2 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded text-red-700 dark:text-red-500 text-xs flex items-start gap-1">
                 <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" /> {fitError}
               </div>
             )}
             
             {peakPositions.length > 0 && (
-              <div className="text-xs text-slate-500 dark:text-slate-400 text-center py-1">
+              <div className="text-xs text-slate-900 dark:text-slate-200 text-center py-1">
                 {peakPositions.length} peaks loaded
               </div>
             )}
@@ -1017,7 +1017,7 @@ const SpectraAnalysis: React.FC = () => {
                   setPlotYRange(null);
                   setSelectedPeakIndices([]);
                 }}
-                className="text-xs px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 rounded-md transition-colors"
+                className="text-xs px-2.5 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 rounded-md transition-colors"
               >
                 Reset Zoom & Selection
               </button>
@@ -1073,7 +1073,7 @@ const SpectraAnalysis: React.FC = () => {
         {peakPositions.length > 0 && (
           <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
             <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">
                 Loaded Peaks ({peakPositions.length})
               </span>
             </div>
@@ -1081,16 +1081,16 @@ const SpectraAnalysis: React.FC = () => {
               <table className="w-full text-xs">
                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
                   <tr>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">#</th>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">Res #</th>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">Res Name</th>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">Assignment</th>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">X (ppm)</th>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">Y (ppm)</th>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">X Radius</th>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">Y Radius</th>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">Cluster</th>
-                    <th className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300">Peaks</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">#</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Res #</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Res Name</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Assignment</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">X (ppm)</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Y (ppm)</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">X Radius</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Y Radius</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Cluster</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Peaks</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1110,11 +1110,11 @@ const SpectraAnalysis: React.FC = () => {
                         setPlotYRange([p.Y_PPM + yr, p.Y_PPM - yr]);
                       }}
                     >
-                      <td className="px-3 py-1.5 text-slate-500">{i + 1}</td>
-                      <td className="px-3 py-1.5 text-slate-700 dark:text-slate-300">{p.RES_NUM ?? '—'}</td>
-                      <td className="px-3 py-1.5 text-slate-700 dark:text-slate-300">{p.RES_NAME ?? '—'}</td>
-                      <td className="px-3 py-1.5 text-slate-700 dark:text-slate-300 font-medium">{p.ASS || '—'}</td>
-                      <td className="px-1 py-1 text-slate-700 dark:text-slate-300">
+                      <td className="px-3 py-1.5 text-slate-900 dark:text-slate-200">{i + 1}</td>
+                      <td className="px-3 py-1.5 text-slate-900 dark:text-slate-200">{p.RES_NUM ?? '—'}</td>
+                      <td className="px-3 py-1.5 text-slate-900 dark:text-slate-200">{p.RES_NAME ?? '—'}</td>
+                      <td className="px-3 py-1.5 text-slate-900 dark:text-slate-200 font-medium">{p.ASS || '—'}</td>
+                      <td className="px-1 py-1 text-slate-900 dark:text-slate-200">
                         <input type="number" step="0.001" className="w-16 bg-transparent border-b border-transparent focus:border-blue-500 focus:outline-none" 
                                value={p.X_PPM != null ? p.X_PPM.toFixed(4) : ''} 
                                onChange={e => {
@@ -1122,7 +1122,7 @@ const SpectraAnalysis: React.FC = () => {
                                  setPeakPositions(prev => prev.map((item, idx) => idx === i ? { ...item, X_PPM: val } : item));
                                }} onClick={e => e.stopPropagation()} />
                       </td>
-                      <td className="px-1 py-1 text-slate-700 dark:text-slate-300">
+                      <td className="px-1 py-1 text-slate-900 dark:text-slate-200">
                         <input type="number" step="0.001" className="w-16 bg-transparent border-b border-transparent focus:border-blue-500 focus:outline-none" 
                                value={p.Y_PPM != null ? p.Y_PPM.toFixed(4) : ''} 
                                onChange={e => {
@@ -1130,7 +1130,7 @@ const SpectraAnalysis: React.FC = () => {
                                  setPeakPositions(prev => prev.map((item, idx) => idx === i ? { ...item, Y_PPM: val } : item));
                                }} onClick={e => e.stopPropagation()} />
                       </td>
-                      <td className="px-1 py-1 text-slate-700 dark:text-slate-300">
+                      <td className="px-1 py-1 text-slate-900 dark:text-slate-200">
                         <input type="number" step="0.001" className="w-16 bg-transparent border-b border-transparent focus:border-blue-500 focus:outline-none" 
                                value={p.X_RADIUS_PPM != null ? p.X_RADIUS_PPM : fitConfig.x_radius_ppm} 
                                onChange={e => {
@@ -1141,7 +1141,7 @@ const SpectraAnalysis: React.FC = () => {
                                  ));
                                }} onClick={e => e.stopPropagation()} />
                       </td>
-                      <td className="px-1 py-1 text-slate-700 dark:text-slate-300">
+                      <td className="px-1 py-1 text-slate-900 dark:text-slate-200">
                         <input type="number" step="0.01" className="w-16 bg-transparent border-b border-transparent focus:border-blue-500 focus:outline-none" 
                                value={p.Y_RADIUS_PPM != null ? p.Y_RADIUS_PPM : fitConfig.y_radius_ppm} 
                                onChange={e => {
@@ -1152,8 +1152,8 @@ const SpectraAnalysis: React.FC = () => {
                                  ));
                                }} onClick={e => e.stopPropagation()} />
                       </td>
-                      <td className="px-3 py-1.5 text-slate-500">{p.CLUSTID ?? '—'}</td>
-                      <td className="px-3 py-1.5 text-slate-500">{p.MEMCNT ?? '—'}</td>
+                      <td className="px-3 py-1.5 text-slate-900 dark:text-slate-200">{p.CLUSTID ?? '—'}</td>
+                      <td className="px-3 py-1.5 text-slate-900 dark:text-slate-200">{p.MEMCNT ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1167,27 +1167,27 @@ const SpectraAnalysis: React.FC = () => {
           <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
             <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
               <div className="flex flex-col">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">
                   Plane={clusterFitData.plane_idx ?? 0}, Cluster={clusterFitData.cluster_id} · {clusterFitData.peak_annotations?.[0]?.lineshape || clusterFitData.lineshape || 'PV'}
                 </span>
-                <span className="text-[10px] text-slate-500">
+                <span className="text-[10px] text-slate-900 dark:text-slate-200">
                   {clusterFitData.fit_stats && `χ²: ${clusterFitData.fit_stats.chisqr?.toExponential(2)} · Reduced χ²: ${clusterFitData.fit_stats.redchi?.toExponential(2)} · AIC: ${clusterFitData.fit_stats.aic?.toFixed(2)}`}
                 </span>
               </div>
               <button onClick={() => setClusterFitData(null)}
-                className="text-xs text-slate-500 hover:text-red-500 transition-colors">✕ Close</button>
+                className="text-xs text-slate-900 dark:text-slate-200 hover:text-red-500 transition-colors">✕ Close</button>
             </div>
             {renderContourComparison(clusterFitData)}
             
             {clusterFitData.peak_annotations && clusterFitData.peak_annotations.length > 0 && (
               <div className="px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-700">
-                <h6 className="text-[10px] font-bold text-slate-400 uppercase mb-2">Peak Parameters</h6>
+                <h6 className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase mb-2">Peak Parameters</h6>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
                   {clusterFitData.peak_annotations.map((a: any, idx: number) => (
                     <div key={idx} className="bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-700 shadow-sm">
-                      <div className="text-[10px] font-bold text-blue-600 dark:text-blue-400 truncate">{a.label}</div>
-                      <div className="text-[9px] text-slate-500 mt-0.5">Vol: {a.volume != null ? Number(a.volume).toExponential(2) : '—'}</div>
-                      <div className="text-[9px] text-slate-500">H: {a.height != null ? Number(a.height).toExponential(2) : '—'}</div>
+                      <div className="text-[10px] font-bold text-blue-700 dark:text-blue-500 truncate">{a.label}</div>
+                      <div className="text-[9px] text-slate-900 dark:text-slate-200 mt-0.5">Vol: {a.volume != null ? Number(a.volume).toExponential(2) : '—'}</div>
+                      <div className="text-[9px] text-slate-900 dark:text-slate-200">H: {a.height != null ? Number(a.height).toExponential(2) : '—'}</div>
                     </div>
                   ))}
                 </div>
@@ -1197,7 +1197,7 @@ const SpectraAnalysis: React.FC = () => {
         )}
 
         {clusterFitError && (
-          <div className="p-2 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded text-red-700 dark:text-red-400 text-xs flex items-start gap-1">
+          <div className="p-2 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded text-red-700 dark:text-red-500 text-xs flex items-start gap-1">
             <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" /> {clusterFitError}
           </div>
         )}
@@ -1428,7 +1428,7 @@ const SpectraAnalysis: React.FC = () => {
       <div>
         {/* Log warning */}
         {fitLog && (
-          <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg text-amber-700 dark:text-amber-400 text-xs">
+          <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg text-amber-800 dark:text-amber-400 text-xs">
             {fitLog}
           </div>
         )}
@@ -1447,8 +1447,8 @@ const SpectraAnalysis: React.FC = () => {
               { label: 'Method', value: fitSummary.fit_method_used },
             ].map(s => (
               <div key={s.label} className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-center">
-                <div className="text-xs text-slate-500 dark:text-slate-400">{s.label}</div>
-                <div className="text-sm font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{s.value}</div>
+                <div className="text-xs text-slate-900 dark:text-slate-200">{s.label}</div>
+                <div className="text-sm font-semibold text-slate-900 dark:text-slate-200 mt-0.5">{s.value}</div>
               </div>
             ))}
           </div>
@@ -1458,14 +1458,14 @@ const SpectraAnalysis: React.FC = () => {
         {fitResults.length > 0 ? (
           <div>
             <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              <div className="flex items-center gap-2 text-sm text-slate-900 dark:text-slate-200">
+                <CheckCircle2 className="w-4 h-4 text-emerald-800 dark:text-emerald-700" />
                 {fitResults.length} result row{fitResults.length !== 1 ? 's' : ''}
               </div>
               <div className="flex gap-2">
               <button
                 onClick={exportCSV}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-medium transition-colors border border-slate-200 dark:border-slate-700"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-xs font-medium transition-colors border border-slate-200 dark:border-slate-700"
               >
                 <Download className="w-3.5 h-3.5" />
                 Export CSV
@@ -1473,7 +1473,7 @@ const SpectraAnalysis: React.FC = () => {
               <button
                 onClick={exportPDF}
                 disabled={isSaving}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 rounded-lg text-xs font-medium transition-colors border border-blue-100 dark:border-blue-800"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-500 rounded-lg text-xs font-medium transition-colors border border-blue-100 dark:border-blue-800"
               >
                 {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
                 Export PDF Report
@@ -1486,7 +1486,7 @@ const SpectraAnalysis: React.FC = () => {
                   <tr>
                     {resultCols.map(col => (
                       <th key={col.key} onClick={() => handleSort(col.key)}
-                        className="px-3 py-2.5 text-left font-semibold text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap select-none">
+                        className="px-3 py-2.5 text-left font-semibold text-slate-900 dark:text-slate-200 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap select-none">
                         <span className="flex items-center gap-1">
                           {col.label}
                           {sortCol === col.key && (sortAsc ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
@@ -1502,7 +1502,7 @@ const SpectraAnalysis: React.FC = () => {
                       onClick={() => { if (row.clustid != null) handleInspectCluster(row.clustid); }}
                     >
                       {resultCols.map(col => (
-                        <td key={col.key} className="px-3 py-2 whitespace-nowrap text-slate-700 dark:text-slate-300">
+                        <td key={col.key} className="px-3 py-2 whitespace-nowrap text-slate-900 dark:text-slate-200">
                           {col.key === 'assignment' || col.key === 'lineshape' || col.key === 'res_name' ? (row[col.key] ?? '—')
                             : fmtNum(row[col.key], col.digits ?? 4)}
                         </td>
@@ -1514,8 +1514,8 @@ const SpectraAnalysis: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div className="py-16 text-center text-slate-500">
-            <Activity className="w-12 h-12 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
+          <div className="py-16 text-center text-slate-900 dark:text-slate-200">
+            <Activity className="w-12 h-12 mx-auto mb-3 text-slate-900 dark:text-slate-200" />
             <h3 className="text-lg font-medium">No fitting results</h3>
             <p className="text-sm mt-1">Go to the <strong>Spectra Viewer</strong> tab, configure fitting parameters, and click <strong>Run Fitting</strong>.</p>
           </div>
@@ -1526,27 +1526,27 @@ const SpectraAnalysis: React.FC = () => {
           <div className="mt-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
             <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
               <div className="flex flex-col">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">
                   Plane={clusterFitData.plane_idx ?? 0}, Cluster={clusterFitData.cluster_id} · {clusterFitData.peak_annotations?.[0]?.lineshape || clusterFitData.lineshape || 'PV'}
                 </span>
-                <span className="text-[10px] text-slate-500">
+                <span className="text-[10px] text-slate-900 dark:text-slate-200">
                   {clusterFitData.fit_stats && `χ²: ${clusterFitData.fit_stats.chisqr?.toExponential(2)} · Reduced χ²: ${clusterFitData.fit_stats.redchi?.toExponential(2)} · AIC: ${clusterFitData.fit_stats.aic?.toFixed(2)}`}
                 </span>
               </div>
               <button onClick={() => setClusterFitData(null)}
-                className="text-xs text-slate-500 hover:text-red-500 transition-colors">✕ Close</button>
+                className="text-xs text-slate-900 dark:text-slate-200 hover:text-red-500 transition-colors">✕ Close</button>
             </div>
             {renderContourComparison(clusterFitData)}
 
             {clusterFitData.peak_annotations && clusterFitData.peak_annotations.length > 0 && (
               <div className="px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-700">
-                <h6 className="text-[10px] font-bold text-slate-400 uppercase mb-2">Peak Parameters</h6>
+                <h6 className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase mb-2">Peak Parameters</h6>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
                   {clusterFitData.peak_annotations.map((a: any, idx: number) => (
                     <div key={idx} className="bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-700 shadow-sm">
-                      <div className="text-[10px] font-bold text-blue-600 dark:text-blue-400 truncate">{a.label}</div>
-                      <div className="text-[9px] text-slate-500 mt-0.5">Vol: {a.volume != null ? Number(a.volume).toExponential(2) : '—'}</div>
-                      <div className="text-[9px] text-slate-500">H: {a.height != null ? Number(a.height).toExponential(2) : '—'}</div>
+                      <div className="text-[10px] font-bold text-blue-700 dark:text-blue-500 truncate">{a.label}</div>
+                      <div className="text-[9px] text-slate-900 dark:text-slate-200 mt-0.5">Vol: {a.volume != null ? Number(a.volume).toExponential(2) : '—'}</div>
+                      <div className="text-[9px] text-slate-900 dark:text-slate-200">H: {a.height != null ? Number(a.height).toExponential(2) : '—'}</div>
                     </div>
                   ))}
                 </div>
@@ -1556,7 +1556,7 @@ const SpectraAnalysis: React.FC = () => {
         )}
 
         {clusterFitError && (
-          <div className="mt-2 p-2 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded text-red-700 dark:text-red-400 text-xs flex items-start gap-1">
+          <div className="mt-2 p-2 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded text-red-700 dark:text-red-500 text-xs flex items-start gap-1">
             <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" /> {clusterFitError}
           </div>
         )}
@@ -1568,14 +1568,14 @@ const SpectraAnalysis: React.FC = () => {
     if (!currentPath) return null;
     if (savedPath !== undefined && currentPath !== savedPath) {
       return (
-        <span className="inline-flex items-center text-[11px] font-medium text-blue-600 dark:text-blue-400 ml-2">
+        <span className="inline-flex items-center text-[11px] font-medium text-blue-700 dark:text-blue-500 ml-2">
           (Unsaved)
         </span>
       );
     }
     if (exists === true) {
       return (
-        <span className="inline-flex items-center text-[11px] font-medium text-emerald-600 dark:text-emerald-400 ml-2">
+        <span className="inline-flex items-center text-[11px] font-medium text-emerald-800 dark:text-emerald-500 ml-2">
           <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
           Verified on disk
         </span>
@@ -1583,7 +1583,7 @@ const SpectraAnalysis: React.FC = () => {
     }
     if (exists === false) {
       return (
-        <span className="inline-flex items-center text-[11px] font-medium text-amber-600 dark:text-amber-400 ml-2">
+        <span className="inline-flex items-center text-[11px] font-medium text-amber-800 dark:text-amber-400 ml-2">
           <AlertCircle className="w-3.5 h-3.5 mr-1" />
           File not found on disk
         </span>
@@ -1598,7 +1598,7 @@ const SpectraAnalysis: React.FC = () => {
             <div className="flex items-center space-x-4">
                 <button 
                   onClick={() => navigate(`/projects/${projectUuid}`)}
-                  className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                  className="p-2 text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
@@ -1606,24 +1606,24 @@ const SpectraAnalysis: React.FC = () => {
                   <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center">
                     {spectrum?.name || 'Spectra Analysis'}
                     {spectrum?.is_fitted && (
-                      <span className="ml-3 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                      <span className="ml-3 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-500 border border-emerald-200 dark:border-emerald-800">
                         <CheckCircle2 className="w-3 h-3 mr-1" />
                         Fitting Data Available
                       </span>
                     )}
                   </h1>
                   <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <p className="text-slate-500 text-sm border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono inline-block">
+                    <p className="text-slate-900 dark:text-slate-200 text-sm border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono inline-block">
                       {spectrum?.file_path || 'No file path configured'}
                     </p>
                     {spectrum?.file_path && spectrum?.file_path_exists === false && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                        <AlertCircle className="w-3 h-3 mr-1 text-amber-600" />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-400 border border-amber-300 dark:border-amber-700">
+                        <AlertCircle className="w-3 h-3 mr-1 text-amber-800" />
                         File not found on disk
                       </span>
                     )}
                     {spectrum?.file_path && spectrum?.file_path_exists === true && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium text-emerald-800 dark:text-emerald-500">
                         <CheckCircle2 className="w-3 h-3 mr-1" />
                         Verified on disk
                       </span>
@@ -1634,7 +1634,7 @@ const SpectraAnalysis: React.FC = () => {
                         setActiveTab('general');
                         openFileBrowser('filepath');
                       }}
-                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium ml-1"
+                      className="text-xs text-blue-700 dark:text-blue-500 hover:underline font-medium ml-1"
                     >
                       Update Path
                     </button>
@@ -1654,7 +1654,7 @@ const SpectraAnalysis: React.FC = () => {
 
         {/* Alerts */}
         {error && (
-            <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-red-700 dark:text-red-400 text-sm">
+            <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-red-700 dark:text-red-500 text-sm">
                 <div className="flex items-center">
                     <div className="w-2 h-2 bg-red-500 rounded-full mr-3 flex-shrink-0"></div>
                     <span>{error}</span>
@@ -1667,7 +1667,7 @@ const SpectraAnalysis: React.FC = () => {
                             setActiveTab('general');
                             openFileBrowser('results_json');
                           }}
-                          className="px-3 py-1 bg-white dark:bg-slate-800 border border-red-300 dark:border-red-700 text-xs font-medium rounded-lg hover:bg-red-50 dark:hover:bg-slate-700 text-red-700 dark:text-red-300 transition-colors shadow-sm"
+                          className="px-3 py-1 bg-white dark:bg-slate-800 border border-red-300 dark:border-red-700 text-xs font-medium rounded-lg hover:bg-red-50 dark:hover:bg-slate-700 text-red-700 dark:text-red-500 transition-colors shadow-sm"
                         >
                           Browse for Results File
                         </button>
@@ -1683,7 +1683,7 @@ const SpectraAnalysis: React.FC = () => {
             </div>
         )}
         {successMsg && (
-            <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 rounded-xl flex items-center text-emerald-700 text-sm">
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 rounded-xl flex items-center text-emerald-800 dark:text-emerald-700 text-sm">
                 <div className="w-2 h-2 bg-emerald-500 rounded-full mr-3"></div>
                 {successMsg}
             </div>
@@ -1695,7 +1695,7 @@ const SpectraAnalysis: React.FC = () => {
             <div className={`${isSidebarCollapsed ? 'w-full md:w-20' : 'w-full md:w-64'} flex-shrink-0 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/10 p-4 flex flex-row md:flex-col gap-2 overflow-x-auto md:overflow-x-visible transition-all duration-300`}>
                 <button 
                   onClick={() => setActiveTab('general')}
-                  className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'general' ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
+                  className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'general' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
                   title="General Information"
                 >
                     <img src={atomSpinIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
@@ -1703,7 +1703,7 @@ const SpectraAnalysis: React.FC = () => {
                 </button>
                 <button 
                   onClick={() => setActiveTab('viewer')}
-                  className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'viewer' ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
+                  className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'viewer' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
                   title="Spectra Viewer"
                 >
                     <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
@@ -1711,7 +1711,7 @@ const SpectraAnalysis: React.FC = () => {
                 </button>
                 <button
                     onClick={() => setActiveTab('fitting')}
-                    className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'fitting' ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
+                    className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'fitting' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
                     title="Peak Fitting Results"
                   >
                     <img src={peakFittingIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
@@ -1719,7 +1719,7 @@ const SpectraAnalysis: React.FC = () => {
                   </button>
                   <button
                     onClick={() => setActiveTab('logs')}
-                    className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'logs' ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
+                    className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'logs' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
                     title="Job Logs & Monitor"
                   >
                     <img src={terminalLogsIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
@@ -1739,7 +1739,7 @@ const SpectraAnalysis: React.FC = () => {
                       setIsSidebarCollapsed(newVal);
                       localStorage.setItem('resoFlow_sidebar_collapsed', String(newVal));
                     }}
-                    className={`flex items-center px-4 py-3 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850 rounded-xl transition-all gap-3 ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
+                    className={`flex items-center px-4 py-3 text-sm font-medium text-slate-900 hover:text-slate-800 dark:text-slate-200 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850 rounded-xl transition-all gap-3 ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
                     title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
                   >
                     {isSidebarCollapsed ? <ChevronRight className="w-4 h-4 flex-shrink-0" /> : <ChevronLeft className="w-4 h-4 flex-shrink-0" />}
@@ -1752,7 +1752,7 @@ const SpectraAnalysis: React.FC = () => {
                 {isLoading && (
                    <div className="py-12 flex justify-center items-center">
                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-                     <span className="ml-3 text-sm text-slate-500">Loading requested operations...</span>
+                     <span className="ml-3 text-sm text-slate-900 dark:text-slate-200">Loading requested operations...</span>
                    </div>
                 )}
                 
@@ -1760,7 +1760,7 @@ const SpectraAnalysis: React.FC = () => {
                     <div className="space-y-6 max-w-2xl animate-in fade-in">
                         <div>
                             <div className="flex items-center justify-between mb-2">
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                                <label className="block text-sm font-medium text-slate-900 dark:text-slate-200">
                                   Spectrum File Path
                                   {renderPathBadge(spectrum?.file_path, formData.file_path, spectrum?.file_path_exists)}
                                 </label>
@@ -1777,19 +1777,19 @@ const SpectraAnalysis: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => openFileBrowser('filepath')}
-                                className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 transition-colors"
+                                className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 transition-colors"
                                 title="Browse spectrum file"
                               >
                                 <Search className="w-4 h-4" />
                               </button>
                             </div>
-                            <p className="mt-1 text-[11px] text-slate-500">
+                            <p className="mt-1 text-[11px] text-slate-900 dark:text-slate-200">
                               Path to NMRPipe processed spectrum (.ft2) or Bruker pdata directory.
                             </p>
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Experiment Type</label>
+                            <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Experiment Type</label>
                             <select
                                 name="experiment_type"
                                 value={formData.experiment_type}
@@ -1808,7 +1808,7 @@ const SpectraAnalysis: React.FC = () => {
 
                         <div className="grid grid-cols-2 gap-4">
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">B0 (MHz)</label>
+                                <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">B0 (MHz)</label>
                                 <input
                                     type="text"
                                     name="b0"
@@ -1818,10 +1818,10 @@ const SpectraAnalysis: React.FC = () => {
                                     className={`w-full px-4 py-2 bg-white dark:bg-slate-900 border ${fieldErrors.b0 ? 'border-red-500 focus:ring-red-500' : 'border-slate-300 dark:border-slate-600 focus:ring-blue-500'} rounded-lg focus:ring-2`}
                                 />
                                 {fieldErrors.b0 && <p className="mt-1 text-xs text-red-500">{fieldErrors.b0}</p>}
-                                <p className="mt-1 text-[10px] text-slate-500 italic">Spectrometer frequency (auto-extracted from FT2 if available)</p>
+                                <p className="mt-1 text-[10px] text-slate-900 dark:text-slate-200 italic">Spectrometer frequency (auto-extracted from FT2 if available)</p>
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Temperature (K)</label>
+                                <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Temperature (K)</label>
                                 <input
                                     type="text"
                                     name="temperature"
@@ -1835,7 +1835,7 @@ const SpectraAnalysis: React.FC = () => {
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                            <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">
                               Peaklist Path
                               {renderPathBadge(spectrum?.peaklist_path, formData.peaklist_path, spectrum?.peaklist_path_exists)}
                             </label>
@@ -1850,7 +1850,7 @@ const SpectraAnalysis: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => openFileBrowser('peaklist')}
-                                className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 transition-colors"
+                                className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 transition-colors"
                               >
                                 <Search className="w-4 h-4" />
                               </button>
@@ -1860,7 +1860,7 @@ const SpectraAnalysis: React.FC = () => {
                         {/* Conditional Fields based on Experiment Type */}
                         {formData.experiment_type === 'T2' && (
                           <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">
                                 VC List Path
                                 {renderPathBadge(spectrum?.vclist_path, formData.vclist_path, spectrum?.vclist_path_exists)}
                               </label>
@@ -1875,7 +1875,7 @@ const SpectraAnalysis: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openFileBrowser('vclist')}
-                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 transition-colors"
+                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 transition-colors"
                                 >
                                   <Search className="w-4 h-4" />
                                 </button>
@@ -1886,8 +1886,8 @@ const SpectraAnalysis: React.FC = () => {
                         {(formData.experiment_type === 'CPMG-RD' || formData.experiment_type === 'CPMG') && (
                           <div className="space-y-4">
                             <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                                VC List Path <span className="text-xs text-slate-400 font-normal">(Number of CPMG cycles)</span>
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-1">
+                                VC List Path <span className="text-xs text-slate-900 dark:text-slate-200 font-normal">(Number of CPMG cycles)</span>
                                 {renderPathBadge(spectrum?.vclist_path, formData.vclist_path, spectrum?.vclist_path_exists)}
                               </label>
                               <div className="flex gap-2">
@@ -1902,15 +1902,15 @@ const SpectraAnalysis: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openFileBrowser('vclist')}
-                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 transition-colors"
+                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 transition-colors"
                                 >
                                   <Search className="w-4 h-4" />
                                 </button>
                               </div>
                             </div>
                             <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                                VD List Path <span className="text-xs text-slate-400 font-normal">(Frequencies in Hz or delays in s)</span>
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-1">
+                                VD List Path <span className="text-xs text-slate-900 dark:text-slate-200 font-normal">(Frequencies in Hz or delays in s)</span>
                                 {renderPathBadge(spectrum?.vdlist_path, formData.vdlist_path, spectrum?.vdlist_path_exists)}
                               </label>
                               <div className="flex gap-2">
@@ -1925,12 +1925,12 @@ const SpectraAnalysis: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openFileBrowser('vdlist')}
-                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 transition-colors"
+                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 transition-colors"
                                 >
                                   <Search className="w-4 h-4" />
                                 </button>
                               </div>
-                              <p className="text-xs text-slate-400 mt-1">
+                              <p className="text-xs text-slate-900 dark:text-slate-200 mt-1">
                                 Provide either VC List (cycle counts) or VD List (frequencies/delays). If VD List is provided, cycle counts are automatically calculated as ncyc = round(ν_cpmg × t_relax).
                               </p>
                             </div>
@@ -1939,7 +1939,7 @@ const SpectraAnalysis: React.FC = () => {
 
                         {formData.experiment_type === 'T1' && (
                           <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">
                                 VD List Path
                                 {renderPathBadge(spectrum?.vdlist_path, formData.vdlist_path, spectrum?.vdlist_path_exists)}
                               </label>
@@ -1954,7 +1954,7 @@ const SpectraAnalysis: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openFileBrowser('vdlist')}
-                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 transition-colors"
+                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 transition-colors"
                                 >
                                   <Search className="w-4 h-4" />
                                 </button>
@@ -1965,7 +1965,7 @@ const SpectraAnalysis: React.FC = () => {
 
                         {formData.experiment_type === 'CEST' && (
                           <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">
                                 F3 List Path
                                 {renderPathBadge(spectrum?.f3list_path, formData.f3list_path, spectrum?.f3list_path_exists)}
                               </label>
@@ -1980,7 +1980,7 @@ const SpectraAnalysis: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openFileBrowser('f3list')}
-                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 transition-colors"
+                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 transition-colors"
                                 >
                                   <Search className="w-4 h-4" />
                                 </button>
@@ -1990,7 +1990,7 @@ const SpectraAnalysis: React.FC = () => {
 
                         {formData.experiment_type === 'T2' && (
                           <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Delay (s)</label>
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Delay (s)</label>
                               <input
                                   type="text"
                                   name="delay"
@@ -2005,7 +2005,7 @@ const SpectraAnalysis: React.FC = () => {
 
                         {(formData.experiment_type === 'CPMG-RD' || formData.experiment_type === 'CPMG') && (
                           <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">T-Relax (s)</label>
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">T-Relax (s)</label>
                               <input
                                   type="text"
                                   name="t_relax"
@@ -2020,7 +2020,7 @@ const SpectraAnalysis: React.FC = () => {
 
                         {formData.experiment_type === 'CEST' && (
                           <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">B1 (Hz)</label>
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">B1 (Hz)</label>
                               <input
                                   type="text"
                                   name="b1"
@@ -2035,7 +2035,7 @@ const SpectraAnalysis: React.FC = () => {
 
                         {formData.experiment_type === 'CEST' && (
                           <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">T-Relax (s)</label>
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">T-Relax (s)</label>
                               <input
                                   type="text"
                                   name="t_relax"
@@ -2050,7 +2050,7 @@ const SpectraAnalysis: React.FC = () => {
 
                         {formData.experiment_type === 'CEST' && (
                           <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Carrier (ppm)</label>
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Carrier (ppm)</label>
                               <input
                                   type="text"
                                   name="carrier"
@@ -2060,13 +2060,13 @@ const SpectraAnalysis: React.FC = () => {
                                   className={`w-full px-4 py-2 bg-white dark:bg-slate-900 border ${fieldErrors.carrier ? 'border-red-500 focus:ring-red-500' : 'border-slate-300 dark:border-slate-600 focus:ring-blue-500'} rounded-lg focus:ring-2`}
                               />
                               {fieldErrors.carrier && <p className="mt-1 text-xs text-red-500">{fieldErrors.carrier}</p>}
-                              <p className="mt-1 text-[10px] text-slate-500">15N carrier frequency used during CEST irradiation</p>
+                              <p className="mt-1 text-[10px] text-slate-900 dark:text-slate-200">15N carrier frequency used during CEST irradiation</p>
                           </div>
                         )}
 
                         {formData.experiment_type === 'hetNOE' && (
                           <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">hetNOE Sequence</label>
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">hetNOE Sequence</label>
                               <select
                                   name="hetnoe_mode"
                                   value={formData.hetnoe_mode}
@@ -2087,12 +2087,12 @@ const SpectraAnalysis: React.FC = () => {
                                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                                   Peak Fitting Results Data
                                   {spectrum?.is_fitted && (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-500 border border-emerald-200 dark:border-emerald-800">
                                       Fitted
                                     </span>
                                   )}
                                 </h3>
-                                <p className="text-xs text-slate-500 mt-0.5">
+                                <p className="text-xs text-slate-900 dark:text-slate-200 mt-0.5">
                                   Linked results JSON file containing fitted peak parameters, linewidths, and clusters.
                                 </p>
                               </div>
@@ -2100,7 +2100,7 @@ const SpectraAnalysis: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={handleUnlinkFittingData}
-                                  className="px-3 py-1.5 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors"
+                                  className="px-3 py-1.5 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-500 border border-red-200 dark:border-red-800 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors"
                                   title="Unlink and clear fitting results from this spectrum"
                                 >
                                   Unlink Fitting Data
@@ -2109,7 +2109,7 @@ const SpectraAnalysis: React.FC = () => {
                             </div>
 
                             <div>
-                              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                              <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">
                                 Results JSON Path
                                 {renderPathBadge(spectrum?.results_json_path, formData.results_json_path, spectrum?.results_json_path_exists)}
                               </label>
@@ -2125,13 +2125,13 @@ const SpectraAnalysis: React.FC = () => {
                                 <button
                                   type="button"
                                   onClick={() => openFileBrowser('results_json')}
-                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-700 dark:text-slate-300 transition-colors"
+                                  className="px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 transition-colors"
                                   title="Browse JSON results file"
                                 >
                                   <Search className="w-4 h-4" />
                                 </button>
                               </div>
-                              <p className="mt-1 text-[11px] text-slate-500">
+                              <p className="mt-1 text-[11px] text-slate-900 dark:text-slate-200">
                                 Path to peak fitting output JSON. Updating and saving will link the results to this spectrum.
                               </p>
                             </div>
@@ -2152,27 +2152,27 @@ const SpectraAnalysis: React.FC = () => {
                             <div className="flex items-center gap-3 mb-1">
                               <h3 className="text-xl font-bold text-slate-900 dark:text-white">Fitting Job #{activeJob.id}</h3>
                               <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
-                                activeJob.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400' :
-                                activeJob.status === 'FAILED' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400' :
-                                'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400 animate-pulse'
+                                activeJob.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-500' :
+                                activeJob.status === 'FAILED' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-500' :
+                                'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-500 animate-pulse'
                               }`}>
                                 {activeJob.status}
                               </span>
                             </div>
-                            <p className="text-slate-500 dark:text-slate-400 text-sm flex items-center gap-2">
+                            <p className="text-slate-900 dark:text-slate-200 text-sm flex items-center gap-2">
                               {activeJob.processors} processors allocated • Started {new Date(activeJob.created_at).toLocaleTimeString()}
                             </p>
                           </div>
                           
                           {activeJob.status === 'RUNNING' && (
-                            <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-semibold animate-pulse">
+                            <div className="flex items-center gap-2 text-blue-700 dark:text-blue-500 font-semibold animate-pulse">
                               <Loader2 className="w-5 h-5 animate-spin" />
                               <span>Fitting in progress...</span>
                             </div>
                           )}
 
                           {activeJob.status === 'COMPLETED' && (
-                            <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold">
+                            <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-500 font-semibold">
                               <CheckCircle2 className="w-5 h-5" />
                               <span>Job Finished Successfully</span>
                             </div>
@@ -2181,10 +2181,10 @@ const SpectraAnalysis: React.FC = () => {
 
                         <div className="space-y-4">
                           <div className="flex justify-between text-sm font-medium">
-                            <span className="text-slate-600 dark:text-slate-400">
+                            <span className="text-slate-900 dark:text-slate-200">
                               Clusters Processed: <span className="text-slate-900 dark:text-white">{activeJob.status === 'COMPLETED' ? `${activeJob.total_clusters} / ${activeJob.total_clusters}` : `${activeJob.completed_clusters} / ${activeJob.total_clusters}`}</span>
                             </span>
-                            <span className="text-blue-600 dark:text-blue-400">
+                            <span className="text-blue-700 dark:text-blue-500">
                               {activeJob.status === 'COMPLETED' ? 100 : Math.round((activeJob.completed_clusters / activeJob.total_clusters) * 100)}%
                             </span>
                           </div>
@@ -2201,9 +2201,9 @@ const SpectraAnalysis: React.FC = () => {
                       </div>
                     ) : (
                       <div className="bg-slate-50 dark:bg-slate-800/30 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 p-12 text-center">
-                        <Activity className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-4" />
-                        <h3 className="text-lg font-semibold text-slate-700 dark:text-slate-300">No Active Job</h3>
-                        <p className="text-slate-500 dark:text-slate-400 mt-2">Start a new fitting run from the Viewer tab to monitor progress here.</p>
+                        <Activity className="w-12 h-12 text-slate-900 dark:text-slate-200 mx-auto mb-4" />
+                        <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-200">No Active Job</h3>
+                        <p className="text-slate-900 dark:text-slate-200 mt-2">Start a new fitting run from the Viewer tab to monitor progress here.</p>
                       </div>
                     )}
 
@@ -2215,14 +2215,14 @@ const SpectraAnalysis: React.FC = () => {
                             <div className="w-3 h-3 rounded-full bg-amber-500/80"></div>
                             <div className="w-3 h-3 rounded-full bg-emerald-500/80"></div>
                           </div>
-                          <span className="text-xs font-bold text-slate-500 uppercase tracking-[0.2em] ml-2">Job Run Terminal</span>
+                          <span className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-[0.2em] ml-2">Job Run Terminal</span>
                         </div>
                         <button 
                           onClick={() => {
                             const el = document.getElementById('logs-container');
                             if (el) el.scrollTop = el.scrollHeight;
                           }}
-                          className="text-[10px] text-slate-500 hover:text-slate-300 transition-colors uppercase font-bold tracking-wider"
+                          className="text-[10px] text-slate-900 dark:text-slate-200 hover:text-slate-300 transition-colors uppercase font-bold tracking-wider"
                         >
                           Scroll to Bottom
                         </button>
@@ -2233,11 +2233,11 @@ const SpectraAnalysis: React.FC = () => {
                       >
                         {jobLogs ? (
                           jobLogs.split('\n').map((line, i) => {
-                            let colorClass = 'text-slate-300';
+                            let colorClass = 'text-slate-900 dark:text-slate-200';
                             if (line.includes('ERROR')) colorClass = 'text-rose-400 font-bold';
-                            if (line.includes('WARNING')) colorClass = 'text-amber-400';
-                            if (line.includes('COMPLETED')) colorClass = 'text-emerald-400 font-bold';
-                            if (line.includes('Starting')) colorClass = 'text-blue-400';
+                            if (line.includes('WARNING')) colorClass = 'text-amber-800';
+                            if (line.includes('COMPLETED')) colorClass = 'text-emerald-800 dark:text-emerald-500 font-bold';
+                            if (line.includes('Starting')) colorClass = 'text-blue-700 dark:text-blue-500';
                             
                             return (
                               <div key={i} className={`mb-1 ${colorClass}`}>
@@ -2247,7 +2247,7 @@ const SpectraAnalysis: React.FC = () => {
                             );
                           })
                         ) : (
-                          <div className="flex flex-col items-center justify-center h-full text-slate-600 italic">
+                          <div className="flex flex-col items-center justify-center h-full text-slate-900 dark:text-slate-200 italic">
                             <Loader2 className="w-6 h-6 animate-spin mb-3 opacity-20" />
                             Waiting for output streams...
                           </div>
@@ -2274,18 +2274,18 @@ const SpectraAnalysis: React.FC = () => {
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="bg-white dark:bg-slate-800 rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-300">
             <div className="flex items-center space-x-4 mb-6">
-              <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-amber-600">
+              <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-amber-800">
                 <AlertCircle className="w-8 h-8" />
               </div>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white">Rerun Fitting?</h3>
             </div>
-            <p className="text-slate-600 dark:text-slate-400 mb-8 leading-relaxed">
+            <p className="text-slate-900 dark:text-slate-200 mb-8 leading-relaxed">
               This will overwrite the current fitting results. A backup of the current results will be created, but any older backups will be permanently deleted.
             </p>
             <div className="flex items-center space-x-4">
               <button
                 onClick={() => setShowRerunWarning(false)}
-                className="flex-1 px-6 py-3 font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition-all"
+                className="flex-1 px-6 py-3 font-bold text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition-all"
               >
                 Cancel
               </button>

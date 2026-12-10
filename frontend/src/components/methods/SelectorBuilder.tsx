@@ -93,7 +93,7 @@ export const SelectorBuilder: React.FC<SelectorBuilderProps> = ({
             type="button"
             disabled={readOnly || structure === null}
             onClick={() => setRaw(false)}
-            className="p-1 rounded text-slate-900 hover:text-blue-500 disabled:opacity-40"
+            className="p-1 rounded text-slate-900 dark:text-slate-200 hover:text-blue-500 disabled:opacity-40"
             title={structure === null ? 'Fix the selector to switch back to the builder' : 'Switch to the selector builder'}
           >
             <Code className="w-3.5 h-3.5" />
@@ -158,7 +158,7 @@ export const SelectorBuilder: React.FC<SelectorBuilderProps> = ({
                   type="button"
                   aria-label={`Remove ${q.key}`}
                   onClick={() => emit({ ...sel, qualifiers: sel.qualifiers.filter((_, i) => i !== qi) })}
-                  className="p-0.5 rounded text-indigo-800 hover:text-red-500"
+                  className="p-0.5 rounded text-indigo-800 dark:text-indigo-700 hover:text-red-500"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -168,7 +168,7 @@ export const SelectorBuilder: React.FC<SelectorBuilderProps> = ({
         })}
 
         {!readOnly && usedKeys.size < QUALIFIER_KEYS.length && (
-          <span className="inline-flex items-center gap-0.5 text-slate-900">
+          <span className="inline-flex items-center gap-0.5 text-slate-900 dark:text-slate-200">
             <Plus className="w-3 h-3" />
             <select
               aria-label="Add qualifier"
@@ -200,7 +200,7 @@ export const SelectorBuilder: React.FC<SelectorBuilderProps> = ({
           type="button"
           disabled={readOnly}
           onClick={() => setRaw(true)}
-          className="p-1 rounded text-slate-900 hover:text-blue-500 disabled:opacity-40"
+          className="p-1 rounded text-slate-900 dark:text-slate-200 hover:text-blue-500 disabled:opacity-40"
           title="Edit as raw text"
           aria-label="Edit selector as raw text"
         >

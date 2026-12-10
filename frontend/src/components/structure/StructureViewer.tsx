@@ -229,7 +229,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
           <div className="flex flex-wrap items-center gap-4">
             {/* Structure File */}
             <div className="flex items-center gap-2">
-              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Structure:</label>
+              <label className="text-xs font-medium text-slate-900 dark:text-slate-200">Structure:</label>
               <select
                 value={selectedStructureFile || ''}
                 onChange={e => setSelectedStructureFile(e.target.value || null)}
@@ -246,7 +246,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
               {selectedStructureFile && (
                 <button
                   onClick={() => deleteStructureFile(selectedStructureFile!)}
-                  className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
+                  className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
                   title="Delete structure file"
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -256,7 +256,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
               )}
               <button
                 onClick={() => setShowFileUpload(true)}
-                className="px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
+                className="px-3 py-2 text-sm font-medium text-indigo-800 dark:text-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
               >
                 Upload
               </button>
@@ -267,7 +267,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                     ? `Fetch a structure by id (${availablePdbId} is available for this file)`
                     : 'Fetch a structure from RCSB or AlphaFold by id'
                 }
-                className="px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
+                className="px-3 py-2 text-sm font-medium text-indigo-800 dark:text-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
               >
                 Fetch
               </button>
@@ -275,7 +275,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             
             {/* Source Analysis */}
             <div className="flex items-center gap-2">
-              <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Analysis:</label>
+              <label className="text-xs font-medium text-slate-900 dark:text-slate-200">Analysis:</label>
               <select
                 value={selectedSource?.analysis_uuid || ''}
                 onChange={e => {
@@ -297,7 +297,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             {/* Step */}
             {selectedSource && selectedSource.steps.length > 0 && (
               <div className="flex items-center gap-2">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Step:</label>
+                <label className="text-xs font-medium text-slate-900 dark:text-slate-200">Step:</label>
                 <select
                   value={selectedStep || ''}
                   onChange={e => setSelectedStep(e.target.value || null)}
@@ -315,7 +315,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             {/* Metric */}
             {metrics.length > 0 && (
               <div className="flex items-center gap-2">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Metric:</label>
+                <label className="text-xs font-medium text-slate-900 dark:text-slate-200">Metric:</label>
                 <select
                   value={selectedMetric?.key || ''}
                   onChange={e => {
@@ -337,7 +337,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             {/* Comparison pane: same mapping, second metric */}
             {metrics.length > 1 && (
               <div className="flex items-center gap-2">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-medium text-slate-900 dark:text-slate-200">
                   Compare with:
                 </label>
                 <select
@@ -360,7 +360,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             {/* Signed / |abs| — only meaningful for metrics that can be negative */}
             {selectedMetric?.signed && (
               <div className="flex items-center gap-2">
-                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Values:</label>
+                <label className="text-xs font-medium text-slate-900 dark:text-slate-200">Values:</label>
                 <div
                   role="group"
                   aria-label="Metric value transform"
@@ -373,7 +373,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                     className={`px-3 py-2 text-sm font-medium transition-colors ${
                       transform === 'signed'
                         ? 'bg-indigo-600 text-white'
-                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
                     Signed
@@ -385,7 +385,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                     className={`px-3 py-2 text-sm font-medium transition-colors border-l border-slate-300 dark:border-slate-600 ${
                       transform === 'abs'
                         ? 'bg-indigo-600 text-white'
-                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
                     |abs|
@@ -407,19 +407,19 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
           <div className="flex items-center gap-2">
             <button
               onClick={() => setActiveTab('viewer')}
-              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'viewer' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'viewer' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
             >
               3D Viewer
             </button>
             <button
               onClick={() => setActiveTab('table')}
-              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'table' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'table' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
             >
               Table
             </button>
             <button
               onClick={() => setActiveTab('both')}
-              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'both' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'both' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
             >
               Both
             </button>
@@ -445,14 +445,14 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
               className="w-full mb-4 p-2 border border-slate-300 dark:border-slate-600 rounded-lg"
             />
             {uploadedFile && (
-              <p className="text-sm text-slate-600 dark:text-slate-400 mb-4">
+              <p className="text-sm text-slate-900 dark:text-slate-200 mb-4">
                 Selected: {uploadedFile.name} ({(uploadedFile.size / 1024).toFixed(1)} KB)
               </p>
             )}
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => { setShowFileUpload(false); setUploadedFile(null); }}
-                className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
+                className="px-4 py-2 text-sm text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
               >
                 Cancel
               </button>
@@ -476,7 +476,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
               <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
                 Fetch a structure
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-slate-900 dark:text-slate-200 mt-1">
                 The file is downloaded into this project's <code>structures/</code> folder, so it
                 travels with the project.
               </p>
@@ -485,7 +485,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             <div>
               <label
                 htmlFor="fetch-source"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
               >
                 Source
               </label>
@@ -503,7 +503,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             <div>
               <label
                 htmlFor="fetch-id"
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+                className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
               >
                 {fetchSource === 'rcsb' ? 'PDB ID' : 'UniProt accession'}
               </label>
@@ -519,7 +519,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                 className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"
               />
               {availablePdbId && (
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
                   Available for this project: <span className="font-mono">{availablePdbId}</span>
                 </p>
               )}
@@ -528,7 +528,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setShowFetch(false)}
-                className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
+                className="px-4 py-2 text-sm text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
               >
                 Cancel
               </button>
@@ -573,7 +573,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                       {comparisonActive && (
                         <span
                           data-testid="pane-label"
-                          className="absolute top-2 left-2 z-10 rounded bg-white/90 dark:bg-slate-900/85 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 shadow-sm"
+                          className="absolute top-2 left-2 z-10 rounded bg-white/90 dark:bg-slate-900/85 px-2 py-0.5 text-[11px] font-medium text-slate-900 dark:text-slate-200 shadow-sm"
                         >
                           {selectedMetric?.label ?? 'main'}
                         </span>
@@ -598,7 +598,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                       <div className="relative h-full min-h-0 min-w-0">
                         <span
                           data-testid="pane-label"
-                          className="absolute top-2 left-2 z-10 rounded bg-white/90 dark:bg-slate-900/85 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 shadow-sm"
+                          className="absolute top-2 left-2 z-10 rounded bg-white/90 dark:bg-slate-900/85 px-2 py-0.5 text-[11px] font-medium text-slate-900 dark:text-slate-200 shadow-sm"
                         >
                           {comparisonMetric?.label ?? 'comparison'}
                         </span>
@@ -621,9 +621,9 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                   </div>
                 </Suspense>
               ) : (
-                <div className="flex items-center justify-center h-full text-slate-500">
+                <div className="flex items-center justify-center h-full text-slate-900 dark:text-slate-200">
                   <div className="text-center">
-                    <svg className="w-16 h-16 mx-auto mb-4 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-16 h-16 mx-auto mb-4 text-slate-900 dark:text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 20l4-16m4 16l4-16M6 16l-4-8 4-8" />
                     </svg>
                     <p className="text-lg font-medium">Select a structure file</p>

@@ -56,7 +56,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
 
       {/* Numbering */}
       <div>
-        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+        <label className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1">
           Residue numbering
         </label>
         <div
@@ -70,7 +70,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
             className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
               settings.numbering === 'auth'
                 ? 'bg-indigo-600 text-white'
-                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
             }`}
           >
             auth_seq_id
@@ -88,14 +88,14 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
               settings.numbering === 'label'
                 ? 'bg-indigo-600 text-white'
                 : hasLabelNumbering
-                  ? 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                  : 'bg-slate-50 dark:bg-slate-900/50 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                  : 'bg-slate-50 dark:bg-slate-900/50 text-slate-900 dark:text-slate-200 cursor-not-allowed'
             }`}
           >
             label_seq_id
           </button>
         </div>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
           {hasLabelNumbering
             ? 'The offset is applied in the selected numbering.'
             : 'PDB files have no label numbering; auth numbering is used.'}
@@ -107,7 +107,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
         <div>
           <label
             htmlFor="structure-model"
-            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+            className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
           >
             Model
           </label>
@@ -123,7 +123,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
               </option>
             ))}
           </select>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
             This file holds {models.length} models; the mapping uses the one selected.
           </p>
         </div>
@@ -131,7 +131,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
 
       {/* Chain Selector */}
       <div>
-        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+        <label className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1">
           Chain
         </label>
         <select
@@ -150,7 +150,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
 
       {/* Offset */}
       <div>
-        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+        <label className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1">
           Residue Number Offset ({numberingLabel})
         </label>
         <div className="flex items-center gap-2">
@@ -162,7 +162,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
             min="-500"
             max="500"
           />
-          <span className="text-sm text-slate-500 dark:text-slate-400">
+          <span className="text-sm text-slate-900 dark:text-slate-200">
             (NMR residue + offset = {numberingLabel} residue)
           </span>
         </div>
@@ -175,9 +175,9 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
             type="checkbox"
             checked={settings.all_chains}
             onChange={e => onAllChainsChange(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
           />
-          <span className="text-sm text-slate-700 dark:text-slate-300">
+          <span className="text-sm text-slate-900 dark:text-slate-200">
             Map to all chains (homo-oligomers)
           </span>
         </label>
@@ -188,7 +188,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
         <button
           onClick={onAutoOffset}
           disabled={isAutoOffsetLoading}
-          className="w-full px-4 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className="w-full px-4 py-2 text-sm font-medium text-indigo-800 dark:text-indigo-500 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {isAutoOffsetLoading ? (
             <>
@@ -207,7 +207,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
             </>
           )}
         </button>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
           Matches residue types between the NMR sequence and the structure to find the best offset.
         </p>
       </div>
@@ -238,24 +238,24 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
       {/* Match Report */}
       {matchReport && (
         <div className="border-t border-slate-200 dark:border-slate-700 pt-3 space-y-1">
-          <p className="text-xs font-medium text-slate-700 dark:text-slate-300">Match Report</p>
+          <p className="text-xs font-medium text-slate-900 dark:text-slate-200">Match Report</p>
           <div className="grid grid-cols-2 gap-1 text-xs">
-            <span className="text-slate-500 dark:text-slate-400">NMR Residues:</span>
+            <span className="text-slate-900 dark:text-slate-200">NMR Residues:</span>
             <span className="text-slate-900 dark:text-white font-mono">{matchReport.total_nmr}</span>
-            <span className="text-slate-500 dark:text-slate-400">Structure Residues:</span>
+            <span className="text-slate-900 dark:text-slate-200">Structure Residues:</span>
             <span className="text-slate-900 dark:text-white font-mono">{matchReport.total_struct}</span>
-            <span className="text-slate-500 dark:text-slate-400">Mapped:</span>
+            <span className="text-slate-900 dark:text-slate-200">Mapped:</span>
             <span className="text-slate-900 dark:text-white font-mono">{matchReport.matched}</span>
-            <span className="text-slate-500 dark:text-slate-400">Type Matches:</span>
+            <span className="text-slate-900 dark:text-slate-200">Type Matches:</span>
             <span className="text-slate-900 dark:text-white font-mono">{matchReport.type_matches}</span>
-            <span className="text-slate-500 dark:text-slate-400">Offset Used:</span>
+            <span className="text-slate-900 dark:text-slate-200">Offset Used:</span>
             <span className="text-slate-900 dark:text-white font-mono">{matchReport.offset_used >= 0 ? '+' : ''}{matchReport.offset_used}</span>
-            <span className="text-slate-500 dark:text-slate-400">Numbering:</span>
+            <span className="text-slate-900 dark:text-slate-200">Numbering:</span>
             <span className="text-slate-900 dark:text-white">
               {matchReport.numbering === 'label' ? 'label_seq_id' : 'auth_seq_id'}
               {matchReport.numbering_fallback ? ' (fallback from label)' : ''}
             </span>
-            <span className="text-slate-500 dark:text-slate-400">All Chains:</span>
+            <span className="text-slate-900 dark:text-slate-200">All Chains:</span>
             <span className="text-slate-900 dark:text-white">{matchReport.all_chains ? 'Yes' : 'No'}</span>
           </div>
           {matchReport.unmatched_nmr.length > 0 && (

@@ -32,13 +32,13 @@ const StructureViewerPage: React.FC = () => {
           <div className="flex items-center h-14">
             <button
               onClick={handleBack}
-              className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors mr-4"
+              className="p-2 text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors mr-4"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
             <div className="flex-1">
               <h1 className="text-lg font-bold text-slate-900 dark:text-white">Structure Viewer</h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Map NMR metrics onto protein structures</p>
+              <p className="text-xs text-slate-900 dark:text-slate-200">Map NMR metrics onto protein structures</p>
             </div>
           </div>
         </div>

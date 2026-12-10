@@ -44,16 +44,16 @@ export const CpmgSetupForm: React.FC<CpmgSetupFormProps> = ({
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const isMultiField = selectedSpectraFields.length > 1;
-  const inputCls = "w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 dark:text-slate-200";
-  const labelCls = "block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1 uppercase tracking-wider";
+  const inputCls = "w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 dark:text-slate-200";
+  const labelCls = "block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1 uppercase tracking-wider";
   const sectionCls = "bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700";
 
   return (
     <div className="space-y-4">
       {/* Static Field Warning */}
       {!isMultiField && (
-        <div className="p-3.5 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-300">
-          <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+        <div className="p-3.5 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-400">
+          <AlertCircle className="w-4 h-4 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
           <div>
             <span className="font-bold">Single Static Field: </span>
             Separating exchange population (p<sub>b</sub>) from chemical shift difference (|Δω|) in CPMG fundamentally requires two or more static fields (e.g. 600 MHz and 800 MHz).
@@ -63,7 +63,7 @@ export const CpmgSetupForm: React.FC<CpmgSetupFormProps> = ({
 
       {/* Main Parameters Card */}
       <div className={sectionCls}>
-        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-3">
+        <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-3">
           CPMG Parameters
         </h4>
 
@@ -179,7 +179,7 @@ export const CpmgSetupForm: React.FC<CpmgSetupFormProps> = ({
           <button
             type="button"
             onClick={() => setShowAdvanced(!showAdvanced)}
-            className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
+            className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 hover:text-slate-800 dark:text-slate-200 dark:hover:text-slate-200 transition-colors"
           >
             {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             Advanced Settings

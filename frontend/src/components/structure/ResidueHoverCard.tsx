@@ -56,7 +56,7 @@ export const ResidueHoverCard: React.FC<ResidueHoverCardProps> = ({
         <span className="font-mono font-semibold text-slate-900 dark:text-white">
           {residue.nmr_key}
         </span>
-        <span className="text-slate-500 dark:text-slate-400">
+        <span className="text-slate-900 dark:text-slate-200">
           {residue.struct_res_name}
           {residue.struct_ins_code ? ` ${residue.struct_ins_code}` : ''} · chain {residue.chain}{' '}
           {residue.struct_res_num}
@@ -64,7 +64,7 @@ export const ResidueHoverCard: React.FC<ResidueHoverCardProps> = ({
       </div>
 
       <div className="mt-1 flex items-baseline justify-between gap-2">
-        <span className="text-slate-600 dark:text-slate-300">{metricLabel}</span>
+        <span className="text-slate-900 dark:text-slate-200">{metricLabel}</span>
         <span className="font-mono text-slate-900 dark:text-white">
           {formatValue(residue, metricUnit)}
         </span>
@@ -82,7 +82,7 @@ export const ResidueHoverCard: React.FC<ResidueHoverCardProps> = ({
           />
           {STATUS_LABELS[residue.status]}
         </span>
-        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+        <span className="text-[11px] text-slate-900 dark:text-slate-200">
           probe {residue.probe}
         </span>
       </div>
@@ -90,7 +90,7 @@ export const ResidueHoverCard: React.FC<ResidueHoverCardProps> = ({
       {analysisHref && (
         <Link
           to={analysisHref}
-          className="mt-1 inline-block text-[11px] text-indigo-700 dark:text-indigo-400 hover:underline"
+          className="mt-1 inline-block text-[11px] text-indigo-800 dark:text-indigo-500 hover:underline"
         >
           Open analysis →
         </Link>

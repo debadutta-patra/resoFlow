@@ -83,13 +83,13 @@ export const ResolvedRolesSummary: React.FC<{ state: ResolvedRolesState; stepNam
     });
 
   let headline: React.ReactNode;
-  if (disabledReason) headline = <span className="text-slate-900">{disabledReason}</span>;
-  else if (!report && loading) headline = <span className="text-slate-900">Resolving with ChemEx…</span>;
+  if (disabledReason) headline = <span className="text-slate-900 dark:text-slate-200">{disabledReason}</span>;
+  else if (!report && loading) headline = <span className="text-slate-900 dark:text-slate-200">Resolving with ChemEx…</span>;
   else if (!report && error) headline = <span className="text-amber-800 dark:text-amber-400">Could not resolve roles: {error}</span>;
   else if (summary) headline = <span className="font-mono text-slate-900 dark:text-slate-200">{upper}: {stepSummaryText(summary)}</span>;
   else if (step?.error) headline = <span className="text-amber-800 dark:text-amber-400">{step.error.message}</span>;
-  else if (report) headline = <span className="text-slate-900">Not resolved (see errors below)</span>;
-  else headline = <span className="text-slate-900">—</span>;
+  else if (report) headline = <span className="text-slate-900 dark:text-slate-200">Not resolved (see errors below)</span>;
+  else headline = <span className="text-slate-900 dark:text-slate-200">—</span>;
 
   const errors = [...globalErrors, ...stepErrors];
 
@@ -102,12 +102,12 @@ export const ResolvedRolesSummary: React.FC<{ state: ResolvedRolesState; stepNam
         disabled={!step}
         className="w-full p-3.5 bg-slate-50/80 dark:bg-slate-800/60 flex flex-wrap items-center gap-2 text-left text-xs disabled:cursor-default"
       >
-        {open ? <ChevronUp className="w-4 h-4 text-slate-900" /> : <ChevronDown className="w-4 h-4 text-slate-900" />}
-        <ScanSearch className="w-4 h-4 text-emerald-800" />
+        {open ? <ChevronUp className="w-4 h-4 text-slate-900 dark:text-slate-200" /> : <ChevronDown className="w-4 h-4 text-slate-900 dark:text-slate-200" />}
+        <ScanSearch className="w-4 h-4 text-emerald-800 dark:text-emerald-700" />
         <span className="font-bold text-slate-900 dark:text-slate-200">Resolved roles (ChemEx)</span>
         {headline}
         {(loading || stale) && report && (
-          <span className="flex items-center gap-1 text-xs text-slate-900">
+          <span className="flex items-center gap-1 text-xs text-slate-900 dark:text-slate-200">
             <Loader2 className="w-3 h-3 animate-spin" /> updating
           </span>
         )}
@@ -145,7 +145,7 @@ export const ResolvedRolesSummary: React.FC<{ state: ResolvedRolesState; stepNam
                 <span className={`px-1.5 rounded ${ROLE_STYLE[r]}`}>{r}</span>
               </label>
             ))}
-            <span className="ml-auto text-slate-900">
+            <span className="ml-auto text-slate-900 dark:text-slate-200">
               {rows.length} of {step.parameters.length} · {step.profiles ?? 0} profiles
             </span>
           </div>
@@ -166,7 +166,7 @@ export const ResolvedRolesSummary: React.FC<{ state: ResolvedRolesState; stepNam
                   <tr key={p.id}>
                     <td className="py-1 px-2 font-bold text-slate-900 dark:text-slate-200">{p.name}</td>
                     <td className="py-1 px-2 text-slate-900 dark:text-slate-200">{p.spin || <span className="text-slate-900">global</span>}</td>
-                    <td className="py-1 px-2 text-slate-900">{conditionsText(p.conditions)}</td>
+                    <td className="py-1 px-2 text-slate-900 dark:text-slate-200">{conditionsText(p.conditions)}</td>
                     <td className="py-1 px-2">
                       <span className={`px-1.5 rounded ${ROLE_STYLE[p.role]}`}>{p.role}</span>
                     </td>
@@ -176,7 +176,7 @@ export const ResolvedRolesSummary: React.FC<{ state: ResolvedRolesState; stepNam
                 ))}
               </tbody>
             </table>
-            {rows.length > MAX_ROWS && <p className="p-2 text-xs text-slate-900">Showing the first {MAX_ROWS}; refine the filter to see more.</p>}
+            {rows.length > MAX_ROWS && <p className="p-2 text-xs text-slate-900 dark:text-slate-200">Showing the first {MAX_ROWS}; refine the filter to see more.</p>}
           </div>
         </div>
       )}

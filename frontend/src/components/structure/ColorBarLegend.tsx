@@ -61,7 +61,7 @@ export const ColorBarLegend: React.FC<ColorBarLegendProps> = ({
           {metricLabel}
           {metricUnit ? ` (${metricUnit})` : ''}
         </span>
-        <span className="text-[10px] text-slate-500 dark:text-slate-400">
+        <span className="text-[10px] text-slate-900 dark:text-slate-200">
           {data.palette}
           {data.reverse ? ' (reversed)' : ''}
         </span>
@@ -75,7 +75,7 @@ export const ColorBarLegend: React.FC<ColorBarLegendProps> = ({
           return (
             <span
               key={`${tick}-${index}`}
-              className="absolute text-[10px] text-slate-600 dark:text-slate-300 font-mono"
+              className="absolute text-[10px] text-slate-900 dark:text-slate-200 font-mono"
               style={{
                 left: `${ratio * 100}%`,
                 transform:

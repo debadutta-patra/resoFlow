@@ -131,23 +131,23 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
     if (residue.status === 'ok' && residue.value !== null) {
       return residue.value.toFixed(3);
     }
-    return <span className="text-slate-400 italic">-</span>;
+    return <span className="text-slate-900 dark:text-slate-200 italic">-</span>;
   }
   
   function renderErrorCell(residue: MappedResidue): React.ReactNode {
     if (residue.status === 'ok' && residue.error !== null) {
       return '\u00B1' + residue.error.toFixed(3);
     }
-    return <span className="text-slate-400 italic">-</span>;
+    return <span className="text-slate-900 dark:text-slate-200 italic">-</span>;
   }
   
   function renderStatusCell(residue: MappedResidue): React.ReactNode {
     const className = [
       'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
-      residue.status === 'ok' && 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
-      residue.status === 'failed' && 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
-      residue.status === 'missing' && 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
-      residue.status === 'no_data' && 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+      residue.status === 'ok' && 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-500',
+      residue.status === 'failed' && 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
+      residue.status === 'missing' && 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-500',
+      residue.status === 'no_data' && 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-200',
     ].join(' ');
 
     return <span className={className}>{STATUS_LABELS[residue.status]}</span>;
@@ -156,9 +156,9 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
   function renderScopeBadge(residue: MappedResidue): React.ReactNode {
     const className = [
       'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
-      residue.scope === 'per_residue' && 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300',
-      residue.scope === 'global_shared' && 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
-      residue.scope === 'fixed' && 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300',
+      residue.scope === 'per_residue' && 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-500',
+      residue.scope === 'global_shared' && 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
+      residue.scope === 'fixed' && 'bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-200',
     ].join(' ');
     
     const label = residue.scope === 'per_residue' ? 'Per-residue' :
@@ -207,11 +207,11 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
             type="checkbox"
             checked={showOnlyWithData}
             onChange={e => setShowOnlyWithData(e.target.checked)}
-            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
           />
           Only with data
         </label>
-        <span className="text-sm text-slate-500 ml-auto">
+        <span className="text-sm text-slate-900 dark:text-slate-200 ml-auto">
           {filteredResidues.length} / {residues.length} residues
         </span>
       </div>
@@ -224,7 +224,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
               {columns.map(col => (
                 <th
                   key={col.key}
-                  className="px-3 py-2 text-left font-semibold text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 select-none"
+                  className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 select-none"
                   onClick={() => handleSort(col.key)}
                   style={{ width: col.width }}
                 >
@@ -263,16 +263,16 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
                   <td className="px-3 py-2 font-mono text-slate-900 dark:text-white">
                     {residue.nmr_key}
                   </td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200">
                     {residue.struct_res_num}
                     {residue.struct_ins_code && (
-                      <span className="text-xs text-slate-500 ml-1">{residue.struct_ins_code}</span>
+                      <span className="text-xs text-slate-900 dark:text-slate-200 ml-1">{residue.struct_ins_code}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2 font-medium text-slate-700 dark:text-slate-300">
+                  <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-200">
                     {residue.struct_res_name}
                   </td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200">
                     {residue.chain}
                   </td>
                   <td className="px-3 py-2">
@@ -284,10 +284,10 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
                   <td className="px-3 py-2 font-mono text-slate-900 dark:text-white">
                     {renderValueCell(residue)}
                   </td>
-                  <td className="px-3 py-2 font-mono text-slate-700 dark:text-slate-300">
+                  <td className="px-3 py-2 font-mono text-slate-900 dark:text-slate-200">
                     {renderErrorCell(residue)}
                   </td>
-                  <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
+                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200">
                     {residue.probe}
                   </td>
                 </tr>
@@ -299,7 +299,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
       
       {/* Colour scale */}
       <div className="flex-none p-3 border-t border-slate-200 dark:border-slate-700">
-        <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400 flex-wrap">
+        <div className="flex items-center gap-3 text-xs text-slate-900 dark:text-slate-200 flex-wrap">
           <span>Colour scale:</span>
           <div
             className="w-40 h-4 rounded border border-slate-200 dark:border-slate-700"

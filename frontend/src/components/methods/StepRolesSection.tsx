@@ -111,7 +111,7 @@ export const StepRolesSection: React.FC<StepRolesSectionProps> = ({
           className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
         >
           {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          <ListOrdered className="w-4 h-4 text-indigo-800" />
+          <ListOrdered className="w-4 h-4 text-indigo-800 dark:text-indigo-700" />
           <span>Ordered Roles (ROLES) — applied top to bottom, later entries win</span>
           <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-500 font-mono font-bold">
             {rolesFrom.status === 'none' ? 'baseline' : `from ${rolesFrom.name}${rolesFrom.status === 'ok' ? '' : ' ⚠'}`} · {tableCount + rules.filter(r => r.entries.some(e => e.trim())).length} actions
@@ -168,7 +168,7 @@ export const StepRolesSection: React.FC<StepRolesSectionProps> = ({
                 <ul className="space-y-0.5">
                   {tableActions.map((a, i) => (
                     <li key={a.action} className="flex items-start gap-2 font-mono">
-                      <span className="text-slate-900 w-6 text-right">{i + 1}.</span>
+                      <span className="text-slate-900 dark:text-slate-200 w-6 text-right">{i + 1}.</span>
                       <span className={`font-bold w-20 ${ACTION_CLS[a.action]}`}>{a.action}</span>
                       <span className="text-slate-900 dark:text-slate-200 break-all">{a.entries.join(', ')}</span>
                     </li>
@@ -223,7 +223,7 @@ export const StepRolesSection: React.FC<StepRolesSectionProps> = ({
                 >
                   {!readOnly && (
                     <span
-                      className="pt-1 cursor-grab active:cursor-grabbing text-slate-900"
+                      className="pt-1 cursor-grab active:cursor-grabbing text-slate-900 dark:text-slate-200"
                       title="Drag to change precedence"
                       onMouseDown={() => setArmedId(rule.id)}
                       onMouseUp={() => setArmedId(null)}
@@ -231,7 +231,7 @@ export const StepRolesSection: React.FC<StepRolesSectionProps> = ({
                       <GripVertical className="w-3.5 h-3.5" />
                     </span>
                   )}
-                  <span className="pt-1 font-mono text-slate-900 w-6 text-right" aria-label={`ROLES entry ${n}`}>
+                  <span className="pt-1 font-mono text-slate-900 dark:text-slate-200 w-6 text-right" aria-label={`ROLES entry ${n}`}>
                     {n}.
                   </span>
                   <select
@@ -271,7 +271,7 @@ export const StepRolesSection: React.FC<StepRolesSectionProps> = ({
                               type="button"
                               aria-label={`Remove entry ${ei + 1} of rule ${n}`}
                               onClick={() => updateRule(rule.id, { entries: rule.entries.filter((_, k) => k !== ei) })}
-                              className="p-1 text-slate-900 hover:text-red-500"
+                              className="p-1 text-slate-900 dark:text-slate-200 hover:text-red-500"
                             >
                               <X className="w-3 h-3" />
                             </button>
@@ -283,7 +283,7 @@ export const StepRolesSection: React.FC<StepRolesSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => updateRule(rule.id, { entries: [...rule.entries, ''] })}
-                        className="flex items-center gap-1 text-xs text-slate-900 hover:text-blue-600"
+                        className="flex items-center gap-1 text-xs text-slate-900 dark:text-slate-200 hover:text-blue-600"
                       >
                         <Plus className="w-3 h-3" /> {rule.action === 'CONSTRAIN' ? 'equation' : 'selector'}
                       </button>
@@ -293,13 +293,13 @@ export const StepRolesSection: React.FC<StepRolesSectionProps> = ({
 
                   {!readOnly && (
                     <div className="flex flex-col">
-                      <button type="button" onClick={() => moveRule(idx, idx - 1)} disabled={idx === 0} className="p-1 text-slate-900 hover:text-blue-500 disabled:opacity-30" aria-label={`Move rule ${n} up`}>
+                      <button type="button" onClick={() => moveRule(idx, idx - 1)} disabled={idx === 0} className="p-1 text-slate-900 dark:text-slate-200 hover:text-blue-500 disabled:opacity-30" aria-label={`Move rule ${n} up`}>
                         <ChevronUp className="w-3.5 h-3.5" />
                       </button>
-                      <button type="button" onClick={() => moveRule(idx, idx + 1)} disabled={idx === rules.length - 1} className="p-1 text-slate-900 hover:text-blue-500 disabled:opacity-30" aria-label={`Move rule ${n} down`}>
+                      <button type="button" onClick={() => moveRule(idx, idx + 1)} disabled={idx === rules.length - 1} className="p-1 text-slate-900 dark:text-slate-200 hover:text-blue-500 disabled:opacity-30" aria-label={`Move rule ${n} down`}>
                         <ChevronDown className="w-3.5 h-3.5" />
                       </button>
-                      <button type="button" onClick={() => setRules(rules.filter(r => r.id !== rule.id))} className="p-1 text-slate-900 hover:text-red-500" aria-label={`Delete rule ${n}`}>
+                      <button type="button" onClick={() => setRules(rules.filter(r => r.id !== rule.id))} className="p-1 text-slate-900 dark:text-slate-200 hover:text-red-500" aria-label={`Delete rule ${n}`}>
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>

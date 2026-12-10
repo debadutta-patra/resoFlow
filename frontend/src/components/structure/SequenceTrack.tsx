@@ -76,7 +76,7 @@ export const SequenceTrack: React.FC<SequenceTrackProps> = ({
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="flex items-baseline justify-between text-[11px] text-slate-900 dark:text-slate-200">
         <span className="font-medium">Sequence · chain {chain}</span>
         <span className="font-mono">
           {cells[0].position} – {cells[cells.length - 1].position} ({cells.length})

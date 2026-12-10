@@ -96,23 +96,23 @@ export const ParameterBadge: React.FC<ParameterBadgeProps> = ({
     picked: {
       label: 'Picked',
       title: 'Derived from CEST peak pick' + (timeFormatted ? ` at ${timeFormatted}` : ''),
-      classes: 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700',
+      classes: 'bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-500 dark:border-emerald-700',
       Icon: CheckCircle2,
-      iconColor: 'text-emerald-600 dark:text-emerald-400',
+      iconColor: 'text-emerald-800 dark:text-emerald-500',
     },
     manual: {
       label: 'Edited',
       title: 'Manually edited' + (timeFormatted ? ` at ${timeFormatted}` : ''),
-      classes: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-700',
+      classes: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-500 dark:border-blue-700',
       Icon: Edit3,
-      iconColor: 'text-blue-600 dark:text-blue-400',
+      iconColor: 'text-blue-700 dark:text-blue-500',
     },
     stale: {
       label: 'Pick Moved',
       title: 'Pick was moved in Pick CEST tab since last sync',
-      classes: 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-700 font-semibold',
+      classes: 'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-700 font-semibold',
       Icon: AlertTriangle,
-      iconColor: 'text-amber-600 dark:text-amber-400',
+      iconColor: 'text-amber-800 dark:text-amber-400',
     },
     no_b: {
       label: 'No B-Pick',
@@ -124,16 +124,16 @@ export const ParameterBadge: React.FC<ParameterBadgeProps> = ({
     imported: {
       label: 'Imported',
       title: 'Imported from existing parameter TOML file',
-      classes: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600',
+      classes: 'bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-600',
       Icon: FileText,
-      iconColor: 'text-slate-500 dark:text-slate-400',
+      iconColor: 'text-slate-900 dark:text-slate-200',
     },
     inherited: {
       label: 'Inherited',
       title: 'Inherited from completed run' + (source?.kind === 'inherited' ? ` (${source.sourceRunLabel})` : '') + (timeFormatted ? ` at ${timeFormatted}` : ''),
-      classes: 'bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-700 font-semibold',
+      classes: 'bg-indigo-50 text-indigo-800 border-indigo-300 dark:bg-indigo-950/40 dark:text-indigo-500 dark:border-indigo-700 font-semibold',
       Icon: GitFork,
-      iconColor: 'text-indigo-600 dark:text-indigo-400',
+      iconColor: 'text-indigo-800 dark:text-indigo-500',
     },
     from_profile: {
       label: 'From profile',
@@ -162,9 +162,9 @@ export const ParameterBadge: React.FC<ParameterBadgeProps> = ({
         chemexDefault !== undefined && chemexDefault !== null
           ? `Not set in parameters.toml: ChemEx starts at ${fmtDefault(chemexDefault)}${unit ? ` ${unit}` : ''}`
           : "Not set in parameters.toml: ChemEx's default applies",
-      classes: 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700',
+      classes: 'bg-slate-50 text-slate-900 border-slate-200 dark:bg-slate-800/60 dark:text-slate-200 dark:border-slate-700',
       Icon: Sparkles,
-      iconColor: 'text-slate-400 dark:text-slate-500',
+      iconColor: 'text-slate-900 dark:text-slate-200',
     },
   };
 

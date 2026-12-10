@@ -28,7 +28,8 @@ SHADES = ("50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "
 # Stock Tailwind v3 shades for hues the theme does not remap (only those used on the page).
 STOCK = {
     "purple": {"200": (233, 213, 255), "300": (216, 180, 254), "400": (192, 132, 252), "600": (147, 51, 234), "700": (126, 34, 206), "800": (107, 33, 168)},
-    "sky": {"300": (125, 211, 252), "400": (56, 189, 248)},
+    "sky": {"300": (125, 211, 252), "400": (56, 189, 248), "500": (14, 165, 233),
+            "600": (2, 132, 199), "700": (3, 105, 161), "800": (7, 89, 133)},
 }
 AA = 4.5
 
@@ -121,20 +122,53 @@ def main() -> int:
         text = f.read_text(encoding="utf-8")
         new = text
 
-        def repl(m: re.Match[str]) -> str:
-            dark, hue, shade = m.group(1), m.group(2), m.group(3)
-            theme = "dark" if dark else "light"
-            token = f"{hue}-{shade}"
-            r = worst(token, pals[theme], theme)
-            if r is None or r >= AA:
-                return m.group(0)
-            failures.setdefault((theme, f"text-{token}"), set()).add(f.name)
-            if not fix:
-                return m.group(0)
-            alt = best_shade(hue, shade, pals[theme], theme)
-            return f"{dark or ''}text-{hue}-{alt}" if alt else m.group(0)
+        def fix_line(line: str) -> str:
+            if SKIP_LINE.search(line):
+                return line
+            # A token with no `dark:` sibling is applied in *both* themes, so it
+            # has to pass in both. Appending a dark variant is only safe when the
+            # element does not already define one (a second one would conflict).
+            line_has_dark = bool(re.search(r"dark:text-", line))
 
-        new = "".join(line if SKIP_LINE.search(line) else TOKEN.sub(repl, line) for line in text.splitlines(keepends=True))
+            def repl(m: re.Match[str]) -> str:
+                dark, hue, shade = m.group(1), m.group(2), m.group(3)
+                token = f"{hue}-{shade}"
+                if dark:
+                    theme = "dark"
+                    r = worst(token, pals[theme], theme)
+                    if r is None or r >= AA:
+                        return m.group(0)
+                    failures.setdefault((theme, f"text-{token}"), set()).add(f.name)
+                    if not fix:
+                        return m.group(0)
+                    alt = best_shade(hue, shade, pals[theme], theme)
+                    return f"dark:text-{hue}-{alt}" if alt else m.group(0)
+
+                # Bare token: check light, and also its effect in dark mode.
+                light_r = worst(token, pals["light"], "light")
+                dark_r = worst(token, pals["dark"], "dark")
+                if light_r is not None and light_r < AA:
+                    failures.setdefault(("light", f"text-{token}"), set()).add(f.name)
+                needs_dark = dark_r is not None and dark_r < AA and not line_has_dark
+                if needs_dark:
+                    failures.setdefault(("dark", f"text-{token}"), set()).add(f.name)
+                if not fix or ((light_r is None or light_r >= AA) and not needs_dark):
+                    return m.group(0)
+
+                out = m.group(0)
+                if light_r is not None and light_r < AA:
+                    alt = best_shade(hue, shade, pals["light"], "light")
+                    if alt:
+                        out = f"text-{hue}-{alt}"
+                if needs_dark:
+                    dark_alt = best_shade(hue, shade, pals["dark"], "dark")
+                    if dark_alt:
+                        out = f"{out} dark:text-{hue}-{dark_alt}"
+                return out
+
+            return TOKEN.sub(repl, line)
+
+        new = "".join(fix_line(line) for line in text.splitlines(keepends=True))
         if fix and new != text:
             f.write_text(new, encoding="utf-8")
     for (theme, cls), where in sorted(failures.items()):

@@ -55,29 +55,29 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
     switch (status.toUpperCase()) {
       case 'COMPLETED':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-            <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-600 dark:text-emerald-400" />
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-500 border border-emerald-200 dark:border-emerald-800">
+            <CheckCircle2 className="w-3 h-3 mr-1 text-emerald-800 dark:text-emerald-500" />
             Done
           </span>
         );
       case 'RUNNING':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-            <Loader2 className="w-3 h-3 mr-1 animate-spin text-blue-600 dark:text-blue-400" />
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-500 border border-blue-200 dark:border-blue-800">
+            <Loader2 className="w-3 h-3 mr-1 animate-spin text-blue-700 dark:text-blue-500" />
             Running
           </span>
         );
       case 'FAILED':
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800">
-            <XCircle className="w-3 h-3 mr-1 text-red-600 dark:text-red-400" />
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-500 border border-red-200 dark:border-red-800">
+            <XCircle className="w-3 h-3 mr-1 text-red-600 dark:text-red-500" />
             Failed
           </span>
         );
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-            <Clock className="w-3 h-3 mr-1 text-slate-400" />
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+            <Clock className="w-3 h-3 mr-1 text-slate-900 dark:text-slate-200" />
             Queued
           </span>
         );
@@ -88,19 +88,19 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
     <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors">
       <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
         <div className="flex items-center space-x-2">
-          <FileSearch className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+          <FileSearch className="w-5 h-5 text-indigo-800 dark:text-indigo-500" />
           <h3 className="font-semibold text-slate-900 dark:text-white">Recent Analyses</h3>
         </div>
-        <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+        <span className="text-xs text-slate-900 dark:text-slate-200 font-medium">
           {analyses.length} Total
         </span>
       </div>
 
       {analyses.length === 0 ? (
         <div className="px-6 py-12 text-center">
-          <FileSearch className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-          <h4 className="text-sm font-medium text-slate-800 dark:text-slate-200">No analyses created yet</h4>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto">
+          <FileSearch className="w-10 h-10 text-slate-900 dark:text-slate-200 mx-auto mb-2" />
+          <h4 className="text-sm font-medium text-slate-900 dark:text-slate-200">No analyses created yet</h4>
+          <p className="text-xs text-slate-900 dark:text-slate-200 mt-1 max-w-xs mx-auto">
             Create an NMR relaxation or ChemEx fit inside a project to inspect results and fit statistics here.
           </p>
         </div>
@@ -120,30 +120,30 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
                     {analysis.name}
                   </Link>
                   {getStatusBadge(analysis.status)}
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-mono font-medium bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-slate-200">
                     {analysis.analysis_type}
                   </span>
                   {analysis.fit_mode && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/40">
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-500 border border-indigo-100 dark:border-indigo-800/40">
                       {analysis.fit_mode}
                     </span>
                   )}
                 </div>
 
-                <div className="mt-1 flex items-center gap-4 text-xs text-slate-500 dark:text-slate-400 flex-wrap">
+                <div className="mt-1 flex items-center gap-4 text-xs text-slate-900 dark:text-slate-200 flex-wrap">
                   <span className="flex items-center">
-                    <Layers className="w-3.5 h-3.5 mr-1 text-slate-400" />
+                    <Layers className="w-3.5 h-3.5 mr-1 text-slate-900 dark:text-slate-200" />
                     {analysis.project_name}
                   </span>
 
                   {analysis.reduced_chi2 !== null && analysis.reduced_chi2 !== undefined && (
-                    <span className="inline-flex items-center font-mono text-[11px] text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30 px-1.5 py-0.5 rounded border border-emerald-100 dark:border-emerald-900/40" title="Reduced Chi-Squared Fit Metric">
+                    <span className="inline-flex items-center font-mono text-[11px] text-emerald-800 dark:text-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 px-1.5 py-0.5 rounded border border-emerald-100 dark:border-emerald-900/40" title="Reduced Chi-Squared Fit Metric">
                       <TrendingDown className="w-3 h-3 mr-1" />
                       &chi;&sup2;<sub>red</sub>: {analysis.reduced_chi2.toFixed(3)}
                     </span>
                   )}
 
-                  <span className="flex items-center text-slate-400 dark:text-slate-500">
+                  <span className="flex items-center text-slate-900 dark:text-slate-200">
                     <Clock className="w-3 h-3 mr-1" />
                     {formatDate(analysis.completed_at || analysis.created_at)}
                   </span>
@@ -152,7 +152,7 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
 
               <Link
                 to={`/projects/${analysis.project_uuid}/analysis/${analysis.analysis_uuid}`}
-                className="shrink-0 inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-indigo-500 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-indigo-400 bg-white dark:bg-slate-800 shadow-sm transition-all"
+                className="shrink-0 inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-indigo-500 text-xs font-medium text-slate-900 dark:text-slate-200 hover:text-blue-600 dark:hover:text-indigo-400 bg-white dark:bg-slate-800 shadow-sm transition-all"
               >
                 <span>Open</span>
                 <ArrowUpRight className="w-3.5 h-3.5 ml-1" />

@@ -40,7 +40,7 @@ export const ProfileThumbnail: React.FC<ProfileThumbnailProps> = ({
   if (!profile || !profile.experiments || profile.experiments.length === 0) {
     return (
       <div
-        className={`flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-400 rounded ${className}`}
+        className={`flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-900 dark:text-slate-200 rounded ${className}`}
         style={{ width, height }}
       >
         No profile
@@ -53,7 +53,7 @@ export const ProfileThumbnail: React.FC<ProfileThumbnailProps> = ({
   if (!exp || !exp.offsets || exp.offsets.length === 0) {
     return (
       <div
-        className={`flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-400 rounded ${className}`}
+        className={`flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-900 dark:text-slate-200 rounded ${className}`}
         style={{ width, height }}
       >
         No data
@@ -81,7 +81,7 @@ export const ProfileThumbnail: React.FC<ProfileThumbnailProps> = ({
   if (validPoints.length === 0) {
     return (
       <div
-        className={`flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-400 rounded ${className}`}
+        className={`flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-900 dark:text-slate-200 rounded ${className}`}
         style={{ width, height }}
       >
         No points
@@ -179,7 +179,7 @@ export const ProfileThumbnail: React.FC<ProfileThumbnailProps> = ({
       {/* Mini state markers */}
       {xA !== null && (
         <span
-          className="absolute top-0.5 text-[8px] font-black text-sky-300 pointer-events-none transform -translate-x-1/2"
+          className="absolute top-0.5 text-[8px] font-black text-sky-700 dark:text-sky-500 pointer-events-none transform -translate-x-1/2"
           style={{ left: `${xA}px` }}
         >
           A
@@ -187,7 +187,7 @@ export const ProfileThumbnail: React.FC<ProfileThumbnailProps> = ({
       )}
       {xB !== null && (
         <span
-          className="absolute top-0.5 text-[8px] font-black text-red-300 pointer-events-none transform -translate-x-1/2"
+          className="absolute top-0.5 text-[8px] font-black text-red-500 dark:text-red-500 pointer-events-none transform -translate-x-1/2"
           style={{ left: `${xB}px` }}
         >
           B

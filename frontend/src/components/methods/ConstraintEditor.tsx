@@ -67,7 +67,7 @@ export const ConstraintEditor: React.FC<ConstraintEditorProps> = ({ value, onCha
             type="button"
             disabled={readOnly || parts === null}
             onClick={() => setRaw(false)}
-            className="p-1 rounded text-slate-900 hover:text-blue-500 disabled:opacity-40"
+            className="p-1 rounded text-slate-900 dark:text-slate-200 hover:text-blue-500 disabled:opacity-40"
             title={parts === null ? 'Write it as "[TARGET] = expression" to use the builder' : 'Switch to the constraint builder'}
           >
             <Code className="w-3.5 h-3.5" />
@@ -99,7 +99,7 @@ export const ConstraintEditor: React.FC<ConstraintEditorProps> = ({ value, onCha
   return (
     <div className="flex-grow min-w-0">
       <div className="flex flex-wrap items-start gap-1">
-        <span className="font-mono text-slate-900 pt-1">[</span>
+        <span className="font-mono text-slate-900 dark:text-slate-200 pt-1">[</span>
         <SelectorBuilder
           value={parts.target}
           onChange={t => set(t, parts.rhs)}
@@ -109,7 +109,7 @@ export const ConstraintEditor: React.FC<ConstraintEditorProps> = ({ value, onCha
           readOnly={readOnly}
           ariaLabel="Constraint target"
         />
-        <span className="font-mono text-slate-900 pt-1">] =</span>
+        <span className="font-mono text-slate-900 dark:text-slate-200 pt-1">] =</span>
         <div className="relative flex-grow min-w-[12rem]">
           <input
             ref={rhsRef}
@@ -161,7 +161,7 @@ export const ConstraintEditor: React.FC<ConstraintEditorProps> = ({ value, onCha
                     } text-slate-900 dark:text-slate-200`}
                   >
                     <span>{s.label}</span>
-                    {s.hint && <span className="text-xs font-sans text-slate-900">{s.hint}</span>}
+                    {s.hint && <span className="text-xs font-sans text-slate-900 dark:text-slate-200">{s.hint}</span>}
                   </button>
                 </li>
               ))}
@@ -172,7 +172,7 @@ export const ConstraintEditor: React.FC<ConstraintEditorProps> = ({ value, onCha
           type="button"
           disabled={readOnly}
           onClick={() => setRaw(true)}
-          className="p-1 rounded text-slate-900 hover:text-blue-500 disabled:opacity-40"
+          className="p-1 rounded text-slate-900 dark:text-slate-200 hover:text-blue-500 disabled:opacity-40"
           title="Edit the whole equation as raw text"
           aria-label="Edit constraint as raw text"
         >

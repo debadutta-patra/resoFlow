@@ -33,7 +33,7 @@ export const McmcDiagnosticsTab: React.FC<McmcDiagnosticsTabProps> = ({ mcmcData
           <span className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200">
             {walkers} walkers × {steps} steps
           </span>
-          <span className="text-xs text-slate-900 block mt-1">
+          <span className="text-xs text-slate-900 dark:text-slate-200 block mt-1">
             Burn-in: {discarded} discarded
           </span>
         </div>
@@ -45,7 +45,7 @@ export const McmcDiagnosticsTab: React.FC<McmcDiagnosticsTabProps> = ({ mcmcData
           <span className="text-sm font-bold font-mono text-indigo-800 dark:text-indigo-500">
             {Number(retained).toLocaleString()}
           </span>
-          <span className="text-xs text-slate-900 block mt-1">
+          <span className="text-xs text-slate-900 dark:text-slate-200 block mt-1">
             Thinning stride: {thin}
           </span>
         </div>
@@ -57,7 +57,7 @@ export const McmcDiagnosticsTab: React.FC<McmcDiagnosticsTabProps> = ({ mcmcData
           <span className="text-sm font-bold font-mono text-emerald-800 dark:text-emerald-500">
             {meanAcceptance ? `${(meanAcceptance * 100).toFixed(1)}%` : '—'}
           </span>
-          <span className="text-xs text-slate-900 block mt-1">
+          <span className="text-xs text-slate-900 dark:text-slate-200 block mt-1">
             Optimal: 20% – 50%
           </span>
         </div>
@@ -69,7 +69,7 @@ export const McmcDiagnosticsTab: React.FC<McmcDiagnosticsTabProps> = ({ mcmcData
           <span className="text-sm font-bold font-mono text-slate-900 dark:text-slate-200">
             {tauMax ? `${Number(tauMax).toFixed(1)} steps` : 'Calculated'}
           </span>
-          <span className="text-xs text-slate-900 block mt-1">
+          <span className="text-xs text-slate-900 dark:text-slate-200 block mt-1">
             {mcmcData.autocorrelation_status || 'Converged'}
           </span>
         </div>

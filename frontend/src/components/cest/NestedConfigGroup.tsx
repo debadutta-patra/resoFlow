@@ -49,20 +49,20 @@ export const NestedConfigGroup: React.FC<NestedConfigGroupProps> = ({
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
       <div className="flex items-center gap-2">
         <Sliders className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
           B1 Field Inhomogeneity & Distribution (<code className="text-xs">[experiment.b1_distribution]</code>)
         </h3>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+          <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
             Distribution Type
           </label>
           <select
             value={currentType}
             onChange={(e) => handleTypeChange(e.target.value)}
-            className="w-full text-sm px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-medium focus:ring-2 focus:ring-purple-500"
+            className="w-full text-sm px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200 font-medium focus:ring-2 focus:ring-purple-500"
           >
             {DISTRIBUTION_TYPES.map((dt) => (
               <option key={dt.id} value={dt.id}>
@@ -85,7 +85,7 @@ export const NestedConfigGroup: React.FC<NestedConfigGroupProps> = ({
       {showSubFields && (
         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
               Scale (<code className="text-[11px]">scale</code>)
             </label>
             <input
@@ -95,13 +95,13 @@ export const NestedConfigGroup: React.FC<NestedConfigGroupProps> = ({
               max="1.0"
               value={distribution.scale ?? 0.1}
               onChange={(e) => onChangeDistribution({ ...distribution, scale: parseFloat(e.target.value) })}
-              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200"
+              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200"
             />
-            <span className="text-[10px] text-slate-400">Relative spread (fraction)</span>
+            <span className="text-[10px] text-slate-900 dark:text-slate-200">Relative spread (fraction)</span>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
               Resolution (<code className="text-[11px]">res</code>)
             </label>
             <input
@@ -111,14 +111,14 @@ export const NestedConfigGroup: React.FC<NestedConfigGroupProps> = ({
               max="51"
               value={distribution.res ?? 11}
               onChange={(e) => onChangeDistribution({ ...distribution, res: parseInt(e.target.value, 10) })}
-              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200"
+              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200"
             />
-            <span className="text-[10px] text-slate-400">Grid sample points (odd integer)</span>
+            <span className="text-[10px] text-slate-900 dark:text-slate-200">Grid sample points (odd integer)</span>
           </div>
 
           {currentType === "skewed" && (
             <div>
-              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
                 Skew (<code className="text-[11px]">skew</code>)
               </label>
               <input
@@ -126,9 +126,9 @@ export const NestedConfigGroup: React.FC<NestedConfigGroupProps> = ({
                 step="0.1"
                 value={distribution.skew ?? 0.0}
                 onChange={(e) => onChangeDistribution({ ...distribution, skew: parseFloat(e.target.value) })}
-                className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200"
+                className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200"
               />
-              <span className="text-[10px] text-slate-400">Asymmetry parameter</span>
+              <span className="text-[10px] text-slate-900 dark:text-slate-200">Asymmetry parameter</span>
             </div>
           )}
         </div>

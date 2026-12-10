@@ -200,7 +200,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Export</h3>
         <button
           onClick={handleCopyScript}
-          className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+          className="text-xs text-indigo-800 dark:text-indigo-500 hover:underline"
         >
           {copied ? 'Copied' : 'Copy script'}
         </button>
@@ -230,19 +230,19 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
             ].join(' ')}
           >
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-lg">
+              <div className="p-2 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-500 rounded-lg">
                 {exp.icon}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium text-slate-900 dark:text-white truncate">
                   {exp.label}
                 </p>
-                <p className="text-xs text-slate-500 truncate">
+                <p className="text-xs text-slate-900 dark:text-slate-200 truncate">
                   {exp.description}
                 </p>
               </div>
               {isExporting === exp.id && (
-                <svg className="animate-spin h-5 w-5 text-indigo-600" viewBox="0 0 24 24">
+                <svg className="animate-spin h-5 w-5 text-indigo-800 dark:text-indigo-700" viewBox="0 0 24 24">
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                 </svg>
@@ -253,7 +253,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
       </div>
 
       {/* Image options for the PNG export */}
-      <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+      <div className="flex items-center gap-3 text-xs text-slate-900 dark:text-slate-200">
         <label htmlFor="png-scale" className="shrink-0">PNG size</label>
         <select
           id="png-scale"
@@ -270,14 +270,14 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
             type="checkbox"
             checked={pngTransparent}
             onChange={e => setPngTransparent(e.target.checked)}
-            className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+            className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
           />
           Transparent
         </label>
       </div>
 
       <div className="pt-3 border-t border-slate-200 dark:border-slate-700">
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-900 dark:text-slate-200">
           Exports reproduce the saved view: scale ({viewSpec.color.scale}), range (
           {viewSpec.color.range.mode}), palette ({viewSpec.color.palette}
           {viewSpec.color.reverse ? ', reversed' : ''}), no-data style (

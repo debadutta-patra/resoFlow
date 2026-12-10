@@ -1187,10 +1187,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         // retry (or a corrected structure file) can actually draw again.
         <div className="absolute inset-0 flex items-center justify-center bg-white/85 dark:bg-slate-900/85">
           <div className="text-center px-4 max-w-sm">
-            <p className="font-medium text-red-600 dark:text-red-400">
+            <p className="font-medium text-red-600 dark:text-red-500">
               Failed to load 3D viewer
             </p>
-            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{error}</p>
+            <p className="text-sm text-slate-900 dark:text-slate-200 mt-1">{error}</p>
           </div>
         </div>
       )}
@@ -1207,12 +1207,12 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-white/70">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />
-          <span className="ml-3 text-slate-500">Loading structure...</span>
+          <span className="ml-3 text-slate-900 dark:text-slate-200">Loading structure...</span>
         </div>
       )}
       {!isLoading && mappedResidues.length === 0 && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <span className="text-sm text-slate-500">No mapped residues to display</span>
+          <span className="text-sm text-slate-900 dark:text-slate-200">No mapped residues to display</span>
         </div>
       )}
     </div>

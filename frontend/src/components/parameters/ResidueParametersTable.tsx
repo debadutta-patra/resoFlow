@@ -633,15 +633,15 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
       {/* Summary Badges Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-bold text-slate-700 dark:text-slate-200">
+          <span className="font-bold text-slate-900 dark:text-slate-200">
             Residue Status:
           </span>
           <button
             onClick={() => { setSourceFilter('all'); setPage(0); }}
             className={`px-2.5 py-1 rounded-md border font-semibold transition-all ${
               sourceFilter === 'all'
-                ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 border-slate-300 dark:border-slate-600 shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-200/50'
+                ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 border-slate-300 dark:border-slate-600 shadow-2xs'
+                : 'text-slate-900 dark:text-slate-200 border-transparent hover:bg-slate-200/50'
             }`}
           >
             All ({counts.total})
@@ -650,33 +650,33 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             onClick={() => { setSourceFilter('picked'); setPage(0); }}
             className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
               sourceFilter === 'picked'
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 shadow-2xs'
-                : 'text-emerald-700 dark:text-emerald-400 border-transparent hover:bg-emerald-50/50'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-500 border-emerald-300 dark:border-emerald-700 shadow-2xs'
+                : 'text-emerald-800 dark:text-emerald-500 border-transparent hover:bg-emerald-50/50'
             }`}
           >
-            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+            <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />
             {pickedLabel} ({counts.picked})
           </button>
           <button
             onClick={() => { setSourceFilter('manual'); setPage(0); }}
             className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
               sourceFilter === 'manual'
-                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700 shadow-2xs'
-                : 'text-blue-600 dark:text-blue-400 border-transparent hover:bg-blue-50/50'
+                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-500 border-blue-300 dark:border-blue-700 shadow-2xs'
+                : 'text-blue-700 dark:text-blue-500 border-transparent hover:bg-blue-50/50'
             }`}
           >
-            <Sparkles className="w-3 h-3 text-blue-500" />
+            <Sparkles className="w-3 h-3 text-blue-700" />
             Edited ({counts.manual})
           </button>
             <button
               onClick={() => { setSourceFilter('stale'); setPage(0); }}
               className={`px-2.5 py-1 rounded-md border font-bold transition-all flex items-center gap-1.5 ${
                 sourceFilter === 'stale'
-                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 border-amber-400 dark:border-amber-600 shadow-2xs'
-                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 hover:bg-amber-100/50'
+                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-400 border-amber-400 dark:border-amber-600 shadow-2xs'
+                  : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border-amber-200 dark:border-amber-800 hover:bg-amber-100/50'
               }`}
             >
-              <AlertTriangle className={`w-3 h-3 text-amber-500 ${counts.stale > 0 ? 'animate-pulse' : ''}`} />
+              <AlertTriangle className={`w-3 h-3 text-amber-800 ${counts.stale > 0 ? 'animate-pulse' : ''}`} />
               {staleLabel} ({counts.staleAll})
             </button>
           <button
@@ -684,8 +684,8 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             title="Residues whose CS_A or DW_AB is not in parameters.toml, so ChemEx starts them at its default"
             className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
               sourceFilter === 'chemex_default'
-                ? 'bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 border-slate-400 dark:border-slate-500 shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-200/50'
+                ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-slate-100 border-slate-400 dark:border-slate-500 shadow-2xs'
+                : 'text-slate-900 dark:text-slate-200 border-transparent hover:bg-slate-200/50'
             }`}
           >
             ChemEx default ({counts.chemexDefault})
@@ -695,8 +695,8 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
               onClick={() => { setSourceFilter('issues'); setPage(0); }}
               className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
                 sourceFilter === 'issues'
-                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 border-amber-400 dark:border-amber-600 shadow-2xs'
-                  : 'text-amber-700 dark:text-amber-400 border-transparent hover:bg-amber-50/50'
+                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-400 border-amber-400 dark:border-amber-600 shadow-2xs'
+                  : 'text-amber-800 dark:text-amber-400 border-transparent hover:bg-amber-50/50'
               }`}
             >
               <AlertTriangle className="w-3 h-3" />
@@ -733,18 +733,18 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
 
         {/* Search & Filter Controls */}
         <div className="flex items-center gap-2.5">
-          <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer" title="Show R1_A / R2_A columns">
+          <label className="flex items-center gap-1.5 text-xs text-slate-900 dark:text-slate-200 cursor-pointer" title="Show R1_A / R2_A columns">
             <input type="checkbox" checked={showRates} onChange={toggleRates} />
             <span>R1_A/R2_A columns</span>
           </label>
           <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-900 dark:text-slate-200" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setPage(0); }}
               placeholder="Search residue..."
-              className="text-xs pl-8 pr-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-800 dark:text-slate-200 w-36 sm:w-48 transition-all"
+              className="text-xs pl-8 pr-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 text-slate-900 dark:text-slate-200 w-36 sm:w-48 transition-all"
             />
           </div>
         </div>
@@ -754,14 +754,14 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
         <div
           role="toolbar"
           aria-label="Bulk edit"
-          className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-200"
+          className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 text-xs text-blue-900 dark:text-blue-500"
         >
           <span className="font-bold">{selected.size} selected</span>
           <select
             aria-label="Bulk parameter"
             value={bulkField}
             onChange={e => setBulkField(e.target.value as ResidueCell)}
-            className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-md font-mono text-slate-800 dark:text-slate-200"
+            className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-md font-mono text-slate-900 dark:text-slate-200"
           >
             {BULK_FIELDS.map(f => (
               <option key={f.key} value={f.key}>
@@ -774,7 +774,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             value={bulkValue}
             onCommit={setBulkValue}
             placeholder={`ChemEx ${fmtDefault(defaults(bulkField)?.value)}`}
-            className="w-28 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-md font-mono text-slate-800 dark:text-slate-200"
+            className="w-28 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-md font-mono text-slate-900 dark:text-slate-200"
           />
           <button
             type="button"
@@ -802,7 +802,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
       <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto max-h-[550px]">
           <table className="w-full text-xs text-left">
-            <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs text-slate-600 dark:text-slate-400 font-bold uppercase tracking-wider z-20 border-b border-slate-200 dark:border-slate-700">
+            <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs text-slate-900 dark:text-slate-200 font-bold uppercase tracking-wider z-20 border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="px-2 py-2.5 w-8 text-center">
                   <input
@@ -848,7 +848,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                   >
                     <div className="flex items-center gap-1.5">
                       <span>CS_B (ppm)</span>
-                      <span className="text-[9px] font-normal text-slate-400 lowercase">(calc)</span>
+                      <span className="text-[9px] font-normal text-slate-900 dark:text-slate-200 lowercase">(calc)</span>
                       <ArrowUpDown className="w-3 h-3" />
                     </div>
                   </th>
@@ -885,7 +885,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             <tbody className="divide-y divide-slate-150 dark:divide-slate-800">
               {paginatedRows.length === 0 ? (
                 <tr>
-                  <td colSpan={columnCount} className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={columnCount} className="py-12 text-center text-slate-900 dark:text-slate-200 text-xs">
                     No residues found matching the current filter.
                   </td>
                 </tr>
@@ -921,11 +921,11 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                           <button
                             type="button"
                             onClick={() => setExpandedRow(isExpanded ? null : row.resKey)}
-                            className="p-1 rounded text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                            className="p-1 rounded text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
                             title={isExpanded ? 'Collapse row' : 'Expand row details'}
                           >
                             {isExpanded ? (
-                              <ChevronDown className="w-3.5 h-3.5 text-blue-500" />
+                              <ChevronDown className="w-3.5 h-3.5 text-blue-700" />
                             ) : (
                               <ChevronRight className="w-3.5 h-3.5" />
                             )}
@@ -933,15 +933,15 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                         </td>
 
                         {/* Residue Label */}
-                        <td className="px-3 py-2 font-bold text-slate-800 dark:text-slate-200 whitespace-nowrap">
-                          <span className={row.isExcluded ? 'line-through text-slate-400 dark:text-slate-500' : ''}>
+                        <td className="px-3 py-2 font-bold text-slate-900 dark:text-slate-200 whitespace-nowrap">
+                          <span className={row.isExcluded ? 'line-through text-slate-900 dark:text-slate-200' : ''}>
                             {row.label}
                           </span>
                           {(() => {
                             const rowIssues = issuesFor(row.resKey);
                             return rowIssues.length > 0 ? (
                               <span
-                                className="ml-1.5 inline-flex items-center gap-0.5 px-1 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300"
+                                className="ml-1.5 inline-flex items-center gap-0.5 px-1 rounded text-[9px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-400"
                                 title={rowIssues.map(i => `${i.paramKey ? `(${i.paramKey}) ` : ''}${i.message}`).join('\n')}
                                 aria-label={`${rowIssues.length} validation issue${rowIssues.length === 1 ? '' : 's'}`}
                               >
@@ -961,12 +961,12 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                   value={row.params[c.key]?.value}
                                   onCommit={v => handleCellEdit(row.resKey, c.key, v)}
                                   placeholder={`ChemEx ${fmtDefault(defaults(c.key)?.value)}`}
-                                  className="w-24 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-800 dark:text-slate-200"
+                                  className="w-24 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-900 dark:text-slate-200"
                                 />
                                 {c.key === 'dw0_ab' && (() => {
                                   const d = tcDerived(row.params, tc.tref, tc.temperatureC);
                                   return (
-                                    <div className="text-[9px] text-slate-400 mt-0.5" title={`Derived by ChemEx at ${tc.temperatureC} °C (TREF ${tc.tref} °C)`}>
+                                    <div className="text-[9px] text-slate-900 dark:text-slate-200 mt-0.5" title={`Derived by ChemEx at ${tc.temperatureC} °C (TREF ${tc.tref} °C)`}>
                                       @{fmtDefault(tc.temperatureC)} °C: CS_A {d.cs_a === null ? '—' : d.cs_a.toFixed(3)} · DW_AB {d.dw_ab === null ? '—' : d.dw_ab.toFixed(3)}
                                     </div>
                                   );
@@ -982,12 +982,12 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                             ariaLabel={`CS_A for ${row.label}`}
                             value={row.cfgCsA}
                             onCommit={v => handleCellEdit(row.resKey, 'cs_a', v)}
-                            className="w-24 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-800 dark:text-slate-200 focus:ring-1 focus:ring-blue-500 placeholder:text-amber-500/80"
+                            className="w-24 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-900 dark:text-slate-200 focus:ring-1 focus:ring-blue-500 placeholder:text-amber-500/80"
                             placeholder={`ChemEx ${fmtDefault(defaults('cs_a')?.value)}`}
                             title={row.cfgCsA == null ? `Not in parameters.toml: ChemEx starts CS_A at ${fmtDefault(defaults('cs_a')?.value)} ppm` : undefined}
                           />
                           {row.cfgCsA == null && row.pickCsA != null && (
-                            <div className="text-[9px] text-slate-400 mt-0.5" title={`A ${pickNoun} exists but is not applied; use re-sync to write it`}>
+                            <div className="text-[9px] text-slate-900 dark:text-slate-200 mt-0.5" title={`A ${pickNoun} exists but is not applied; use re-sync to write it`}>
                               {pickNoun} {row.pickCsA.toFixed(3)} · not applied
                             </div>
                           )}
@@ -1000,7 +1000,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                             value={row.cfgCsA != null && row.cfgDw != null ? parseFloat((row.cfgCsA + row.cfgDw).toFixed(3)) : null}
                             onCommit={v => handleCellEdit(row.resKey, 'cs_b', v)}
                             disabled={row.cfgCsA == null}
-                            className="w-24 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-700 dark:text-slate-300 focus:ring-1 focus:ring-blue-500"
+                            className="w-24 px-2 py-1 bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-900 dark:text-slate-200 focus:ring-1 focus:ring-blue-500"
                             placeholder="—"
                             title={row.cfgCsA == null ? 'Set CS_A first: CS_B is derived as CS_A + DW_AB' : 'Editing CS_B updates DW_AB = CS_B − CS_A'}
                           />
@@ -1021,13 +1021,13 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                             }
                             className={`w-24 px-2 py-1 bg-white dark:bg-slate-950 border rounded text-xs font-mono font-semibold focus:ring-1 focus:ring-blue-500 ${
                               row.dw_ab != null && Math.abs(row.dw_ab) > maxDwWarn
-                                ? 'border-amber-400 text-amber-700 dark:text-amber-300'
-                                : 'border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200'
+                                ? 'border-amber-400 text-amber-800 dark:text-amber-400'
+                                : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-200'
                             }`}
                             placeholder={config.globals?.dw_ab ? `[GLOBAL] ${fmtDefault(config.globals.dw_ab.value)}` : `ChemEx ${fmtDefault(defaults('dw_ab')?.value)}`}
                           />
                           {!row.params.dw_ab && row.pickDw != null && (
-                            <div className="text-[9px] text-slate-400 mt-0.5">{pickNoun} {row.pickDw.toFixed(3)} · not applied</div>
+                            <div className="text-[9px] text-slate-900 dark:text-slate-200 mt-0.5">{pickNoun} {row.pickDw.toFixed(3)} · not applied</div>
                           )}
                         </td>
 
@@ -1042,7 +1042,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                 value={row.params[k]?.value}
                                 onCommit={v => handleCellEdit(row.resKey, k, v)}
                                 placeholder={config.globals?.[k] ? `[GLOBAL] ${fmtDefault(config.globals[k].value)}` : `ChemEx ${fmtDefault(defaults(k)?.value)}`}
-                                className="w-20 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-800 dark:text-slate-200"
+                                className="w-20 px-2 py-1 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-xs font-mono text-slate-900 dark:text-slate-200"
                               />
                             </td>
                           ))}
@@ -1072,9 +1072,9 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                               onClick={onNavigateToMethods}
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border transition-all ${
                                 row.methodTreatment === 'Fit'
-                                  ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800'
+                                  ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-500 dark:border-blue-800'
                                   : row.methodTreatment === 'Fixed'
-                                  ? 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                                  ? 'bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700'
                                   : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-300 dark:border-rose-800'
                               }`}
                               title={`Treatment in Method "${activeStep?.name || 'Current'}": ${row.methodTreatment}. Click to view in Methods tab.`}
@@ -1083,7 +1083,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                               <ExternalLink className="w-2.5 h-2.5 opacity-60" />
                             </button>
                           ) : (
-                            <span className="text-[10px] text-slate-400">—</span>
+                            <span className="text-[10px] text-slate-900 dark:text-slate-200">—</span>
                           )}
                         </td>
 
@@ -1094,7 +1094,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleResyncSingleRow(row.resKey)}
-                                className="p-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 rounded transition-colors"
+                                className="p-1 text-slate-900 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 rounded transition-colors"
                                 title={`Re-sync this row from its ${pickNoun}`}
                               >
                                 <RefreshCw className="w-3.5 h-3.5" />
@@ -1106,7 +1106,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                               className={`p-1 rounded transition-colors ${
                                 row.isExcluded
                                   ? 'text-rose-500 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
-                                  : 'text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                                  : 'text-slate-900 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
                               }`}
                               title={
                                 row.isExcluded
@@ -1115,7 +1115,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                               }
                             >
                               {row.isExcluded ? (
-                                <PlusCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <PlusCircle className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-500" />
                               ) : (
                                 <MinusCircle className="w-3.5 h-3.5" />
                               )}
@@ -1134,16 +1134,16 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                 <div className="flex items-center justify-between mb-2">
                                   <span className="text-xs font-bold text-white flex items-center gap-2">
                                     <span>{profileTitle}: {row.label}</span>
-                                    <span className="text-[10px] font-normal text-slate-400">
+                                    <span className="text-[10px] font-normal text-slate-900 dark:text-slate-200">
                                       (A: {row.cs_a?.toFixed(3) || '—'} ppm{expectsBPicks && <> | B: {row.cs_b?.toFixed(3) || '—'} ppm</>} | Δω: {row.dw_ab?.toFixed(3) || '—'} ppm)
                                     </span>
                                   </span>
                                   {row.dw_ab != null ? (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-950 text-blue-300 border border-blue-800">
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-950 text-blue-700 dark:text-blue-500 border border-blue-800">
                                       Sign: {row.dw_ab < 0 ? 'Negative (Upfield)' : 'Positive (Downfield)'}
                                     </span>
                                   ) : (
-                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-900 dark:text-slate-200 border border-slate-700">
                                       {expectsBPicks ? 'No B-Pick' : 'No Δω'}
                                     </span>
                                   )}
@@ -1153,12 +1153,12 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
 
                               {/* Additional Parameters (R1, R2, etc.) */}
                               <div className="space-y-3 p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
-                                <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                <h5 className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200">
                                   Relaxation Rates (Optional)
                                 </h5>
                                 <div className="grid grid-cols-2 gap-2">
                                   <div>
-                                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                    <label className="block text-[10px] font-semibold text-slate-900 dark:text-slate-200 mb-1">
                                       R1_A (s⁻¹)
                                     </label>
                                     <NumericField
@@ -1170,7 +1170,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                     />
                                   </div>
                                   <div>
-                                    <label className="block text-[10px] font-semibold text-slate-500 mb-1">
+                                    <label className="block text-[10px] font-semibold text-slate-900 dark:text-slate-200 mb-1">
                                       R2_A (s⁻¹)
                                     </label>
                                     <NumericField
@@ -1184,7 +1184,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                 </div>
 
                                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                                  <h6 className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400" title="ChemEx [init, lower, upper]: explicit bounds replace ChemEx's default bounds (and the MCMC prior support)">
+                                  <h6 className="text-[10px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200" title="ChemEx [init, lower, upper]: explicit bounds replace ChemEx's default bounds (and the MCMC prior support)">
                                     Bounds
                                   </h6>
                                   {BOUND_PARAMS.map(({ key, label }) => {
@@ -1192,14 +1192,14 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                     const def = defaults(key);
                                     return (
                                       <div key={key} className="grid grid-cols-[3.5rem_1fr_1fr] items-center gap-1.5">
-                                        <span className="text-[10px] font-semibold text-slate-500">{label}</span>
+                                        <span className="text-[10px] font-semibold text-slate-900 dark:text-slate-200">{label}</span>
                                         <NumericField
                                           ariaLabel={`${label} lower bound for ${row.label}`}
                                           value={pv?.lower}
                                           onCommit={v => handleBoundEdit(row, key, 'lower', v)}
                                           placeholder={fmtDefault(def?.lower)}
                                           title={`Lower bound (ChemEx default ${fmtDefault(def?.lower)})`}
-                                          className="w-full px-1.5 py-0.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-[11px] font-mono text-slate-800 dark:text-slate-200"
+                                          className="w-full px-1.5 py-0.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-[11px] font-mono text-slate-900 dark:text-slate-200"
                                         />
                                         <NumericField
                                           ariaLabel={`${label} upper bound for ${row.label}`}
@@ -1207,17 +1207,17 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
                                           onCommit={v => handleBoundEdit(row, key, 'upper', v)}
                                           placeholder={fmtDefault(def?.upper)}
                                           title={`Upper bound (ChemEx default ${fmtDefault(def?.upper)})`}
-                                          className="w-full px-1.5 py-0.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-[11px] font-mono text-slate-800 dark:text-slate-200"
+                                          className="w-full px-1.5 py-0.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded text-[11px] font-mono text-slate-900 dark:text-slate-200"
                                         />
                                       </div>
                                     );
                                   })}
                                 </div>
 
-                                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-400">
+                                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[10px] text-slate-900 dark:text-slate-200">
                                   <span>CS_A source: {row.sourceCsA?.kind ?? 'ChemEx default'}</span>
                                   {row.sourceCsA && 'at' in row.sourceCsA && (
-                                    <span className="block text-[9px] text-slate-400">
+                                    <span className="block text-[9px] text-slate-900 dark:text-slate-200">
                                       Modified: {new Date(row.sourceCsA.at).toLocaleString()}
                                     </span>
                                   )}
@@ -1237,7 +1237,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
 
         {/* Pagination Footer */}
         {filteredRows.length > pageSize && (
-          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs text-slate-500">
+          <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs text-slate-900 dark:text-slate-200">
             <div>
               Showing {page * pageSize + 1}–{Math.min((page + 1) * pageSize, filteredRows.length)} of {filteredRows.length} residues
             </div>

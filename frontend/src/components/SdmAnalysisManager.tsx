@@ -98,16 +98,16 @@ interface SdmAnalysis {
 }
 
 const inputCls =
-  'w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 dark:text-slate-200';
+  'w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 dark:text-slate-200';
 const labelCls =
-  'block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1 uppercase tracking-wider';
+  'block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1 uppercase tracking-wider';
 const sectionCls =
   'bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700';
 
 /** Shown wherever numbers from an experimental analysis are rendered. */
 const ExperimentalBadge: React.FC<{ className?: string }> = ({ className = '' }) => (
   <span
-    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[10px] font-black uppercase tracking-wider border border-amber-300 dark:border-amber-700 ${className}`}
+    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-400 text-[10px] font-black uppercase tracking-wider border border-amber-300 dark:border-amber-700 ${className}`}
   >
     <FlaskConical className="w-3 h-3" />
     Experimental
@@ -358,12 +358,12 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
   return (
     <div className="space-y-8">
       {error && (
-        <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start justify-between text-red-700 dark:text-red-400 text-sm">
+        <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start justify-between text-red-700 dark:text-red-500 text-sm">
           <div className="flex items-start space-x-3 flex-1">
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-500" />
             <div className="font-medium leading-relaxed">{error}</div>
           </div>
-          <button onClick={() => setError('')} className="p-1 text-red-400 hover:text-red-600">
+          <button onClick={() => setError('')} className="p-1 text-red-500 dark:text-red-500 hover:text-red-600">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -401,7 +401,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">{r2Option.hint}</p>
+          <p className="mt-1.5 text-[11px] text-slate-900 dark:text-slate-200">{r2Option.hint}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -433,7 +433,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
         {fieldCheck.message && (
           <div
             role="alert"
-            className="mt-4 p-3.5 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start gap-2.5 text-xs text-red-800 dark:text-red-300"
+            className="mt-4 p-3.5 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start gap-2.5 text-xs text-red-800 dark:text-red-500"
           >
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
             <div>
@@ -443,7 +443,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
           </div>
         )}
         {fieldCheck.ok && fieldCheck.b0 != null && (
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-3 text-xs text-slate-900 dark:text-slate-200">
             All three sources at <strong>{fieldCheck.b0.toFixed(2)} MHz</strong> (¹H).
           </p>
         )}
@@ -453,7 +453,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
           <div className="flex items-center gap-4 mb-3">
             <span className={labelCls.replace('mb-1', 'mb-0')}>Constants</span>
             {(['preset', 'custom'] as const).map((mode) => (
-              <label key={mode} className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+              <label key={mode} className="flex items-center gap-1.5 text-xs text-slate-900 dark:text-slate-200">
                 <input
                   type="radio"
                   name="constants-mode"
@@ -516,7 +516,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
           {constantIssues.length > 0 && (
             <ul role="alert" className="mt-3 space-y-1">
               {constantIssues.map((issue) => (
-                <li key={issue.field} className="text-xs text-red-700 dark:text-red-400 flex items-start gap-1.5">
+                <li key={issue.field} className="text-xs text-red-700 dark:text-red-500 flex items-start gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                   {issue.message}
                 </li>
@@ -571,14 +571,14 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
               <option value="cpmg_analysis">Subtract R_ex from a CPMG run</option>
               <option value="multi_field">Multi-field consistency</option>
             </select>
-            <p className="mt-2 text-[11px] text-amber-800 dark:text-amber-300">
+            <p className="mt-2 text-[11px] text-amber-800 dark:text-amber-400">
               Enabled by <code>{rexFlagName}</code>. Results are marked experimental
               everywhere they appear, including exports and reports.
             </p>
 
             {rexSource === 'multi_field' && (
               <div className="mt-4 space-y-3">
-                <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                <p className="text-[11px] text-amber-800 dark:text-amber-400">
                   The three sources above are the first field. Add at least one more
                   at a <strong>different</strong> static field — the surplus degree of
                   freedom is what the χ² test uses. Three or more fields are needed
@@ -624,7 +624,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
                 ))}
                 <button
                   onClick={() => setExtraFields([...extraFields, { r1: '', r2: '', noe: '' }])}
-                  className="px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/30"
+                  className="px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-400 border border-amber-300 dark:border-amber-700 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/30"
                 >
                   + Add a field
                 </button>
@@ -636,7 +636,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
         <button
           onClick={handleRun}
           disabled={!canRun}
-          className="mt-6 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl border transition-all shadow-sm active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border-indigo-200 dark:border-indigo-800"
+          className="mt-6 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-xl border transition-all shadow-sm active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed text-indigo-800 dark:text-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border-indigo-200 dark:border-indigo-800"
         >
           <Play className="w-4 h-4" />
           {isRunning ? 'Mapping…' : 'Run mapping'}
@@ -648,8 +648,8 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
         <>
           {isExperimental && (
             <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 flex items-start gap-3">
-              <FlaskConical className="w-5 h-5 shrink-0 mt-0.5 text-amber-600" />
-              <div className="text-sm text-amber-900 dark:text-amber-200">
+              <FlaskConical className="w-5 h-5 shrink-0 mt-0.5 text-amber-800" />
+              <div className="text-sm text-amber-900 dark:text-amber-400">
                 <strong>Experimental analysis.</strong> {results.experimental_notice}
               </div>
             </div>
@@ -681,8 +681,8 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
             {/* The caveat sits next to the plot, not only in the docs: J(0) is
                 where exchange lands and what users over-interpret. */}
             <div className="mb-4 p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-start gap-2.5">
-              <Info className="w-4 h-4 shrink-0 mt-0.5 text-slate-500" />
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <Info className="w-4 h-4 shrink-0 mt-0.5 text-slate-900 dark:text-slate-200" />
+              <p className="text-xs text-slate-900 dark:text-slate-200 leading-relaxed">
                 {results.j0_caveat}
               </p>
             </div>
@@ -692,7 +692,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
               fit={results.summary.correlation_fit ?? null}
               tauCNs={results.summary.tau_c_estimate_ns}
             />
-            <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="mt-2 text-[11px] text-slate-900 dark:text-slate-200">
               Ellipses are 1σ contours from the full covariance, not independent error
               bars — J(0) and J(ω<sub>N</sub>) are correlated by construction.
             </p>
@@ -785,17 +785,17 @@ const MultiFieldResults: React.FC<{ results: MultiFieldResultsShape }> = ({ resu
         </div>
 
         <div className="mt-5 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700">
-          <p className="text-xs font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider mb-1">
+          <p className="text-xs font-bold text-amber-900 dark:text-amber-400 uppercase tracking-wider mb-1">
             What this test cannot see
           </p>
-          <p className="text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+          <p className="text-xs text-amber-900 dark:text-amber-400 leading-relaxed">
             {results.multifield_caveat}
           </p>
         </div>
 
         <div className="mt-4 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
           {s.scaling_available ? (
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-900 dark:text-slate-200 leading-relaxed">
               <strong>Scaling exponent.</strong> Median α ={' '}
               {s.median_alpha != null ? s.median_alpha.toFixed(2) : '—'}. α is fitted
               freely in [0, 2] and reported, never fixed at 2 — R<sub>ex</sub> ∝ B₀²
@@ -803,7 +803,7 @@ const MultiFieldResults: React.FC<{ results: MultiFieldResultsShape }> = ({ resu
               of the exchange time scale.
             </p>
           ) : (
-            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="text-xs text-slate-900 dark:text-slate-200 leading-relaxed">
               <strong>No scaling exponent.</strong> {s.scaling_unavailable_reason}
             </p>
           )}
@@ -816,19 +816,19 @@ const MultiFieldResults: React.FC<{ results: MultiFieldResultsShape }> = ({ resu
             Per-residue
           </h3>
           <ExperimentalBadge />
-          <span className="text-xs text-slate-400">{flagged.length} flagged</span>
+          <span className="text-xs text-slate-900 dark:text-slate-200">{flagged.length} flagged</span>
         </div>
         <div className="max-h-[520px] overflow-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
           <table className="w-full text-left text-sm border-collapse">
             <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10">
               <tr>
                 {['Residue', 'J(0)', 'χ²', 'p', 'α'].map((h) => (
-                  <th key={h} className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-400">
+                  <th key={h} className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">
                     {h}
                   </th>
                 ))}
                 {results.fields_mhz.map((f) => (
-                  <th key={f} className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-400">
+                  <th key={f} className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">
                     R₂ resid. @{f.toFixed(0)}
                   </th>
                 ))}
@@ -843,7 +843,7 @@ const MultiFieldResults: React.FC<{ results: MultiFieldResultsShape }> = ({ resu
                   <td className="px-4 py-2.5 font-bold text-slate-900 dark:text-slate-200">{r.assignment}</td>
                   <td className="px-4 py-2.5 font-mono text-xs">{r.j0.toFixed(3)} ± {r.j0_err.toFixed(3)}</td>
                   <td className="px-4 py-2.5 font-mono text-xs">{r.chi2.toFixed(2)}</td>
-                  <td className={`px-4 py-2.5 font-mono text-xs ${r.p_value < 0.05 ? 'font-bold text-amber-700 dark:text-amber-400' : ''}`}>
+                  <td className={`px-4 py-2.5 font-mono text-xs ${r.p_value < 0.05 ? 'font-bold text-amber-800 dark:text-amber-400' : ''}`}>
                     {r.p_value.toFixed(4)}
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs">
@@ -859,7 +859,7 @@ const MultiFieldResults: React.FC<{ results: MultiFieldResultsShape }> = ({ resu
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+        <p className="mt-2 text-[11px] text-slate-900 dark:text-slate-200">
           J(0) in ns rad⁻¹. R₂ residuals are determined only up to a field-independent
           constant that J(0) has absorbed — differences between fields are meaningful,
           absolute values are not.
@@ -867,12 +867,12 @@ const MultiFieldResults: React.FC<{ results: MultiFieldResultsShape }> = ({ resu
 
         {results.excluded_residues.length > 0 && (
           <div className="mt-5">
-            <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+            <p className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider mb-2">
               Excluded residues ({results.excluded_residues.length})
             </p>
             <ul className="space-y-1">
               {results.excluded_residues.map((item) => (
-                <li key={item.residue} className="text-xs text-slate-600 dark:text-slate-400">
+                <li key={item.residue} className="text-xs text-slate-900 dark:text-slate-200">
                   <strong>{item.residue}</strong> — {item.reason}
                 </li>
               ))}
@@ -924,10 +924,10 @@ const SummaryCard: React.FC<{ results: SdmResults; experimental: boolean }> = ({
       </div>
 
       <div className="mt-5 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-        <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+        <p className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider mb-1">
           Systematic band from the constants choice
         </p>
-        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+        <p className="text-xs text-slate-900 dark:text-slate-200 leading-relaxed">
           J(0) ±{pct(band.j0_fractional)}, J(ω<sub>N</sub>) ±{pct(band.j_wn_fractional)},
           J(0.87ω<sub>H</sub>) ±{pct(band.j_h_fractional)} &nbsp;({band.description}).
           This shifts every residue coherently in the same direction and is
@@ -938,10 +938,10 @@ const SummaryCard: React.FC<{ results: SdmResults; experimental: boolean }> = ({
 
       {s.correlation_fit && (
         <div className="mt-4 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-          <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+          <p className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider mb-1">
             τm from the J(ω<sub>N</sub>)–J(0) correlation
           </p>
-          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+          <p className="text-xs text-slate-900 dark:text-slate-200 leading-relaxed">
             Least-squares fit J(ω<sub>N</sub>) = αJ(0) + β with{' '}
             <strong>α = {s.correlation_fit.alpha.toFixed(4)}</strong>,{' '}
             <strong>β = {s.correlation_fit.beta_ns_rad.toFixed(4)} ns rad⁻¹</strong>,{' '}
@@ -950,10 +950,10 @@ const SummaryCard: React.FC<{ results: SdmResults; experimental: boolean }> = ({
             rigid-rotor forms gives a cubic in τ<sub>m</sub> with roots{' '}
             {s.correlation_fit.roots_ns.map((t) => t.toFixed(2)).join(', ')} ns.
           </p>
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-[11px] text-slate-900 dark:text-slate-200">
             {s.correlation_fit.selected_reason}
           </p>
-          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="mt-1.5 text-[11px] text-slate-900 dark:text-slate-200">
             A weak r is normal — the residues crowd into a narrow range of J(0) —
             and does not by itself invalidate τ<sub>m</sub>. It is shown because
             τ<sub>m</sub> comes from that line alone.
@@ -961,7 +961,7 @@ const SummaryCard: React.FC<{ results: SdmResults; experimental: boolean }> = ({
         </div>
       )}
 
-      <p className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
+      <p className="mt-3 text-[11px] text-slate-900 dark:text-slate-200">
         {results.b0_h_mhz.toFixed(2)} MHz (¹H) · variant <code>{results.variant}</code> ·
         r<sub>NH</sub> {String(results.constants_snapshot.r_nh_angstrom)} Å ·
         Δσ {String(results.constants_snapshot.delta_sigma_ppm)} ppm ·
@@ -973,16 +973,16 @@ const SummaryCard: React.FC<{ results: SdmResults; experimental: boolean }> = ({
 
 const Stat: React.FC<{ label: string; value: string; hint?: string }> = ({ label, value, hint }) => (
   <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest leading-none">
+    <p className="text-[10px] text-slate-900 dark:text-slate-200 font-bold uppercase tracking-widest leading-none">
       {label}
     </p>
     <p className="text-lg font-mono font-bold text-slate-900 dark:text-white mt-1.5">{value}</p>
-    {hint && <p className="text-[10px] text-slate-400 mt-0.5">{hint}</p>}
+    {hint && <p className="text-[10px] text-slate-900 dark:text-slate-200 mt-0.5">{hint}</p>}
   </div>
 );
 
 const NoResiduesNotice: React.FC = () => (
-  <div className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+  <div className="py-12 text-center text-sm text-slate-900 dark:text-slate-200">
     Every residue is excluded — nothing to plot. Re-include one from the table
     below.
   </div>
@@ -1165,10 +1165,10 @@ const ResidueTable: React.FC<ResidueTableProps> = ({
           Residues
         </h3>
         {experimental && <ExperimentalBadge />}
-        <span className="text-xs text-slate-400">{residues.length} of {total}</span>
+        <span className="text-xs text-slate-900 dark:text-slate-200">{residues.length} of {total}</span>
       </div>
       <div className="flex items-center gap-3">
-        <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
+        <label className="flex items-center gap-1.5 text-xs text-slate-900 dark:text-slate-200 whitespace-nowrap">
           hetNOE ≥
           <input
             className={`${inputCls} w-20`}
@@ -1185,7 +1185,7 @@ const ResidueTable: React.FC<ResidueTableProps> = ({
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
-        <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+        <label className="flex items-center gap-1.5 text-xs text-slate-900 dark:text-slate-200">
           <input
             type="checkbox"
             checked={flaggedOnly}
@@ -1195,14 +1195,14 @@ const ResidueTable: React.FC<ResidueTableProps> = ({
         </label>
         <a
           href={`/api/projects/${projectUuid}/analysis/${analysisUuid}/sdm/export.csv`}
-          className="flex items-center px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-[10px] font-black uppercase tracking-widest"
+          className="flex items-center px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-[10px] font-black uppercase tracking-widest"
         >
           <Database className="w-3 h-3 mr-2" />
           CSV
         </a>
         <a
           href={`/api/projects/${projectUuid}/analysis/${analysisUuid}/sdm/report`}
-          className="flex items-center px-4 py-2 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-lg text-[10px] font-black uppercase tracking-widest"
+          className="flex items-center px-4 py-2 bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-500 rounded-lg text-[10px] font-black uppercase tracking-widest"
         >
           <FileText className="w-3 h-3 mr-2" />
           Report
@@ -1219,13 +1219,13 @@ const ResidueTable: React.FC<ResidueTableProps> = ({
               <th key={key} className="px-4 py-3">
                 <button
                   onClick={() => onSort(key)}
-                  className="font-black uppercase tracking-tighter text-[10px] text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  className="font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   {label}{sortKey === key ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
                 </button>
               </th>
             ))}
-            <th className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-400">
+            <th className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">
               Flags
             </th>
           </tr>
@@ -1247,11 +1247,11 @@ const ResidueTable: React.FC<ResidueTableProps> = ({
                     : 'Included'}
                 >
                   {isExcluded
-                    ? <EyeOff className="w-4 h-4 text-slate-400" />
-                    : <Eye className="w-4 h-4 text-emerald-500" />}
+                    ? <EyeOff className="w-4 h-4 text-slate-900 dark:text-slate-200" />
+                    : <Eye className="w-4 h-4 text-emerald-800 dark:text-emerald-700" />}
                 </button>
               </td>
-              <td className="px-4 py-2.5 text-slate-500">{r.res_num ?? '—'}</td>
+              <td className="px-4 py-2.5 text-slate-900 dark:text-slate-200">{r.res_num ?? '—'}</td>
               <td className="px-4 py-2.5 font-bold text-slate-900 dark:text-slate-200">{r.assignment}</td>
               <td className="px-4 py-2.5 font-mono text-xs">{r.j0.toFixed(3)} ± {r.j0_err.toFixed(3)}</td>
               <td className="px-4 py-2.5 font-mono text-xs">{r.j_wn.toFixed(4)} ± {r.j_wn_err.toFixed(4)}</td>
@@ -1262,7 +1262,7 @@ const ResidueTable: React.FC<ResidueTableProps> = ({
               <td className="px-4 py-2.5 font-mono text-xs">
                 {r.tau_c != null ? (r.tau_c * 1e9).toFixed(2) : '—'}
               </td>
-              <td className="px-4 py-2.5 text-[10px] text-amber-700 dark:text-amber-400">
+              <td className="px-4 py-2.5 text-[10px] text-amber-800 dark:text-amber-400">
                 {(r.flags ?? []).join(', ')}
               </td>
             </tr>
@@ -1274,13 +1274,13 @@ const ResidueTable: React.FC<ResidueTableProps> = ({
 
     {Object.keys(flagDescriptions).length > 0 && (
       <div className="mt-4">
-        <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+        <p className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider mb-2">
           Flag meanings
         </p>
         <ul className="space-y-1.5">
           {Object.entries(flagDescriptions).map(([flag, description]) => (
-            <li key={flag} className="text-xs text-slate-600 dark:text-slate-400">
-              <code className="text-amber-700 dark:text-amber-400">{flag}</code> — {description}
+            <li key={flag} className="text-xs text-slate-900 dark:text-slate-200">
+              <code className="text-amber-800 dark:text-amber-400">{flag}</code> — {description}
             </li>
           ))}
         </ul>
@@ -1289,12 +1289,12 @@ const ResidueTable: React.FC<ResidueTableProps> = ({
 
     {excluded.length > 0 && (
       <div className="mt-5">
-        <p className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+        <p className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider mb-2">
           Excluded residues ({excluded.length})
         </p>
         <ul className="space-y-1">
           {excluded.map((item) => (
-            <li key={item.residue} className="text-xs text-slate-600 dark:text-slate-400">
+            <li key={item.residue} className="text-xs text-slate-900 dark:text-slate-200">
               <strong>{item.residue}</strong> — {item.reason}
             </li>
           ))}

@@ -21,7 +21,7 @@ export const StatusLegend: React.FC<StatusLegendProps> = ({ className, only }) =
   const states = only ?? STATES;
 
   return (
-    <div className={['flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400', className].filter(Boolean).join(' ')}>
+    <div className={['flex flex-wrap items-center gap-3 text-xs text-slate-900 dark:text-slate-200', className].filter(Boolean).join(' ')}>
       {states.map(state => (
         <span key={state} className="inline-flex items-center gap-1">
           <span

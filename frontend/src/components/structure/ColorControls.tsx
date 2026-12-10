@@ -61,7 +61,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
     <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Colour</h3>
-        <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+        <span className="text-xs text-slate-900 dark:text-slate-200 font-mono">
           {spec.range.min.toFixed(2)} … {spec.range.max.toFixed(2)}
         </span>
       </div>
@@ -70,7 +70,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
       <div>
         <label
           htmlFor="structure-palette"
-          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
         >
           Palette
         </label>
@@ -87,7 +87,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
           ))}
         </select>
         {settings.transform === 'signed' && !neutralMidpoint && (
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
             This palette is sequential, so zero is mid-ramp but has no neutral colour. Pick
             Blue&nbsp;–&nbsp;white&nbsp;–&nbsp;red or Red&nbsp;–&nbsp;white&nbsp;–&nbsp;blue to put
             white at zero.
@@ -103,12 +103,12 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
       />
 
       {/* Reverse */}
-      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+      <label className="flex items-center gap-2 text-sm text-slate-900 dark:text-slate-200 cursor-pointer">
         <input
           type="checkbox"
           checked={settings.reverse}
           onChange={e => onReverseChange(e.target.checked)}
-          className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
         />
         Reverse palette direction
       </label>
@@ -117,7 +117,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
       <div>
         <label
           htmlFor="structure-range-mode"
-          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
         >
           Value range
         </label>
@@ -142,7 +142,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
               placeholder="min"
               className="w-full px-2 py-1.5 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg"
             />
-            <span className="text-slate-500">–</span>
+            <span className="text-slate-900 dark:text-slate-200">–</span>
             <input
               type="number"
               aria-label="Manual maximum"
@@ -153,7 +153,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
             />
           </div>
         )}
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
           {settings.transform === 'signed'
             ? 'A signed metric is centred on zero so positive and negative shifts stay comparable.'
             : 'Range covers the plotted magnitudes.'}
@@ -164,7 +164,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
       <div>
         <label
           htmlFor="structure-scale"
-          className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
         >
           Scale
         </label>
@@ -178,19 +178,19 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
           <option value="log">Logarithmic (magnitude)</option>
         </select>
         {settings.scale === 'log' && (
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
             A log scale plots magnitudes, so a signed metric loses its sign here.
           </p>
         )}
       </div>
 
       {/* No-data visibility */}
-      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+      <label className="flex items-center gap-2 text-sm text-slate-900 dark:text-slate-200 cursor-pointer">
         <input
           type="checkbox"
           checked={settings.no_data_style !== 'hidden'}
           onChange={e => onNoDataStyleChange(e.target.checked ? 'thin_grey' : 'hidden')}
-          className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
         />
         Show residues without data
       </label>

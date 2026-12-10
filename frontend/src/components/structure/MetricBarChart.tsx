@@ -212,7 +212,7 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
           onClick={handleClick}
         />
       </div>
-      <div className="flex-none mt-1 flex items-center gap-4 text-xs text-slate-500 flex-wrap">
+      <div className="flex-none mt-1 flex items-center gap-4 text-xs text-slate-900 dark:text-slate-200 flex-wrap">
         <span>
           <span className="inline-block w-3 h-3 rounded mr-1" style={{ backgroundColor: '#6366f1' }}></span>
           Hovered

@@ -16,10 +16,10 @@ export const StaleStartingValuesBadge: React.FC<{ count: number; noun: string; o
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
       onKeyDown={onClick ? e => (e.key === 'Enter' || e.key === ' ') && onClick() : undefined}
-      className={`px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700 flex items-center gap-1 ${onClick ? 'cursor-pointer hover:bg-amber-100' : ''}`}
+      className={`px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700 flex items-center gap-1 ${onClick ? 'cursor-pointer hover:bg-amber-100' : ''}`}
       title="Some starting values were seeded from data that has since changed. Review them in the Parameters tab."
     >
-      <AlertTriangle className="w-3 h-3 text-amber-500 animate-pulse" />
+      <AlertTriangle className="w-3 h-3 text-amber-800 animate-pulse" />
       <span>
         {count} {noun}
         {count > 1 ? 's' : ''} changed
@@ -30,10 +30,10 @@ export const StaleStartingValuesBadge: React.FC<{ count: number; noun: string; o
 export const ConfigChangedBadge: React.FC<{ show: boolean }> = ({ show }) =>
   show ? (
     <span
-      className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700 flex items-center gap-1"
+      className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700 flex items-center gap-1"
       title="The configuration currently on screen differs from the one that produced the completed results below."
     >
-      <AlertTriangle className="w-3 h-3 text-amber-500" />
+      <AlertTriangle className="w-3 h-3 text-amber-800" />
       <span>Config changed since last run</span>
     </span>
   ) : null;
@@ -44,8 +44,8 @@ export const LineageBadge: React.FC<{
   sourceExists: boolean;
 }> = ({ lineage, projectUuid, sourceExists }) =>
   lineage ? (
-    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800 flex items-center gap-1.5 shadow-2xs">
-      <GitFork className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-500 dark:border-indigo-800 flex items-center gap-1.5 shadow-2xs">
+      <GitFork className="w-3 h-3 text-indigo-800 dark:text-indigo-500" />
       <span>Seeded from </span>
       {sourceExists ? (
         <a
@@ -65,7 +65,7 @@ export const LineageBadge: React.FC<{
 
 export const LiveRunBadge: React.FC<{ progress: RunProgress }> = ({ progress }) => (
   <span
-    className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800 flex items-center gap-1.5 shadow-2xs"
+    className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-500 dark:border-blue-800 flex items-center gap-1.5 shadow-2xs"
     title={progress.message || undefined}
   >
     <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
@@ -79,17 +79,17 @@ export const LastCommittedBadge: React.FC<{ stepName?: string; redchi?: number; 
   if (!text) return null;
   return (
     <span
-      className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 font-mono"
+      className="flex items-center gap-1 text-xs text-slate-900 dark:text-slate-200 font-mono"
       title="Result of the last completed run (not the run in progress)"
     >
-      <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+      <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />
       <span>{text}</span>
     </span>
   );
 };
 
 export const FitModeHelp: React.FC = () => (
-  <span title={FIT_MODE_HELP} aria-label={FIT_MODE_HELP} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-help">
+  <span title={FIT_MODE_HELP} aria-label={FIT_MODE_HELP} className="text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 cursor-help">
     <HelpCircle className="w-3.5 h-3.5" />
   </span>
 );

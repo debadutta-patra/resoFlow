@@ -198,7 +198,7 @@ export const JointDistributionModal: React.FC<JointDistributionModalProps> = ({
                   {isHighCorr && ' (High Correlation)'}
                 </span>
               </div>
-              <p className="text-xs text-slate-900 font-mono mt-0.5">
+              <p className="text-xs text-slate-900 dark:text-slate-200 font-mono mt-0.5">
                 {labelX.raw} vs {labelY.raw}
               </p>
             </div>
@@ -207,7 +207,7 @@ export const JointDistributionModal: React.FC<JointDistributionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-900 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -216,8 +216,8 @@ export const JointDistributionModal: React.FC<JointDistributionModalProps> = ({
         {/* Content */}
         <div className="p-6 overflow-y-auto space-y-4">
           {loading && (
-            <div className="h-72 flex flex-col items-center justify-center gap-3 text-slate-900">
-              <Activity className="w-6 h-6 animate-spin text-indigo-800" />
+            <div className="h-72 flex flex-col items-center justify-center gap-3 text-slate-900 dark:text-slate-200">
+              <Activity className="w-6 h-6 animate-spin text-indigo-800 dark:text-indigo-700" />
               <p className="text-sm font-medium">Computing 2D joint density matrix...</p>
             </div>
           )}
