@@ -31,7 +31,7 @@ function exportFilename(spec: ViewSpec, suffix: string): string {
 
 async function postExport(
   projectUuid: string,
-  kind: 'pymol' | 'chimerax' | 'csv',
+  kind: 'pymol' | 'chimerax' | 'csv' | 'bundle',
   spec: ViewSpec
 ): Promise<Blob> {
   const response = await api.post(
@@ -69,6 +69,14 @@ export async function exportPyMOL(projectUuid: string, spec: ViewSpec): Promise<
 export async function exportChimeraX(projectUuid: string, spec: ViewSpec): Promise<void> {
   const blob = await postExport(projectUuid, 'chimerax', spec);
   downloadBlob(blob, exportFilename(spec, '_chimerax.zip'));
+}
+
+/**
+ * Export a self-contained ZIP: structure, both scripts, CSV, legend and README.
+ */
+export async function exportBundle(projectUuid: string, spec: ViewSpec): Promise<void> {
+  const blob = await postExport(projectUuid, 'bundle', spec);
+  downloadBlob(blob, exportFilename(spec, '_bundle.zip'));
 }
 
 /**

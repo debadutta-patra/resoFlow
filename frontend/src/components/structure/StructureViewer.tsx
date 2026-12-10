@@ -48,7 +48,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     matchReport,
     
     // State
-    isLoading,
+    isAutoOffsetting,
     error,
     
     // Settings
@@ -583,7 +583,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                 onOffsetChange={setOffset}
                 onAllChainsChange={setAllChains}
                 onAutoOffset={autoDetectOffset}
-                isAutoOffsetLoading={isLoading}
+                isAutoOffsetLoading={isAutoOffsetting}
               />
 
               <ExportMenu

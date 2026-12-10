@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import type { ViewSpec } from '../../lib/viewSpec';
 import {
   downloadBlob,
+  exportBundle,
   exportCSV,
   exportChimeraX,
   exportPNG,
@@ -40,7 +41,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
     viewSpec.metric.analysis_uuid && viewSpec.metric.step && viewSpec.metric.name
   );
 
-  const handleExport = async (type: 'pymol' | 'chimerax' | 'csv' | 'png') => {
+  const handleExport = async (type: 'pymol' | 'chimerax' | 'csv' | 'png' | 'bundle') => {
     if (!hasSelection) {
       setError('Please select an analysis, step, and metric first');
       return;
@@ -60,6 +61,9 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
           break;
         case 'csv':
           await exportCSV(projectUuid, viewSpec);
+          break;
+        case 'bundle':
+          await exportBundle(projectUuid, viewSpec);
           break;
         case 'png': {
           // Preferred: snapshot the live Mol* canvas in the browser.
@@ -112,6 +116,16 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
   }
 
   const exports: ExportOption[] = [
+    {
+      id: 'bundle',
+      label: 'Everything (.zip)',
+      description: 'Structure, both scripts, CSV, legend and README',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+        </svg>
+      ),
+    },
     {
       id: 'pymol',
       label: 'PyMOL Script (.pml)',
@@ -176,7 +190,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
         {exports.map(exp => (
           <button
             key={exp.id}
-            onClick={() => handleExport(exp.id as 'pymol' | 'chimerax' | 'csv' | 'png')}
+            onClick={() => handleExport(exp.id as 'pymol' | 'chimerax' | 'csv' | 'png' | 'bundle')}
             disabled={isExporting !== null || exp.disabled}
             className={[
               'p-3 text-left rounded-lg border transition-all',

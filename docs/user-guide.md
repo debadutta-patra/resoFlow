@@ -317,13 +317,13 @@ The **Structure** tab of a project maps fitted NMR metrics onto a protein struct
 2. **Upload** a `.pdb`, `.ent`, `.cif`, `.mmcif`, or `.bcif` file (up to 100 MB), or **Fetch** one by id — an RCSB PDB entry (`9jmt`) or a UniProt accession from AlphaFold DB (`P12345`). Files are stored in the project's `structures/` folder, so they travel with the project.
 3. Pick the structure from the **Structure** dropdown.
 
-A structure file named after its entry (`9JMT.cif`) keeps its PDB id: the file list shows it and the **Fetch** dialog pre-fills it, so a structure can be re-fetched or refreshed without retyping the id.
+A structure file named after its entry (`9JMT.cif`) keeps its PDB id: the file list shows it and the **Fetch** dialog pre-fills it, so a structure can be re-fetched or refreshed without retyping the id. Use the bin icon next to the dropdown to delete a structure from the project.
 
 Structures are often numbered differently from the NMR assignment (for example 1–N versus 100–N). Two things handle this:
 
 - **Residue numbering** — `auth_seq_id` (the author numbering most PDB files use) or `label_seq_id` (the mmCIF label numbering). PDB files carry no label ids, so the label option is disabled for them and auth numbering is used instead; the match report says so.
 - **Residue Number Offset** — applied in the selected numbering: `structure residue = NMR residue + offset`.
-- **Auto-detect Offset** — finds the best offset by matching residue types when the project has a protein sequence, and otherwise by aligning the first NMR residue with the first structure residue. Detection searches the numbering you selected and also runs automatically the first time a selection matches no residues.
+- **Auto-detect Offset** — searches every plausible shift for the one that fits best. The score prefers residue-type matches when the project has a protein sequence (read with the project's sequence offset), then the number of residues that actually land on the structure, then the shift closest to aligning the first residues. The search window is derived from the structure's numbering, so structures numbered in the thousands are handled. It runs the numbering you selected and also runs automatically the first time a selection matches no residues.
 
 If the numbers line up but the chemistry does not, the mapping panel warns that a number of residues have a different type in the structure — usually the sign that the offset is wrong.
 
@@ -404,8 +404,9 @@ Everything above — structure, metric, colours, representation, scene and camer
 
 | Export | What you get |
 |---|---|
+| **Everything (.zip)** | The structure file, both scripts, the `.defattr`, the values CSV, the colour-bar legend and a README — everything needed to reproduce the figure elsewhere |
 | **PyMOL (.pml)** | Loads the structure, writes the metric into the B-factor column, and shows a putty cartoon coloured by it |
-| **ChimeraX (.zip)** | `.defattr` attribute file plus a `.cxc` script using `worm … colorByAttribute` |
+| **ChimeraX (.zip)** | `.defattr` attribute file plus a `.cxc` script; the structure file is shipped inside the zip |
 | **CSV** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
 | **PNG** | A snapshot of the current 3D view, rendered in the browser at the current camera position |
 | **Copy script** | The same PyMOL script, on the clipboard, for pasting into a running PyMOL session |

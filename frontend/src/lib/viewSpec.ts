@@ -139,6 +139,16 @@ export const DEFAULT_VIEW_SPEC: ViewSpec = {
   scene: { background: 'theme', ortho: false, outline: false, camera: null },
 };
 
+/**
+ * Bare filename of a structure path.
+ *
+ * The structure endpoints take a filename and reject anything containing a
+ * path, while the selectors hold the project-relative path.
+ */
+export function structureBasename(pathOrName: string): string {
+  return pathOrName.split('/').pop() ?? pathOrName;
+}
+
 /** Chain currently selected (the UI selects one at a time). */
 export function selectedChain(spec: ViewSpec): string {
   return spec.structure.chains[0] ?? 'A';

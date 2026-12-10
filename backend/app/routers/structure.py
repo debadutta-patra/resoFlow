@@ -80,6 +80,22 @@ def _check_feature_enabled():
         )
 
 
+def _project_sequence(project: models.Project) -> tuple:
+    """The project sequence (letters only, upper case) and its numbering offset.
+
+    ``sequence_offset`` lives in project settings: letter *i* is residue
+    ``i + 1 + offset``. Both the mapping and the auto-offset search need it, and
+    ignoring it mis-reads every residue type in a project that sets it.
+    """
+    from ..services.project_settings import load_project_settings
+
+    sequence = project.protein_sequence
+    if sequence:
+        sequence = "".join(c for c in sequence if c.isalpha()).upper()
+    offset = load_project_settings(project.settings).sequence_offset
+    return sequence, offset
+
+
 def _settings_envelope(spec, saved_views) -> ViewerSettingsEnvelope:
     """Build the transition response: canonical spec + flattened legacy view."""
     return ViewerSettingsEnvelope(
@@ -556,10 +572,7 @@ def get_residue_mapping(
         metric_values = get_metric_values(analysis, step, metric_key)
         
         # Get project sequence for type matching
-        project_sequence = project.protein_sequence
-        if project_sequence:
-            # Clean sequence (remove non-letters)
-            project_sequence = ''.join(c for c in project_sequence if c.isalpha()).upper()
+        project_sequence, sequence_offset = _project_sequence(project)
         
         # Map NMR to structure
         mapped_residues, match_report = map_nmr_to_structure(
@@ -571,6 +584,7 @@ def get_residue_mapping(
             project_sequence=project_sequence,
             metric_values=metric_values,
             numbering=numbering,
+            sequence_offset=sequence_offset,
         )
         
         # Convert to response format
@@ -665,9 +679,8 @@ def auto_detect_offset(
         structure_chains = parse_structure_file(structure_path)
         nmr_residues = get_nmr_residues_from_analysis(analysis, request.step)
         
-        project_sequence = request.sequence
-        if not project_sequence and project.protein_sequence:
-            project_sequence = ''.join(c for c in project.protein_sequence if c.isalpha()).upper()
+        stored_sequence, sequence_offset = _project_sequence(project)
+        project_sequence = request.sequence or stored_sequence
         
         # A protein sequence improves the match (residue-type check), but is
         # not required: without one we fall back to residue-number overlap.
@@ -677,6 +690,7 @@ def auto_detect_offset(
             chain=request.chain,
             project_sequence=project_sequence or "",
             numbering=request.numbering,
+            sequence_offset=sequence_offset,
         )
         
         return AutoOffsetResponse(
@@ -826,6 +840,27 @@ def export_mapping_csv_post(
     except Exception as e:
         logger.error(f"CSV export failed: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"CSV export failed: {e}")
+
+
+@router.post("/export/bundle")
+def export_bundle_post(
+    request: ViewSpecExportRequest,
+    project: models.Project = Depends(get_project),
+    db: Session = Depends(database.get_db),
+):
+    """Everything needed to reproduce the view elsewhere, as one ZIP.
+
+    Contains the structure file, both scripts, the .defattr, the values CSV, the
+    colour-bar legend and a README.
+    """
+    _check_feature_enabled()
+    try:
+        return _zip_response(request.view_spec, "bundle", project, db, "_bundle.zip")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Bundle export failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Bundle export failed: {e}")
 
 
 @router.get("/export/pymol")

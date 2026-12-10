@@ -60,6 +60,9 @@ def _export(palette: str = "blue_white_red", reverse: bool = False, transform: s
         metric_label="dw_AB",
         metric_unit="ppm",
         structure_filename="structures/9jmt.cif",
+        # The goldens are about script text; the smoke tests place the structure
+        # file themselves, so no host path is needed here.
+        structure_path="",
         residues=residues,
         color_range=resolve_color_range(values, transform),
         palette=__import__(

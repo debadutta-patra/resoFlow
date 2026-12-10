@@ -25,6 +25,7 @@ import {
   normalizeViewSpec,
   setSection,
   settingsFromViewSpec,
+  structureBasename,
   type SavedView,
   type ViewSpec,
 } from '../lib/viewSpec';
@@ -52,6 +53,8 @@ export interface UseStructureViewerState {
   
   // UI State
   isLoading: boolean;
+  /** True only while an auto-offset request is in flight. */
+  isAutoOffsetting: boolean;
   error: string | null;
   
   // Settings (synced with backend)
@@ -141,6 +144,9 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   const [matchReport, setMatchReport] = useState<MatchReport | null>(null);
   
   const [isLoading, setIsLoading] = useState(false);
+  // Auto-detect has its own flag: `isLoading` flips on every mapping request,
+  // which made the button flicker while idle.
+  const [isAutoOffsetting, setIsAutoOffsetting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
   // The ViewSpec is the canonical state; the flat `settings` object the
@@ -280,7 +286,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       setHasLabelNumbering(false);
       return;
     }
-    const basename = filename.split('/').pop() as string;
+    const basename = structureBasename(filename);
     try {
       const response = await api.get(
         `/api/projects/${projectUuid}/structure/files/${encodeURIComponent(basename)}/chains`
@@ -361,11 +367,20 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
 
   // Delete structure file
   const deleteStructureFile = useCallback(async (filename: string) => {
+    // The selector stores the project-relative path ("structures/x.cif") but the
+    // endpoint takes a bare filename and rejects anything containing a path.
+    const basename = structureBasename(filename);
     try {
-      await api.delete(`/api/projects/${projectUuid}/structure/files/${filename}`);
-      setStructureFiles(prev => prev.filter(f => f.filename !== filename));
-      if (selectedStructureFile === filename) {
+      await api.delete(
+        `/api/projects/${projectUuid}/structure/files/${encodeURIComponent(basename)}`
+      );
+      setStructureFiles(prev => prev.filter(f => f.filename !== basename));
+      const currentBasename = selectedStructureFile
+        ? structureBasename(selectedStructureFile)
+        : null;
+      if (currentBasename === basename) {
         setSelectedStructureFile(null);
+        setViewSpec(prev => setSection(prev, 'structure', { file: null }));
       }
     } catch (err) {
       setError('Failed to delete structure file');
@@ -486,6 +501,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   // Auto-detect offset
   const autoDetectOffset = useCallback(async () => {
     if (!selectedSource || !selectedStep) return;
+    setIsAutoOffsetting(true);
     try {
       const response = await api.post(
         `/api/projects/${projectUuid}/structure/auto-offset`,
@@ -504,6 +520,8 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     } catch (err) {
       setError('Auto-offset detection failed');
       console.error(err);
+    } finally {
+      setIsAutoOffsetting(false);
     }
   }, [projectUuid, selectedSource, selectedStep, settings.chain, settings.numbering, projectSequence, selectedStructureFile]);
   
@@ -707,6 +725,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     mappedResidues,
     matchReport,
     isLoading,
+    isAutoOffsetting,
     error,
     settings,
     viewSpec,

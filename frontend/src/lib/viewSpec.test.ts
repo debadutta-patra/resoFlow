@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_VIEW_SPEC,
   cloneViewSpec,
+  structureBasename,
   normalizeViewSpec,
   setSection,
   settingsFromViewSpec,
@@ -177,5 +178,15 @@ describe('setSection and cloneViewSpec', () => {
 
     expect(original.structure.offset).toBe(7);
     expect(copy.structure.offset).toBe(99);
+  });
+});
+
+describe('structureBasename', () => {
+  it('reduces a project-relative path to the filename the API expects', () => {
+    // Regression: deletion sent "structures/x.cif" to an endpoint that only
+    // accepts a bare filename, so every delete was rejected.
+    expect(structureBasename('structures/9JMT.cif')).toBe('9JMT.cif');
+    expect(structureBasename('9JMT.cif')).toBe('9JMT.cif');
+    expect(structureBasename('nested/dir/x.pdb')).toBe('x.pdb');
   });
 });

@@ -425,6 +425,28 @@ def _get_sdm_metric_values(
     return values
 
 
+def sequence_residue_type(
+    project_sequence: Optional[str],
+    res_num: int,
+    sequence_offset: int = 0,
+    fallback: Optional[str] = None,
+) -> Optional[str]:
+    """Expected 1-letter residue type for an NMR residue number.
+
+    The project sequence is stored with its own numbering (see
+    ``ProjectSettings.sequence_offset``): letter *i* (0-based) is residue
+    ``i + 1 + offset``. Indexing by ``res_num - 1`` alone silently mis-reads
+    every residue when a project uses a sequence offset, which then poisons both
+    type checks and the auto-offset search.
+    """
+    if not project_sequence:
+        return fallback
+    index = res_num - 1 - sequence_offset
+    if 0 <= index < len(project_sequence):
+        return project_sequence[index]
+    return fallback
+
+
 def residue_number(
     residue: StructureResidue,
     numbering: str = "auth",
@@ -453,6 +475,7 @@ def map_nmr_to_structure(
     project_sequence: Optional[str] = None,
     metric_values: Optional[Dict[str, Tuple[Optional[float], Optional[float], str]]] = None,
     numbering: str = "auth",
+    sequence_offset: int = 0,
 ) -> Tuple[List[MappedResidue], MatchReport]:
     """Map NMR residues to structure residues.
 
@@ -521,8 +544,10 @@ def map_nmr_to_structure(
                 has_data = value is not None
                 status = "ok" if has_data else ("failed" if has_metric else "no_data")
                 
-                # Check type match
-                nmr_type = project_sequence[nmr_res_num - 1] if project_sequence and nmr_res_num > 0 and nmr_res_num <= len(project_sequence) else nmr_symbol
+                # Check type match (sequence numbering accounted for)
+                nmr_type = sequence_residue_type(
+                    project_sequence, nmr_res_num, sequence_offset, nmr_symbol
+                )
                 type_match = bool(nmr_type and nmr_type.upper() == sr.res_name_1letter.upper())
                 if type_match:
                     type_matches += 1
@@ -567,7 +592,9 @@ def map_nmr_to_structure(
                 struct_res_num=struct_res_num,
                 struct_ins_code="",
                 struct_res_name="UNK",
-                nmr_res_name=project_sequence[nmr_res_num - 1] if project_sequence and nmr_res_num > 0 and nmr_res_num <= len(project_sequence) else nmr_symbol,
+                nmr_res_name=sequence_residue_type(
+                    project_sequence, nmr_res_num, sequence_offset, nmr_symbol
+                ),
                 value=value,
                 error=error,
                 has_data=False,
@@ -605,34 +632,47 @@ def map_nmr_to_structure(
     return mapped, report
 
 
+def _offset_search_range(
+    nmr_numbers: List[int],
+    struct_numbers: List[int],
+    span: int = 50,
+    limit: int = 5000,
+) -> Tuple[int, int]:
+    """Offsets that could possibly align the two numbering schemes.
+
+    A fixed +/-100 window fails outright on structures numbered in the
+    thousands (1001..1200 against an assignment starting at 14 needs ~987), so
+    the window is derived from the actual numbers with a margin either side.
+    """
+    if not nmr_numbers or not struct_numbers:
+        return (-200, 200)
+    low = min(struct_numbers) - max(nmr_numbers) - span
+    high = max(struct_numbers) - min(nmr_numbers) + span
+    return (max(low, -limit), min(high, limit))
+
+
 def auto_detect_offset(
     nmr_residues: List[Tuple[str, int, Optional[str], str]],
     structure_chains: Dict[str, List[StructureResidue]],
     chain: str,
     project_sequence: str,
-    search_range: Tuple[int, int] = (-100, 100),
+    search_range: Optional[Tuple[int, int]] = None,
     numbering: str = "auth",
+    sequence_offset: int = 0,
 ) -> Tuple[int, MatchReport]:
     """Auto-detect the best residue number offset.
 
-    With a project sequence available the offset is chosen by maximising
-    residue-type matches. Without one we fall back to maximising the number of
-    NMR residues that land on an existing structure residue, which is enough
-    for the common case of a differently numbered structure file.
+    Scoring, in order: residue-type matches (when a project sequence exists),
+    then the number of NMR residues that land on an existing structure residue,
+    then proximity to the offset that aligns the first residues, then |offset|.
+
+    Ranking by type matches alone is not enough: a wrong offset can still match
+    a handful of types by chance, and when the structure sequence differs from
+    the construct the true offset often has the most *mapped* residues.
 
     The search runs in ``numbering`` (D5): the offset it returns is meant to be
     applied to the same numbering scheme.
     """
-
-    best_offset = 0
-    best_score = -1
-    best_report = None
-
-    # Offset that aligns the first NMR residue with the first structure
-    # residue. Used as a tie-break so, e.g., NMR 14..N lines up with a
-    # structure numbered 100..M instead of an arbitrary shift that happens to
-    # land the experiment's residues on existing ones.
-    start_aligned_offset = 0
     nmr_numbers = [r[1] for r in nmr_residues]
     struct_numbers = [
         number
@@ -640,29 +680,38 @@ def auto_detect_offset(
         for residue in residues
         if (number := residue_number(residue, numbering)) is not None
     ]
+
+    if search_range is None:
+        search_range = _offset_search_range(nmr_numbers, struct_numbers)
+
+    # Offset that aligns the first NMR residue with the first structure
+    # residue, used as the tie-break so a shift that only happens to land on
+    # existing numbers does not win.
+    start_aligned_offset = 0
     if nmr_numbers and struct_numbers:
         start_aligned_offset = min(struct_numbers) - min(nmr_numbers)
+
+    best_offset = 0
+    best_score: Tuple[int, int, int, int] = (-1, -1, -10**9, -10**9)
+    best_report = None
 
     for offset in range(search_range[0], search_range[1] + 1):
         _, report = map_nmr_to_structure(
             nmr_residues, structure_chains, chain, offset,
             all_chains=False, project_sequence=project_sequence or "",
-            numbering=numbering,
+            numbering=numbering, sequence_offset=sequence_offset,
         )
-        score = report.type_matches if project_sequence else report.matched
+        score = (
+            report.type_matches if project_sequence else 0,
+            report.matched,
+            -abs(offset - start_aligned_offset),
+            -abs(offset),
+        )
         if score > best_score:
             best_score = score
             best_offset = offset
             best_report = report
-        elif score == best_score:
-            best_distance = abs(best_offset - start_aligned_offset)
-            distance = abs(offset - start_aligned_offset)
-            if distance < best_distance or (
-                distance == best_distance and abs(offset) < abs(best_offset)
-            ):
-                best_offset = offset
-                best_report = report
-    
+
     return best_offset, best_report or MatchReport(
         total_nmr=0, total_struct=0, matched=0, type_matches=0,
         offset_used=best_offset, chain=chain, all_chains=False,

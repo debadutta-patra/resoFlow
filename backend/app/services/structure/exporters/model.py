@@ -63,6 +63,8 @@ class ResolvedExport:
     metric_label: str
     metric_unit: str
     structure_filename: str
+    #: Host/container path of the structure file, for the ZIP bundle.
+    structure_path: str
     residues: List[ResolvedResidue]
     color_range: ColorRange
     palette: Palette

@@ -887,3 +887,141 @@ def test_fetch_downloads_and_stores_the_file(
     ).json()["files"]
     entry = next(f for f in listed if f["filename"] == "9JMT.cif")
     assert entry["source_id"] == "9JMT"
+
+
+# --- Auto-offset correctness --------------------------------------------------
+
+def test_auto_offset_honours_the_project_sequence_offset():
+    """A sequence stored with a numbering offset must be read with it.
+
+    Letters are numbered ``i + 1 + offset``. Reading ``sequence[r - 1]`` ignores
+    that and turns every type check into a miss.
+    """
+    structure = {
+        "A": [
+            StructureResidue("A", 101, "", "GLY", "G"),
+            StructureResidue("A", 102, "", "SER", "S"),
+            StructureResidue("A", 103, "", "ALA", "A"),
+        ]
+    }
+    nmr = [("101N", 101, None, "N"), ("102N", 102, None, "N"), ("103N", 103, None, "N")]
+
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="GSA",
+        sequence_offset=100,
+    )
+
+    assert report.type_matches == 3
+    assert all(r.type_match for r in mapped)
+
+    offset, _ = mapping_auto_detect_offset(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        project_sequence="GSA",
+        sequence_offset=100,
+    )
+    assert offset == 0
+
+
+def test_auto_offset_searches_beyond_a_fixed_plus_minus_100():
+    """Structures numbered in the thousands need offsets far outside +/-100."""
+    structure = {
+        "A": [StructureResidue("A", n, "", "ALA", "A") for n in range(1001, 1101)]
+    }
+    nmr = [("14N", 14, "A", "N"), ("23N", 23, "A", "N")]
+
+    offset, report = mapping_auto_detect_offset(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        project_sequence="",
+    )
+
+    # 14 -> 1001
+    assert offset == 987
+    assert report.matched == 2
+
+
+def test_auto_offset_with_a_non_matching_sequence_still_maps():
+    structure = {
+        "A": [StructureResidue("A", n, "", "ALA", "A") for n in range(50, 61)]
+    }
+    nmr = [("1N", 1, "A", "N"), ("2N", 2, "A", "N")]
+
+    offset, report = mapping_auto_detect_offset(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        project_sequence="ZZZ",
+    )
+
+    assert offset == 49
+    assert report.matched == 2
+
+
+# --- Bundles ------------------------------------------------------------------
+
+def test_bundle_contains_the_structure_and_every_asset(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/bundle",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid, transform="signed")},
+    )
+
+    assert response.status_code == 200, response.text
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
+        names = set(zf.namelist())
+
+    # The scripts reference the structure by name, so it must be inside.
+    assert "test.pdb" in names
+    assert {"view.pml", "view.cxc", "dw_ab.defattr", "dw_ab.csv",
+            "legend.png", "README.txt"} <= names
+    assert zf_read(response.content, "legend.png")[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def zf_read(archive: bytes, name: str) -> bytes:
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+        return zf.read(name)
+
+
+def test_chimerax_zip_ships_the_structure(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/chimerax",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid)},
+    )
+
+    assert response.status_code == 200, response.text
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
+        assert "test.pdb" in zf.namelist()
+
+
+def test_delete_rejects_a_path(test_project_with_structure):
+    """Documents why the client must send a bare filename."""
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.delete(
+        f"/api/projects/{proj_uuid}/structure/files/structures%2Ftest.pdb",
+        headers=headers,
+    )
+
+    assert response.status_code in (400, 404)

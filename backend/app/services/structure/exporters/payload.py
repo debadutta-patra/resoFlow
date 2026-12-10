@@ -89,9 +89,12 @@ def resolve_export_payload(
     structure_path, structure_filename = _structure_file(spec, project)
     chain = spec.structure.chains[0] if spec.structure.chains else "A"
 
+    from ...project_settings import load_project_settings
+
     project_sequence = project.protein_sequence
     if project_sequence:
         project_sequence = "".join(c for c in project_sequence if c.isalpha()).upper()
+    sequence_offset = load_project_settings(project.settings).sequence_offset
 
     mapped, _report = map_nmr_to_structure(
         nmr_residues=get_nmr_residues_from_analysis(analysis, step),
@@ -102,6 +105,7 @@ def resolve_export_payload(
         project_sequence=project_sequence,
         metric_values=get_metric_values(analysis, step, metric_key),
         numbering=spec.structure.numbering,
+        sequence_offset=sequence_offset,
     )
 
     residues = [
@@ -143,6 +147,7 @@ def resolve_export_payload(
         metric_label=metric_info["label"],
         metric_unit=metric_info["unit"],
         structure_filename=structure_filename,
+        structure_path=structure_path,
         residues=residues,
         color_range=color_range,
         palette=palette_for(spec),

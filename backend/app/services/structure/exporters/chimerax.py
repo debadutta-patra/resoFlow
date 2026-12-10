@@ -119,7 +119,15 @@ class ChimeraXExporter(ScriptExporter):
         cxc = _env.get_template("chimerax.cxc.j2").render(**context)
         defattr = "\n".join(_attribute_lines(resolved)) + "\n"
 
-        return {
+        files = {
             "view.cxc": cxc.encode("utf-8"),
             attribute_name: defattr.encode("utf-8"),
         }
+        # The script opens the structure by name, so ship it alongside: a zip
+        # that references a file it does not contain cannot be run.
+        if resolved.structure_path:
+            from pathlib import Path as _Path
+
+            structure_name = resolved.structure_filename.split("/")[-1]
+            files[structure_name] = _Path(resolved.structure_path).read_bytes()
+        return files
