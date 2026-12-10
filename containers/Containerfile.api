@@ -11,6 +11,7 @@ COPY resoflow /app/resoflow
 
 USER appuser
 EXPOSE 8000
+ENV RESOFLOW_ENABLE_STRUCTURE_VIEWER=true
 
 HEALTHCHECK --interval=5s --timeout=5s --retries=5 \
     CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs')" || exit 1
