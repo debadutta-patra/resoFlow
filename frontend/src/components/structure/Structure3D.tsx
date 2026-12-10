@@ -3,27 +3,27 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import * as Molstar from '../../lib/molstar/lib/mol-plugin-state/index.js';
+import * as Molstar from 'molstar';
 import type { MappedResidue, ViewerSettings } from '../../lib/structureViewer';
 
 interface Structure3DProps {
   structureFileUrl: string;
   mappedResidues: MappedResidue[];
   settings: ViewerSettings;
-  onResidueHover?: (residue: MappedResidue | null) => void;
-  onResidueClick?: (residue: MappedResidue | null) => void;
-  highlightedResidue?: any | null;
-  selectedResidue?: any | null;
+  _onResidueHover?: (residue: MappedResidue | null) => void;
+  _onResidueClick?: (residue: MappedResidue | null) => void;
+  _highlightedResidue?: any | null;
+  _selectedResidue?: any | null;
 }
 
 export const Structure3D: React.FC<Structure3DProps> = ({
   structureFileUrl,
   mappedResidues,
   settings,
-  onResidueHover,
-  onResidueClick,
-  highlightedResidue,
-  selectedResidue,
+  _onResidueHover,
+  _onResidueClick,
+  _highlightedResidue,
+  _selectedResidue,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -81,48 +81,50 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     };
   }, []);
 
-  // Load structure and apply putty when plugin and data are ready
+  // Load structure and apply representation when plugin and data are ready
   useEffect(() => {
     if (!plugin || !structureFileUrl || mappedResidues.length === 0) return;
 
     const loadStructure = async () => {
       try {
-        const { PluginCommands } = Molstar;
+        // Download structure from URL
+        const data = await plugin.builders.data.download(
+          { url: structureFileUrl, isBinary: false },
+          { state: { isGhost: true } }
+        );
 
-        await PluginCommands.Load.Structure(plugin, {
-          url: structureFileUrl,
-          type: 'data',
-          format: structureFileUrl.endsWith('.cif') || structureFileUrl.endsWith('.mmcif') ? 'mmcif' : 'pdb',
-        });
+        // Parse trajectory based on file format
+        const format = structureFileUrl.endsWith('.cif') || structureFileUrl.endsWith('.mmcif') ? 'mmcif' : 'pdb';
+        const trajectory = await plugin.builders.structure.parseTrajectory(data, format);
 
-        await new Promise(resolve => setTimeout(resolve, 500));
+        // Apply default representation preset
+        await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
 
-        await applyPuttyRepresentation(plugin);
+        if (mounted) {
+          // Apply putty representation settings if configured
+          await applyPuttyRepresentation(plugin);
+        }
       } catch (err) {
         console.error('Failed to load structure', err);
       }
     };
 
+    let mounted = true;
     loadStructure();
+
+    return () => {
+      mounted = false;
+    };
   }, [plugin, structureFileUrl, mappedResidues, settings]);
 
   // Apply putty representation with custom size/color themes
   const applyPuttyRepresentation = async (plugin: any) => {
     try {
-      const { PluginCommands } = Molstar;
-
-      await PluginCommands.Representation.Structure.SetPreset(plugin, {
-        preset: 'cartoon-putty',
-      });
-
-      await plugin.runTask(async () => {
-        const repr = plugin.managers.representation;
-        const puttyParams = repr.getParams('cartoon-putty');
-        if (puttyParams) {
-          puttyParams.sizeFactor = 1.0;
-          puttyParams.scale = 1.0;
-        }
-      });
+      // Apply cartoon-putty preset
+      await plugin.builders.structure.representation.applyPreset(
+        plugin.state.data.root.obj,
+        'cartoon-putty'
+      );
     } catch (err) {
       console.error('Failed to apply putty', err);
     }
@@ -146,7 +148,9 @@ export const Structure3D: React.FC<Structure3DProps> = ({
           <div className="text-center">
             <p className="font-medium">Failed to load 3D viewer</p>
             <p className="text-sm text-slate-500 mt-1">{error}</p>
-            <p className="text-sm text-slate-500 mt-2">Make sure molstar is installed: npm install molstar</p>
+            <p className="text-sm text-slate-500 mt-2">
+              Make sure molstar is installed: npm install molstar
+            </p>
           </div>
         </div>
       </div>

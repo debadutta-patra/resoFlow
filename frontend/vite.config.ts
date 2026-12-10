@@ -1,3 +1,4 @@
+import path from 'path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -11,6 +12,7 @@ export default defineConfig({
       'stream': 'stream-browserify',
       'util': 'util',
       'process': 'process/browser',
+      'molstar': path.resolve(__dirname, 'src/lib/molstar/index.ts'),
     },
   },
   define: {
