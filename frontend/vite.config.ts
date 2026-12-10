@@ -34,7 +34,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      external: ['molstar'],
+      // Mol* is bundled into the main bundle, not externalized
     },
   },
 })
