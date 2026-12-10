@@ -15,6 +15,7 @@ import { DefaultPluginSpec } from 'molstar/lib/mol-plugin/spec.js';
 import { StructureProperties, StructureElement, Unit } from 'molstar/lib/mol-model/structure.js';
 import { Color } from 'molstar/lib/mol-util/color/index.js';
 import type { Location } from 'molstar/lib/mol-model/location.js';
+import { MolScriptBuilder as MS } from 'molstar/lib/mol-script/language/builder.js';
 import {
   isPolymerComponentData,
   normalizeMagnitude,
@@ -24,6 +25,7 @@ import {
   type MappedResidue,
   type ViewerSettings,
 } from '../../lib/structureViewer';
+import type { ViewSpec } from '../../lib/viewSpec';
 import api from '../../services/api';
 import { ThemeContext } from '../../context/ThemeContext';
 
@@ -36,6 +38,8 @@ interface Structure3DProps {
   structureFileUrl: string;
   mappedResidues: MappedResidue[];
   settings: ViewerSettings;
+  /** Representation and scene come from the ViewSpec. */
+  viewSpec: ViewSpec;
   onResidueHover?: (residue: MappedResidue | null) => void;
   onResidueClick?: (residue: MappedResidue | null) => void;
   highlightedResidue?: MappedResidue | null;
@@ -46,6 +50,28 @@ interface Structure3DProps {
 
 const COLOR_THEME_NAME = 'resoflow-metric';
 const SIZE_THEME_NAME = 'resoflow-metric';
+/** Label used to find (and replace) the sidechain component on rebuild. */
+const SIDECHAIN_LABEL = 'resoFlow sidechains';
+
+/**
+ * Mol* representation for a base style.
+ *
+ * 'ribbon' is a slimmer cartoon: Mol* has no separate ribbon provider, and a
+ * thinner size factor reads as a ribbon at figure scale.
+ */
+function baseRepresentationProps(base: string) {
+  switch (base) {
+    case 'cartoon':
+      return { type: 'cartoon', typeParams: { sizeFactor: 0.2 } };
+    case 'ribbon':
+      return { type: 'cartoon', typeParams: { sizeFactor: 0.12 } };
+    case 'surface':
+      return { type: 'molecular-surface', typeParams: {} };
+    case 'putty':
+    default:
+      return { type: 'putty', typeParams: { sizeFactor: 0.45, visuals: 'polymer-tube' } };
+  }
+}
 
 const NO_DATA_COLOR = Color(0xbbbbbb);
 /** Fit failed / produced no value: distinct from both data and "never computed". */
@@ -108,6 +134,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   structureFileUrl,
   mappedResidues,
   settings,
+  viewSpec,
   onResidueHover,
   onResidueClick,
   highlightedResidue,
@@ -117,7 +144,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const pluginRef = useRef<PluginContext | null>(null);
   const loadedUrlRef = useRef<string | null>(null);
-  const latestRef = useRef({ mappedResidues, settings, onResidueHover, onResidueClick });
+  const latestRef = useRef({ mappedResidues, settings, viewSpec, onResidueHover, onResidueClick });
   const lastReprRef = useRef<{ components: unknown[] } | null>(null);
   const theme = useContext(ThemeContext)?.theme ?? 'light';
   const themeRef = useRef(theme);
@@ -127,13 +154,40 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
-  latestRef.current = { mappedResidues, settings, onResidueHover, onResidueClick };
+  latestRef.current = { mappedResidues, settings, viewSpec, onResidueHover, onResidueClick };
 
-  /** Viewer background follows the app theme. */
-  const applyViewerBackground = (plugin: PluginContext) => {
+  /**
+   * Apply the scene settings: background, projection and the outline pass.
+   *
+   * 'theme' keeps the background in step with the app's light/dark mode; the
+   * explicit options exist so a figure can be prepared for a white slide.
+   */
+  const applyScene = (plugin: PluginContext) => {
     if (!plugin.canvas3d) return;
-    const bgColor = themeRef.current === 'dark' ? Color(0x1e293b) : Color(0xffffff);
-    plugin.canvas3d.setProps({ renderer: { backgroundColor: bgColor } });
+    const { scene } = latestRef.current.viewSpec;
+
+    const bgColor =
+      scene.background === 'white'
+        ? Color(0xffffff)
+        : scene.background === 'black'
+          ? Color(0x000000)
+          : themeRef.current === 'dark'
+            ? Color(0x1e293b)
+            : Color(0xffffff);
+
+    try {
+      plugin.canvas3d.setProps({
+        renderer: { backgroundColor: bgColor },
+        camera: { mode: scene.ortho ? 'orthographic' : 'perspective' },
+        postprocessing: {
+          outline: scene.outline
+            ? { name: 'on', params: { scale: 1.7, threshold: 0.33, color: Color(0x000000), includeTransparent: false } }
+            : { name: 'off', params: {} },
+        },
+      });
+    } catch (err) {
+      console.warn('[Structure3D] could not apply scene settings', err);
+    }
   };
 
   /** Render the current camera view to a PNG blob for download/export. */
@@ -160,12 +214,17 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, onReady]);
 
-  // Keep the canvas background in sync when the app theme changes.
+  // Keep the scene in sync with the app theme and the scene settings.
   useEffect(() => {
     const plugin = pluginRef.current;
-    if (plugin) applyViewerBackground(plugin);
+    if (plugin) applyScene(plugin);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [theme]);
+  }, [
+    theme,
+    viewSpec.scene.background,
+    viewSpec.scene.ortho,
+    viewSpec.scene.outline,
+  ]);
 
   // Create + mount the plugin exactly once.
   useEffect(() => {
@@ -191,7 +250,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         pluginRef.current = plugin;
 
 
-        applyViewerBackground(plugin);
+        applyScene(plugin);
 
         // The container may have had zero size while mounting; force a resize
         // so the drawing buffer matches the element.
@@ -332,6 +391,12 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     settings.no_data_style,
     settings.use_abs_for_thickness,
     settings.color_by_signed_value,
+    settings.no_data_style,
+    // representation changes rebuild the geometry, not just its colours
+    viewSpec.representation.base,
+    viewSpec.representation.data_mode,
+    viewSpec.representation.show_sidechains,
+    viewSpec.representation.sphere_scale,
   ]);
 
   // Sync hover / selection highlight from the linked bar chart + table.
@@ -344,7 +409,13 @@ export const Structure3D: React.FC<Structure3DProps> = ({
 
   /** Register the metric-driven themes and swap the polymer representation to putty. */
   const rebuildRepresentation = async (plugin: PluginContext) => {
-    const { mappedResidues: residues, settings: currentSettings } = latestRef.current;
+    const {
+      mappedResidues: residues,
+      settings: currentSettings,
+      viewSpec: currentViewSpec,
+    } = latestRef.current;
+    const representationSpec = currentViewSpec.representation;
+    const builder = plugin.builders.structure.representation;
     const hierarchy = plugin.managers.structure.hierarchy;
     const structures = hierarchy.current?.structures ?? [];
     if (structures.length === 0) return;
@@ -440,6 +511,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       console.warn('Failed to register custom Mol* themes', err);
     }
 
+    // Remove the sidechain component from the previous rebuild: it is polymer,
+    // so it would otherwise be treated as a base component and drawn twice.
+    await removeSidechainComponent(plugin);
+
     // Collect polymer component cells, then drop their representations.
     // Non-polymer components (ions, ligands, waters) are removed outright: they
     // carry no metric and used to be given putty, which drew phantom spheres.
@@ -484,17 +559,21 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       }
     }
 
-    const builder = plugin.builders.structure.representation;
+    const base = baseRepresentationProps(representationSpec.base);
+    // Surfaces ignore the size theme, and a colour-only view must not let width
+    // encode the metric.
+    const useSizeTheme =
+      representationSpec.base !== 'surface' &&
+      representationSpec.data_mode === 'width_and_color';
+
     for (const component of components) {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const props: any = {
-          type: 'putty',
-          typeParams: { sizeFactor: 0.45, visuals: 'polymer-tube' },
+          ...base,
           color: COLOR_THEME_NAME,
           colorParams: {},
-          size: SIZE_THEME_NAME,
-          sizeParams: {},
+          ...(useSizeTheme ? { size: SIZE_THEME_NAME, sizeParams: {} } : {}),
         };
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         await builder.addRepresentation(component.cell as any, props);
@@ -502,7 +581,70 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         console.warn('Failed to add putty representation', err);
       }
     }
+    if (representationSpec.show_sidechains) {
+      await addSidechainComponent(plugin, representationSpec.sphere_scale);
+    }
+
     lastReprRef.current = { components };
+  };
+
+  /** Remove the sidechain component created by a previous rebuild, if any. */
+  const removeSidechainComponent = async (plugin: PluginContext) => {
+    const structureRefs = plugin.managers.structure.hierarchy.current?.structures ?? [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const stale: any[] = [];
+    for (const structure of structureRefs) {
+      for (const component of structure.components) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const params = (component.cell as any)?.transform?.params;
+        if (params?.label === SIDECHAIN_LABEL) stale.push(component);
+      }
+    }
+    if (stale.length === 0) return;
+    try {
+      await plugin.managers.structure.hierarchy.remove(stale);
+    } catch (err) {
+      console.warn('[Structure3D] could not remove sidechain component', err);
+    }
+  };
+
+  /**
+   * Add a sidechain ball-and-stick component.
+   *
+   * Creating a component from a Mol* script is the only way to restrict a
+   * representation to a subset of atoms. It is best effort: if the expression
+   * is rejected the viewer keeps the base representation.
+   */
+  const addSidechainComponent = async (plugin: PluginContext, sizeFactor: number) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
+    if (!structureRef?.cell) return;
+
+    const sidechainQuery = MS.struct.generator.atomGroups({
+      'atom-test': MS.core.logic.and([
+        MS.core.set.has([MS.ammp('entityType'), 'polymer']),
+        MS.core.logic.not([MS.core.set.has([MS.ammp('label_atom_id'), 'N', 'CA', 'C', 'O'])]),
+      ]),
+    });
+
+    try {
+      const created = await plugin.builders.structure.tryCreateComponentFromExpression(
+        structureRef.cell,
+        sidechainQuery,
+        'resoflow-sidechains',
+        { label: SIDECHAIN_LABEL }
+      );
+      if (!created) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await plugin.builders.structure.representation.addRepresentation(created.cell as any, {
+        type: 'ball-and-stick',
+        typeParams: { sizeFactor: Math.max(0.1, 0.25 * sizeFactor) },
+        color: 'element-symbol',
+        colorParams: {},
+      });
+    } catch (err) {
+      console.warn('[Structure3D] could not add sidechain representation', err);
+    }
   };
 
   /** Highlight hovered/selected residues in the 3D view. */

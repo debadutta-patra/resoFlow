@@ -374,6 +374,18 @@ Display options in **Colour**:
 - **Scale** — linear (default) or logarithmic for metrics that span orders of magnitude; a log scale plots magnitudes, so a signed metric loses its sign there.
 - **Show residues without data** — thin grey trace (default) or hidden.
 
+Display options in **Representation**:
+
+- **Base** — putty (tube width follows the metric), cartoon, ribbon (a slimmer cartoon), or surface.
+- **Encode the metric by** — colour and width, or colour only. A surface has no thickness to vary, so it always uses colour.
+- **Show sidechains as sticks**.
+
+Display options in **Scene**:
+
+- **Background** — match the app theme (default), white, or black; a fixed background is what you want for a figure.
+- **Orthographic projection** — removes perspective foreshortening.
+- **Outline silhouette** — draws a dark outline around the model.
+
 Display options in **Residue Mapping**:
 
 - **Residue numbering**, **Chain** and **Map to all chains** (homo-oligomers).

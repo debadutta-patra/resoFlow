@@ -8,6 +8,7 @@ import { MetricBarChart } from './MetricBarChart';
 import { ResidueTable } from './ResidueTable';
 import { MappingControls } from './MappingControls';
 import { ColorControls } from './ColorControls';
+import { ViewControls } from './ViewControls';
 import { ExportMenu } from './ExportMenu';
 import { useStructureViewer } from '../../hooks/useStructureViewer';
 import type { MappedResidue } from '../../lib/structureViewer';
@@ -50,12 +51,15 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     
     // Settings
     settings,
+    viewSpec,
     setOffset,
     setChain,
     setNumbering,
     setAllChains,
     autoDetectOffset,
     setTransform,
+    setRepresentation,
+    setScene,
     setPalette,
     setReverse,
     setRangeMode,
@@ -344,6 +348,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                     structureFileUrl={structureFileUrl}
                     mappedResidues={mappedResidues}
                     settings={settings}
+                    viewSpec={viewSpec}
                     onResidueHover={setHighlightedResidue}
                     onResidueClick={setSelectedResidue}
                     highlightedResidue={highlightedResidue}
@@ -412,6 +417,12 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                   onManualRangeChange={setManualRange}
                   onScaleChange={setScale}
                   onNoDataStyleChange={setNoDataStyle}
+                />
+
+                <ViewControls
+                  viewSpec={viewSpec}
+                  onRepresentationChange={setRepresentation}
+                  onSceneChange={setScene}
                 />
 
                 <MappingControls

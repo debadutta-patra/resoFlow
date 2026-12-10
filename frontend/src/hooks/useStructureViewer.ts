@@ -94,6 +94,10 @@ export interface UseStructureViewerActions {
   setReverse: (reverse: boolean) => void;
   setNoDataStyle: (style: 'thin_grey' | 'hidden') => void;
   setTransform: (transform: ValueTransform | null) => void;
+  /** Patch the representation (base style, data mode, sidechains). */
+  setRepresentation: (patch: Partial<ViewSpec['representation']>) => void;
+  /** Patch the scene (background, projection, outline). */
+  setScene: (patch: Partial<ViewSpec['scene']>) => void;
   
   // Persistence
   loadSettings: () => Promise<void>;
@@ -552,6 +556,14 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   const setTransform = useCallback((transform: ValueTransform | null) => {
     setViewSpec(prev => setSection(prev, 'metric', { transform }));
   }, []);
+
+  const setRepresentation = useCallback((patch: Partial<ViewSpec['representation']>) => {
+    setViewSpec(prev => setSection(prev, 'representation', patch));
+  }, []);
+
+  const setScene = useCallback((patch: Partial<ViewSpec['scene']>) => {
+    setViewSpec(prev => setSection(prev, 'scene', patch));
+  }, []);
   
   // ---- Named saved views ---------------------------------------------------
   // A saved view is a full copy of the spec, so applying one restores the
@@ -695,6 +707,8 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setReverse,
     setNoDataStyle,
     setTransform,
+    setRepresentation,
+    setScene,
     loadSettings,
     saveSettings,
     saveCurrentView,
