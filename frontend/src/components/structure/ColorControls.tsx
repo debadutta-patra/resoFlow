@@ -47,8 +47,8 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
     [spec.palette, spec.diverging]
   );
 
-  const effectivePalette = resolvePalette(settings.palette, spec.range.diverging).name;
-  const paletteShown = effectivePalette !== settings.palette;
+  // Advisory only: the chosen palette is always what gets drawn.
+  const neutralMidpoint = resolvePalette(settings.palette).diverging;
 
   const manual = settings.range_mode === 'manual';
   const parseNumber = (raw: string): number | null => {
@@ -86,10 +86,11 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
             </option>
           ))}
         </select>
-        {paletteShown && (
+        {settings.transform === 'signed' && !neutralMidpoint && (
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {settings.palette} has no neutral midpoint, so the diverging pair is used for this
-            signed scale.
+            This palette is sequential, so zero is mid-ramp but has no neutral colour. Pick
+            Blue&nbsp;–&nbsp;white&nbsp;–&nbsp;red or Red&nbsp;–&nbsp;white&nbsp;–&nbsp;blue to put
+            white at zero.
           </p>
         )}
       </div>

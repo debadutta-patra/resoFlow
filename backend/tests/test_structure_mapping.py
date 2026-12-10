@@ -793,3 +793,94 @@ def test_export_rejects_a_spec_without_a_metric(test_project_with_structure):
 
     assert response.status_code == 400
     assert "analysis" in response.text.lower()
+
+
+# --- Structure fetch ----------------------------------------------------------
+
+def test_pdb_id_is_recovered_from_a_stored_filename(test_project_with_structure):
+    from app.routers.structure import pdb_id_from_filename
+
+    assert pdb_id_from_filename("9jmt.cif") == "9JMT"
+    assert pdb_id_from_filename("structures/1abc.pdb") == "1ABC"
+    assert pdb_id_from_filename("my_model.cif") is None
+    assert pdb_id_from_filename("abc.cif") is None  # too short
+
+
+def test_file_listing_reports_the_pdb_id(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.get(
+        f"/api/projects/{proj_uuid}/structure/files", headers=headers
+    )
+
+    assert response.status_code == 200, response.text
+    files = response.json()["files"]
+    entry = next(f for f in files if f["filename"] == "test.pdb")
+    # "test" is not a PDB id, so it stays an upload.
+    assert entry["source"] == "upload"
+    assert entry["source_id"] is None
+
+
+def test_fetch_rejects_a_bad_pdb_id(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/files/fetch",
+        headers=headers,
+        json={"source": "rcsb", "id": "toolongid"},
+    )
+
+    assert response.status_code == 400
+    assert "four characters" in response.text
+
+
+def test_fetch_rejects_an_unknown_source(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/files/fetch",
+        headers=headers,
+        json={"source": "genbank", "id": "9jmt"},
+    )
+
+    assert response.status_code == 400
+    assert "Unknown source" in response.text
+
+
+def test_fetch_downloads_and_stores_the_file(
+    test_project_with_structure, monkeypatch, tmp_path
+):
+    """The download is stubbed: the point is where the bytes end up."""
+    from app.routers import structure as structure_router
+
+    cif = "data_9jmt\n#\n"
+    captured = {}
+
+    def fake_download(source, entry_id):
+        captured["source"] = source
+        captured["id"] = entry_id
+        return cif.encode()
+
+    monkeypatch.setattr(structure_router, "_download_structure", fake_download)
+
+    client, headers, proj_uuid, _ = test_project_with_structure
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/files/fetch",
+        headers=headers,
+        json={"source": "rcsb", "id": "9jmt"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["filename"] == "9JMT.cif"
+    assert body["source"] == "rcsb"
+    assert body["source_id"] == "9JMT"
+    assert body["format"] == "cif"
+    assert captured == {"source": "rcsb", "id": "9JMT"}
+
+    # It is now listed, and the id is recoverable from the filename.
+    listed = client.get(
+        f"/api/projects/{proj_uuid}/structure/files", headers=headers
+    ).json()["files"]
+    entry = next(f for f in listed if f["filename"] == "9JMT.cif")
+    assert entry["source_id"] == "9JMT"

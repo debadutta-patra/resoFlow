@@ -314,8 +314,10 @@ The **Structure** tab of a project maps fitted NMR metrics onto a protein struct
 ### Uploading a structure
 
 1. Open the project and choose the **Structure** tab.
-2. **Upload** a `.pdb`, `.ent`, `.cif`, `.mmcif`, or `.bcif` file (up to 100 MB). Files are stored in the project's `structures/` folder, so they travel with the project.
+2. **Upload** a `.pdb`, `.ent`, `.cif`, `.mmcif`, or `.bcif` file (up to 100 MB), or **Fetch** one by id — an RCSB PDB entry (`9jmt`) or a UniProt accession from AlphaFold DB (`P12345`). Files are stored in the project's `structures/` folder, so they travel with the project.
 3. Pick the structure from the **Structure** dropdown.
+
+A structure file named after its entry (`9JMT.cif`) keeps its PDB id: the file list shows it and the **Fetch** dialog pre-fills it, so a structure can be re-fetched or refreshed without retyping the id.
 
 Structures are often numbered differently from the NMR assignment (for example 1–N versus 100–N). Two things handle this:
 
@@ -368,7 +370,7 @@ Residues with values are always at least several times thicker than the grey tra
 
 Display options in **Colour**:
 
-- **Palette** — five sequential ramps (viridis, plasma, cividis, inferno, magma) and two diverging pairs (blue–white–red, red–white–blue), with a live preview. A signed metric drawn on a sequential palette is switched to the diverging pair automatically, and the panel says so.
+- **Palette** — five sequential ramps (viridis, plasma, cividis, inferno, magma) and two diverging pairs (blue–white–red, red–white–blue), with a live preview. The palette you pick is always the one drawn. On a signed metric the range stays centred on zero either way, but only a diverging palette gives zero a neutral colour; the panel points this out if you have chosen a sequential ramp.
 - **Reverse palette direction** — flips the low and high ends.
 - **Value range** — automatic from the data, symmetric about zero, or manual min/max.
 - **Scale** — linear (default) or logarithmic for metrics that span orders of magnitude; a log scale plots magnitudes, so a signed metric loses its sign there.

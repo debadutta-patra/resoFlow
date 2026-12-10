@@ -66,6 +66,8 @@ export interface UseStructureViewerActions {
   // File actions
   loadStructureFiles: () => Promise<void>;
   uploadStructureFile: (file: File) => Promise<void>;
+  /** Download a structure from RCSB (PDB id) or AlphaFold (UniProt id). */
+  fetchStructureFile: (source: 'rcsb' | 'alphafold', id: string) => Promise<void>;
   deleteStructureFile: (filename: string) => Promise<void>;
   setSelectedStructureFile: (filename: string | null) => void;
   
@@ -331,6 +333,32 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     }
   }, [projectUuid]);
   
+  // Fetch a structure by id and select it.
+  const fetchStructureFile = useCallback(async (source: 'rcsb' | 'alphafold', id: string) => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const response = await api.post(
+        `/api/projects/${projectUuid}/structure/files/fetch`,
+        { source, id }
+      );
+      const fetched = response.data as StructureFileInfo;
+      setStructureFiles(prev => {
+        const others = prev.filter(f => f.filename !== fetched.filename);
+        return [...others, fetched];
+      });
+      setSelectedStructureFile(fetched.path);
+    } catch (err: any) {
+      const errMsg =
+        err.response?.data?.detail || err.message || 'Failed to fetch the structure';
+      setError(errMsg);
+      console.error('Fetch failed:', err.response?.data || err);
+      throw err;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [projectUuid]);
+
   // Delete structure file
   const deleteStructureFile = useCallback(async (filename: string) => {
     try {
@@ -688,6 +716,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     // Actions
     loadStructureFiles,
     uploadStructureFile,
+    fetchStructureFile,
     deleteStructureFile,
     setSelectedStructureFile: selectStructureFile,
     loadSources,

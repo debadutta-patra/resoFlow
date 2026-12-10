@@ -27,6 +27,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     chains,
     hasLabelNumbering,
     uploadStructureFile,
+    fetchStructureFile,
     deleteStructureFile,
     setSelectedStructureFile,
     
@@ -86,6 +87,10 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
   const [selectedResidue, setSelectedResidue] = useState<MappedResidue | null>(null);
   const [showFileUpload, setShowFileUpload] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [showFetch, setShowFetch] = useState(false);
+  const [fetchSource, setFetchSource] = useState<'rcsb' | 'alphafold'>('rcsb');
+  const [fetchId, setFetchId] = useState('');
+  const [isFetching, setIsFetching] = useState(false);
   const [activeTab, setActiveTab] = useState<'viewer' | 'table' | 'both'>('both');
 
   // Imperative handle from Structure3D, used for client-side PNG export.
@@ -134,11 +139,37 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     resetViewSpec();
   }, [resetViewSpec]);
   
+  // A stored structure named after an RCSB entry (9jmt.cif) knows its PDB id,
+  // which is the natural default when re-fetching.
+  const selectedFilename = selectedStructureFile?.split('/').pop() ?? null;
+  const selectedFileInfo = structureFiles.find(
+    f => f.filename === selectedFilename || f.path === selectedStructureFile
+  );
+  const availablePdbId = selectedFileInfo?.source_id ?? '';
+
+  const openFetchModal = () => {
+    setFetchId(availablePdbId);
+    setFetchSource(selectedFileInfo?.source === 'alphafold' ? 'alphafold' : 'rcsb');
+    setShowFetch(true);
+  };
+
+  const handleFetch = async () => {
+    if (!fetchId.trim()) return;
+    setIsFetching(true);
+    try {
+      await fetchStructureFile(fetchSource, fetchId.trim());
+      setShowFetch(false);
+      setFetchId('');
+    } catch {
+      // Error is surfaced by the hook.
+    } finally {
+      setIsFetching(false);
+    }
+  };
+
   // Get structure file URL (dedicated authenticated download endpoint;
   // /api/fs/read is confined to the configured browse roots and would 403).
-  const structureFilename = selectedStructureFile
-    ? selectedStructureFile.split('/').pop()
-    : null;
+  const structureFilename = selectedFilename;
   const structureFileUrl = structureFilename
     ? `/api/projects/${projectUuid}/structure/files/${encodeURIComponent(structureFilename)}`
     : '';
@@ -161,6 +192,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                 {structureFiles.map(f => (
                   <option key={f.filename} value={f.path}>
                     {f.filename} ({f.format.toUpperCase()})
+                    {f.source_id ? ` \u00b7 PDB ${f.source_id}` : ''}
                   </option>
                 ))}
               </select>
@@ -180,6 +212,17 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                 className="px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
               >
                 Upload
+              </button>
+              <button
+                onClick={openFetchModal}
+                title={
+                  availablePdbId
+                    ? `Fetch a structure by id (${availablePdbId} is available for this file)`
+                    : 'Fetch a structure from RCSB or AlphaFold by id'
+                }
+                className="px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
+              >
+                Fetch
               </button>
             </div>
             
@@ -355,6 +398,82 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
         </div>
       )}
       
+      {/* Fetch-from-database modal */}
+      {showFetch && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 max-w-md w-full space-y-4">
+            <div>
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
+                Fetch a structure
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                The file is downloaded into this project's <code>structures/</code> folder, so it
+                travels with the project.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="fetch-source"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
+                Source
+              </label>
+              <select
+                id="fetch-source"
+                value={fetchSource}
+                onChange={e => setFetchSource(e.target.value as 'rcsb' | 'alphafold')}
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg"
+              >
+                <option value="rcsb">RCSB PDB (entry id)</option>
+                <option value="alphafold">AlphaFold DB (UniProt accession)</option>
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="fetch-id"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+              >
+                {fetchSource === 'rcsb' ? 'PDB ID' : 'UniProt accession'}
+              </label>
+              <input
+                id="fetch-id"
+                type="text"
+                value={fetchId}
+                onChange={e => setFetchId(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') handleFetch();
+                }}
+                placeholder={fetchSource === 'rcsb' ? '9jmt' : 'P12345'}
+                className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"
+              />
+              {availablePdbId && (
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Available for this project: <span className="font-mono">{availablePdbId}</span>
+                </p>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowFetch(false)}
+                className="px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleFetch}
+                disabled={!fetchId.trim() || isFetching}
+                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg disabled:opacity-50"
+              >
+                {isFetching ? 'Fetching...' : 'Fetch'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Content */}
       <div className="flex-1 overflow-hidden flex" style={{ minHeight: 0 }}>
         {/* Left Panel: 3D Viewer + Bar Chart */}

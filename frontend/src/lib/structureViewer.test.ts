@@ -158,6 +158,33 @@ describe('resolveColorRange', () => {
     expect(range.diverging).toBe(true);
   });
 
+  it('honours a manual maximum on its own', () => {
+    // Typing only a maximum used to fall back to auto without saying so.
+    const range = resolveColorRange(withValues([1, 2, 3]), {
+      scale: 'linear',
+      transform: 'abs',
+      range_mode: 'manual',
+      manual_min: null,
+      manual_max: 10,
+    });
+
+    expect(range.min).toBe(1);
+    expect(range.max).toBe(10);
+  });
+
+  it('stretches a single-sided manual bound symmetrically when signed', () => {
+    const range = resolveColorRange(withValues([1, 2, 3]), {
+      scale: 'linear',
+      transform: 'signed',
+      range_mode: 'manual',
+      manual_min: null,
+      manual_max: 5,
+    });
+
+    expect(range.min).toBe(-5);
+    expect(range.max).toBe(5);
+  });
+
   it('uses the log of the magnitude and never diverges on a log scale', () => {
     const range = resolveColorRange(withValues([10, 100]), {
       scale: 'log',
@@ -213,29 +240,33 @@ describe('resolveTransform', () => {
 });
 
 describe('resolvePalette', () => {
-  it('substitutes a diverging palette for a signed scale on a sequential palette', () => {
-    expect(resolvePalette('viridis', true)).toEqual({
+  it('always honours the chosen palette, sequential or not', () => {
+    // Regression: any sequential palette used to be silently replaced by
+    // blue-white-red on a signed metric, so five of seven palettes did nothing.
+    expect(resolvePalette('viridis')).toEqual({ name: 'viridis', diverging: false });
+    expect(resolvePalette('plasma')).toEqual({ name: 'plasma', diverging: false });
+    expect(resolvePalette('blue_white_red')).toEqual({
       name: 'blue_white_red',
       diverging: true,
     });
   });
 
-  it('uses a diverging palette only when the scale diverges', () => {
-    expect(resolvePalette('blue_white_red', false).diverging).toBe(false);
-    expect(resolvePalette('blue_white_red', true)).toEqual({
-      name: 'blue_white_red',
-      diverging: true,
-    });
+  it('reports whether a palette has a neutral midpoint', () => {
+    expect(resolvePalette('red_white_blue').diverging).toBe(true);
+    expect(resolvePalette('cividis').diverging).toBe(false);
   });
 
   it('falls back to viridis for an unknown palette name', () => {
-    expect(resolvePalette('nope', false).name).toBe('viridis');
+    expect(resolvePalette('nope').name).toBe('viridis');
   });
 });
 
 describe('resolveColorSpec', () => {
   it('puts zero at the midpoint of a diverging scale', () => {
-    const spec = resolveColorSpec(withValues([4.23, -4.232]), settings({ transform: 'signed' }));
+    const spec = resolveColorSpec(
+      withValues([4.23, -4.232]),
+      settings({ transform: 'signed', palette: 'blue_white_red' })
+    );
 
     expect(spec.diverging).toBe(true);
     expect(spec.colorFor(0)).toBe('#ffffff');
@@ -252,6 +283,21 @@ describe('resolveColorSpec', () => {
     expect(spec.palette).toBe('viridis');
     // -4.232 and 4.232 have the same magnitude, so they must share a colour.
     expect(spec.colorFor(-4.232)).toBe(spec.colorFor(4.232));
+  });
+
+  it('keeps the chosen sequential palette on a signed range', () => {
+    const spec = resolveColorSpec(
+      withValues([4.23, -4.232]),
+      settings({ transform: 'signed', palette: 'plasma' })
+    );
+
+    // A signed range stays symmetric, but the palette is the user's choice.
+    expect(spec.range.diverging).toBe(true);
+    expect(spec.range.min).toBeCloseTo(-4.232, 6);
+    expect(spec.palette).toBe('plasma');
+    expect(spec.diverging).toBe(false);
+    // Opposite signs still land on opposite ends of the ramp.
+    expect(spec.colorFor(-4.232)).not.toBe(spec.colorFor(4.232));
   });
 });
 

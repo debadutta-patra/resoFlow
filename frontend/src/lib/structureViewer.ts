@@ -330,62 +330,62 @@ export function resolveColorRange(
   // A signed metric on a log scale has no meaningful sign; fall back to |value|.
   const signed = options.transform === 'signed' && !logScale;
 
-  const manual =
-    options.range_mode === 'manual' &&
-    options.manual_min !== null &&
-    options.manual_max !== null;
-
-  if (manual) {
-    let lo = options.manual_min as number;
-    let hi = options.manual_max as number;
-    if (logScale) {
-      lo = log10(lo);
-      hi = log10(hi);
-    }
-    if (lo > hi) {
-      const swap = lo;
-      lo = hi;
-      hi = swap;
-    }
-    if (signed) {
-      // Manual bounds on a signed metric are read as ±max so zero stays centred.
-      const magnitude = Math.max(Math.abs(lo), Math.abs(hi));
-      lo = -magnitude;
-      hi = magnitude;
-    }
-    if (!(hi > lo)) hi = lo + 1;
-    return { min: lo, max: hi, diverging: signed && lo < 0 && hi > 0, useAbs: !signed };
-  }
-
   const fallback: RangeSpec = signed
     ? { min: -1, max: 1, diverging: true, useAbs: false }
     : { min: 0, max: 1, diverging: false, useAbs: true };
 
-  if (values.length === 0) return fallback;
+  const auto = ((): RangeSpec => {
+    if (values.length === 0) return fallback;
 
-  if (logScale) {
-    const logs = values.filter(v => Math.abs(v) > 0).map(log10);
-    if (logs.length === 0) return fallback;
+    if (logScale) {
+      const logs = values.filter(v => Math.abs(v) > 0).map(log10);
+      if (logs.length === 0) return fallback;
+      return {
+        min: Math.min(...logs),
+        max: Math.max(...logs),
+        diverging: false,
+        useAbs: true,
+      };
+    }
+
+    if (signed) {
+      const magnitude = Math.max(...values.map(v => Math.abs(v))) || 1;
+      return { min: -magnitude, max: magnitude, diverging: true, useAbs: false };
+    }
+
+    const magnitudes = values.map(v => Math.abs(v));
     return {
-      min: Math.min(...logs),
-      max: Math.max(...logs),
+      min: Math.min(...magnitudes),
+      max: Math.max(...magnitudes),
       diverging: false,
       useAbs: true,
     };
-  }
+  })();
 
+  if (options.range_mode !== 'manual') return auto;
+
+  // Manual bounds override the automatic ones. A single bound is enough: the
+  // missing side keeps its automatic value (typing only a maximum used to fall
+  // back to auto silently).
+  let lo = options.manual_min ?? auto.min;
+  let hi = options.manual_max ?? auto.max;
+  if (logScale) {
+    lo = log10(lo);
+    hi = log10(hi);
+  }
+  if (lo > hi) {
+    const swap = lo;
+    lo = hi;
+    hi = swap;
+  }
   if (signed) {
-    const magnitude = Math.max(...values.map(v => Math.abs(v))) || 1;
-    return { min: -magnitude, max: magnitude, diverging: true, useAbs: false };
+    // Manual bounds on a signed metric are read as ±max so zero stays centred.
+    const magnitude = Math.max(Math.abs(lo), Math.abs(hi));
+    lo = -magnitude;
+    hi = magnitude;
   }
-
-  const magnitudes = values.map(v => Math.abs(v));
-  return {
-    min: Math.min(...magnitudes),
-    max: Math.max(...magnitudes),
-    diverging: false,
-    useAbs: true,
-  };
+  if (!(hi > lo)) hi = lo + 1;
+  return { min: lo, max: hi, diverging: signed && lo < 0 && hi > 0, useAbs: !signed };
 }
 
 /** Map a value into [0, 1] using an already-resolved range. */
@@ -399,20 +399,17 @@ export function normalizeValue(value: number, spec: RangeSpec): number {
 /**
  * Pick the palette that will actually be drawn.
  *
- * A diverging scale needs a palette with a neutral midpoint. When the user has
- * chosen a sequential palette (the default is viridis) we substitute the
- * diverging pair rather than drawing a signed metric on a one-sided ramp.
+ * The user's choice always wins. Whether the ramp is interpolated through a
+ * midpoint is a property of the palette itself, not of the value range: a
+ * sequential palette on a signed, symmetric range maps -max to +max along the
+ * ramp, while the diverging pairs put a neutral colour at zero.
+ *
+ * (Earlier this silently substituted blue-white-red for any sequential choice
+ * on a signed metric, which made five of the seven palettes do nothing.)
  */
-export function resolvePalette(
-  palette: string,
-  diverging: boolean
-): { name: PaletteName; diverging: boolean } {
+export function resolvePalette(palette: string): { name: PaletteName; diverging: boolean } {
   const name = (palette in PALETTES ? palette : 'viridis') as PaletteName;
-  const paletteDiverges = PALETTES[name].diverging;
-  if (diverging && !paletteDiverges) {
-    return { name: 'blue_white_red', diverging: true };
-  }
-  return { name, diverging: diverging && paletteDiverges };
+  return { name, diverging: PALETTES[name].diverging };
 }
 
 /** Everything needed to colour one metric consistently across all views. */
@@ -440,7 +437,7 @@ export function resolveColorSpec(
     manual_min: settings.manual_min,
     manual_max: settings.manual_max,
   });
-  const palette = resolvePalette(settings.palette, range.diverging);
+  const palette = resolvePalette(settings.palette);
   const normalized = (value: number) => {
     const t = normalizeValue(value, range);
     return settings.reverse ? 1 - t : t;

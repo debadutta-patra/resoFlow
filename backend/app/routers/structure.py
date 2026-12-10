@@ -8,6 +8,7 @@ structures, and exporting publication-ready PyMOL/ChimeraX scripts.
 from __future__ import annotations
 
 import os
+import re
 import logging
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -91,6 +92,17 @@ def _settings_envelope(spec, saved_views) -> ViewerSettingsEnvelope:
     )
 
 
+#: A 4-character RCSB identifier, e.g. 9jmt or 1abc.
+_PDB_ID_RE = re.compile(r"^(?P<id>[0-9][A-Za-z0-9]{3})$")
+
+
+def pdb_id_from_filename(filename: str) -> Optional[str]:
+    """Return an RCSB id if the file is named after one, e.g. ``9jmt.cif``."""
+    stem = os.path.splitext(os.path.basename(filename))[0]
+    match = _PDB_ID_RE.match(stem)
+    return match.group("id").upper() if match else None
+
+
 def _resolve_structure_path(project: models.Project, relative: str) -> str:
     """Resolve a project-relative structure path (host or container) to a file."""
     path = os.path.join(project.local_directory_path, relative)
@@ -127,14 +139,17 @@ def list_structure_files(
         fmt = fmt_map.get(ext, "unknown")
         
         stat = os.stat(fpath)
+        # A file named after an RCSB entry (9jmt.cif) still knows its PDB id,
+        # which the UI offers as the default for a re-fetch.
+        pdb_id = pdb_id_from_filename(fname)
         files.append(StructureFileInfo(
             filename=fname,
             path=os.path.join("structures", fname),
             format=fmt,
             size=stat.st_size,
             uploaded_at=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
-            source="upload",
-            source_id=None,
+            source="rcsb" if pdb_id else "upload",
+            source_id=pdb_id,
         ))
     
     return StructureFileListResponse(files=files)
@@ -189,18 +204,97 @@ async def upload_structure_file(
     )
 
 
+#: Download URLs per source. RCSB entry ids are 4 characters; AlphaFold takes
+#: a UniProt accession.
+STRUCTURE_SOURCES = {
+    "rcsb": "https://files.rcsb.org/download/{id}.cif",
+    "alphafold": "https://alphafold.ebi.ac.uk/files/AF-{id}-F1-model_v4.cif",
+}
+
+
+def _download_structure(source: str, entry_id: str) -> bytes:
+    """Download a structure file, mapping upstream failures to clear errors."""
+    import httpx
+
+    url = STRUCTURE_SOURCES[source].format(id=entry_id)
+    try:
+        with httpx.Client(timeout=45.0, follow_redirects=True) as client:
+            response = client.get(url)
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Could not reach {source}: {exc}",
+        )
+
+    if response.status_code == 404:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"{entry_id} was not found in {source}",
+        )
+    if response.status_code >= 400:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"{source} returned HTTP {response.status_code} for {entry_id}",
+        )
+    return response.content
+
+
 @router.post("/files/fetch", response_model=StructureFileInfo)
 def fetch_structure_file(
     request: FetchStructureRequest,
     project: models.Project = Depends(get_project),
 ):
-    """Fetch a structure from RCSB (PDB ID) or AlphaFold DB (UniProt ID)."""
+    """Fetch a structure from RCSB (PDB ID) or AlphaFold DB (UniProt ID).
+
+    The file lands in the project's ``structures/`` folder and is named after
+    its entry id, so the id stays recoverable from the file listing (and the
+    viewer can offer a re-fetch later).
+    """
     _check_feature_enabled()
-    
-    # This is a stub - actual implementation will use httpx to fetch from RCSB/AlphaFold
-    raise HTTPException(
-        status_code=status.HTTP_501_NOT_IMPLEMENTED,
-        detail="Structure fetching from RCSB/AlphaFold not yet implemented"
+
+    source = (request.source or "rcsb").lower()
+    if source not in STRUCTURE_SOURCES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown source. Allowed: {', '.join(STRUCTURE_SOURCES)}",
+        )
+
+    entry_id = (request.id or "").strip()
+    pattern = r"[A-Za-z0-9]{4}" if source == "rcsb" else r"[A-Za-z0-9]{6,10}"
+    if not re.fullmatch(pattern, entry_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "A PDB ID is four characters, e.g. 9jmt"
+                if source == "rcsb"
+                else "A UniProt accession looks like P12345"
+            ),
+        )
+    entry_id = entry_id.upper()
+
+    content = _download_structure(source, entry_id)
+    if len(content) > 100 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Downloaded structure is larger than 100 MB",
+        )
+
+    structures_dir = os.path.join(project.local_directory_path, "structures")
+    os.makedirs(structures_dir, exist_ok=True)
+    filename = f"{entry_id}.cif"
+    fpath = os.path.join(structures_dir, filename)
+    with open(fpath, "wb") as handle:
+        handle.write(content)
+
+    stat = os.stat(fpath)
+    return StructureFileInfo(
+        filename=filename,
+        path=os.path.join("structures", filename),
+        format="cif",
+        size=stat.st_size,
+        uploaded_at=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
+        source=source,
+        source_id=entry_id,
     )
 
 

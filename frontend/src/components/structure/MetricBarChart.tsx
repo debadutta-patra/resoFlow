@@ -138,10 +138,10 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
       : {}),
   };
   
-  const titleText = metricUnit ? metricLabel + ' (' + metricUnit + ')' : metricLabel;
-  
   const layout = {
-    title: titleText,
+    // The card header already shows the metric; a Plotly title would only
+    // steal height from a short panel.
+    title: undefined,
     bargap: 0.35,
     xaxis: {
       title: 'Residue Position',
@@ -158,7 +158,7 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
       zeroline: colorSpec.range.diverging,
       zerolinecolor: '#94a3b8',
     },
-    margin: { l: 60, r: 20, b: 80, t: 40 },
+    margin: { l: 56, r: 16, b: 64, t: 8 },
     dragmode: false as const,
     hovermode: 'closest' as const,
   };
@@ -190,20 +190,22 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
   };
   
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
-      <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+    <div className="h-full flex flex-col bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+      <h3 className="flex-none text-sm font-semibold text-slate-900 dark:text-white mb-1">
         {metricUnit ? metricLabel + ' (' + metricUnit + ')' : metricLabel}
       </h3>
-      <Plot
-        data={[trace]}
-        layout={layout}
-        config={config}
-        style={{ height: 300 }}
-        onHover={handleHover}
-        onUnhover={() => onHover?.(null)}
-        onClick={handleClick}
-      />
-      <div className="mt-2 flex items-center gap-4 text-xs text-slate-500 flex-wrap">
+      <div className="flex-1 min-h-0">
+        <Plot
+          data={[trace]}
+          layout={layout}
+          config={config}
+          style={{ width: '100%', height: '100%' }}
+          onHover={handleHover}
+          onUnhover={() => onHover?.(null)}
+          onClick={handleClick}
+        />
+      </div>
+      <div className="flex-none mt-1 flex items-center gap-4 text-xs text-slate-500 flex-wrap">
         <span>
           <span className="inline-block w-3 h-3 rounded mr-1" style={{ backgroundColor: '#6366f1' }}></span>
           Hovered

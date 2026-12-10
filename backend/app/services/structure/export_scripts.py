@@ -116,6 +116,14 @@ def normalize_value(
     return max(0.0, min(1.0, (value - vmin) / (vmax - vmin)))
 
 
+#: Palettes with a neutral midpoint (mirrors the frontend `PALETTES` flags).
+DIVERGING_PALETTES = ("blue_white_red", "red_white_blue")
+
+
+def _palette_diverges(palette: str) -> bool:
+    return palette in DIVERGING_PALETTES
+
+
 def reverse_stops(stops: List[Tuple[float, Tuple[float, float, float]]]):
     """Mirror a list of (position, rgb) stops."""
     return [(1.0 - pos, rgb) for pos, rgb in reversed(stops)]
@@ -203,13 +211,14 @@ def build_pymol_script(
     signed_vmin = min(values) if values else -vmax
     signed_vmax = max(values) if values else vmax
     
-    # Determine if diverging palette should be used
-    use_diverging = _is_signed_presentation(transform, metric_key) and color_by_signed_value
-    
+    # A signed presentation gets a range centred on zero, but the palette is
+    # whatever the viewer chose: substituting a diverging ramp here would make
+    # the export disagree with the app (and silently ignore most palettes).
+    signed_presentation = _is_signed_presentation(transform, metric_key) and color_by_signed_value
+    use_diverging = signed_presentation and _palette_diverges(palette)
+
     pal = PALETTES.get(palette, PALETTES["viridis"])
-    if use_diverging:
-        # Use blue-white-red for signed metrics
-        pal = PALETTES["blue_white_red"]
+    if signed_presentation:
         color_range_min = -max(abs(signed_vmin), abs(signed_vmax))
         color_range_max = max(abs(signed_vmin), abs(signed_vmax))
     else:
@@ -258,7 +267,7 @@ def build_pymol_script(
 # Metric: {metric_label} ({metric_key}) [{metric_unit}]
 # Structure: {structure_filename} (chain {chain}, offset {offset})
 # Scale: {scale}, values: {transform or "auto"} (colour range: {color_range_min:.3f} – {color_range_max:.3f})
-# Palette: {"blue_white_red" if use_diverging else palette}
+# Palette: {palette}
 # No-data style: {no_data_style}
 # resoFlow version: 2026.12
 # Date: {datetime.now(timezone.utc).isoformat()}
@@ -371,12 +380,11 @@ def build_chimerax_files(
     signed_vmin = min(values) if values else -vmax
     signed_vmax = max(values) if values else vmax
     
-    is_signed_metric = _is_signed_presentation(transform, metric_key)
-    use_diverging = is_signed_metric and color_by_signed_value
-    
+    signed_presentation = _is_signed_presentation(transform, metric_key) and color_by_signed_value
+    use_diverging = signed_presentation and _palette_diverges(palette)
+
     pal = PALETTES.get(palette, PALETTES["viridis"])
-    if use_diverging:
-        pal = PALETTES["blue_white_red"]
+    if signed_presentation:
         color_min = -max(abs(signed_vmin), abs(signed_vmax))
         color_max = max(abs(signed_vmin), abs(signed_vmax))
     else:
