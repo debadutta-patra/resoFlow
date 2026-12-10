@@ -1,4 +1,3 @@
-import path from 'path'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
@@ -12,7 +11,6 @@ export default defineConfig({
       'stream': 'stream-browserify',
       'util': 'util',
       'process': 'process/browser',
-      'molstar': path.resolve(__dirname, 'src/lib/molstar/index.ts'),
     },
   },
   define: {
@@ -29,14 +27,6 @@ export default defineConfig({
         target: 'http://localhost:8000',
         changeOrigin: true,
       },
-    },
-  },
-  optimizeDeps: {
-    include: ['molstar'],
-  },
-  build: {
-    rollupOptions: {
-      // Mol* is bundled into the main bundle, not externalized
     },
   },
 })
