@@ -26,6 +26,7 @@ from ..services.structure.mapping import (
     get_metric_values,
     map_nmr_to_structure,
     auto_detect_offset as mapping_auto_detect_offset,
+    has_label_numbering,
 )
 from ..services.structure.export_scripts import (
     build_pymol_script,
@@ -54,6 +55,8 @@ from ..schemas import (
     ViewerSettings,
     ViewerSettingsResponse,
     ViewerSettingsUpdate,
+    StructureChainInfo,
+    StructureChainsResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -67,6 +70,15 @@ def _check_feature_enabled():
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Structure viewer is not enabled. Set RESOFLOW_ENABLE_STRUCTURE_VIEWER=true to enable."
         )
+
+
+def _resolve_structure_path(project: models.Project, relative: str) -> str:
+    """Resolve a project-relative structure path (host or container) to a file."""
+    path = os.path.join(project.local_directory_path, relative)
+    resolved = resolve_existing_path(path) or path
+    if not os.path.isfile(resolved):
+        raise HTTPException(status_code=404, detail="Structure file not found on disk")
+    return resolved
 
 # --- Structure file management ---
 
@@ -213,6 +225,45 @@ def download_structure_file(
     return FileResponse(fpath, media_type=media_type, filename=filename)
 
 
+@router.get("/files/{filename}/chains", response_model=StructureChainsResponse)
+def get_structure_chains(
+    filename: str,
+    project: models.Project = Depends(get_project),
+):
+    """Chains present in a structure file, in both numbering schemes.
+
+    The viewer uses this to populate the chain picker from real data and to
+    disable the auth/label toggle for files that have no label numbering.
+    """
+    _check_feature_enabled()
+
+    if os.path.basename(filename) != filename or filename in ("", ".", ".."):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid structure file name",
+        )
+
+    structure_path = _resolve_structure_path(project, f"structures/{filename}")
+    structure_chains = parse_structure_file(structure_path)
+
+    infos = []
+    for chain_id, residues in structure_chains.items():
+        auth_numbers = [r.auth_seq_id for r in residues]
+        label_numbers = [r.label_seq_id for r in residues if r.label_seq_id is not None]
+        infos.append(StructureChainInfo(
+            id=chain_id,
+            residue_count=len(residues),
+            auth_range=[min(auth_numbers), max(auth_numbers)] if auth_numbers else [],
+            label_range=[min(label_numbers), max(label_numbers)] if label_numbers else [],
+            has_label_numbering=bool(label_numbers),
+        ))
+
+    return StructureChainsResponse(
+        chains=infos,
+        has_label_numbering=has_label_numbering(structure_chains),
+    )
+
+
 @router.delete("/files/{filename}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_structure_file(
     filename: str,
@@ -332,6 +383,7 @@ def get_residue_mapping(
     chain: str = Query("A"),
     offset: int = Query(0),
     all_chains: bool = Query(False),
+    numbering: str = Query("auth", pattern="^(auth|label)$"),
     structure_file: Optional[str] = Query(None),
     project: models.Project = Depends(get_project),
     db: Session = Depends(database.get_db),
@@ -408,6 +460,7 @@ def get_residue_mapping(
             all_chains=all_chains,
             project_sequence=project_sequence,
             metric_values=metric_values,
+            numbering=numbering,
         )
         
         # Convert to response format
@@ -428,6 +481,8 @@ def get_residue_mapping(
                 type_match=r.type_match,
                 scope=r.scope,
                 probe=r.probe,
+                struct_auth_res_num=r.struct_auth_res_num,
+                struct_label_res_num=r.struct_label_res_num,
             )
             for r in mapped_residues
         ]
@@ -444,6 +499,8 @@ def get_residue_mapping(
                 all_chains=match_report.all_chains,
                 unmatched_nmr=match_report.unmatched_nmr,
                 unmatched_struct=match_report.unmatched_struct,
+                numbering=match_report.numbering,
+                numbering_fallback=match_report.numbering_fallback,
             )
         )
     except Exception as e:
@@ -509,6 +566,7 @@ def auto_detect_offset(
             structure_chains=structure_chains,
             chain=request.chain,
             project_sequence=project_sequence or "",
+            numbering=request.numbering,
         )
         
         return AutoOffsetResponse(
@@ -525,6 +583,8 @@ def auto_detect_offset(
                 all_chains=report.all_chains,
                 unmatched_nmr=report.unmatched_nmr,
                 unmatched_struct=report.unmatched_struct,
+                numbering=report.numbering,
+                numbering_fallback=report.numbering_fallback,
             )
         )
     except Exception as e:

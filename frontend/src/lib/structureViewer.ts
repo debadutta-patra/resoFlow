@@ -67,6 +67,9 @@ export interface MappedResidue {
   type_match: boolean;
   scope: 'per_residue' | 'global_shared' | 'fixed';
   probe: string;
+  /** Same residue in the other numbering scheme(s), for exports. */
+  struct_auth_res_num: number | null;
+  struct_label_res_num: number | null;
 }
 
 /** Colour for a residue state that carries no value (matches the 3D view). */
@@ -113,6 +116,36 @@ export interface MatchReport {
   all_chains: boolean;
   unmatched_nmr: string[];
   unmatched_struct: number[];
+  /** Numbering the offset was applied in. */
+  numbering: 'auth' | 'label';
+  /** True when "label" was requested but the file has no label numbering. */
+  numbering_fallback: boolean;
+}
+
+/** One chain of a structure file, in both numbering schemes. */
+export interface StructureChainInfo {
+  id: string;
+  residue_count: number;
+  auth_range: number[];
+  label_range: number[];
+  has_label_numbering: boolean;
+}
+
+export interface StructureChainsResponse {
+  chains: StructureChainInfo[];
+  has_label_numbering: boolean;
+}
+
+/**
+ * Mapped residues whose NMR type does not match the structure residue type.
+ *
+ * A non-empty list is the clearest sign that the offset is wrong: the residue
+ * numbers line up, but the chemistry does not.
+ */
+export function typeMismatches(residues: MappedResidue[]): MappedResidue[] {
+  return residues.filter(
+    r => r.status !== 'missing' && !r.type_match && !!r.nmr_res_name
+  );
 }
 
 /** How a metric value is presented: keep the sign, or plot its magnitude. */
@@ -123,12 +156,16 @@ export type RangeMode = 'auto' | 'symmetric' | 'manual';
 
 export type ScaleMode = 'linear' | 'log' | 'rank';
 
+export type NumberingMode = 'auth' | 'label';
+
 export interface ViewerSettings {
   structure_file: string | null;
   analysis_uuid: string | null;
   step: string | null;
   metric_key: string | null;
   chain: string;
+  /** Residue numbering the offset applies to (D5). */
+  numbering: NumberingMode;
   offset: number;
   all_chains: boolean;
   scale: ScaleMode;
@@ -153,6 +190,7 @@ export interface ViewerSettingsUpdate {
   step?: string | null;
   metric_key?: string | null;
   chain?: string;
+  numbering?: NumberingMode;
   offset?: number;
   all_chains?: boolean;
   scale?: ScaleMode;
@@ -172,6 +210,7 @@ export const DEFAULT_VIEWER_SETTINGS: ViewerSettings = {
   step: null,
   metric_key: null,
   chain: 'A',
+  numbering: 'auth',
   offset: 0,
   all_chains: false,
   scale: 'linear',

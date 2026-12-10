@@ -17,6 +17,9 @@ from app.services.results_bundle.ingest import ingest_results
 from app.services.structure.mapping import (
     StructureResidue,
     map_nmr_to_structure,
+    auto_detect_offset as mapping_auto_detect_offset,
+    parse_structure_file,
+    has_label_numbering,
 )
 
 
@@ -521,3 +524,179 @@ def test_status_survives_the_api_response(test_project_with_structure):
     for residue in residues:
         assert residue["status"] == "missing"
         assert residue["type_match"] is False
+
+
+# --- auth vs label numbering (D5) ---------------------------------------------
+
+def _two_schemes():
+    """An mmCIF-like chain whose label numbering is offset from auth."""
+    return {
+        "A": [
+            StructureResidue("A", 501, "", "GLY", "G", label_seq_id=1),
+            StructureResidue("A", 502, "", "SER", "S", label_seq_id=2),
+        ]
+    }
+
+
+def test_label_numbering_maps_by_label_seq_id():
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_two_schemes(),
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="GS",
+        numbering="label",
+    )
+
+    assert report.numbering == "label"
+    assert report.numbering_fallback is False
+    assert mapped[0].struct_res_num == 1  # the label id, not auth 501
+    assert mapped[0].struct_auth_res_num == 501
+    assert mapped[0].struct_label_res_num == 1
+
+
+def test_auth_numbering_ignores_label_ids():
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=[("501N", 501, "G", "N")],
+        structure_chains=_two_schemes(),
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="",
+        numbering="auth",
+    )
+
+    assert report.numbering == "auth"
+    assert mapped[0].struct_res_num == 501
+
+
+def test_offset_is_applied_in_the_selected_numbering():
+    # In label numbering, NMR 1 + offset 1 lands on label 2 (SER).
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_two_schemes(),
+        chain="A",
+        offset=1,
+        all_chains=False,
+        project_sequence="GS",
+        numbering="label",
+    )
+
+    assert report.numbering == "label"
+    assert mapped[0].struct_res_num == 2
+    assert mapped[0].struct_auth_res_num == 502
+
+
+def test_label_numbering_falls_back_to_auth_without_label_ids():
+    pdb_like = {"A": [StructureResidue("A", 501, "", "GLY", "G")]}
+
+    _, report = map_nmr_to_structure(
+        nmr_residues=[("501N", 501, "G", "N")],
+        structure_chains=pdb_like,
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="G",
+        numbering="label",
+    )
+
+    assert report.numbering == "auth"
+    assert report.numbering_fallback is True
+
+
+def test_auto_offset_searches_the_selected_numbering():
+    offset, report = mapping_auto_detect_offset(
+        nmr_residues=[("1N", 1, "G", "N"), ("2N", 2, "S", "N")],
+        structure_chains=_two_schemes(),
+        chain="A",
+        project_sequence="GS",
+        numbering="label",
+    )
+
+    assert offset == 0
+    assert report.numbering == "label"
+
+
+def test_chains_endpoint_reports_real_chains(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.get(
+        f"/api/projects/{proj_uuid}/structure/files/test.pdb/chains",
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["has_label_numbering"] is False
+    assert len(data["chains"]) == 1
+    chain = data["chains"][0]
+    assert chain["id"] == "A"
+    assert chain["residue_count"] == 3
+    assert chain["auth_range"] == [1, 3]
+    assert chain["label_range"] == []
+
+
+def test_chains_endpoint_rejects_path_traversal(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.get(
+        f"/api/projects/{proj_uuid}/structure/files/..%2F..%2Fetc%2Fpasswd/chains",
+        headers=headers,
+    )
+
+    assert response.status_code in (400, 404)
+
+
+MINI_CIF = """data_mini
+#
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.pdbx_PDB_ins_code
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.occupancy
+_atom_site.B_iso_or_equiv
+_atom_site.auth_seq_id
+_atom_site.auth_asym_id
+_atom_site.pdbx_PDB_model_num
+ATOM 1 N N . GLY A 1 1 ? 10.000 20.000 30.000 1.00 20.00 501 A 1
+ATOM 2 CA C . GLY A 1 1 ? 11.500 20.000 30.000 1.00 20.00 501 A 1
+ATOM 3 N N . SER A 1 2 ? 13.000 21.000 30.000 1.00 20.00 502 A 1
+ATOM 4 CA C . SER A 1 2 ? 14.000 22.000 30.000 1.00 20.00 502 A 1
+#
+"""
+
+
+def test_mmcif_parser_reads_label_seq_ids(tmp_path):
+    path = tmp_path / "mini.cif"
+    path.write_text(MINI_CIF)
+
+    chains = parse_structure_file(str(path))
+
+    assert has_label_numbering(chains) is True
+    assert [
+        (r.auth_seq_id, r.label_seq_id) for r in chains["A"]
+    ] == [(501, 1), (502, 2)]
+
+
+def test_pdb_parser_has_no_label_numbering(tmp_path):
+    path = tmp_path / "mini.pdb"
+    path.write_text(
+        "ATOM      1  N   GLY A   1      10.000  20.000  30.000  1.00 20.00           N\n"
+        "END\n"
+    )
+
+    chains = parse_structure_file(str(path))
+
+    assert has_label_numbering(chains) is False
+    assert chains["A"][0].label_seq_id is None

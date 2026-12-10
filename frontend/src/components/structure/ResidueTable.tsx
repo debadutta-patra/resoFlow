@@ -168,9 +168,9 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
   }
   
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-full flex flex-col">
       {/* Filters */}
-      <div className="p-3 border-b border-slate-200 dark:border-slate-700 flex flex-wrap gap-3">
+      <div className="flex-none p-3 border-b border-slate-200 dark:border-slate-700 flex flex-wrap gap-3">
         <div className="flex-1 min-w-[200px]">
           <input
             type="text"
@@ -217,7 +217,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
       </div>
       
       {/* Table */}
-      <div className="overflow-x-auto max-h-[500px]">
+      <div className="flex-1 min-h-0 overflow-auto">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
             <tr>
@@ -295,7 +295,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
       </div>
       
       {/* Colour scale */}
-      <div className="p-3 border-t border-slate-200 dark:border-slate-700">
+      <div className="flex-none p-3 border-t border-slate-200 dark:border-slate-700">
         <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400 flex-wrap">
           <span>Colour scale:</span>
           <div

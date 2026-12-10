@@ -21,6 +21,8 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     // Files
     structureFiles,
     selectedStructureFile,
+    chains,
+    hasLabelNumbering,
     uploadStructureFile,
     deleteStructureFile,
     setSelectedStructureFile,
@@ -49,6 +51,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     settings,
     setOffset,
     setChain,
+    setNumbering,
     setAllChains,
     autoDetectOffset,
     setTransform,
@@ -389,13 +392,18 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                 />
               </div>
               
-              {/* Mapping Controls + Export */}
-              <div className="border-t border-slate-200 dark:border-slate-700 p-4 space-y-4 max-h-[300px] overflow-y-auto">
+              {/* Mapping Controls + Export. The panel has its own scroll and a
+                  share of the column, so a tall control stack (numbering, chain,
+                  offset, warning, match report) can no longer clip the bottom. */}
+              <div className="flex-none max-h-[45%] overflow-y-auto border-t border-slate-200 dark:border-slate-700 p-4 space-y-4">
                 <MappingControls
                   settings={settings}
                   matchReport={matchReport}
-                  chains={['A', 'B', 'C', 'D', 'E']}
+                  chains={chains}
+                  hasLabelNumbering={hasLabelNumbering}
+                  residues={mappedResidues}
                   onChainChange={setChain}
+                  onNumberingChange={setNumbering}
                   onOffsetChange={setOffset}
                   onAllChainsChange={setAllChains}
                   onAutoOffset={autoDetectOffset}

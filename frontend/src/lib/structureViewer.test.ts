@@ -12,6 +12,7 @@ import {
   resolveTransform,
   statusColor,
   STATUS_LABELS,
+  typeMismatches,
   type MappedResidue,
   type ViewerSettings,
 } from './structureViewer';
@@ -85,6 +86,8 @@ function residue(overrides: Partial<MappedResidue>): MappedResidue {
     type_match: true,
     scope: 'per_residue',
     probe: 'N',
+    struct_auth_res_num: 17,
+    struct_label_res_num: null,
     ...overrides,
   };
 }
@@ -328,6 +331,22 @@ describe('isPolymerComponentData', () => {
     expect(isPolymerComponentData({ polymerResidueCount: 0 })).toBe(false);
     expect(isPolymerComponentData(undefined)).toBe(false);
     expect(isPolymerComponentData({})).toBe(false);
+  });
+});
+
+describe('typeMismatches', () => {
+  it('flags mapped residues whose chemistry differs after the offset', () => {
+    const residues = [
+      residue({ nmr_key: '1N', status: 'ok', type_match: true }),
+      residue({ nmr_key: '2N', status: 'ok', type_match: false, nmr_res_name: 'G', struct_res_name: 'SER' }),
+      // A residue missing from the structure has nothing to compare against.
+      residue({ nmr_key: '3N', status: 'missing', type_match: false }),
+      // Without a project sequence there is no expected type.
+      residue({ nmr_key: '4N', status: 'ok', type_match: false, nmr_res_name: null }),
+    ];
+
+    const mismatched = typeMismatches(residues);
+    expect(mismatched.map(r => r.nmr_key)).toEqual(['2N']);
   });
 });
 

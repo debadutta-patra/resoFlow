@@ -319,8 +319,11 @@ The **Structure** tab of a project maps fitted NMR metrics onto a protein struct
 
 Structures are often numbered differently from the NMR assignment (for example 1–N versus 100–N). Two things handle this:
 
-- **Residue Number Offset** — `structure residue = NMR residue + offset`.
-- **Auto-detect Offset** — finds the best offset by matching residue types when the project has a protein sequence, and otherwise by aligning the first NMR residue with the first structure residue. Detection also runs automatically the first time a selection matches no residues.
+- **Residue numbering** — `auth_seq_id` (the author numbering most PDB files use) or `label_seq_id` (the mmCIF label numbering). PDB files carry no label ids, so the label option is disabled for them and auth numbering is used instead; the match report says so.
+- **Residue Number Offset** — applied in the selected numbering: `structure residue = NMR residue + offset`.
+- **Auto-detect Offset** — finds the best offset by matching residue types when the project has a protein sequence, and otherwise by aligning the first NMR residue with the first structure residue. Detection searches the numbering you selected and also runs automatically the first time a selection matches no residues.
+
+If the numbers line up but the chemistry does not, the mapping panel warns that a number of residues have a different type in the structure — usually the sign that the offset is wrong.
 
 ### Choosing what to display
 

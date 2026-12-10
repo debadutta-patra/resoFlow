@@ -29,6 +29,10 @@ class StructureResidue:
     pdb_ins_code: str
     res_name: str  # 3-letter code
     res_name_1letter: str  # 1-letter code
+    #: mmCIF ``label_seq_id``. ``None`` for PDB files, which carry no label
+    #: numbering. The D5 rule: the offset applies to whichever numbering the
+    #: user selected, and "label" falls back to auth when this is ``None``.
+    label_seq_id: Optional[int] = None
 
 
 @dataclass
@@ -38,6 +42,7 @@ class MappedResidue:
     nmr_res_num: int
     nmr_symbol: Optional[str]
     chain: str
+    #: Residue number in the numbering that was used for matching (auth or label).
     struct_res_num: int
     struct_ins_code: str
     struct_res_name: str
@@ -56,6 +61,9 @@ class MappedResidue:
     type_match: bool
     scope: str
     probe: str
+    #: The other numbering scheme(s), carried so exports can always emit auth ids.
+    struct_auth_res_num: Optional[int] = None
+    struct_label_res_num: Optional[int] = None
 
 
 @dataclass
@@ -70,6 +78,11 @@ class MatchReport:
     all_chains: bool
     unmatched_nmr: List[str]
     unmatched_struct: List[int]
+    #: Residual numbering the mapping was performed in ("auth" | "label").
+    numbering: str = "auth"
+    #: True when "label" was requested but the file has no label numbering, so
+    #: auth numbering was used instead (PDB files).
+    numbering_fallback: bool = False
 
 
 def parse_structure_file(structure_path: str) -> Dict[str, List[StructureResidue]]:
@@ -137,6 +150,7 @@ def _parse_mmcif(cif_path: str) -> Dict[str, List[StructureResidue]]:
     
     parser = MMCIFParser(QUIET=True)
     structure = parser.get_structure("structure", cif_path)
+    label_ids = _mmcif_label_seq_lookup(cif_path)
     
     chains = {}
     for model in structure:
@@ -160,10 +174,63 @@ def _parse_mmcif(cif_path: str) -> Dict[str, List[StructureResidue]]:
                     pdb_ins_code=ins_code,
                     res_name=res_name,
                     res_name_1letter=res_name_1letter,
+                    label_seq_id=label_ids.get((chain_id, auth_seq_id, ins_code)),
                 ))
         break  # Only first model
     
     return chains
+
+
+def _mmcif_label_seq_lookup(cif_path: str) -> Dict[Tuple[str, int, str], int]:
+    """Map (auth chain, auth seq id, insertion code) to ``label_seq_id``.
+
+    BioPython's MMCIFParser reports auth numbering, so label ids are read
+    straight from ``_atom_site``. Files without label numbering return an
+    empty map, which makes the caller fall back to auth numbering.
+    """
+    try:
+        from Bio.PDB.MMCIF2Dict import MMCIF2Dict
+    except ImportError:
+        return {}
+
+    try:
+        data = MMCIF2Dict(cif_path)
+    except Exception as exc:  # pragma: no cover - malformed file
+        logger.warning("Could not read label_seq_id from %s: %s", cif_path, exc)
+        return {}
+
+    label_seq = data.get("_atom_site.label_seq_id") or []
+    if not label_seq:
+        return {}
+
+    auth_asym = (
+        data.get("_atom_site.auth_asym_id")
+        or data.get("_atom_site.label_asym_id")
+        or []
+    )
+    auth_seq = (
+        data.get("_atom_site.auth_seq_id")
+        or data.get("_atom_site.label_seq_id")
+        or []
+    )
+    ins_codes = data.get("_atom_site.pdbx_PDB_ins_code") or []
+
+    lookup: Dict[Tuple[str, int, str], int] = {}
+    for i, raw_label in enumerate(label_seq):
+        try:
+            label_id = int(raw_label)
+            auth_id = int(auth_seq[i]) if i < len(auth_seq) else None
+        except (TypeError, ValueError):
+            # '.' / '?' appear for non-polymer atoms.
+            continue
+        if auth_id is None or i >= len(auth_asym):
+            continue
+        ins = ins_codes[i] if i < len(ins_codes) else ""
+        if ins in ("?", ".", None):
+            ins = ""
+        lookup[(auth_asym[i], auth_id, ins)] = label_id
+
+    return lookup
 
 
 def _three_to_one(three_letter: str) -> str:
@@ -358,6 +425,25 @@ def _get_sdm_metric_values(
     return values
 
 
+def residue_number(
+    residue: StructureResidue,
+    numbering: str = "auth",
+) -> Optional[int]:
+    """Residue number of ``residue`` in the requested numbering scheme."""
+    if numbering == "label":
+        return residue.label_seq_id
+    return residue.auth_seq_id
+
+
+def has_label_numbering(structure_chains: Dict[str, List[StructureResidue]]) -> bool:
+    """True when the parsed structure carries usable ``label_seq_id`` values."""
+    for residues in structure_chains.values():
+        for residue in residues:
+            if residue.label_seq_id is not None:
+                return True
+    return False
+
+
 def map_nmr_to_structure(
     nmr_residues: List[Tuple[str, int, Optional[str], str]],
     structure_chains: Dict[str, List[StructureResidue]],
@@ -366,9 +452,18 @@ def map_nmr_to_structure(
     all_chains: bool,
     project_sequence: Optional[str] = None,
     metric_values: Optional[Dict[str, Tuple[Optional[float], Optional[float], str]]] = None,
+    numbering: str = "auth",
 ) -> Tuple[List[MappedResidue], MatchReport]:
-    """Map NMR residues to structure residues."""
-    
+    """Map NMR residues to structure residues.
+
+    ``offset`` is applied in the selected numbering scheme (D5): with
+    ``numbering="label"`` the NMR residue number is compared against
+    ``label_seq_id``, otherwise against ``auth_seq_id``.
+    """
+    numbering_fallback = numbering == "label" and not has_label_numbering(structure_chains)
+    if numbering_fallback:
+        numbering = "auth"
+
     # Select chains to map to
     if all_chains:
         target_chains = list(structure_chains.keys())
@@ -387,13 +482,18 @@ def map_nmr_to_structure(
             all_chains=all_chains,
             unmatched_nmr=[r[0] for r in nmr_residues],
             unmatched_struct=[],
+            numbering=numbering,
+            numbering_fallback=numbering_fallback,
         )
     
-    # Build structure residue lookup: (chain, auth_seq_id) -> StructureResidue
+    # Build structure residue lookup: (chain, residue number) -> StructureResidue
     struct_lookup = {}
     for ch in target_chains:
         for sr in structure_chains[ch]:
-            struct_lookup[(ch, sr.auth_seq_id)] = sr
+            key = residue_number(sr, numbering)
+            if key is None:
+                continue
+            struct_lookup[(ch, key)] = sr
     
     # Map each NMR residue
     mapped = []
@@ -432,7 +532,7 @@ def map_nmr_to_structure(
                     nmr_res_num=nmr_res_num,
                     nmr_symbol=nmr_symbol,
                     chain=ch,
-                    struct_res_num=sr.auth_seq_id,
+                    struct_res_num=residue_number(sr, numbering) or sr.auth_seq_id,
                     struct_ins_code=sr.pdb_ins_code,
                     struct_res_name=sr.res_name,
                     nmr_res_name=nmr_type,
@@ -443,6 +543,8 @@ def map_nmr_to_structure(
                     type_match=type_match,
                     scope=scope,
                     probe=probe,
+                    struct_auth_res_num=sr.auth_seq_id,
+                    struct_label_res_num=sr.label_seq_id,
                 ))
                 matched += 1
                 matched_struct_keys.add(struct_key)
@@ -496,6 +598,8 @@ def map_nmr_to_structure(
         all_chains=all_chains,
         unmatched_nmr=unmatched_nmr,
         unmatched_struct=sorted(unmatched_struct),
+        numbering=numbering,
+        numbering_fallback=numbering_fallback,
     )
     
     return mapped, report
@@ -506,7 +610,8 @@ def auto_detect_offset(
     structure_chains: Dict[str, List[StructureResidue]],
     chain: str,
     project_sequence: str,
-    search_range: Tuple[int, int] = (-100, 100)
+    search_range: Tuple[int, int] = (-100, 100),
+    numbering: str = "auth",
 ) -> Tuple[int, MatchReport]:
     """Auto-detect the best residue number offset.
 
@@ -514,6 +619,9 @@ def auto_detect_offset(
     residue-type matches. Without one we fall back to maximising the number of
     NMR residues that land on an existing structure residue, which is enough
     for the common case of a differently numbered structure file.
+
+    The search runs in ``numbering`` (D5): the offset it returns is meant to be
+    applied to the same numbering scheme.
     """
 
     best_offset = 0
@@ -527,9 +635,10 @@ def auto_detect_offset(
     start_aligned_offset = 0
     nmr_numbers = [r[1] for r in nmr_residues]
     struct_numbers = [
-        residue.auth_seq_id
+        number
         for residues in structure_chains.values()
         for residue in residues
+        if (number := residue_number(residue, numbering)) is not None
     ]
     if nmr_numbers and struct_numbers:
         start_aligned_offset = min(struct_numbers) - min(nmr_numbers)
@@ -537,7 +646,8 @@ def auto_detect_offset(
     for offset in range(search_range[0], search_range[1] + 1):
         _, report = map_nmr_to_structure(
             nmr_residues, structure_chains, chain, offset,
-            all_chains=False, project_sequence=project_sequence or ""
+            all_chains=False, project_sequence=project_sequence or "",
+            numbering=numbering,
         )
         score = report.type_matches if project_sequence else report.matched
         if score > best_score:
@@ -556,5 +666,5 @@ def auto_detect_offset(
     return best_offset, best_report or MatchReport(
         total_nmr=0, total_struct=0, matched=0, type_matches=0,
         offset_used=best_offset, chain=chain, all_chains=False,
-        unmatched_nmr=[], unmatched_struct=[]
+        unmatched_nmr=[], unmatched_struct=[], numbering=numbering,
     )

@@ -536,6 +536,9 @@ class MappedResidue(BaseModel):
     type_match: bool = False
     scope: str
     probe: str
+    #: Same residue in the other numbering scheme(s), for exports.
+    struct_auth_res_num: Optional[int] = None
+    struct_label_res_num: Optional[int] = None
 
 class MatchReport(BaseModel):
     total_nmr: int
@@ -547,6 +550,10 @@ class MatchReport(BaseModel):
     all_chains: bool
     unmatched_nmr: List[str] = []
     unmatched_struct: List[int] = []
+    #: "auth" | "label" — the numbering the offset was applied in.
+    numbering: str = "auth"
+    #: True when "label" was requested but the file has no label numbering.
+    numbering_fallback: bool = False
 
 class MappingRequest(BaseModel):
     analysis_uuid: str
@@ -555,6 +562,7 @@ class MappingRequest(BaseModel):
     chain: str = "A"
     offset: int = 0
     all_chains: bool = False
+    numbering: str = "auth"
 
 class MappingResponse(BaseModel):
     residues: List[MappedResidue]
@@ -566,12 +574,25 @@ class AutoOffsetRequest(BaseModel):
     chain: str = "A"
     sequence: str = ""
     structure_file: Optional[str] = None
+    numbering: str = "auth"
 
 class AutoOffsetResponse(BaseModel):
     offset: int
     matches: int
     total: int
     report: MatchReport
+
+class StructureChainInfo(BaseModel):
+    """One chain of a structure file, in both numbering schemes."""
+    id: str
+    residue_count: int
+    auth_range: List[int] = []
+    label_range: List[int] = []
+    has_label_numbering: bool = False
+
+class StructureChainsResponse(BaseModel):
+    chains: List[StructureChainInfo]
+    has_label_numbering: bool = False
 
 class ExportRequest(BaseModel):
     analysis_uuid: str
