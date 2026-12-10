@@ -66,6 +66,7 @@ from ..schemas import (
     StructureChainInfo,
     StructureChainsResponse,
     ViewerSettingsEnvelope,
+    ViewSpecExportRequest,
 )
 
 logger = logging.getLogger(__name__)
@@ -612,39 +613,76 @@ def auto_detect_offset(
 
 # --- Export scripts ---
 
-def _get_common_export_data(
+#: Style query parameters shared by the legacy GET export endpoints.
+def _spec_from_export_query(
     analysis_uuid: str,
     step: str,
     metric_key: str,
     chain: str,
     offset: int,
     all_chains: bool,
-    scale: str,
-    range_mode: str,
-    manual_min: Optional[float],
-    manual_max: Optional[float],
-    palette: str,
-    no_data_style: str,
     structure_file: Optional[str],
+    scale: str = "linear",
+    range_mode: str = "auto",
+    manual_min: Optional[float] = None,
+    manual_max: Optional[float] = None,
+    palette: str = "viridis",
+    reverse: bool = False,
+    no_data_style: str = "thin_grey",
+    transform: Optional[str] = None,
+) -> ViewSpec:
+    """Build a ViewSpec from legacy query parameters, for the GET shims."""
+    return migrate_legacy_settings({
+        "analysis_uuid": analysis_uuid,
+        "step": step,
+        "metric_key": metric_key,
+        "chain": chain,
+        "offset": offset,
+        "all_chains": all_chains,
+        "structure_file": structure_file,
+        "scale": scale,
+        "range_mode": range_mode,
+        "manual_min": manual_min,
+        "manual_max": manual_max,
+        "palette": palette,
+        "reverse": reverse,
+        "no_data_style": no_data_style,
+        "transform": transform,
+    })
+
+
+def _get_common_export_data(
+    spec: ViewSpec,
     project: models.Project,
     db: Session,
 ) -> tuple:
-    """Common data preparation for all export endpoints."""
+    """Resolve everything an exporter needs from the ViewSpec."""
+    analysis_uuid = spec.metric.analysis_uuid
+    step = spec.metric.step or ""
+    metric_key = spec.metric.name
+    if not analysis_uuid or not metric_key:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Select an analysis, step and metric before exporting",
+        )
+
     analysis = db.query(models.Analysis).filter(
         models.Analysis.analysis_uuid == analysis_uuid,
         models.Analysis.project_id == project.id
     ).first()
-    
+
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis not found")
-    
-    # Find metric info
+
     metrics = build_metric_catalogue(analysis, step)
     metric_info = next((m for m in metrics if m["key"] == metric_key), None)
     if not metric_info:
-        raise HTTPException(status_code=404, detail=f"Metric {metric_key} not found for this analysis/step")
-    
-    # Determine structure file
+        raise HTTPException(
+            status_code=404,
+            detail=f"Metric {metric_key} not found for this analysis/step",
+        )
+
+    structure_file = spec.structure.file
     if structure_file:
         structure_path = os.path.join(project.local_directory_path, structure_file)
     else:
@@ -656,32 +694,32 @@ def _get_common_export_data(
             raise HTTPException(status_code=404, detail="No structure files in project")
         structure_file = files[0]
         structure_path = os.path.join(structures_dir, structure_file)
-    
+
     structure_path = resolve_existing_path(structure_path) or structure_path
-    
+
     if not os.path.exists(structure_path):
         raise HTTPException(status_code=404, detail="Structure file not found on disk")
-    
-    # Parse structure and map residues
+
+    chain = spec.structure.chains[0] if spec.structure.chains else "A"
     structure_chains = parse_structure_file(structure_path)
     nmr_residues = get_nmr_residues_from_analysis(analysis, step)
     metric_values = get_metric_values(analysis, step, metric_key)
-    
+
     project_sequence = project.protein_sequence
     if project_sequence:
         project_sequence = ''.join(c for c in project_sequence if c.isalpha()).upper()
-    
+
     mapped_residues, match_report = map_nmr_to_structure(
         nmr_residues=nmr_residues,
         structure_chains=structure_chains,
         chain=chain,
-        offset=offset,
-        all_chains=all_chains,
+        offset=spec.structure.offset,
+        all_chains=spec.structure.map_all_chains,
         project_sequence=project_sequence,
         metric_values=metric_values,
+        numbering=spec.structure.numbering,
     )
-    
-    # Convert mapped residues to dict format for export scripts
+
     mapped_dicts = [
         {
             "nmr_key": r.nmr_key,
@@ -699,11 +737,173 @@ def _get_common_export_data(
             "type_match": r.type_match,
             "scope": r.scope,
             "probe": r.probe,
+            "struct_auth_res_num": r.struct_auth_res_num,
+            "struct_label_res_num": r.struct_label_res_num,
         }
         for r in mapped_residues
     ]
-    
+
     return analysis, metric_info, structure_path, structure_file, mapped_dicts, match_report
+
+
+def _export_filename(analysis, step: str, metric_key: str, suffix: str) -> str:
+    filename = f"resoflow_{analysis.name}_{analysis.analysis_uuid[:8]}_{step}_{metric_key}{suffix}"
+    return "".join(c if c.isalnum() or c in "._-" else "_" for c in filename)
+
+
+def _style_kwargs(spec: ViewSpec) -> dict:
+    """Styling arguments shared by the two script builders."""
+    return {
+        "scale": spec.color.scale,
+        "range_mode": spec.color.range.mode,
+        "manual_min": spec.color.range.min,
+        "manual_max": spec.color.range.max,
+        "palette": spec.color.palette,
+        "reverse": spec.color.reverse,
+        "no_data_style": spec.color.no_data_style,
+        "transform": spec.metric.transform,
+        "color_by_signed_value": True,
+        "use_abs_for_thickness": True,
+    }
+
+
+def _build_pymol(spec: ViewSpec, project: models.Project, db: Session) -> str:
+    analysis, metric_info, structure_path, structure_filename, mapped, _ = (
+        _get_common_export_data(spec, project, db)
+    )
+    return build_pymol_script(
+        analysis=analysis,
+        step=spec.metric.step or "",
+        metric_key=spec.metric.name or "",
+        metric_label=metric_info["label"],
+        metric_unit=metric_info["unit"],
+        structure_path=structure_path,
+        structure_filename=structure_filename,
+        chain=spec.structure.chains[0] if spec.structure.chains else "A",
+        offset=spec.structure.offset,
+        all_chains=spec.structure.map_all_chains,
+        mapped_residues=mapped,
+        match_report={},
+        **_style_kwargs(spec),
+    )
+
+
+def _build_chimerax(spec: ViewSpec, project: models.Project, db: Session) -> bytes:
+    analysis, metric_info, structure_path, structure_filename, mapped, _ = (
+        _get_common_export_data(spec, project, db)
+    )
+    defattr_content, cxc_content = build_chimerax_files(
+        analysis=analysis,
+        step=spec.metric.step or "",
+        metric_key=spec.metric.name or "",
+        metric_label=metric_info["label"],
+        metric_unit=metric_info["unit"],
+        structure_path=structure_path,
+        structure_filename=structure_filename,
+        chain=spec.structure.chains[0] if spec.structure.chains else "A",
+        offset=spec.structure.offset,
+        all_chains=spec.structure.map_all_chains,
+        mapped_residues=mapped,
+        match_report={},
+        **_style_kwargs(spec),
+    )
+    return build_chimerax_zip(defattr_content, cxc_content)
+
+
+def _build_csv(spec: ViewSpec, project: models.Project, db: Session) -> str:
+    analysis, metric_info, _path, _name, mapped, _ = _get_common_export_data(spec, project, db)
+    return build_csv_export(
+        mapped_residues=mapped,
+        analysis=analysis,
+        step=spec.metric.step or "",
+        metric_key=spec.metric.name or "",
+        metric_label=metric_info["label"],
+        metric_unit=metric_info["unit"],
+    )
+
+
+@router.post("/export/pymol")
+def export_pymol_script_post(
+    request: ViewSpecExportRequest,
+    project: models.Project = Depends(get_project),
+    db: Session = Depends(database.get_db),
+):
+    """Generate a PyMOL script from a ViewSpec."""
+    _check_feature_enabled()
+    try:
+        spec = request.view_spec
+        script = _build_pymol(spec, project, db)
+        analysis = db.query(models.Analysis).filter(
+            models.Analysis.analysis_uuid == spec.metric.analysis_uuid,
+            models.Analysis.project_id == project.id,
+        ).first()
+        filename = _export_filename(analysis, spec.metric.step or "", spec.metric.name or "", ".pml")
+        return Response(
+            content=script,
+            media_type="text/plain",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"PyMOL export failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"PyMOL export failed: {e}")
+
+
+@router.post("/export/chimerax")
+def export_chimerax_script_post(
+    request: ViewSpecExportRequest,
+    project: models.Project = Depends(get_project),
+    db: Session = Depends(database.get_db),
+):
+    """Generate ChimeraX .defattr + .cxc files (as ZIP) from a ViewSpec."""
+    _check_feature_enabled()
+    try:
+        spec = request.view_spec
+        zip_content = _build_chimerax(spec, project, db)
+        analysis = db.query(models.Analysis).filter(
+            models.Analysis.analysis_uuid == spec.metric.analysis_uuid,
+            models.Analysis.project_id == project.id,
+        ).first()
+        filename = _export_filename(analysis, spec.metric.step or "", spec.metric.name or "", "_chimerax.zip")
+        return Response(
+            content=zip_content,
+            media_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"ChimeraX export failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"ChimeraX export failed: {e}")
+
+
+@router.post("/export/csv")
+def export_mapping_csv_post(
+    request: ViewSpecExportRequest,
+    project: models.Project = Depends(get_project),
+    db: Session = Depends(database.get_db),
+):
+    """Export the residue mapping as CSV from a ViewSpec."""
+    _check_feature_enabled()
+    try:
+        spec = request.view_spec
+        csv_content = _build_csv(spec, project, db)
+        analysis = db.query(models.Analysis).filter(
+            models.Analysis.analysis_uuid == spec.metric.analysis_uuid,
+            models.Analysis.project_id == project.id,
+        ).first()
+        filename = _export_filename(analysis, spec.metric.step or "", spec.metric.name or "", ".csv")
+        return Response(
+            content=csv_content,
+            media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"CSV export failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"CSV export failed: {e}")
 
 
 @router.get("/export/pymol")
@@ -726,54 +926,13 @@ def export_pymol_script(
     project: models.Project = Depends(get_project),
     db: Session = Depends(database.get_db),
 ):
-    """Generate PyMOL script (.pml) for the current view."""
+    """Legacy query-parameter form of POST /export/pymol."""
     _check_feature_enabled()
-    
-    try:
-        analysis, metric_info, structure_path, structure_filename, mapped_residues, match_report = _get_common_export_data(
-            analysis_uuid, step, metric_key, chain, offset, all_chains,
-            scale, range_mode, manual_min, manual_max, palette, no_data_style,
-            structure_file, project, db
-        )
-        
-        script = build_pymol_script(
-            analysis=analysis,
-            step=step,
-            metric_key=metric_key,
-            metric_label=metric_info["label"],
-            metric_unit=metric_info["unit"],
-            structure_path=structure_path,
-            structure_filename=structure_filename,
-            chain=chain,
-            offset=offset,
-            all_chains=all_chains,
-            mapped_residues=mapped_residues,
-            match_report=match_report,
-            scale=scale,
-            range_mode=range_mode,
-            manual_min=manual_min,
-            manual_max=manual_max,
-            palette=palette,
-            reverse=reverse,
-            no_data_style=no_data_style,
-            transform=transform,
-            color_by_signed_value=True,
-            use_abs_for_thickness=True,
-        )
-        
-        filename = f"resoflow_{analysis.name}_{analysis.analysis_uuid[:8]}_{step}_{metric_key}.pml"
-        filename = "".join(c if c.isalnum() or c in "._-" else "_" for c in filename)
-        
-        return Response(
-            content=script,
-            media_type="text/plain",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"PyMOL export failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"PyMOL export failed: {e}")
+    spec = _spec_from_export_query(
+        analysis_uuid, step, metric_key, chain, offset, all_chains, structure_file,
+        scale, range_mode, manual_min, manual_max, palette, reverse, no_data_style, transform,
+    )
+    return export_pymol_script_post(ViewSpecExportRequest(view_spec=spec), project, db)
 
 
 @router.get("/export/chimerax")
@@ -796,56 +955,13 @@ def export_chimerax_script(
     project: models.Project = Depends(get_project),
     db: Session = Depends(database.get_db),
 ):
-    """Generate ChimeraX .defattr + .cxc scripts (as ZIP)."""
+    """Legacy query-parameter form of POST /export/chimerax."""
     _check_feature_enabled()
-    
-    try:
-        analysis, metric_info, structure_path, structure_filename, mapped_residues, match_report = _get_common_export_data(
-            analysis_uuid, step, metric_key, chain, offset, all_chains,
-            scale, range_mode, manual_min, manual_max, palette, no_data_style,
-            structure_file, project, db
-        )
-        
-        defattr_content, cxc_content = build_chimerax_files(
-            analysis=analysis,
-            step=step,
-            metric_key=metric_key,
-            metric_label=metric_info["label"],
-            metric_unit=metric_info["unit"],
-            structure_path=structure_path,
-            structure_filename=structure_filename,
-            chain=chain,
-            offset=offset,
-            all_chains=all_chains,
-            mapped_residues=mapped_residues,
-            match_report=match_report,
-            scale=scale,
-            range_mode=range_mode,
-            manual_min=manual_min,
-            manual_max=manual_max,
-            palette=palette,
-            reverse=reverse,
-            no_data_style=no_data_style,
-            transform=transform,
-            color_by_signed_value=True,
-            use_abs_for_thickness=True,
-        )
-        
-        zip_content = build_chimerax_zip(defattr_content, cxc_content)
-        
-        filename = f"resoflow_{analysis.name}_{analysis.analysis_uuid[:8]}_{step}_{metric_key}_chimerax.zip"
-        filename = "".join(c if c.isalnum() or c in "._-" else "_" for c in filename)
-        
-        return Response(
-            content=zip_content,
-            media_type="application/zip",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"ChimeraX export failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"ChimeraX export failed: {e}")
+    spec = _spec_from_export_query(
+        analysis_uuid, step, metric_key, chain, offset, all_chains, structure_file,
+        scale, range_mode, manual_min, manual_max, palette, reverse, no_data_style, transform,
+    )
+    return export_chimerax_script_post(ViewSpecExportRequest(view_spec=spec), project, db)
 
 
 @router.get("/export/csv")
@@ -860,38 +976,12 @@ def export_mapping_csv(
     project: models.Project = Depends(get_project),
     db: Session = Depends(database.get_db),
 ):
-    """Export residue mapping as CSV."""
+    """Legacy query-parameter form of POST /export/csv."""
     _check_feature_enabled()
-    
-    try:
-        analysis, metric_info, structure_path, structure_filename, mapped_residues, match_report = _get_common_export_data(
-            analysis_uuid, step, metric_key, chain, offset, all_chains,
-            "linear", "auto", None, None, "viridis", "thin_grey",
-            structure_file, project, db
-        )
-        
-        csv_content = build_csv_export(
-            mapped_residues=mapped_residues,
-            analysis=analysis,
-            step=step,
-            metric_key=metric_key,
-            metric_label=metric_info["label"],
-            metric_unit=metric_info["unit"],
-        )
-        
-        filename = f"resoflow_{analysis.name}_{analysis.analysis_uuid[:8]}_{step}_{metric_key}.csv"
-        filename = "".join(c if c.isalnum() or c in "._-" else "_" for c in filename)
-        
-        return Response(
-            content=csv_content,
-            media_type="text/csv",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'}
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"CSV export failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"CSV export failed: {e}")
+    spec = _spec_from_export_query(
+        analysis_uuid, step, metric_key, chain, offset, all_chains, structure_file,
+    )
+    return export_mapping_csv_post(ViewSpecExportRequest(view_spec=spec), project, db)
 
 
 @router.get("/export/png")

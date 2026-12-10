@@ -606,26 +606,27 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setViewSpec(DEFAULT_VIEW_SPEC);
   }, []);
 
-  // Export functions
+  // Export functions. The ViewSpec is the payload, so the backend reproduces
+  // exactly what is on screen.
   const exportPyMOL = useCallback(async () => {
     const { exportPyMOL } = await import('../lib/structureExport');
-    await exportPyMOL(projectUuid, settings, selectedMetric);
-  }, [projectUuid, settings, selectedMetric]);
-  
+    await exportPyMOL(projectUuid, viewSpec);
+  }, [projectUuid, viewSpec]);
+
   const exportChimeraX = useCallback(async () => {
     const { exportChimeraX } = await import('../lib/structureExport');
-    await exportChimeraX(projectUuid, settings, selectedMetric);
-  }, [projectUuid, settings, selectedMetric]);
-  
+    await exportChimeraX(projectUuid, viewSpec);
+  }, [projectUuid, viewSpec]);
+
   const exportCSV = useCallback(async () => {
     const { exportCSV } = await import('../lib/structureExport');
-    await exportCSV(projectUuid, settings, selectedMetric);
-  }, [projectUuid, settings, selectedMetric]);
-  
+    await exportCSV(projectUuid, viewSpec);
+  }, [projectUuid, viewSpec]);
+
   const exportPNG = useCallback(async () => {
     const { exportPNG } = await import('../lib/structureExport');
-    await exportPNG(projectUuid, settings, selectedMetric);
-  }, [projectUuid, settings, selectedMetric]);
+    await exportPNG(projectUuid, viewSpec);
+  }, [projectUuid, viewSpec]);
   
   // Reset
   const reset = useCallback(() => {

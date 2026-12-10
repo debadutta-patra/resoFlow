@@ -583,6 +583,10 @@ class AutoOffsetResponse(BaseModel):
     total: int
     report: MatchReport
 
+class ViewSpecExportRequest(BaseModel):
+    """Export payload: the full view, so scripts reproduce exactly what is shown."""
+    view_spec: ViewSpec
+
 class ViewerSettingsEnvelope(BaseModel):
     """Viewer state in both shapes during the ViewSpec transition.
 

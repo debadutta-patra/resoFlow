@@ -389,9 +389,14 @@ Display options in **Scene**:
 Display options in **Residue Mapping**:
 
 - **Residue numbering**, **Chain** and **Map to all chains** (homo-oligomers).
-- **Colour by signed value** — diverging palette when the sign is meaningful (CEST Δω); CPMG Δω has no sign, so it stays sequential.
 
-Viewer settings are remembered per project.
+### Saving and reusing a view
+
+Everything above — structure, metric, colours, representation, scene and camera — is the project's *view*, and it is remembered per project.
+
+- **Remember camera** stores the current camera in the view; **Forget camera** returns to automatic framing.
+- **Saved views** keeps named copies. Type a name and press **Save**, then **Apply** any entry to restore that whole view, including the camera. A saved view is a full snapshot, so it is safe to experiment.
+- **Reset view** restores every setting to its default without touching the project's analyses.
 
 ### Exporting
 
@@ -401,15 +406,16 @@ Viewer settings are remembered per project.
 | **ChimeraX (.zip)** | `.defattr` attribute file plus a `.cxc` script using `worm … colorByAttribute` |
 | **CSV** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
 | **PNG** | A snapshot of the current 3D view, rendered in the browser at the current camera position |
+| **Copy script** | The same PyMOL script, on the clipboard, for pasting into a running PyMOL session |
 
-Exports reproduce the current view exactly — same scale, range, palette, and no-data styling — so a figure made in the app can be regenerated from the downloaded script.
+Exports are generated from the saved view, not from loose query parameters, so a downloaded script reproduces the screen exactly — same scale, range, palette direction, representation and no-data styling.
 
 ### Verifying a mapping
 
 After choosing an analysis, step, and metric, check the **residues** counter next to the table and the **Match report** under **Residue Mapping**:
 
 - A matched count equal to the number of NMR residues means every residue was placed. If it reads 0, press **Auto-detect Offset** or set the offset by hand until residues line up.
-- A row showing `-` in **Value** has no fitted value for that metric (for example a residue absent from the results bundle), even though it mapped onto the structure.
+- A row showing `-` in **Value** is not fitted: check the **Status** column — *Fit failed* means the fit produced no value, *No data* means the metric was never computed for that residue, and *Missing from structure* means the residue has no counterpart in the file (usually a wrong offset).
 - Residue numbers in **Struct Pos** should increase in step with the NMR keys; a constant difference is the offset.
 
 Then hover a table row: the same residue should highlight in the 3D view. Download a **CSV** and confirm the `struct_res_num` column equals `nmr_res_num` plus the shown offset.

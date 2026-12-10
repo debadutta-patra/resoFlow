@@ -474,8 +474,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                 />
                 
                 <ExportMenu
-                  settings={settings}
-                  metricInfo={selectedMetric}
+                  viewSpec={viewSpec}
                   projectUuid={projectUuid}
                   pngExporter={viewerHandleRef}
                 />

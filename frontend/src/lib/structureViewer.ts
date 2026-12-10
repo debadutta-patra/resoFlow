@@ -228,24 +228,6 @@ export const DEFAULT_VIEWER_SETTINGS: ViewerSettings = {
   transform: null,
 };
 
-export interface ExportRequest {
-  analysis_uuid: string;
-  step: string;
-  metric_key: string;
-  chain: string;
-  offset: number;
-  all_chains: boolean;
-  scale: ScaleMode;
-  range_mode: RangeMode;
-  manual_min: number | null;
-  manual_max: number | null;
-  palette: string;
-  reverse: boolean;
-  no_data_style: 'thin_grey' | 'hidden';
-  structure_file: string | null;
-  transform: ValueTransform;
-}
-
 // Palette definitions matching backend
 export const PALETTES = {
   viridis: { name: 'viridis', diverging: false },
@@ -730,25 +712,3 @@ export function autoDetectOffsetClient(
 /**
  * Create export request from current viewer state
  */
-export function createExportRequest(
-  settings: ViewerSettings,
-  metricInfo: MetricInfo | null
-): ExportRequest {
-  return {
-    analysis_uuid: settings.analysis_uuid || '',
-    step: settings.step || '',
-    metric_key: settings.metric_key || '',
-    chain: settings.chain,
-    offset: settings.offset,
-    all_chains: settings.all_chains,
-    scale: settings.scale,
-    range_mode: settings.range_mode,
-    manual_min: settings.manual_min,
-    manual_max: settings.manual_max,
-    palette: settings.palette,
-    reverse: settings.reverse,
-    no_data_style: settings.no_data_style,
-    structure_file: settings.structure_file,
-    transform: resolveTransform(settings, metricInfo),
-  };
-}

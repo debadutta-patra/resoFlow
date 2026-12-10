@@ -1,14 +1,23 @@
 /**
- * Export Menu - Download buttons for PyMOL, ChimeraX, CSV, PNG.
+ * Export Menu - PyMOL, ChimeraX, CSV, PNG and "Copy script".
+ *
+ * Everything is generated from the ViewSpec, so an export reproduces exactly
+ * the view that is on screen.
  */
 
 import React, { useState } from 'react';
-import type { ViewerSettings, MetricInfo } from '../../lib/structureViewer';
-import { exportPyMOL, exportChimeraX, exportCSV, exportPNG, downloadBlob } from '../../lib/structureExport';
+import type { ViewSpec } from '../../lib/viewSpec';
+import {
+  downloadBlob,
+  exportCSV,
+  exportChimeraX,
+  exportPNG,
+  exportPyMOL,
+  fetchPyMOLScript,
+} from '../../lib/structureExport';
 
 interface ExportMenuProps {
-  settings: ViewerSettings;
-  metricInfo: MetricInfo | null;
+  viewSpec: ViewSpec;
   projectUuid: string;
   /** Live Mol* handle for a client-side PNG snapshot, if the viewer is mounted. */
   pngExporter?: React.RefObject<{ exportPNG: () => Promise<Blob | null> } | null>;
@@ -17,8 +26,7 @@ interface ExportMenuProps {
 }
 
 export const ExportMenu: React.FC<ExportMenuProps> = ({
-  settings,
-  metricInfo,
+  viewSpec,
   projectUuid,
   pngExporter,
   onExportStart,
@@ -26,39 +34,46 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
 }) => {
   const [isExporting, setIsExporting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  
+  const [copied, setCopied] = useState(false);
+
+  const hasSelection = Boolean(
+    viewSpec.metric.analysis_uuid && viewSpec.metric.step && viewSpec.metric.name
+  );
+
   const handleExport = async (type: 'pymol' | 'chimerax' | 'csv' | 'png') => {
-    if (!settings.analysis_uuid || !settings.step || !settings.metric_key) {
+    if (!hasSelection) {
       setError('Please select an analysis, step, and metric first');
       return;
     }
-    
+
     setIsExporting(type);
     setError(null);
     onExportStart?.();
-    
+
     try {
       switch (type) {
         case 'pymol':
-          await exportPyMOL(projectUuid, settings, metricInfo);
+          await exportPyMOL(projectUuid, viewSpec);
           break;
         case 'chimerax':
-          await exportChimeraX(projectUuid, settings, metricInfo);
+          await exportChimeraX(projectUuid, viewSpec);
           break;
         case 'csv':
-          await exportCSV(projectUuid, settings, metricInfo);
+          await exportCSV(projectUuid, viewSpec);
           break;
         case 'png': {
           // Preferred: snapshot the live Mol* canvas in the browser.
           const handle = pngExporter?.current;
           const blob = handle ? await handle.exportPNG() : null;
           if (blob) {
-            const filename = `resoflow_${settings.analysis_uuid?.slice(0, 8)}_${settings.step}_${settings.metric_key}.png`;
-            downloadBlob(blob, filename);
+            const analysis = viewSpec.metric.analysis_uuid?.slice(0, 8) ?? 'analysis';
+            const step = viewSpec.metric.step ?? 'step';
+            const metric = viewSpec.metric.name ?? 'metric';
+            downloadBlob(blob, `resoflow_${analysis}_${step}_${metric}.png`);
             break;
           }
           // Fallback: server-side render (not implemented yet -> 501).
-          await exportPNG(projectUuid, settings, metricInfo);
+          await exportPNG(projectUuid, viewSpec);
           break;
         }
       }
@@ -70,7 +85,24 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
       setIsExporting(null);
     }
   };
-  
+
+  const handleCopyScript = async () => {
+    if (!hasSelection) {
+      setError('Please select an analysis, step, and metric first');
+      return;
+    }
+    setError(null);
+    try {
+      const script = await fetchPyMOLScript(projectUuid, viewSpec);
+      await navigator.clipboard.writeText(script);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch (err: any) {
+      setError(err.message || 'Could not copy the script');
+      console.error('Copy script failed:', err);
+    }
+  };
+
   interface ExportOption {
     id: string;
     label: string;
@@ -83,7 +115,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
     {
       id: 'pymol',
       label: 'PyMOL Script (.pml)',
-      description: 'Cartoon putty with B-factor coloring',
+      description: 'Putty with B-factor colouring',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 16l4-16M6 16l-4-8 4-8" />
@@ -121,22 +153,30 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
       ),
     },
   ];
-  
+
   return (
     <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3">
-      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Export</h3>
-      
+      <div className="flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Export</h3>
+        <button
+          onClick={handleCopyScript}
+          className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+        >
+          {copied ? 'Copied' : 'Copy script'}
+        </button>
+      </div>
+
       {error && (
         <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 rounded-lg">
           {error}
         </div>
       )}
-      
+
       <div className="grid grid-cols-2 gap-3">
         {exports.map(exp => (
           <button
             key={exp.id}
-            onClick={() => handleExport(exp.id as any)}
+            onClick={() => handleExport(exp.id as 'pymol' | 'chimerax' | 'csv' | 'png')}
             disabled={isExporting !== null || exp.disabled}
             className={[
               'p-3 text-left rounded-lg border transition-all',
@@ -167,11 +207,13 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
           </button>
         ))}
       </div>
-      
+
       <div className="pt-3 border-t border-slate-200 dark:border-slate-700">
         <p className="text-xs text-slate-500">
-          Exports reproduce the current view: scale ({settings.scale}), range ({settings.range_mode}), 
-          palette ({settings.palette}), no-data style ({settings.no_data_style}).
+          Exports reproduce the saved view: scale ({viewSpec.color.scale}), range (
+          {viewSpec.color.range.mode}), palette ({viewSpec.color.palette}
+          {viewSpec.color.reverse ? ', reversed' : ''}), no-data style (
+          {viewSpec.color.no_data_style}), {viewSpec.representation.base} representation.
         </p>
       </div>
     </div>

@@ -700,3 +700,96 @@ def test_pdb_parser_has_no_label_numbering(tmp_path):
 
     assert has_label_numbering(chains) is False
     assert chains["A"][0].label_seq_id is None
+
+
+# --- ViewSpec-driven exports --------------------------------------------------
+
+def _export_spec(analysis_uuid: str, transform: str | None = None) -> dict:
+    return {
+        "version": 1,
+        "structure": {
+            "file": "structures/test.pdb",
+            "numbering": "auth",
+            "chains": ["A"],
+            "offset": 0,
+            "map_all_chains": False,
+        },
+        "metric": {
+            "analysis_uuid": analysis_uuid,
+            "step": "STEP1",
+            "name": "dw_ab",
+            "transform": transform,
+        },
+        "color": {
+            "palette": "viridis",
+            "range": {"mode": "auto", "min": None, "max": None},
+            "reverse": False,
+            "scale": "linear",
+            "no_data_style": "thin_grey",
+        },
+    }
+
+
+def test_pymol_export_from_view_spec(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/pymol",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid, transform="signed")},
+    )
+
+    assert response.status_code == 200, response.text
+    script = response.text
+    assert "resoFlow Structure Export" in script
+    assert "# Step: STEP1" in script
+    assert "# Structure: structures/test.pdb" in script
+    # The signed choice reaches the script.
+    assert "values: signed" in script
+    assert "cmd.spectrum" in script
+
+
+def test_chimerax_export_from_view_spec(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/chimerax",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid, transform="abs")},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/zip"
+
+
+def test_csv_export_from_view_spec(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/csv",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid)},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.text.splitlines()[0].startswith("nmr_key,")
+
+
+def test_export_rejects_a_spec_without_a_metric(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+    spec = _export_spec("", None)
+    spec["metric"] = {
+        "analysis_uuid": None,
+        "step": None,
+        "name": None,
+        "transform": None,
+    }
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/pymol",
+        headers=headers,
+        json={"view_spec": spec},
+    )
+
+    assert response.status_code == 400
+    assert "analysis" in response.text.lower()
