@@ -12,6 +12,7 @@ This is a walkthrough of using the resoFlow web app as a researcher — accounts
 - [Spectral density mapping (RSDM)](#spectral-density-mapping-rsdm)
 - [CPMG relaxation dispersion](#cpmg-relaxation-dispersion)
 - [CEST](#cest)
+- [Structure viewer](#structure-viewer)
 - [Statistics, reports & export](#statistics-reports--export)
 - [Admin console](#admin-console)
 
@@ -305,6 +306,82 @@ CEST analyses follow the same shape as CPMG (ChemEx-driven, same container execu
 - The same **Global/Individual** fit-mode toggle, **Run ChemEx** / **Stop Run**, **Use fitted as starting**, **Use grid minimum as starting**, and **Restore Last fit** controls apply as in CPMG.
 
 CEST's Results tab additionally offers a dedicated **PDF report** generation and a **download reproducible archive** option (a ZIP of the full ChemEx output tree — inputs, parameters, plots, statistics — for archiving or sharing).
+
+## Structure viewer
+
+The **Structure** tab of a project maps fitted NMR metrics onto a protein structure and exports publication-ready figures. It is an experimental feature: an administrator must enable it with `RESOFLOW_ENABLE_STRUCTURE_VIEWER=true` (see the README). When it is off, the tab is hidden and the API returns 404.
+
+### Uploading a structure
+
+1. Open the project and choose the **Structure** tab.
+2. **Upload** a `.pdb`, `.ent`, `.cif`, `.mmcif`, or `.bcif` file (up to 100 MB). Files are stored in the project's `structures/` folder, so they travel with the project.
+3. Pick the structure from the **Structure** dropdown.
+
+Structures are often numbered differently from the NMR assignment (for example 1–N versus 100–N). Two things handle this:
+
+- **Residue Number Offset** — `structure residue = NMR residue + offset`.
+- **Auto-detect Offset** — finds the best offset by matching residue types when the project has a protein sequence, and otherwise by aligning the first NMR residue with the first structure residue. Detection also runs automatically the first time a selection matches no residues.
+
+### Choosing what to display
+
+Pick an **Analysis**, **Step**, and **Metric**. The metric list adapts to the analysis type:
+
+| Analysis | Example metrics |
+|---|---|
+| CEST / CPMG / Exchange | Δω_AB, kex, pB, R₂ᴬ/R₁ᴬ per field, CS_A/CS_B, red-χ² |
+| R1 / R2 / hetNOE | fitted rate (hetNOE: ratio) |
+| Spectral density mapping | J(0), J(ω_N), J(0.87ω_H), τ_c, R₁, R₂, hetNOE, σ_NH, R_ex |
+
+Parameters that are the same for every residue (global kex/pB in a global fit) or held fixed in a step are shown dimmed with an explanation, rather than hidden.
+
+### The linked views
+
+- **3D Viewer** — the structure as a putty tube. Tube width and colour follow the selected metric; residues without data are thin grey. The view follows the app's light/dark theme.
+- **Table** — one row per mapped residue with value, error, and mapping scope. Sortable and filterable; a **probe** filter separates backbone and side-chain probes.
+- **Bar chart** — the metric along the sequence.
+- Hovering a row, or a bar, highlights the residue in the 3D view; clicking selects it.
+
+Display options in **Residue Mapping**:
+
+- **Chain** and **Map to all chains** (homo-oligomers).
+- **Scale** — linear (default), log, or rank.
+- **Range** — automatic from the data, or manual min/max.
+- **Palette** — viridis, plasma, cividis, inferno, magma, or a diverging blue-white-red / red-white-blue.
+- **Residues without data** — thin grey (default) or hidden.
+- **Colour by signed value** — diverging palette when the sign is meaningful (CEST Δω); CPMG Δω has no sign, so it stays sequential.
+
+Viewer settings are remembered per project.
+
+### Exporting
+
+| Export | What you get |
+|---|---|
+| **PyMOL (.pml)** | Loads the structure, writes the metric into the B-factor column, and shows a putty cartoon coloured by it |
+| **ChimeraX (.zip)** | `.defattr` attribute file plus a `.cxc` script using `worm … colorByAttribute` |
+| **CSV** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
+| **PNG** | A snapshot of the current 3D view, rendered in the browser at the current camera position |
+
+Exports reproduce the current view exactly — same scale, range, palette, and no-data styling — so a figure made in the app can be regenerated from the downloaded script.
+
+### Verifying a mapping
+
+After choosing an analysis, step, and metric, check the **residues** counter next to the table and the **Match report** under **Residue Mapping**:
+
+- A matched count equal to the number of NMR residues means every residue was placed. If it reads 0, press **Auto-detect Offset** or set the offset by hand until residues line up.
+- A row showing `-` in **Value** has no fitted value for that metric (for example a residue absent from the results bundle), even though it mapped onto the structure.
+- Residue numbers in **Struct Pos** should increase in step with the NMR keys; a constant difference is the offset.
+
+Then hover a table row: the same residue should highlight in the 3D view. Download a **CSV** and confirm the `struct_res_num` column equals `nmr_res_num` plus the shown offset.
+
+### Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| The **Structure** tab is missing | Feature flag off. Set `RESOFLOW_ENABLE_STRUCTURE_VIEWER=true` and restart the API. |
+| 3D view says "Failed to load 3D viewer" | The structure file could not be read. Check that the file is intact PDB/mmCIF and under the size limit. |
+| Table shows 0 / 0 residues | No analysis, step, or metric selected, or the analysis has no completed results bundle. |
+| Every row shows `-` | The offset is wrong (residues did not match) or the metric has no per-residue values in this step. |
+| **PNG Snapshot** falls back to an error | The 3D view is not mounted (no structure or residues selected). Select both, then export again. |
 
 ## Statistics, reports & export
 

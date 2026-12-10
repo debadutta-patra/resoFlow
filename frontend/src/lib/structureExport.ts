@@ -9,7 +9,7 @@ import type { ViewerSettings, MappedResidue, MetricInfo } from './structureViewe
 /**
  * Download a blob as a file
  */
-function downloadBlob(blob: Blob, filename: string) {
+export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

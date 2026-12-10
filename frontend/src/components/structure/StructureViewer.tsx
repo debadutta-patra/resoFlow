@@ -3,19 +3,18 @@
  * Combines 3D viewer, bar chart, residue table, and controls.
  */
 
-import React, { useState, useCallback, Suspense } from 'react';
+import React, { useState, useCallback, Suspense, useRef } from 'react';
 import { MetricBarChart } from './MetricBarChart';
 import { ResidueTable } from './ResidueTable';
 import { MappingControls } from './MappingControls';
 import { ExportMenu } from './ExportMenu';
 import { useStructureViewer } from '../../hooks/useStructureViewer';
 import type { MappedResidue } from '../../lib/structureViewer';
+import type { Structure3DHandle } from './Structure3D';
 
 const LazyStructure3DComponent = React.lazy(() => 
   import('./Structure3D').then(mod => ({ default: mod.Structure3D }))
 );
-// Ensure TypeScript recognizes the usage (referenced in JSX below)
-void LazyStructure3DComponent;
 
 export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid }) => {
   const {
@@ -62,6 +61,12 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
   const [showFileUpload, setShowFileUpload] = useState(false);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [activeTab, setActiveTab] = useState<'viewer' | 'table' | 'both'>('both');
+
+  // Imperative handle from Structure3D, used for client-side PNG export.
+  const viewerHandleRef = useRef<Structure3DHandle | null>(null);
+  const handleViewerReady = useCallback((handle: Structure3DHandle) => {
+    viewerHandleRef.current = handle;
+  }, []);
   
   // Handle file upload
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -284,6 +289,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                     onResidueClick={setSelectedResidue}
                     highlightedResidue={highlightedResidue}
                     selectedResidue={selectedResidue}
+                    onReady={handleViewerReady}
                   />
                 </Suspense>
               ) : (
@@ -351,6 +357,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                   settings={settings}
                   metricInfo={selectedMetric}
                   projectUuid={projectUuid}
+                  pngExporter={viewerHandleRef}
                 />
               </div>
             </div>

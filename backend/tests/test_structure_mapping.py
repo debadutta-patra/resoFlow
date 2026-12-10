@@ -86,7 +86,7 @@ END
     (structures_dir / "test.pdb").write_text(pdb_content)
 
     project = models.Project(
-        project_uuid="proj-mapping",
+        project_uuid=f"proj-mapping-{test_name}",
         name="Mapping Test Project",
         user_id=user.id,
         local_directory_path=str(proj_dir),
@@ -98,7 +98,7 @@ END
 
     # Use the existing cest_step_grid fixture which has STEP1/STEP2 with residues 14N, 55N, 65N
     fixture_path = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "cest_step_grid"
-    analysis_uuid = "analysis-mapping-123"
+    analysis_uuid = f"analysis-mapping-{test_name}"
     run_dir = proj_dir / "cest_fitting" / analysis_uuid
     shutil.copytree(fixture_path, run_dir)
 

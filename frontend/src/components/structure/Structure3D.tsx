@@ -9,7 +9,7 @@
  * value that is currently selected.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useContext } from 'react';
 import { PluginContext } from 'molstar/lib/mol-plugin/context.js';
 import { DefaultPluginSpec } from 'molstar/lib/mol-plugin/spec.js';
 import { StructureProperties, StructureElement, Unit } from 'molstar/lib/mol-model/structure.js';
@@ -24,6 +24,12 @@ import {
   type ViewerSettings,
 } from '../../lib/structureViewer';
 import api from '../../services/api';
+import { ThemeContext } from '../../context/ThemeContext';
+
+/** Imperative API the parent can use for a client-side PNG snapshot. */
+export interface Structure3DHandle {
+  exportPNG: () => Promise<Blob | null>;
+}
 
 interface Structure3DProps {
   structureFileUrl: string;
@@ -33,6 +39,8 @@ interface Structure3DProps {
   onResidueClick?: (residue: MappedResidue | null) => void;
   highlightedResidue?: MappedResidue | null;
   selectedResidue?: MappedResidue | null;
+  /** Called once the viewer is mounted so the parent can request snapshots. */
+  onReady?: (handle: Structure3DHandle) => void;
 }
 
 const COLOR_THEME_NAME = 'resoflow-metric';
@@ -130,18 +138,60 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   onResidueClick,
   highlightedResidue,
   selectedResidue,
+  onReady,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const pluginRef = useRef<PluginContext | null>(null);
   const loadedUrlRef = useRef<string | null>(null);
   const latestRef = useRef({ mappedResidues, settings, onResidueHover, onResidueClick });
   const lastReprRef = useRef<{ components: unknown[] } | null>(null);
+  const theme = useContext(ThemeContext)?.theme ?? 'light';
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   latestRef.current = { mappedResidues, settings, onResidueHover, onResidueClick };
+
+  /** Viewer background follows the app theme. */
+  const applyViewerBackground = (plugin: PluginContext) => {
+    if (!plugin.canvas3d) return;
+    const bgColor = themeRef.current === 'dark' ? Color(0x1e293b) : Color(0xffffff);
+    plugin.canvas3d.setProps({ renderer: { backgroundColor: bgColor } });
+  };
+
+  /** Render the current camera view to a PNG blob for download/export. */
+  const exportPNG = async (): Promise<Blob | null> => {
+    const plugin = pluginRef.current;
+    if (!plugin || !plugin.canvas3d) return null;
+    try {
+      // Make sure the pixels we read are the current frame.
+      plugin.canvas3d.requestDraw();
+      const canvas = plugin.canvas3d.webgl.gl.canvas as HTMLCanvasElement;
+      return await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob((blob) => resolve(blob), 'image/png');
+      });
+    } catch (err) {
+      console.warn('[Structure3D] PNG snapshot failed', err);
+      return null;
+    }
+  };
+
+  // Hand the snapshot API to the parent once the plugin is mounted.
+  useEffect(() => {
+    if (!ready || !onReady) return;
+    onReady({ exportPNG });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, onReady]);
+
+  // Keep the canvas background in sync when the app theme changes.
+  useEffect(() => {
+    const plugin = pluginRef.current;
+    if (plugin) applyViewerBackground(plugin);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme]);
 
   // Create + mount the plugin exactly once.
   useEffect(() => {
@@ -167,9 +217,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         pluginRef.current = plugin;
 
 
-        if (plugin.canvas3d) {
-          plugin.canvas3d.setProps({ renderer: { backgroundColor: Color(0xffffff) } });
-        }
+        applyViewerBackground(plugin);
 
         // The container may have had zero size while mounting; force a resize
         // so the drawing buffer matches the element.

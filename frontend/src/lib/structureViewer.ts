@@ -327,6 +327,97 @@ export function getBarChartData(residues: MappedResidue[]): Array<{
 }
 
 /**
+ * Client-side residue-number offset detection.
+ *
+ * Mirrors the backend algorithm so the UI can compute an offset without a
+ * round-trip (e.g. from residues already parsed in the browser). Scores by
+ * residue-type matches when a sequence is available, otherwise by the number of
+ * NMR residues that land on an existing structure residue. Ties prefer the
+ * offset that aligns the first NMR residue with the first structure residue.
+ */
+export interface ClientStructureResidue {
+  chain: string;
+  auth_seq_id: number;
+  res_name_1letter: string;
+}
+
+export interface ClientNmrResidue {
+  nmr_key: string;
+  nmr_res_num: number;
+  nmr_symbol: string | null;
+}
+
+export interface AutoOffsetResult {
+  offset: number;
+  matches: number;
+  total: number;
+  type_matches: number;
+}
+
+export function autoDetectOffsetClient(
+  nmrResidues: ClientNmrResidue[],
+  structureResidues: ClientStructureResidue[],
+  projectSequence: string,
+  chain: string,
+  searchRange: [number, number] = [-100, 100]
+): AutoOffsetResult {
+  const structLookup = new Map<number, string>();
+  for (const residue of structureResidues) {
+    if (residue.chain === chain) {
+      structLookup.set(residue.auth_seq_id, residue.res_name_1letter.toUpperCase());
+    }
+  }
+
+  const nmrNumbers = nmrResidues.map(r => r.nmr_res_num);
+  const structNumbers = [...structLookup.keys()];
+  const startAlignedOffset =
+    nmrNumbers.length && structNumbers.length
+      ? Math.min(...structNumbers) - Math.min(...nmrNumbers)
+      : 0;
+
+  const evaluate = (offset: number) => {
+    let matches = 0;
+    let typeMatches = 0;
+    for (const nmr of nmrResidues) {
+      const structAA = structLookup.get(nmr.nmr_res_num + offset);
+      if (!structAA) continue;
+      matches += 1;
+      const nmrAA = projectSequence[nmr.nmr_res_num - 1]?.toUpperCase() ?? nmr.nmr_symbol?.toUpperCase();
+      if (nmrAA && nmrAA === structAA) typeMatches += 1;
+    }
+    return { matches, typeMatches };
+  };
+
+  let bestOffset = 0;
+  let bestScore = -1;
+
+  for (let offset = searchRange[0]; offset <= searchRange[1]; offset++) {
+    const { matches, typeMatches } = evaluate(offset);
+    const score = projectSequence ? typeMatches : matches;
+    if (score > bestScore) {
+      bestScore = score;
+      bestOffset = offset;
+      continue;
+    }
+    if (score === bestScore) {
+      const distance = Math.abs(offset - startAlignedOffset);
+      const bestDistance = Math.abs(bestOffset - startAlignedOffset);
+      if (distance < bestDistance || (distance === bestDistance && Math.abs(offset) < Math.abs(bestOffset))) {
+        bestOffset = offset;
+      }
+    }
+  }
+
+  const { matches, typeMatches } = evaluate(bestOffset);
+  return {
+    offset: bestOffset,
+    matches,
+    total: nmrResidues.length,
+    type_matches: typeMatches,
+  };
+}
+
+/**
  * Create export request from current viewer state
  */
 export function createExportRequest(

@@ -4,12 +4,14 @@
 
 import React, { useState } from 'react';
 import type { ViewerSettings, MetricInfo } from '../../lib/structureViewer';
-import { exportPyMOL, exportChimeraX, exportCSV, exportPNG } from '../../lib/structureExport';
+import { exportPyMOL, exportChimeraX, exportCSV, exportPNG, downloadBlob } from '../../lib/structureExport';
 
 interface ExportMenuProps {
   settings: ViewerSettings;
   metricInfo: MetricInfo | null;
   projectUuid: string;
+  /** Live Mol* handle for a client-side PNG snapshot, if the viewer is mounted. */
+  pngExporter?: React.RefObject<{ exportPNG: () => Promise<Blob | null> } | null>;
   onExportStart?: () => void;
   onExportComplete?: () => void;
 }
@@ -18,6 +20,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
   settings,
   metricInfo,
   projectUuid,
+  pngExporter,
   onExportStart,
   onExportComplete,
 }) => {
@@ -45,9 +48,19 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
         case 'csv':
           await exportCSV(projectUuid, settings, metricInfo);
           break;
-        case 'png':
+        case 'png': {
+          // Preferred: snapshot the live Mol* canvas in the browser.
+          const handle = pngExporter?.current;
+          const blob = handle ? await handle.exportPNG() : null;
+          if (blob) {
+            const filename = `resoflow_${settings.analysis_uuid?.slice(0, 8)}_${settings.step}_${settings.metric_key}.png`;
+            downloadBlob(blob, filename);
+            break;
+          }
+          // Fallback: server-side render (not implemented yet -> 501).
           await exportPNG(projectUuid, settings, metricInfo);
           break;
+        }
       }
       onExportComplete?.();
     } catch (err: any) {
@@ -58,7 +71,15 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
     }
   };
   
-  const exports = [
+  interface ExportOption {
+    id: string;
+    label: string;
+    description: string;
+    icon: React.ReactElement;
+    disabled?: boolean;
+  }
+
+  const exports: ExportOption[] = [
     {
       id: 'pymol',
       label: 'PyMOL Script (.pml)',
@@ -92,13 +113,12 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
     {
       id: 'png',
       label: 'PNG Snapshot',
-      description: 'Current viewer snapshot (requires backend)',
+      description: 'Snapshot of the current 3D view',
       icon: (
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
       ),
-      disabled: true,
     },
   ];
   
