@@ -24,6 +24,7 @@ import {
   newViewId,
   normalizeViewSpec,
   setSection,
+  reconcileStructureFile,
   settingsFromViewSpec,
   structureBasename,
   type SavedView,
@@ -137,6 +138,9 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   
   // State
   const [structureFiles, setStructureFiles] = useState<StructureFileInfo[]>([]);
+  // Only reconcile after the first listing has answered: an empty list while
+  // loading must not wipe a valid selection.
+  const [structureFilesLoaded, setStructureFilesLoaded] = useState(false);
   const [selectedStructureFile, setSelectedStructureFile] = useState<string | null>(null);
   const [chains, setChains] = useState<StructureChainInfo[]>([]);
   const [hasLabelNumbering, setHasLabelNumbering] = useState(false);
@@ -280,6 +284,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   const loadStructureFiles = useCallback(async () => {
     try {
       setIsLoading(true);
+      setError(null);
       const response = await api.get(`/api/projects/${projectUuid}/structure/files`);
       setStructureFiles(response.data.files);
     } catch (err) {
@@ -287,8 +292,22 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       console.error(err);
     } finally {
       setIsLoading(false);
+      setStructureFilesLoaded(true);
     }
   }, [projectUuid]);
+
+  // Drop a saved selection whose file no longer exists, so requests stop
+  // addressing a missing file and the viewer stops coming up blank behind a 404.
+  useEffect(() => {
+    if (!structureFilesLoaded) return;
+    const { file, changed } = reconcileStructureFile(
+      structureFiles,
+      viewSpec.structure.file
+    );
+    if (!changed) return;
+    setViewSpec(prev => setSection(prev, 'structure', { file }));
+    setSelectedStructureFile(file);
+  }, [structureFilesLoaded, structureFiles, viewSpec.structure.file]);
 
   // Load the chains of the selected structure file. Falls back to an empty
   // list, in which case the chain picker keeps the current selection.
@@ -309,6 +328,14 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       console.warn('Failed to load structure chains', err);
       setChains([]);
       setHasLabelNumbering(false);
+      // A 404 from this route means the file itself is gone (a missing route
+      // answers with the generic "Not Found"), so drop the stale selection.
+      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response
+        ?.data?.detail;
+      if (typeof detail === 'string' && detail.includes('Structure file not found')) {
+        setViewSpec(prev => setSection(prev, 'structure', { file: null }));
+        setSelectedStructureFile(null);
+      }
     }
   }, [projectUuid]);
 
@@ -446,6 +473,9 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     }
     try {
       setIsLoading(true);
+      // A previous failure must not leave a permanent banner: this attempt
+      // replaces it (success clears it, failure sets a fresh message).
+      setError(null);
       const response = await api.get(
         `/api/projects/${projectUuid}/structure/mapping`,
         {
@@ -498,7 +528,13 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
         }
       }
     } catch (err) {
-      setError('Failed to load residue mapping');
+      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response
+        ?.data?.detail;
+      setError(
+        typeof detail === 'string' && detail
+          ? `Failed to load residue mapping: ${detail}`
+          : 'Failed to load residue mapping'
+      );
       console.error(err);
       setMappedResidues([]);
       setMatchReport(null);

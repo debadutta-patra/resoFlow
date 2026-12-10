@@ -549,7 +549,10 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
           <div className={`${activeTab === 'both' ? 'w-1/2' : 'w-full'} h-full flex flex-col overflow-hidden`}>
             {/* 3D Viewer */}
             <div className="flex-1 relative min-h-0">
-              {structureFileUrl && mappedResidues.length > 0 ? (
+              {/* The model is shown whenever a structure is selected, even with
+                  no mapped residues: a failed mapping should not hide the
+                  structure you need in order to fix the offset. */}
+              {structureFileUrl ? (
                 <Suspense fallback={
                   <div className="flex items-center justify-center h-full">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>

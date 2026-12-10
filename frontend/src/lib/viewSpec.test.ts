@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_VIEW_SPEC,
   cloneViewSpec,
+  reconcileStructureFile,
   structureBasename,
   normalizeViewSpec,
   setSection,
@@ -189,5 +190,36 @@ describe('structureBasename', () => {
     expect(structureBasename('structures/9JMT.cif')).toBe('9JMT.cif');
     expect(structureBasename('9JMT.cif')).toBe('9JMT.cif');
     expect(structureBasename('nested/dir/x.pdb')).toBe('x.pdb');
+  });
+});
+
+describe('reconcileStructureFile', () => {
+  const files = [{ path: 'structures/9JMT.cif' }, { path: 'structures/old.cif' }];
+
+  it('keeps a selection that still exists', () => {
+    // Regression: a deleted file stayed in the saved view, so every request
+    // 404'd and the viewer came up blank with no way to recover.
+    expect(reconcileStructureFile(files, 'structures/old.cif')).toEqual({
+      file: 'structures/old.cif',
+      changed: false,
+    });
+  });
+
+  it('falls back to the first file when the selection is gone', () => {
+    expect(reconcileStructureFile(files, 'structures/deleted.cif')).toEqual({
+      file: 'structures/9JMT.cif',
+      changed: true,
+    });
+  });
+
+  it('clears the selection when the project has no files', () => {
+    expect(reconcileStructureFile([], 'structures/deleted.cif')).toEqual({
+      file: null,
+      changed: true,
+    });
+  });
+
+  it('leaves an empty selection alone', () => {
+    expect(reconcileStructureFile(files, null)).toEqual({ file: null, changed: false });
   });
 });

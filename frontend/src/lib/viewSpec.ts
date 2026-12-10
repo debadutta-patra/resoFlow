@@ -150,6 +150,22 @@ export const DEFAULT_VIEW_SPEC: ViewSpec = {
 };
 
 /**
+ * Reconcile the saved structure selection with the files that exist.
+ *
+ * A project keeps its selection in the ViewSpec, but the file behind it can be
+ * deleted (or the project imported from elsewhere). Without this, every request
+ * keeps addressing a file that is gone and the viewer stays blank behind a 404.
+ */
+export function reconcileStructureFile(
+  files: Array<{ path: string }>,
+  current: string | null
+): { file: string | null; changed: boolean } {
+  if (!current) return { file: null, changed: false };
+  if (files.some(f => f.path === current)) return { file: current, changed: false };
+  return { file: files[0]?.path ?? null, changed: true };
+}
+
+/**
  * Bare filename of a structure path.
  *
  * The structure endpoints take a filename and reject anything containing a
