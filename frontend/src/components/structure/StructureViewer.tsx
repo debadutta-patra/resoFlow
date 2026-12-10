@@ -9,6 +9,7 @@ import { ResidueTable } from './ResidueTable';
 import { MappingControls } from './MappingControls';
 import { ColorControls } from './ColorControls';
 import { ViewControls } from './ViewControls';
+import { SavedViews } from './SavedViews';
 import { ExportMenu } from './ExportMenu';
 import { useStructureViewer } from '../../hooks/useStructureViewer';
 import type { MappedResidue } from '../../lib/structureViewer';
@@ -60,6 +61,10 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     setTransform,
     setRepresentation,
     setScene,
+    savedViews,
+    saveCurrentView,
+    applySavedView,
+    deleteSavedView,
     setPalette,
     setReverse,
     setRangeMode,
@@ -67,6 +72,9 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     setScale,
     setNoDataStyle,
     
+    // Saved views
+    resetViewSpec,
+
     // Exports
   } = useStructureViewer(projectUuid);
 
@@ -109,6 +117,22 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
   const handleRowClick = useCallback((residue: MappedResidue) => {
     setSelectedResidue(residue);
   }, []);
+
+  // Camera: read the live pose into the spec, or drop it and re-frame.
+  const handleRememberCamera = useCallback(() => {
+    const camera = viewerHandleRef.current?.getCamera();
+    if (camera) setScene({ camera });
+  }, [setScene]);
+
+  const handleResetCamera = useCallback(() => {
+    viewerHandleRef.current?.resetCamera();
+    setScene({ camera: null });
+  }, [setScene]);
+
+  const handleResetView = useCallback(() => {
+    viewerHandleRef.current?.resetCamera();
+    resetViewSpec();
+  }, [resetViewSpec]);
   
   // Get structure file URL (dedicated authenticated download endpoint;
   // /api/fs/read is confined to the configured browse roots and would 403).
@@ -423,6 +447,16 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                   viewSpec={viewSpec}
                   onRepresentationChange={setRepresentation}
                   onSceneChange={setScene}
+                  onRememberCamera={handleRememberCamera}
+                  onResetCamera={handleResetCamera}
+                />
+
+                <SavedViews
+                  savedViews={savedViews}
+                  onSave={saveCurrentView}
+                  onApply={applySavedView}
+                  onDelete={deleteSavedView}
+                  onReset={handleResetView}
                 />
 
                 <MappingControls

@@ -13,6 +13,10 @@ interface ViewControlsProps {
   viewSpec: ViewSpec;
   onRepresentationChange: (patch: Partial<ViewSpec['representation']>) => void;
   onSceneChange: (patch: Partial<ViewSpec['scene']>) => void;
+  /** Store the camera currently shown in the viewer. */
+  onRememberCamera: () => void;
+  /** Re-frame the scene and forget the stored camera. */
+  onResetCamera: () => void;
 }
 
 const BASES: Array<{ value: BaseRepresentation; label: string }> = [
@@ -37,6 +41,8 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
   viewSpec,
   onRepresentationChange,
   onSceneChange,
+  onRememberCamera,
+  onResetCamera,
 }) => {
   const { representation, scene } = viewSpec;
   // Width cannot be encoded on a surface, and a colour-only view must not vary
@@ -152,6 +158,28 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
           />
           Outline silhouette
         </label>
+
+        {/* Camera */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onRememberCamera}
+            className="px-3 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 rounded-lg hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
+          >
+            Remember camera
+          </button>
+          <button
+            onClick={onResetCamera}
+            disabled={!scene.camera}
+            className="px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Forget camera
+          </button>
+        </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {scene.camera
+            ? 'The saved camera is restored when this view is loaded.'
+            : 'The camera is re-framed automatically when the structure loads.'}
+        </p>
       </div>
     </div>
   );

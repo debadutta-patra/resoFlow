@@ -25,13 +25,19 @@ import {
   type MappedResidue,
   type ViewerSettings,
 } from '../../lib/structureViewer';
-import type { ViewSpec } from '../../lib/viewSpec';
+import type { CameraSpec, ViewSpec } from '../../lib/viewSpec';
 import api from '../../services/api';
 import { ThemeContext } from '../../context/ThemeContext';
 
-/** Imperative API the parent can use for a client-side PNG snapshot. */
+/** Imperative API the parent uses for snapshots and camera control. */
 export interface Structure3DHandle {
   exportPNG: () => Promise<Blob | null>;
+  /** Current camera pose, or null before the plugin is ready. */
+  getCamera: () => CameraSpec | null;
+  /** Apply a saved pose (best effort). */
+  applyCamera: (camera: CameraSpec) => void;
+  /** Re-frame the whole scene. */
+  resetCamera: () => void;
 }
 
 interface Structure3DProps {
@@ -146,6 +152,8 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   const loadedUrlRef = useRef<string | null>(null);
   const latestRef = useRef({ mappedResidues, settings, viewSpec, onResidueHover, onResidueClick });
   const lastReprRef = useRef<{ components: unknown[] } | null>(null);
+  // Serialised pose last applied, so a spec change does not fight the user.
+  const appliedCameraRef = useRef<string>('');
   const theme = useContext(ThemeContext)?.theme ?? 'light';
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -207,10 +215,54 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     }
   };
 
+  /** Read the current camera pose. */
+  const getCamera = (): CameraSpec | null => {
+    const canvas = pluginRef.current?.canvas3d;
+    if (!canvas?.camera) return null;
+    try {
+      const snapshot = canvas.camera.getSnapshot();
+      return {
+        position: [snapshot.position[0], snapshot.position[1], snapshot.position[2]],
+        target: [snapshot.target[0], snapshot.target[1], snapshot.target[2]],
+        up: [snapshot.up[0], snapshot.up[1], snapshot.up[2]],
+        fov: snapshot.fov,
+      };
+    } catch (err) {
+      console.warn('[Structure3D] could not read the camera', err);
+      return null;
+    }
+  };
+
+  /** Apply a saved camera pose. */
+  const applyCamera = (camera: CameraSpec) => {
+    const canvas = pluginRef.current?.canvas3d;
+    if (!canvas?.camera) return;
+    try {
+      canvas.camera.setState(
+        {
+          // Vec3 carries a discriminator in its type; the camera accepts plain
+          // number triples at runtime.
+          position: camera.position as unknown as typeof canvas.camera.position,
+          target: camera.target as unknown as typeof canvas.camera.target,
+          up: camera.up as unknown as typeof canvas.camera.up,
+          fov: camera.fov,
+        },
+        0
+      );
+      canvas.requestDraw();
+    } catch (err) {
+      console.warn('[Structure3D] could not apply the saved camera', err);
+    }
+  };
+
+  const resetCamera = () => {
+    pluginRef.current?.canvas3d?.requestCameraReset();
+  };
+
   // Hand the snapshot API to the parent once the plugin is mounted.
   useEffect(() => {
     if (!ready || !onReady) return;
-    onReady({ exportPNG });
+    onReady({ exportPNG, getCamera, applyCamera, resetCamera });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, onReady]);
 
@@ -343,10 +395,17 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         await rebuildRepresentation(plugin);
         if (cancelled) return;
 
-        // Frame the whole scene; a headless mount has no UI focus behaviour.
+        // Restore the saved pose if there is one; otherwise frame the scene
+        // (a headless mount has no UI focus behaviour of its own).
         try {
           plugin.handleResize();
-          plugin.canvas3d?.requestCameraReset();
+          const savedCamera = latestRef.current.viewSpec.scene.camera;
+          if (savedCamera) {
+            appliedCameraRef.current = JSON.stringify(savedCamera);
+            applyCamera(savedCamera);
+          } else {
+            plugin.canvas3d?.requestCameraReset();
+          }
         } catch (focusErr) {
           console.warn('[Structure3D] camera reset failed', focusErr);
         }
@@ -398,6 +457,18 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     viewSpec.representation.show_sidechains,
     viewSpec.representation.sphere_scale,
   ]);
+
+  // Apply the stored camera when it changes without reloading the structure,
+  // e.g. when a saved view is applied.
+  useEffect(() => {
+    if (!ready) return;
+    const camera = viewSpec.scene.camera;
+    const key = camera ? JSON.stringify(camera) : '';
+    if (key === appliedCameraRef.current) return;
+    appliedCameraRef.current = key;
+    if (camera) applyCamera(camera);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, viewSpec.scene.camera]);
 
   // Sync hover / selection highlight from the linked bar chart + table.
   useEffect(() => {
