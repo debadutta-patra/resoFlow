@@ -565,7 +565,9 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                         : 'h-full'
                     }
                   >
-                    <div className="relative min-h-0 min-w-0">
+                    {/* h-full matters: the Mol* root is height:100% and an
+                        auto-height wrapper collapses it to nothing. */}
+                    <div className="relative h-full min-h-0 min-w-0">
                       {comparisonActive && (
                         <span
                           data-testid="pane-label"
@@ -591,7 +593,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                     </div>
 
                     {comparisonActive && (
-                      <div className="relative min-h-0 min-w-0">
+                      <div className="relative h-full min-h-0 min-w-0">
                         <span
                           data-testid="pane-label"
                           className="absolute top-2 left-2 z-10 rounded bg-white/90 dark:bg-slate-900/85 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 shadow-sm"
