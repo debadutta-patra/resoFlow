@@ -91,7 +91,7 @@ class ChimeraXExporter(ScriptExporter):
         colour = (
             f"color byattribute r:{ATTRIBUTE_NAME} palette \"{chimerax_palette}\" "
             f"range {resolved.color_range.min:.3f},{resolved.color_range.max:.3f} "
-            f"noValueColor #bbbbbb"
+            f"noValueColor {resolved.no_data_color}"
         )
         # No `midColorValue`: the range is already symmetric for a signed
         # metric, and the keyword does not exist in older ChimeraX builds.

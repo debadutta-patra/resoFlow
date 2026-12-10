@@ -81,6 +81,8 @@ const SIZE_THEME_NAME = 'resoflow-metric';
 const SIDECHAIN_LABEL = 'resoFlow sidechains';
 /** Label for the residue-label component (threshold highlighting). */
 const LABEL_COMPONENT_LABEL = 'resoFlow labels';
+/** Label for the probe-atom sphere component. */
+const PROBE_COMPONENT_LABEL = 'resoFlow probes';
 
 /**
  * Mol* representation for a base style.
@@ -102,9 +104,6 @@ function baseRepresentationProps(base: string) {
   }
 }
 
-const NO_DATA_COLOR = Color(0xbbbbbb);
-/** Fit failed / produced no value: distinct from both data and "never computed". */
-const FAILED_COLOR = Color(0xd97706);
 /** No-data residues stay visible as a thin trace, never as a competing tube. */
 const NO_DATA_SIZE = 0.08;
 /** Data residues are always clearly wider than the trace, even at the low end. */
@@ -601,6 +600,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     viewSpec.representation.base,
     viewSpec.representation.data_mode,
     viewSpec.representation.show_sidechains,
+    viewSpec.representation.probe_spheres,
     viewSpec.representation.sphere_scale,
     viewSpec.highlight.label_residues,
     viewSpec.highlight.threshold,
@@ -737,13 +737,15 @@ export const Structure3D: React.FC<Structure3DProps> = ({
           if (residue.status === 'ok' && residue.value !== null) {
             return Color.fromHexStyle(colorSpec.colorFor(residue.value));
           }
-          if (residue.status === 'failed') return FAILED_COLOR;
+          if (residue.status === 'failed') {
+            return Color.fromHexStyle(currentSettings.failed_color);
+          }
           // 'no_data' (and any unexpected state) falls through to grey.
           break;
         }
         return currentSettings.no_data_style === 'hidden'
           ? Color(0x3a3a3a)
-          : NO_DATA_COLOR;
+          : Color.fromHexStyle(currentSettings.no_data_color);
       },
       props: {},
       description:
@@ -812,6 +814,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     // they would otherwise be treated as base components and drawn twice.
     await removeExtraComponent(plugin, SIDECHAIN_LABEL);
     await removeExtraComponent(plugin, LABEL_COMPONENT_LABEL);
+    await removeExtraComponent(plugin, PROBE_COMPONENT_LABEL);
 
     // Collect polymer component cells, then drop their representations.
     // Non-polymer components (ions, ligands, waters) are removed outright: they
@@ -881,6 +884,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     }
     if (representationSpec.show_sidechains) {
       await addSidechainComponent(plugin, representationSpec.sphere_scale);
+    }
+
+    if (representationSpec.probe_spheres) {
+      await addProbeComponent(plugin, residues, representationSpec.sphere_scale);
     }
 
     const highlightSpec = currentViewSpec.highlight;
@@ -1030,6 +1037,48 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       }
     }
     return lociList;
+  };
+
+  /**
+   * Put a sphere on the probe atom (backbone N) of every residue with data.
+   *
+   * Makes sparse coverage findable in a cartoon view, where a two-residue
+   * stretch is otherwise almost invisible.
+   */
+  const addProbeComponent = async (plugin: PluginContext, residues: MappedResidue[], scale: number) => {
+    const dataResidues = residues.filter(r => r.status === 'ok');
+    if (dataResidues.length === 0) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
+    if (!structureRef?.cell) return;
+
+    const numbers = dataResidues.map(r => r.struct_auth_res_num ?? r.struct_res_num);
+    const query = MS.struct.generator.atomGroups({
+      'residue-test': MS.core.set.has([MS.ammp('auth_seq_id'), ...numbers]),
+      'atom-test': MS.core.set.has([MS.ammp('label_atom_id'), 'N']),
+    });
+
+    try {
+      const created = await plugin.builders.structure.tryCreateComponentFromExpression(
+        structureRef.cell,
+        query,
+        'resoflow-probes',
+        { label: PROBE_COMPONENT_LABEL }
+      );
+      if (!created) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const props: any = {
+        type: 'spacefill',
+        typeParams: { sizeFactor: Math.max(0.2, 0.6 * scale) },
+        // The metric colour theme, so a probe sphere matches its residue.
+        color: COLOR_THEME_NAME,
+        colorParams: {},
+      };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await plugin.builders.structure.representation.addRepresentation(created.cell as any, props);
+    } catch (err) {
+      console.warn('[Structure3D] could not add probe spheres', err);
+    }
   };
 
   /** Highlight hovered/selected residues, plus anything above the threshold. */

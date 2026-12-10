@@ -5,7 +5,13 @@
 import React, { useMemo } from 'react';
 import Plot from '../Plot';
 import type { MappedResidue, ViewerSettings } from '../../lib/structureViewer';
-import { resolveColorSpec, buildBarSeries, statusColor, STATUS_LABELS } from '../../lib/structureViewer';
+import {
+  resolveColorSpec,
+  buildBarSeries,
+  statusColor,
+  statusColorsFromSettings,
+  STATUS_LABELS,
+} from '../../lib/structureViewer';
 import { StatusLegend } from './StatusLegend';
 
 interface MetricBarChartProps {
@@ -35,6 +41,7 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
 
   // Same resolver as the 3D view and the table, so bar colours cannot drift.
   const colorSpec = useMemo(() => resolveColorSpec(residues, settings), [residues, settings]);
+  const statusColors = useMemo(() => statusColorsFromSettings(settings), [settings]);
 
   const barsWithColors = useMemo(
     () =>
@@ -43,9 +50,9 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
         color:
           bar.value !== null && bar.residue.status === 'ok'
             ? colorSpec.colorFor(bar.value)
-            : statusColor(bar.residue.status),
+            : statusColor(bar.residue.status, statusColors),
       })),
-    [barData, colorSpec]
+    [barData, colorSpec, statusColors]
   );
 
   const xValues = barsWithColors.map(b => b.label);

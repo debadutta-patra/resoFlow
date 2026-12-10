@@ -65,7 +65,8 @@ cmd.set_color("rw_viridis_4", [0.992, 0.906, 0.145])
 cmd.spectrum("b", "rw_viridis_0 rw_viridis_1 rw_viridis_2 rw_viridis_3 rw_viridis_4", "polymer and q>0", minimum=1.500, maximum=6.523)
 
 # ---- Residues without a value ---------------------------------------------
-cmd.color("grey70", "polymer and q=0")
+cmd.set_color("rw_no_data", [0.733, 0.733, 0.733])
+cmd.color("rw_no_data", "polymer and q=0")
 cmd.set("cartoon_putty_radius", 0.05, "polymer and q=0")
 
 # ---- View ------------------------------------------------------------------

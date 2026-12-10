@@ -11,6 +11,7 @@ import React, { useMemo } from 'react';
 import {
   resolveColorSpec,
   statusColor,
+  statusColorsFromSettings,
   type MappedResidue,
   type ViewerSettings,
 } from '../../lib/structureViewer';
@@ -33,13 +34,14 @@ const CELL_WIDTH = 4;
 
 function cellColor(
   cell: TrackCell,
-  colorFor: (value: number) => string
+  colorFor: (value: number) => string,
+  statusColors: Record<'failed' | 'no_data' | 'missing', string>
 ): string {
   if (cell.state === 'unassigned') return UNASSIGNED_COLOR;
   if (cell.state === 'ok' && cell.residue?.value !== null && cell.residue?.value !== undefined) {
     return colorFor(cell.residue.value);
   }
-  return statusColor(cell.state as Exclude<TrackCell['state'], 'unassigned'>);
+  return statusColor(cell.state as Exclude<TrackCell['state'], 'unassigned'>, statusColors);
 }
 
 export const SequenceTrack: React.FC<SequenceTrackProps> = ({
@@ -61,6 +63,7 @@ export const SequenceTrack: React.FC<SequenceTrackProps> = ({
     [residues, chain, range]
   );
   const colorSpec = useMemo(() => resolveColorSpec(residues, settings), [residues, settings]);
+  const statusColors = useMemo(() => statusColorsFromSettings(settings), [settings]);
 
   if (cells.length === 0) return null;
 
@@ -115,7 +118,7 @@ export const SequenceTrack: React.FC<SequenceTrackProps> = ({
               ].join(' ')}
               style={{
                 width: CELL_WIDTH,
-                backgroundColor: cellColor(cell, colorSpec.colorFor),
+                backgroundColor: cellColor(cell, colorSpec.colorFor, statusColors),
                 cursor: cell.residue ? 'pointer' : 'default',
               }}
             />

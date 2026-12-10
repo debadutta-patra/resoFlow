@@ -31,6 +31,14 @@ def _selector(residue: ResolvedResidue) -> str:
     return f"/{residue.chain}/{residue.export_res_num}{residue.ins_code or ''}"
 
 
+def _hex_to_rgb(value: str):
+    """'#rrggbb' -> (r, g, b) floats in 0..1."""
+    value = value.lstrip("#")
+    if len(value) != 6:
+        value = "bbbbbb"
+    return tuple(int(value[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
+
+
 def _rgb(rgb) -> str:
     return ", ".join(f"{channel:.3f}" for channel in rgb)
 
@@ -87,6 +95,10 @@ class PyMOLExporter(ScriptExporter):
                 pymol_set_view_command(resolved.camera) if resolved.camera else None
             ),
             "background": "black" if resolved.spec.scene.background == "black" else "white",
+            # PyMOL's set_color takes 0..1 floats, not 0..255 integers.
+            "no_data_rgb": ", ".join(
+                f"{channel:.3f}" for channel in _hex_to_rgb(resolved.no_data_color)
+            ),
         }
 
         script = _env.get_template("pymol.pml.j2").render(**context)

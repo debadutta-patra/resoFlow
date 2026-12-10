@@ -75,6 +75,10 @@ class ResolvedExport:
     numbering: str
     #: Stored camera pose, or None to let the program frame the scene itself.
     camera: Optional[CameraPose] = None
+
+    @property
+    def no_data_color(self) -> str:
+        return self.spec.color.no_data
     resoflow_version: str = "2026.12"
     generated_at: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")

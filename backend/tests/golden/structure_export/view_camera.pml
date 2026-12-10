@@ -63,7 +63,8 @@ cmd.set_color("rw_bwr_2", [0.875, 0.231, 0.231])
 cmd.spectrum("b", "rw_bwr_0 rw_bwr_1 rw_bwr_2", "polymer and q>0", minimum=-6.523, maximum=6.523)
 
 # ---- Residues without a value ---------------------------------------------
-cmd.color("grey70", "polymer and q=0")
+cmd.set_color("rw_no_data", [0.733, 0.733, 0.733])
+cmd.color("rw_no_data", "polymer and q=0")
 cmd.set("cartoon_putty_radius", 0.05, "polymer and q=0")
 
 # ---- View ------------------------------------------------------------------

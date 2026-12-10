@@ -105,6 +105,17 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
         )}
       </div>
 
+      {/* Probe spheres */}
+      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={representation.probe_spheres}
+          onChange={e => onRepresentationChange({ probe_spheres: e.target.checked })}
+          className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+        />
+        Sphere on the probe atom (backbone N)
+      </label>
+
       {/* Sidechains */}
       <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
         <input

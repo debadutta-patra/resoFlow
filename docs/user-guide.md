@@ -384,6 +384,9 @@ Display options in **Representation**:
 - **Base** — putty (tube width follows the metric), cartoon, ribbon (a slimmer cartoon), or surface.
 - **Encode the metric by** — colour and width, or colour only. A surface has no thickness to vary, so it always uses colour.
 - **Show sidechains as sticks**.
+- **Sphere on the probe atom** — a sphere on the backbone N of every residue with a value, so a sparsely covered stretch is still findable in a cartoon view.
+
+The status colours (**fit failed**, **no data**, **missing from structure**) are part of the saved view: they are used by the 3D view, the bar chart, the sequence track and both script exports.
 
 Display options in **Scene**:
 

@@ -87,8 +87,23 @@ export const STATUS_LABELS: Record<ResidueStatus, string> = {
 };
 
 /** Colour for a residue that has no value, by status. */
-export function statusColor(status: ResidueStatus): string {
-  return status === 'ok' ? STATUS_COLORS.no_data : STATUS_COLORS[status];
+export function statusColor(
+  status: ResidueStatus,
+  colors: Record<Exclude<ResidueStatus, 'ok'>, string> = STATUS_COLORS
+): string {
+  return status === 'ok' ? colors.no_data : colors[status];
+}
+
+/** The status colours from the viewer settings (persisted in the ViewSpec). */
+export function statusColorsFromSettings(settings: ViewerSettings): Record<
+  Exclude<ResidueStatus, 'ok'>,
+  string
+> {
+  return {
+    no_data: settings.no_data_color,
+    failed: settings.failed_color,
+    missing: settings.missing_color,
+  };
 }
 
 /**
@@ -196,6 +211,10 @@ export interface ViewerSettings {
   /** Flip the palette direction (low/high swapped). */
   reverse: boolean;
   no_data_style: 'thin_grey' | 'hidden';
+  /** Colours for residues without a value (persisted in the ViewSpec). */
+  no_data_color: string;
+  failed_color: string;
+  missing_color: string;
   use_abs_for_thickness: boolean;
   color_by_signed_value: boolean;
   /**
@@ -222,6 +241,9 @@ export interface ViewerSettingsUpdate {
   palette?: string;
   reverse?: boolean;
   no_data_style?: 'thin_grey' | 'hidden';
+  no_data_color?: string;
+  failed_color?: string;
+  missing_color?: string;
   use_abs_for_thickness?: boolean;
   color_by_signed_value?: boolean;
   transform?: ValueTransform | null;
@@ -243,6 +265,9 @@ export const DEFAULT_VIEWER_SETTINGS: ViewerSettings = {
   palette: 'viridis',
   reverse: false,
   no_data_style: 'thin_grey',
+  no_data_color: '#bbbbbb',
+  failed_color: '#d97706',
+  missing_color: '#ef4444',
   use_abs_for_thickness: true,
   color_by_signed_value: true,
   transform: null,

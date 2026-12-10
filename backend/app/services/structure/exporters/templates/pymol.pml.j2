@@ -60,7 +60,8 @@ cmd.spectrum("b", "{{ colour_list }}", "polymer and q>0", minimum={{ range_min }
 {% if hide_no_value %}
 cmd.hide("cartoon", "polymer and q=0")
 {% else %}
-cmd.color("grey70", "polymer and q=0")
+cmd.set_color("rw_no_data", [{{ no_data_rgb }}])
+cmd.color("rw_no_data", "polymer and q=0")
 cmd.set("cartoon_putty_radius", {{ no_value_radius }}, "polymer and q=0")
 {% endif %}
 

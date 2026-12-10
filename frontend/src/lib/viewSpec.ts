@@ -190,6 +190,9 @@ export function settingsFromViewSpec(
     palette: spec.color.palette,
     reverse: spec.color.reverse,
     no_data_style: spec.color.no_data_style,
+    no_data_color: spec.color.no_data,
+    failed_color: spec.color.failed,
+    missing_color: spec.color.missing,
     use_abs_for_thickness: true,
     color_by_signed_value: spec.metric.transform !== 'abs',
     transform: resolveTransform(spec.metric, metric),
@@ -224,6 +227,9 @@ export function viewSpecFromSettings(settings: ViewerSettings): ViewSpec {
       reverse: settings.reverse,
       scale: settings.scale,
       no_data_style: settings.no_data_style,
+      no_data: settings.no_data_color,
+      failed: settings.failed_color,
+      missing: settings.missing_color,
     },
   };
 }
