@@ -1,0 +1,128 @@
+"""The data every exporter receives.
+
+``ResolvedExport`` is the (ViewSpec, project, analysis) triple flattened into
+explicit, per-residue rows plus the resolved colour scale. Exporters only ever
+see this object, so they cannot disagree about which residues have data, what
+the range is, or which palette applies.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from typing import List, Optional
+
+from ..view_spec import ViewSpec
+from .colors import ColorRange
+from .palettes import Palette, get_palette, stops_for
+
+#: Bump when the emitted script shape changes (goldens depend on it).
+SCRIPT_FORMAT_VERSION = 2
+
+
+@dataclass(frozen=True)
+class ResolvedResidue:
+    """One mapped residue, in the numbering the viewer used and in auth ids."""
+
+    nmr_key: str
+    nmr_res_num: int
+    nmr_symbol: Optional[str]
+    nmr_res_name: Optional[str]
+    chain: str
+    #: Number in the numbering the offset was applied in (what the screen shows).
+    struct_res_num: int
+    #: Same residue in auth numbering (what PyMOL/ChimeraX always expect).
+    auth_res_num: Optional[int]
+    label_res_num: Optional[int]
+    ins_code: str
+    res_name: str
+    value: Optional[float]
+    error: Optional[float]
+    #: ok | failed | no_data | missing
+    status: str
+    probe: str
+    scope: str
+
+    @property
+    def has_data(self) -> bool:
+        return self.status == "ok" and self.value is not None
+
+    @property
+    def export_res_num(self) -> Optional[int]:
+        """Residue number to emit: auth when available (both programs use it)."""
+        return self.auth_res_num if self.auth_res_num is not None else self.struct_res_num
+
+
+@dataclass
+class ResolvedExport:
+    spec: ViewSpec
+    analysis_name: str
+    analysis_uuid: str
+    step: str
+    metric_key: str
+    metric_label: str
+    metric_unit: str
+    structure_filename: str
+    residues: List[ResolvedResidue]
+    color_range: ColorRange
+    palette: Palette
+    #: Reverse the palette ramp (low/high swapped).
+    reverse: bool
+    #: "auth" | "label" — for the provenance header only.
+    numbering: str
+    resoflow_version: str = "2026.12"
+    generated_at: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")
+    )
+
+    # --- convenience for templates -------------------------------------------
+
+    @property
+    def stops(self):
+        return stops_for(self.palette, self.reverse)
+
+    @property
+    def data_residues(self) -> List[ResolvedResidue]:
+        return [r for r in self.residues if r.has_data]
+
+    @property
+    def no_value_residues(self) -> List[ResolvedResidue]:
+        """Mapped residues with no value: failed, no_data (missing ones have none)."""
+        return [r for r in self.residues if r.status in ("failed", "no_data")]
+
+    @property
+    def missing_residues(self) -> List[ResolvedResidue]:
+        return [r for r in self.residues if r.status == "missing"]
+
+    @property
+    def signed(self) -> bool:
+        return self.color_range.diverging
+
+    @property
+    def diverging_palette(self) -> bool:
+        return self.palette.diverging
+
+    @property
+    def putty_range(self) -> float:
+        """B-range for putty width: |value| spans 0..putty_range."""
+        return self.color_range.magnitude or 1.0
+
+    @property
+    def provenance(self) -> str:
+        return (
+            f"Analysis: {self.analysis_name} (UUID: {self.analysis_uuid})\n"
+            f"Step: {self.step}\n"
+            f"Metric: {self.metric_label} ({self.metric_key}) [{self.metric_unit}]\n"
+            f"Structure: {self.structure_filename}\n"
+            f"Numbering: {self.numbering}\n"
+            f"Colour range: {self.color_range.min:.3f} .. {self.color_range.max:.3f}"
+            f" ({'signed' if self.signed else 'magnitude'})\n"
+            f"Palette: {self.palette.key}{' (reversed)' if self.reverse else ''}\n"
+            f"resoFlow version: {self.resoflow_version}\n"
+            f"Script format: {SCRIPT_FORMAT_VERSION}\n"
+            f"Generated: {self.generated_at}"
+        )
+
+
+def palette_for(spec: ViewSpec) -> Palette:
+    return get_palette(spec.color.palette)

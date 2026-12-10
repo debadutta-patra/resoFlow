@@ -1,0 +1,73 @@
+# resoFlow Structure Export (PyMOL)
+#
+# Everything below is literal: the metric value of every residue is written out
+# by resoFlow, so the script needs no Python and cannot recompute anything.
+#
+# Columns used:
+#   B  = metric value (signed when the metric is signed; |value| otherwise)
+#   Q  = 1 for residues with a value, 0 for residues without one
+#
+# Putty width follows |B| (cartoon_putty_transform 3 = absolute), which is why a
+# signed metric can still colour by sign while its width stays non-negative.
+
+{{ provenance }}
+#
+# This script loads the structure and reproduces the resoFlow view.
+
+# ---- Load structure --------------------------------------------------------
+# The structure is expected next to this script (the ZIP bundle ships it).
+cmd.load("{{ structure_file }}", "structure")
+cmd.hide("everything", "structure")
+cmd.show("cartoon", "structure")
+cmd.color("grey70", "structure")
+
+# ---- Reset the value columns ----------------------------------------------
+cmd.alter("structure", "b=0.0")
+cmd.alter("structure", "q=0.0")
+
+# ---- Metric values ---------------------------------------------------------
+{% for residue in data_residues %}
+cmd.alter("{{ residue.selector }}", "b={{ residue.value }}")
+cmd.alter("{{ residue.selector }}", "q=1.0")
+{% endfor %}
+{% if failed_residues %}
+# Fitted but no value (Q stays 0 so these read as "no value", not as data):
+{% for residue in failed_residues %}
+#   {{ residue.nmr_key }} {{ residue.chain }}{{ residue.export_res_num }} {{ residue.res_name }}
+{% endfor %}
+{% endif %}
+
+# ---- Putty (width) ---------------------------------------------------------
+# There is no "cartoon_putty" setting in every PyMOL build -- the radius
+# profile is driven by these four. 3 = absolute value of B, so a signed metric
+# still gives a non-negative width. Where the build does not render putty the
+# cartoon stays uniform and the colour still carries the metric.
+cmd.set("cartoon_putty_transform", 3)
+cmd.set("cartoon_putty_scale_min", {{ putty_min_radius }})
+cmd.set("cartoon_putty_scale_max", {{ putty_max_radius }})
+cmd.set("cartoon_putty_range", {{ putty_range }})
+
+# ---- Colour by B-factor ----------------------------------------------------
+# Each stop is a real colour, and `spectrum` takes them as a colour list.
+# A named ramp does not work here -- PyMOL reads an unknown palette name as a
+# list of colours and splits it on underscores.
+{% for stop in stops %}
+cmd.set_color("{{ stop.name }}", [{{ stop.rgb }}])
+{% endfor %}
+cmd.spectrum("b", "{{ colour_list }}", "polymer and q>0", minimum={{ range_min }}, maximum={{ range_max }})
+
+# ---- Residues without a value ---------------------------------------------
+{% if hide_no_value %}
+cmd.hide("cartoon", "polymer and q=0")
+{% else %}
+cmd.color("grey70", "polymer and q=0")
+cmd.set("cartoon_putty_radius", {{ no_value_radius }}, "polymer and q=0")
+{% endif %}
+
+# ---- View ------------------------------------------------------------------
+{% if camera %}
+cmd.set_view([{{ camera }}])
+{% else %}
+cmd.orient("polymer")
+{% endif %}
+cmd.bg_color("{{ background }}")

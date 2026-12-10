@@ -1,0 +1,151 @@
+"""Turn a (ViewSpec, project, analysis) into a :class:`ResolvedExport`.
+
+This is the only place that reads the results bundle and the structure file for
+export purposes. Routers call it once per request.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Tuple
+
+from fastapi import HTTPException, status
+from sqlalchemy.orm import Session
+
+from ....models import Analysis, Project
+from ...path_utils import resolve_existing_path
+from ..mapping import (
+    get_metric_values,
+    get_nmr_residues_from_analysis,
+    map_nmr_to_structure,
+    parse_structure_file,
+)
+from ..metrics import build_metric_catalogue
+from ..view_spec import ViewSpec
+from .colors import resolve_color_range
+from .model import ResolvedExport, ResolvedResidue, palette_for
+
+
+def _structure_file(spec: ViewSpec, project: Project) -> Tuple[str, str]:
+    """Resolve the structure path (host or container) and its display name."""
+    structure_file = spec.structure.file
+    if structure_file:
+        path = os.path.join(project.local_directory_path, structure_file)
+    else:
+        structures_dir = os.path.join(project.local_directory_path, "structures")
+        if not os.path.isdir(structures_dir):
+            raise HTTPException(status_code=404, detail="No structure files in project")
+        files = [
+            name
+            for name in sorted(os.listdir(structures_dir))
+            if os.path.isfile(os.path.join(structures_dir, name))
+        ]
+        if not files:
+            raise HTTPException(status_code=404, detail="No structure files in project")
+        structure_file = os.path.join("structures", files[0])
+        path = os.path.join(structures_dir, files[0])
+
+    resolved = resolve_existing_path(path) or path
+    if not os.path.isfile(resolved):
+        raise HTTPException(status_code=404, detail="Structure file not found on disk")
+    return resolved, structure_file
+
+
+def resolve_export_payload(
+    spec: ViewSpec,
+    project: Project,
+    db: Session,
+) -> ResolvedExport:
+    analysis_uuid = spec.metric.analysis_uuid
+    step = spec.metric.step or ""
+    metric_key = spec.metric.name
+    if not analysis_uuid or not metric_key:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Select an analysis, step and metric before exporting",
+        )
+
+    analysis = (
+        db.query(Analysis)
+        .filter(
+            Analysis.analysis_uuid == analysis_uuid,
+            Analysis.project_id == project.id,
+        )
+        .first()
+    )
+    if not analysis:
+        raise HTTPException(status_code=404, detail="Analysis not found")
+
+    metric_info = next(
+        (m for m in build_metric_catalogue(analysis, step) if m["key"] == metric_key),
+        None,
+    )
+    if not metric_info:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Metric {metric_key} not found for this analysis/step",
+        )
+
+    structure_path, structure_filename = _structure_file(spec, project)
+    chain = spec.structure.chains[0] if spec.structure.chains else "A"
+
+    project_sequence = project.protein_sequence
+    if project_sequence:
+        project_sequence = "".join(c for c in project_sequence if c.isalpha()).upper()
+
+    mapped, _report = map_nmr_to_structure(
+        nmr_residues=get_nmr_residues_from_analysis(analysis, step),
+        structure_chains=parse_structure_file(structure_path),
+        chain=chain,
+        offset=spec.structure.offset,
+        all_chains=spec.structure.map_all_chains,
+        project_sequence=project_sequence,
+        metric_values=get_metric_values(analysis, step, metric_key),
+        numbering=spec.structure.numbering,
+    )
+
+    residues = [
+        ResolvedResidue(
+            nmr_key=r.nmr_key,
+            nmr_res_num=r.nmr_res_num,
+            nmr_symbol=r.nmr_symbol,
+            nmr_res_name=r.nmr_res_name,
+            chain=r.chain,
+            struct_res_num=r.struct_res_num,
+            auth_res_num=r.struct_auth_res_num,
+            label_res_num=r.struct_label_res_num,
+            ins_code=r.struct_ins_code,
+            res_name=r.struct_res_name,
+            value=r.value,
+            error=r.error,
+            status=r.status,
+            probe=r.probe,
+            scope=r.scope,
+        )
+        for r in mapped
+    ]
+
+    color_range = resolve_color_range(
+        values=[r.value for r in residues if r.status == "ok" and r.value is not None],
+        transform=spec.metric.transform or ("signed" if metric_key.startswith("dw_") else "abs"),
+        scale=spec.color.scale,
+        mode=spec.color.range.mode,
+        manual_min=spec.color.range.min,
+        manual_max=spec.color.range.max,
+    )
+
+    return ResolvedExport(
+        spec=spec,
+        analysis_name=analysis.name,
+        analysis_uuid=analysis.analysis_uuid,
+        step=step,
+        metric_key=metric_key,
+        metric_label=metric_info["label"],
+        metric_unit=metric_info["unit"],
+        structure_filename=structure_filename,
+        residues=residues,
+        color_range=color_range,
+        palette=palette_for(spec),
+        reverse=spec.color.reverse,
+        numbering=spec.structure.numbering,
+    )

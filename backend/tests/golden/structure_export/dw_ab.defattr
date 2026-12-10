@@ -1,0 +1,7 @@
+attribute: resoFlow_metric
+recipient: residues
+match mode: 1-to-1
+# note: insertion codes are not supported in a ChimeraX atom spec and were dropped: A150A
+	/A:14	6.523000
+	/A:23	-4.232000
+	/A:150	1.500000

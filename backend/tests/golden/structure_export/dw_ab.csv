@@ -1,0 +1,7 @@
+nmr_key,nmr_res_num,nmr_symbol,chain,struct_res_num,struct_ins_code,struct_res_name,nmr_res_name,value,error,has_data,scope,probe,analysis_name,analysis_uuid,step,metric_key,metric_label,metric_unit,status,auth_res_num,label_res_num
+14N,14,C,A,14,,CYS,CYS,6.523,0.041,True,per_residue,N,CEST Figure 2,abcdef12-3456-7890-abcd-ef1234567890,STEP2,dw_ab,dw_AB,ppm,ok,14,
+23N,23,T,A,23,,THR,THR,-4.232,0.037,True,per_residue,N,CEST Figure 2,abcdef12-3456-7890-abcd-ef1234567890,STEP2,dw_ab,dw_AB,ppm,ok,23,
+30N,30,A,A,30,,ALA,ALA,,,False,per_residue,N,CEST Figure 2,abcdef12-3456-7890-abcd-ef1234567890,STEP2,dw_ab,dw_AB,ppm,failed,30,
+31N,31,G,A,31,,GLY,GLY,,,False,per_residue,N,CEST Figure 2,abcdef12-3456-7890-abcd-ef1234567890,STEP2,dw_ab,dw_AB,ppm,no_data,31,
+40N,40,S,A,140,,UNK,SER,,,False,per_residue,N,CEST Figure 2,abcdef12-3456-7890-abcd-ef1234567890,STEP2,dw_ab,dw_AB,ppm,missing,,
+50N,50,V,A,150,A,VAL,VAL,1.5,0.01,True,per_residue,N,CEST Figure 2,abcdef12-3456-7890-abcd-ef1234567890,STEP2,dw_ab,dw_AB,ppm,ok,150,

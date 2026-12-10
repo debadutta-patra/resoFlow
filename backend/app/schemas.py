@@ -644,7 +644,8 @@ class ViewerSettings(BaseModel):
     use_abs_for_thickness: bool = True
     color_by_signed_value: bool = True
     # "signed" / "abs"; null means "derive from the metric" (see the frontend
-    # resolveTransform helper and its backend mirror in export_scripts).
+    # resolveTransform helper and its backend mirror in
+    # services/structure/exporters/payload.py).
     transform: Optional[str] = None
 
 class ViewerSettingsResponse(BaseModel):

@@ -294,18 +294,20 @@ def test_chimerax_export(test_project_with_structure):
     zip_data = io.BytesIO(resp.content)
     with zipfile.ZipFile(zip_data, 'r') as zf:
         names = zf.namelist()
-        assert "resoflow_metric.defattr" in names
-        assert "resoflow_view.cxc" in names
-        
-        defattr = zf.read("resoflow_metric.defattr").decode()
+        # The attribute file is named after the metric now.
+        assert "dw_ab.defattr" in names
+        assert "view.cxc" in names
+
+        defattr = zf.read("dw_ab.defattr").decode()
         assert "attribute: resoFlow_metric" in defattr
         assert "recipient: residues" in defattr
-        
-        cxc = zf.read("resoflow_view.cxc").decode()
+
+        cxc = zf.read("view.cxc").decode()
         assert "open" in cxc
         assert "defattr" in cxc
-        assert "worm" in cxc
-        assert "colorByAttribute" in cxc
+        # ChimeraX spells it `cartoon byattribute` (`worm` is an alias).
+        assert "cartoon byattribute" in cxc
+        assert "color byattribute" in cxc
 
 
 def test_csv_export(test_project_with_structure):
@@ -744,8 +746,9 @@ def test_pymol_export_from_view_spec(test_project_with_structure):
     assert "resoFlow Structure Export" in script
     assert "# Step: STEP1" in script
     assert "# Structure: structures/test.pdb" in script
-    # The signed choice reaches the script.
-    assert "values: signed" in script
+    # The signed choice reaches the script as a centred range.
+    assert "(signed)" in script
+    assert "minimum=-" in script
     assert "cmd.spectrum" in script
 
 

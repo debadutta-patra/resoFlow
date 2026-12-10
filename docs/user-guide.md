@@ -412,6 +412,18 @@ Everything above — structure, metric, colours, representation, scene and camer
 
 Exports are generated from the saved view, not from loose query parameters, so a downloaded script reproduces the screen exactly — same scale, range, palette direction, representation and no-data styling.
 
+The scripts are literal: every residue's value is written into its own line, so PyMOL and ChimeraX need no Python and cannot recompute anything. Open them in the usual way:
+
+```bash
+pymol view.pml              # PyMOL
+chimerax view.cxc           # ChimeraX (.defattr sits next to it)
+```
+
+Both are exercised by the test suite against the real programs, so a release cannot ship a script that fails to load. Two limits worth knowing:
+
+- **PyMOL width** uses the putty radius settings. Some PyMOL builds draw putty, others keep the cartoon uniform; the colour always works either way.
+- **ChimeraX insertion codes** cannot be expressed in an atom spec, so those residues are matched by number only and the `.defattr` lists them in a comment.
+
 ### Verifying a mapping
 
 After choosing an analysis, step, and metric, check the **residues** counter next to the table and the **Match report** under **Residue Mapping**:
