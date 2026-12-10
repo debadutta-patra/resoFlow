@@ -217,15 +217,15 @@ _atom_site.auth_seq_id
 _atom_site.auth_asym_id
 _atom_site.pdbx_PDB_model_num
 ATOM 1 N N . CYS A 1 14 ? 0.0 0.0 0.0 1.0 0.0 14 A 1
-ATOM 2 CA C . CYS A 1 14 ? 1.5 0.0 0.0 1.0 0.0 14 A 1
+ATOM 2 C CA . CYS A 1 14 ? 1.5 0.0 0.0 1.0 0.0 14 A 1
 ATOM 3 N N . THR A 1 23 ? 3.0 0.0 0.0 1.0 0.0 23 A 1
-ATOM 4 CA C . THR A 1 23 ? 4.5 0.0 0.0 1.0 0.0 23 A 1
+ATOM 4 C CA . THR A 1 23 ? 4.5 0.0 0.0 1.0 0.0 23 A 1
 ATOM 5 N N . ALA A 1 30 ? 6.0 0.0 0.0 1.0 0.0 30 A 1
-ATOM 6 CA C . ALA A 1 30 ? 7.5 0.0 0.0 1.0 0.0 30 A 1
+ATOM 6 C CA . ALA A 1 30 ? 7.5 0.0 0.0 1.0 0.0 30 A 1
 ATOM 7 N N . GLY A 1 31 ? 9.0 0.0 0.0 1.0 0.0 31 A 1
-ATOM 8 CA C . GLY A 1 31 ? 10.5 0.0 0.0 1.0 0.0 31 A 1
+ATOM 8 C CA . GLY A 1 31 ? 10.5 0.0 0.0 1.0 0.0 31 A 1
 ATOM 9 N N . VAL A 1 50 ? 12.0 0.0 0.0 1.0 0.0 150 A 1
-ATOM 10 CA C . VAL A 1 50 ? 13.5 0.0 0.0 1.0 0.0 150 A 1
+ATOM 10 C CA . VAL A 1 50 ? 13.5 0.0 0.0 1.0 0.0 150 A 1
 #
 """
     path = tmp_path / "9jmt.cif"

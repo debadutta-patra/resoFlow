@@ -31,7 +31,7 @@ function exportFilename(spec: ViewSpec, suffix: string): string {
 
 async function postExport(
   projectUuid: string,
-  kind: 'pymol' | 'chimerax' | 'csv' | 'bundle',
+  kind: 'pymol' | 'chimerax' | 'csv' | 'bundle' | 'bfactor',
   spec: ViewSpec
 ): Promise<Blob> {
   const response = await api.post(
@@ -77,6 +77,19 @@ export async function exportChimeraX(projectUuid: string, spec: ViewSpec): Promi
 export async function exportBundle(projectUuid: string, spec: ViewSpec): Promise<void> {
   const blob = await postExport(projectUuid, 'bundle', spec);
   downloadBlob(blob, exportFilename(spec, '_bundle.zip'));
+}
+
+/**
+ * The structure file with the metric in the B-factor column.
+ */
+export async function exportBfactor(projectUuid: string, spec: ViewSpec): Promise<void> {
+  const response = await api.post(
+    `/api/projects/${projectUuid}/structure/export/bfactor`,
+    { view_spec: spec },
+    { responseType: 'blob' }
+  );
+  const extension = spec.structure.file?.toLowerCase().endsWith('.pdb') ? '.pdb' : '.cif';
+  downloadBlob(response.data as Blob, exportFilename(spec, `_bfactor${extension}`));
 }
 
 /**

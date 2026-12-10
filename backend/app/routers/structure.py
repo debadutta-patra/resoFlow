@@ -842,6 +842,38 @@ def export_mapping_csv_post(
         raise HTTPException(status_code=500, detail=f"CSV export failed: {e}")
 
 
+@router.post("/export/bfactor")
+def export_bfactor_structure_post(
+    request: ViewSpecExportRequest,
+    project: models.Project = Depends(get_project),
+    db: Session = Depends(database.get_db),
+):
+    """The structure file with the metric written into the B-factor column."""
+    _check_feature_enabled()
+    try:
+        resolved = resolve_export_payload(request.view_spec, project, db)
+        files = get_exporter("bfactor").build(resolved)
+        filename, content = next(iter(files.items()))
+        media_type = (
+            "chemical/x-mmcif" if filename.endswith(".cif") else "chemical/x-pdb"
+        )
+        analysis = resolved.analysis_name.replace(" ", "_")
+        stem = f"resoflow_{analysis}_{resolved.analysis_uuid[:8]}_{resolved.step}"
+        stem = "".join(c if c.isalnum() or c in "._-" else "_" for c in stem)
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="{stem}_{filename}"'
+            },
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"B-factor export failed: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"B-factor export failed: {e}")
+
+
 @router.post("/export/bundle")
 def export_bundle_post(
     request: ViewSpecExportRequest,

@@ -1025,3 +1025,22 @@ def test_delete_rejects_a_path(test_project_with_structure):
     )
 
     assert response.status_code in (400, 404)
+
+
+# --- B-factor structure export ------------------------------------------------
+
+def test_bfactor_export_writes_the_structure(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/bfactor",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid, transform="signed")},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("chemical/x-pdb")
+    assert "ATOM" in response.text
+    # The provenance travels in REMARKs, before the coordinates.
+    assert "REMARK 999" in response.text
+    assert response.text.index("REMARK 999") < response.text.index("ATOM")

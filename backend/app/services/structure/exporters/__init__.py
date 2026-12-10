@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Dict
 
 from .base import ScriptExporter
+from .bfactor import BfactorExporter
 from .bundle import BundleExporter
 from .chimerax import ChimeraXExporter
 from .csv import CsvExporter
@@ -22,6 +23,7 @@ EXPORTERS: Dict[str, ScriptExporter] = {
     ChimeraXExporter.key: ChimeraXExporter(),
     CsvExporter.key: CsvExporter(),
     BundleExporter.key: BundleExporter(),
+    BfactorExporter.key: BfactorExporter(),
 }
 
 
@@ -34,6 +36,7 @@ def get_exporter(key: str) -> ScriptExporter:
 
 __all__ = [
     "EXPORTERS",
+    "BfactorExporter",
     "BundleExporter",
     "ChimeraXExporter",
     "CsvExporter",

@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import type { ViewSpec } from '../../lib/viewSpec';
 import {
   downloadBlob,
+  exportBfactor,
   exportBundle,
   exportCSV,
   exportChimeraX,
@@ -49,7 +50,9 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
     viewSpec.metric.analysis_uuid && viewSpec.metric.step && viewSpec.metric.name
   );
 
-  const handleExport = async (type: 'pymol' | 'chimerax' | 'csv' | 'png' | 'bundle') => {
+  const handleExport = async (
+    type: 'pymol' | 'chimerax' | 'csv' | 'png' | 'bundle' | 'bfactor'
+  ) => {
     if (!hasSelection) {
       setError('Please select an analysis, step, and metric first');
       return;
@@ -72,6 +75,9 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
           break;
         case 'bundle':
           await exportBundle(projectUuid, viewSpec);
+          break;
+        case 'bfactor':
+          await exportBfactor(projectUuid, viewSpec);
           break;
         case 'png': {
           // Preferred: snapshot the live Mol* canvas in the browser.
@@ -157,6 +163,16 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
       ),
     },
     {
+      id: 'bfactor',
+      label: 'Structure with values',
+      description: 'B-factor coloured CIF/PDB, opens anywhere',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+        </svg>
+      ),
+    },
+    {
       id: 'csv',
       label: 'CSV Mapping Table',
       description: 'Residue mapping with values and errors',
@@ -200,7 +216,11 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
         {exports.map(exp => (
           <button
             key={exp.id}
-            onClick={() => handleExport(exp.id as 'pymol' | 'chimerax' | 'csv' | 'png' | 'bundle')}
+            onClick={() =>
+              handleExport(
+                exp.id as 'pymol' | 'chimerax' | 'csv' | 'png' | 'bundle' | 'bfactor'
+              )
+            }
             disabled={isExporting !== null || exp.disabled}
             className={[
               'p-3 text-left rounded-lg border transition-all',

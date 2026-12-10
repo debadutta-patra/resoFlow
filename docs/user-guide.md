@@ -411,6 +411,7 @@ Everything above — structure, metric, colours, representation, scene and camer
 | **Everything (.zip)** | The structure file, both scripts, the `.defattr`, the values CSV, the colour-bar legend and a README — everything needed to reproduce the figure elsewhere |
 | **PyMOL (.pml)** | Loads the structure, writes the metric into the B-factor column, and shows a putty cartoon coloured by it |
 | **ChimeraX (.zip)** | `.defattr` attribute file plus a `.cxc` script; the structure file is shipped inside the zip |
+| **Structure with values** | The structure file with the metric written into the B-factor column; occupancy 0 marks a residue with no value. Opens colour-by-B in any viewer. mmCIF keeps full precision, PDB rounds to two decimals |
 | **CSV** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
 | **PNG** | A snapshot of the current 3D view, rendered off-screen in the browser at 1×, 2× or 4× the on-screen size, optionally with a transparent background, and with the colour bar composited in |
 | **Copy script** | The same PyMOL script, on the clipboard, for pasting into a running PyMOL session |
