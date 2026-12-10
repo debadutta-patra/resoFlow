@@ -146,7 +146,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
   return (
     <div className="h-full flex flex-col">
       {/* Header with file upload and source selection */}
-      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-4">
+      <div className="flex-none bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-4">
             {/* Structure File */}
@@ -395,7 +395,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             
             {/* Metric Bar Chart */}
             {selectedMetric && mappedResidues.length > 0 && (
-              <div className="h-80 border-t border-slate-200 dark:border-slate-700">
+              <div className="flex-none h-64 border-t border-slate-200 dark:border-slate-700">
                 <MetricBarChart
                   residues={mappedResidues}
                   settings={settings}
@@ -411,74 +411,67 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
           </div>
         )}
         
-        {/* Right Panel: Table + Controls */}
+        {/* Right Panel: one scrollable stack, so every control card is
+            reachable no matter how short the window is. */}
         {(activeTab === 'table' || activeTab === 'both') && (
-          <div className={`${activeTab === 'both' ? 'w-1/2' : 'w-full'} h-full flex flex-col overflow-hidden border-l border-slate-200 dark:border-slate-700`}>
-            <div className="h-full flex flex-col overflow-hidden">
-              {/* Residue Table */}
-              <div className="flex-1 min-h-0">
-                <ResidueTable
-                  residues={mappedResidues}
-                  settings={settings}
-                  highlightedResidue={highlightedResidue}
-                  selectedResidue={selectedResidue}
-                  onHover={setHighlightedResidue}
-                  onClick={setSelectedResidue}
-                  onRowClick={handleRowClick}
-                />
-              </div>
-              
-              {/* Mapping Controls + Export. The panel has its own scroll and a
-                  share of the column, so a tall control stack (numbering, chain,
-                  offset, warning, match report) can no longer clip the bottom. */}
-              <div className="flex-none max-h-[45%] overflow-y-auto border-t border-slate-200 dark:border-slate-700 p-4 space-y-4">
-                <ColorControls
-                  settings={settings}
-                  residues={mappedResidues}
-                  onPaletteChange={setPalette}
-                  onReverseChange={setReverse}
-                  onRangeModeChange={setRangeMode}
-                  onManualRangeChange={setManualRange}
-                  onScaleChange={setScale}
-                  onNoDataStyleChange={setNoDataStyle}
-                />
+          <div className={`${activeTab === 'both' ? 'w-1/2' : 'w-full'} h-full overflow-y-auto border-l border-slate-200 dark:border-slate-700`}>
+            <div className="p-3 space-y-3">
+              <ResidueTable
+                residues={mappedResidues}
+                settings={settings}
+                highlightedResidue={highlightedResidue}
+                selectedResidue={selectedResidue}
+                onHover={setHighlightedResidue}
+                onClick={setSelectedResidue}
+                onRowClick={handleRowClick}
+              />
 
-                <ViewControls
-                  viewSpec={viewSpec}
-                  onRepresentationChange={setRepresentation}
-                  onSceneChange={setScene}
-                  onRememberCamera={handleRememberCamera}
-                  onResetCamera={handleResetCamera}
-                />
+              <ColorControls
+                settings={settings}
+                residues={mappedResidues}
+                onPaletteChange={setPalette}
+                onReverseChange={setReverse}
+                onRangeModeChange={setRangeMode}
+                onManualRangeChange={setManualRange}
+                onScaleChange={setScale}
+                onNoDataStyleChange={setNoDataStyle}
+              />
 
-                <SavedViews
-                  savedViews={savedViews}
-                  onSave={saveCurrentView}
-                  onApply={applySavedView}
-                  onDelete={deleteSavedView}
-                  onReset={handleResetView}
-                />
+              <ViewControls
+                viewSpec={viewSpec}
+                onRepresentationChange={setRepresentation}
+                onSceneChange={setScene}
+                onRememberCamera={handleRememberCamera}
+                onResetCamera={handleResetCamera}
+              />
 
-                <MappingControls
-                  settings={settings}
-                  matchReport={matchReport}
-                  chains={chains}
-                  hasLabelNumbering={hasLabelNumbering}
-                  residues={mappedResidues}
-                  onChainChange={setChain}
-                  onNumberingChange={setNumbering}
-                  onOffsetChange={setOffset}
-                  onAllChainsChange={setAllChains}
-                  onAutoOffset={autoDetectOffset}
-                  isAutoOffsetLoading={isLoading}
-                />
-                
-                <ExportMenu
-                  viewSpec={viewSpec}
-                  projectUuid={projectUuid}
-                  pngExporter={viewerHandleRef}
-                />
-              </div>
+              <SavedViews
+                savedViews={savedViews}
+                onSave={saveCurrentView}
+                onApply={applySavedView}
+                onDelete={deleteSavedView}
+                onReset={handleResetView}
+              />
+
+              <MappingControls
+                settings={settings}
+                matchReport={matchReport}
+                chains={chains}
+                hasLabelNumbering={hasLabelNumbering}
+                residues={mappedResidues}
+                onChainChange={setChain}
+                onNumberingChange={setNumbering}
+                onOffsetChange={setOffset}
+                onAllChainsChange={setAllChains}
+                onAutoOffset={autoDetectOffset}
+                isAutoOffsetLoading={isLoading}
+              />
+
+              <ExportMenu
+                viewSpec={viewSpec}
+                projectUuid={projectUuid}
+                pngExporter={viewerHandleRef}
+              />
             </div>
           </div>
         )}

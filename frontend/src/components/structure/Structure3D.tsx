@@ -787,7 +787,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
 
   return (
     <div
-      style={{ width: '100%', height: '100%', minHeight: 500, position: 'relative' }}
+      style={{ width: '100%', height: '100%', position: 'relative' }}
       className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden"
     >
       <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />

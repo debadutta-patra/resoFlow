@@ -168,7 +168,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
   }
   
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden h-full flex flex-col">
+    <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden flex flex-col">
       {/* Filters */}
       <div className="flex-none p-3 border-b border-slate-200 dark:border-slate-700 flex flex-wrap gap-3">
         <div className="flex-1 min-w-[200px]">
@@ -216,8 +216,8 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
         </span>
       </div>
       
-      {/* Table */}
-      <div className="flex-1 min-h-0 overflow-auto">
+      {/* Table: bounded height with its own scroll, inside the scrolling column */}
+      <div className="overflow-auto max-h-[45vh] min-h-[8rem]">
         <table className="w-full text-sm">
           <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
             <tr>
