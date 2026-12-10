@@ -28,6 +28,14 @@ from ..services.structure.mapping import (
     auto_detect_offset as mapping_auto_detect_offset,
     has_label_numbering,
 )
+from ..services.structure.view_spec import (
+    VIEW_SPEC_VERSION,
+    format_view_spec_dict,
+    load_saved_views,
+    load_view_spec,
+    migrate_legacy_settings,
+    to_legacy_settings,
+)
 from ..services.structure.export_scripts import (
     build_pymol_script,
     build_chimerax_files,
@@ -57,6 +65,7 @@ from ..schemas import (
     ViewerSettingsUpdate,
     StructureChainInfo,
     StructureChainsResponse,
+    ViewerSettingsEnvelope,
 )
 
 logger = logging.getLogger(__name__)
@@ -70,6 +79,15 @@ def _check_feature_enabled():
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Structure viewer is not enabled. Set RESOFLOW_ENABLE_STRUCTURE_VIEWER=true to enable."
         )
+
+
+def _settings_envelope(spec, saved_views) -> ViewerSettingsEnvelope:
+    """Build the transition response: canonical spec + flattened legacy view."""
+    return ViewerSettingsEnvelope(
+        settings=ViewerSettings(**to_legacy_settings(spec)),
+        view_spec=spec,
+        saved_views=saved_views,
+    )
 
 
 def _resolve_structure_path(project: models.Project, relative: str) -> str:
@@ -911,83 +929,71 @@ def export_png_snapshot(
 
 # --- Viewer settings persistence ---
 
-@router.get("/settings", response_model=ViewerSettingsResponse)
+@router.get("/settings", response_model=ViewerSettingsEnvelope)
 def get_viewer_settings(
     project: models.Project = Depends(get_project),
 ):
-    """Get saved viewer settings for the project."""
+    """Get the saved view for the project.
+
+    Returns the canonical ``view_spec`` plus the flattened legacy ``settings``
+    shape (kept for one release) and any named saved views. A project that
+    still holds only the flat pre-ViewSpec keys is migrated on read.
+    """
     _check_feature_enabled()
-    
-    # Settings stored in project.settings JSON column
-    raw = project.settings or {}
-    structure_settings = raw.get("structure_viewer", {})
-    
-    settings = ViewerSettings(
-        structure_file=structure_settings.get("structure_file"),
-        analysis_uuid=structure_settings.get("analysis_uuid"),
-        step=structure_settings.get("step"),
-        metric_key=structure_settings.get("metric_key"),
-        chain=structure_settings.get("chain", "A"),
-        numbering=structure_settings.get("numbering", "auth"),
-        offset=structure_settings.get("offset", 0),
-        all_chains=structure_settings.get("all_chains", False),
-        scale=structure_settings.get("scale", "linear"),
-        range_mode=structure_settings.get("range_mode", "auto"),
-        manual_min=structure_settings.get("manual_min"),
-        manual_max=structure_settings.get("manual_max"),
-        palette=structure_settings.get("palette", "viridis"),
-        reverse=structure_settings.get("reverse", False),
-        no_data_style=structure_settings.get("no_data_style", "thin_grey"),
-        use_abs_for_thickness=structure_settings.get("use_abs_for_thickness", True),
-        color_by_signed_value=structure_settings.get("color_by_signed_value", True),
-        transform=structure_settings.get("transform"),
-    )
-    
-    return ViewerSettingsResponse(settings=settings)
+
+    stored = (project.settings or {}).get("structure_viewer", {})
+    spec = load_view_spec(stored)
+    return _settings_envelope(spec, load_saved_views(stored))
 
 
-@router.patch("/settings", response_model=ViewerSettingsResponse)
+@router.patch("/settings", response_model=ViewerSettingsEnvelope)
 def update_viewer_settings(
     update: ViewerSettingsUpdate,
     project: models.Project = Depends(get_project),
     db: Session = Depends(database.get_db),
 ):
-    """Update viewer settings (partial update)."""
+    """Update the saved view.
+
+    A ``view_spec`` in the body replaces the stored spec outright (the client
+    always sends a complete spec). Legacy flat fields are still accepted and are
+    converted, so an older client keeps working for one release.
+    """
     _check_feature_enabled()
-    
+
     raw = project.settings or {}
-    structure_settings = raw.get("structure_viewer", {})
-    
-    # Apply partial update
-    update_dict = update.model_dump(exclude_unset=True, exclude_none=True)
-    structure_settings.update(update_dict)
-    
-    raw["structure_viewer"] = structure_settings
+    stored = raw.get("structure_viewer", {})
+    if not isinstance(stored, dict):
+        stored = {}
+
+    if update.view_spec is not None:
+        spec = update.view_spec
+        spec.version = VIEW_SPEC_VERSION
+    else:
+        # Legacy partial update: merge the flat keys, then migrate.
+        legacy = {
+            k: v for k, v in stored.items() if k not in ("view_spec", "saved_views")
+        }
+        legacy.update(
+            update.model_dump(exclude_unset=True, exclude_none=True, exclude={"view_spec", "saved_views"})
+        )
+        spec = migrate_legacy_settings(legacy)
+
+    saved_views = (
+        update.saved_views
+        if update.saved_views is not None
+        else load_saved_views(stored)
+    )
+
+    # Store the ViewSpec only; the legacy flat keys are derived on read, so the
+    # two shapes cannot drift apart.
+    raw["structure_viewer"] = {
+        "view_spec": format_view_spec_dict(spec),
+        "saved_views": [v.model_dump(mode="json") for v in saved_views],
+    }
     project.settings = raw
-    
+    db.add(project)
+
     db.commit()
     db.refresh(project)
-    
-    # Return updated settings
-    settings = ViewerSettings(
-        structure_file=structure_settings.get("structure_file"),
-        analysis_uuid=structure_settings.get("analysis_uuid"),
-        step=structure_settings.get("step"),
-        metric_key=structure_settings.get("metric_key"),
-        chain=structure_settings.get("chain", "A"),
-        numbering=structure_settings.get("numbering", "auth"),
-        offset=structure_settings.get("offset", 0),
-        all_chains=structure_settings.get("all_chains", False),
-        scale=structure_settings.get("scale", "linear"),
-        range_mode=structure_settings.get("range_mode", "auto"),
-        manual_min=structure_settings.get("manual_min"),
-        manual_max=structure_settings.get("manual_max"),
-        palette=structure_settings.get("palette", "viridis"),
-        reverse=structure_settings.get("reverse", False),
-        no_data_style=structure_settings.get("no_data_style", "thin_grey"),
-        use_abs_for_thickness=structure_settings.get("use_abs_for_thickness", True),
-        color_by_signed_value=structure_settings.get("color_by_signed_value", True),
-        transform=structure_settings.get("transform"),
-    )
-    
-    return ViewerSettingsResponse(settings=settings)
+
+    return _settings_envelope(spec, saved_views)

@@ -12,13 +12,22 @@ import type {
   MappedResidue,
   MatchReport,
   ViewerSettings,
-  ViewerSettingsUpdate,
   ValueTransform,
   RangeMode,
   NumberingMode,
+  ScaleMode,
   StructureChainInfo,
 } from '../lib/structureViewer';
-import { DEFAULT_VIEWER_SETTINGS, resolveTransform } from '../lib/structureViewer';
+import {
+  cloneViewSpec,
+  DEFAULT_VIEW_SPEC,
+  newViewId,
+  normalizeViewSpec,
+  setSection,
+  settingsFromViewSpec,
+  type SavedView,
+  type ViewSpec,
+} from '../lib/viewSpec';
 
 export interface UseStructureViewerState {
   // Files
@@ -47,6 +56,9 @@ export interface UseStructureViewerState {
   
   // Settings (synced with backend)
   settings: ViewerSettings;
+  /** Canonical view state; `settings` is derived from it. */
+  viewSpec: ViewSpec;
+  savedViews: SavedView[];
   isSettingsLoaded: boolean;
 }
 
@@ -81,13 +93,17 @@ export interface UseStructureViewerActions {
   setPalette: (palette: string) => void;
   setReverse: (reverse: boolean) => void;
   setNoDataStyle: (style: 'thin_grey' | 'hidden') => void;
-  setUseAbsForThickness: (use: boolean) => void;
-  setColorBySignedValue: (use: boolean) => void;
   setTransform: (transform: ValueTransform | null) => void;
   
   // Persistence
   loadSettings: () => Promise<void>;
   saveSettings: () => Promise<void>;
+
+  // Named saved views
+  saveCurrentView: (name: string) => void;
+  applySavedView: (id: string) => void;
+  deleteSavedView: (id: string) => void;
+  resetViewSpec: () => void;
   
   // Exports
   exportPyMOL: () => Promise<void>;
@@ -121,7 +137,10 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
-  const [settings, setSettings] = useState<ViewerSettings>(DEFAULT_VIEWER_SETTINGS);
+  // The ViewSpec is the canonical state; the flat `settings` object the
+  // components consume is derived from it, so they can never drift apart.
+  const [viewSpec, setViewSpec] = useState<ViewSpec>(DEFAULT_VIEW_SPEC);
+  const [savedViews, setSavedViews] = useState<SavedView[]>([]);
   const [isSettingsLoaded, setIsSettingsLoaded] = useState(false);
   // Structure file we have already tried to auto-detect an offset for, so a
   // failed detection does not retry in a loop.
@@ -129,6 +148,13 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   // Persisted settings are applied exactly once at startup. Re-applying them
   // later would clobber an offset the user set or one that was auto-detected.
   const didLoadSettings = useRef(false);
+
+  // Flat view for the components, derived from the canonical ViewSpec. The
+  // signed/|abs| decision is resolved here, once, against the selected metric.
+  const settings = useMemo(
+    () => settingsFromViewSpec(viewSpec, selectedMetric),
+    [viewSpec, selectedMetric]
+  );
 
   // Load viewer settings from backend
   const loadSettings = useCallback(async () => {
@@ -139,17 +165,50 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     didLoadSettings.current = true;
     try {
       const response = await api.get(`/api/projects/${projectUuid}/structure/settings`);
-      const backendSettings = response.data.settings;
-      setSettings(prev => ({ ...prev, ...backendSettings }));
-      // Sync local selections with loaded settings
-      if (backendSettings.structure_file) setSelectedStructureFile(backendSettings.structure_file);
-      if (backendSettings.analysis_uuid) {
-        const src = sources.find(s => s.analysis_uuid === backendSettings.analysis_uuid);
+      const body = response.data ?? {};
+      // Prefer the canonical spec; fall back to the flat shape from an older
+      // server so a version skew still opens the saved view.
+      const loaded: ViewSpec = body.view_spec
+        ? normalizeViewSpec(body.view_spec)
+        : normalizeViewSpec({
+            structure: {
+              file: body.settings?.structure_file ?? null,
+              numbering: body.settings?.numbering ?? 'auth',
+              chains: [body.settings?.chain ?? 'A'],
+              offset: body.settings?.offset ?? 0,
+              map_all_chains: body.settings?.all_chains ?? false,
+            },
+            metric: {
+              analysis_uuid: body.settings?.analysis_uuid ?? null,
+              step: body.settings?.step ?? null,
+              name: body.settings?.metric_key ?? null,
+              transform: body.settings?.transform ?? null,
+            },
+            color: {
+              palette: body.settings?.palette ?? DEFAULT_VIEW_SPEC.color.palette,
+              range: {
+                mode: body.settings?.range_mode ?? 'auto',
+                min: body.settings?.manual_min ?? null,
+                max: body.settings?.manual_max ?? null,
+              },
+              reverse: body.settings?.reverse ?? false,
+              scale: body.settings?.scale ?? 'linear',
+              no_data_style: body.settings?.no_data_style ?? 'thin_grey',
+            },
+          });
+
+      setViewSpec(loaded);
+      setSavedViews(Array.isArray(body.saved_views) ? body.saved_views : []);
+
+      // Sync local selections with the loaded view.
+      if (loaded.structure.file) setSelectedStructureFile(loaded.structure.file);
+      if (loaded.metric.analysis_uuid) {
+        const src = sources.find(s => s.analysis_uuid === loaded.metric.analysis_uuid);
         if (src) setSelectedSource(src);
       }
-      if (backendSettings.step) setSelectedStep(backendSettings.step);
-      if (backendSettings.metric_key) {
-        const metric = metrics.find(m => m.key === backendSettings.metric_key);
+      if (loaded.metric.step) setSelectedStep(loaded.metric.step);
+      if (loaded.metric.name) {
+        const metric = metrics.find(m => m.key === loaded.metric.name);
         if (metric) setSelectedMetric(metric);
       }
     } catch (err) {
@@ -160,58 +219,29 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     }
   }, [projectUuid, sources, metrics]);
   
-  // Keep the latest values in a ref so saveSettings never goes stale and can
-  // stay stable (an unstable callback would retrigger the autosave effect).
-  const saveStateRef = useRef({
-    settings,
-    selectedStructureFile,
-    selectedSource,
-    selectedStep,
-    selectedMetric,
-  });
-  saveStateRef.current = {
-    settings,
-    selectedStructureFile,
-    selectedSource,
-    selectedStep,
-    selectedMetric,
-  };
+  // Keep the latest spec and saved views in a ref so saveSettings never goes
+  // stale and can stay stable (an unstable callback would retrigger the
+  // autosave effect in a loop).
+  const saveStateRef = useRef({ viewSpec, savedViews });
+  saveStateRef.current = { viewSpec, savedViews };
 
-  // Save viewer settings to backend
+  // Save the view to the backend. The full spec is sent, so the stored view is
+  // exactly what is on screen.
   const saveSettings = useCallback(async () => {
     const current = saveStateRef.current;
-    const update: ViewerSettingsUpdate = {
-      structure_file: current.selectedStructureFile,
-      analysis_uuid: current.selectedSource?.analysis_uuid || null,
-      step: current.selectedStep,
-      metric_key: current.selectedMetric?.key || null,
-      chain: current.settings.chain,
-      numbering: current.settings.numbering,
-      offset: current.settings.offset,
-      all_chains: current.settings.all_chains,
-      scale: current.settings.scale,
-      range_mode: current.settings.range_mode,
-      manual_min: current.settings.manual_min,
-      manual_max: current.settings.manual_max,
-      palette: current.settings.palette,
-      reverse: current.settings.reverse,
-      no_data_style: current.settings.no_data_style,
-      use_abs_for_thickness: current.settings.use_abs_for_thickness,
-      color_by_signed_value: current.settings.color_by_signed_value,
-      transform: current.settings.transform,
-    };
-
     try {
-      await api.patch(`/api/projects/${projectUuid}/structure/settings`, update);
-      // Intentionally do NOT setSettings here: local state already holds these
-      // values, and writing them back changes the object identity, which used
-      // to retrigger this effect in an endless save loop.
+      await api.patch(`/api/projects/${projectUuid}/structure/settings`, {
+        view_spec: current.viewSpec,
+        saved_views: current.savedViews,
+      });
+      // Intentionally do NOT set state here: local state already holds these
+      // values and writing them back would retrigger the autosave effect.
     } catch (err) {
       console.error('Failed to save viewer settings:', err);
       throw err;
     }
   }, [projectUuid]);
-  
+
   // Auto-save settings when they change (debounced)
   useEffect(() => {
     if (isSettingsLoaded) {
@@ -220,7 +250,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [isSettingsLoaded, settings, selectedStructureFile, selectedSource, selectedStep, selectedMetric, saveSettings]);
+  }, [isSettingsLoaded, viewSpec, savedViews, saveSettings]);
   
   // Load structure files
   const loadStructureFiles = useCallback(async () => {
@@ -267,12 +297,12 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   useEffect(() => {
     if (chains.length === 0) return;
     if (!chains.some(c => c.id === settings.chain)) {
-      setSettings(prev => ({ ...prev, chain: chains[0].id }));
+      setViewSpec(prev => setSection(prev, 'structure', { chains: [chains[0].id] }));
     }
     // A label-numbered view is meaningless without label ids: drop back to auth
     // (the backend does the same and reports numbering_fallback).
     if (!hasLabelNumbering && settings.numbering === 'label') {
-      setSettings(prev => ({ ...prev, numbering: 'auth' }));
+      setViewSpec(prev => setSection(prev, 'structure', { numbering: 'auth' }));
     }
   }, [chains, hasLabelNumbering, settings.chain, settings.numbering]);
   
@@ -402,7 +432,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
           );
           const detected = autoResp.data?.offset;
           if (typeof detected === 'number' && detected !== settings.offset) {
-            setSettings(prev => ({ ...prev, offset: detected }));
+            setViewSpec(prev => setSection(prev, 'structure', { offset: detected }));
           }
         } catch (autoErr) {
           console.warn('Auto-offset detection failed', autoErr);
@@ -436,60 +466,83 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
           numbering: settings.numbering,
         }
       );
-      setSettings(prev => ({ ...prev, offset: response.data.offset }));
+      setViewSpec(prev => setSection(prev, 'structure', {
+        offset: response.data.offset,
+      }));
     } catch (err) {
       setError('Auto-offset detection failed');
       console.error(err);
     }
   }, [projectUuid, selectedSource, selectedStep, settings.chain, settings.numbering, projectSequence, selectedStructureFile]);
   
-  // Setters that trigger mapping reload
-  const setOffset = useCallback((offset: number) => {
-    setSettings(prev => ({ ...prev, offset }));
+  // Selection setters must write through to the spec: the export payload and
+  // every derived value are built from it.
+  const selectStructureFile = useCallback((file: string | null) => {
+    setSelectedStructureFile(file);
+    setViewSpec(prev => setSection(prev, 'structure', { file }));
   }, []);
-  
+
+  const selectSource = useCallback((source: StructureSourceInfo | null) => {
+    setSelectedSource(source);
+    setViewSpec(prev => setSection(prev, 'metric', {
+      analysis_uuid: source?.analysis_uuid ?? null,
+    }));
+  }, []);
+
+  const selectStep = useCallback((step: string | null) => {
+    setSelectedStep(step);
+    setViewSpec(prev => setSection(prev, 'metric', { step }));
+  }, []);
+
+  const selectMetric = useCallback((metric: MetricInfo | null) => {
+    setSelectedMetric(metric);
+    setViewSpec(prev => setSection(prev, 'metric', { name: metric?.key ?? null }));
+  }, []);
+
+  // Setters. Each one patches exactly one section of the ViewSpec, so the
+  // persisted view always matches what is rendered.
+  const setOffset = useCallback((offset: number) => {
+    setViewSpec(prev => setSection(prev, 'structure', { offset }));
+  }, []);
+
   const setChain = useCallback((chain: string) => {
-    setSettings(prev => ({ ...prev, chain }));
+    setViewSpec(prev => setSection(prev, 'structure', { chains: [chain] }));
   }, []);
 
   const setNumbering = useCallback((numbering: NumberingMode) => {
-    setSettings(prev => ({ ...prev, numbering }));
+    setViewSpec(prev => setSection(prev, 'structure', { numbering }));
   }, []);
-  
+
   const setAllChains = useCallback((all: boolean) => {
-    setSettings(prev => ({ ...prev, all_chains: all }));
+    setViewSpec(prev => setSection(prev, 'structure', { map_all_chains: all }));
   }, []);
-  
-  const setScale = useCallback((scale: 'linear' | 'log' | 'rank') => {
-    setSettings(prev => ({ ...prev, scale }));
+
+  const setScale = useCallback((scale: ScaleMode) => {
+    setViewSpec(prev => setSection(prev, 'color', { scale }));
   }, []);
-  
+
   const setRangeMode = useCallback((mode: RangeMode) => {
-    setSettings(prev => ({ ...prev, range_mode: mode }));
+    setViewSpec(prev => setSection(prev, 'color', {
+      range: { ...prev.color.range, mode },
+    }));
   }, []);
-  
+
   const setManualRange = useCallback((min: number | null, max: number | null) => {
-    setSettings(prev => ({ ...prev, manual_min: min, manual_max: max }));
+    setViewSpec(prev => setSection(prev, 'color', {
+      range: { ...prev.color.range, min, max },
+    }));
   }, []);
-  
+
   const setPalette = useCallback((palette: string) => {
-    setSettings(prev => ({ ...prev, palette }));
+    setViewSpec(prev => setSection(prev, 'color', { palette }));
   }, []);
 
   const setReverse = useCallback((reverse: boolean) => {
-    setSettings(prev => ({ ...prev, reverse }));
+    setViewSpec(prev => setSection(prev, 'color', { reverse }));
   }, []);
-  
+
   const setNoDataStyle = useCallback((style: 'thin_grey' | 'hidden') => {
-    setSettings(prev => ({ ...prev, no_data_style: style }));
-  }, []);
-  
-  const setUseAbsForThickness = useCallback((use: boolean) => {
-    setSettings(prev => ({ ...prev, use_abs_for_thickness: use }));
-  }, []);
-  
-  const setColorBySignedValue = useCallback((use: boolean) => {
-    setSettings(prev => ({ ...prev, color_by_signed_value: use }));
+    setViewSpec(prev => setSection(prev, 'color', { no_data_style: style }));
   }, []);
 
   /**
@@ -497,9 +550,50 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
    * the automatic choice derived from the metric.
    */
   const setTransform = useCallback((transform: ValueTransform | null) => {
-    setSettings(prev => ({ ...prev, transform }));
+    setViewSpec(prev => setSection(prev, 'metric', { transform }));
   }, []);
   
+  // ---- Named saved views ---------------------------------------------------
+  // A saved view is a full copy of the spec, so applying one restores the
+  // metric, colours, representation and camera together.
+  const saveCurrentView = useCallback((name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const view: SavedView = {
+      id: newViewId(),
+      name: trimmed,
+      created_at: new Date().toISOString(),
+      spec: cloneViewSpec(viewSpec),
+    };
+    setSavedViews(prev => [...prev, view]);
+  }, [viewSpec]);
+
+  const applySavedView = useCallback((id: string) => {
+    const view = savedViews.find(v => v.id === id);
+    if (!view) return;
+
+    const spec = cloneViewSpec(view.spec);
+    setViewSpec(spec);
+
+    // Keep the pickers in step with the applied view (raw setters here: the
+    // spec has already been replaced, so patching it again would be redundant).
+    if (spec.structure.file) setSelectedStructureFile(spec.structure.file);
+    const source =
+      sources.find(s => s.analysis_uuid === spec.metric.analysis_uuid) ?? null;
+    setSelectedSource(source);
+    setSelectedStep(spec.metric.step);
+    const metric = metrics.find(m => m.key === spec.metric.name) ?? null;
+    setSelectedMetric(metric);
+  }, [savedViews, sources, metrics]);
+
+  const deleteSavedView = useCallback((id: string) => {
+    setSavedViews(prev => prev.filter(v => v.id !== id));
+  }, []);
+
+  const resetViewSpec = useCallback(() => {
+    setViewSpec(DEFAULT_VIEW_SPEC);
+  }, []);
+
   // Export functions
   const exportPyMOL = useCallback(async () => {
     const { exportPyMOL } = await import('../lib/structureExport');
@@ -534,7 +628,8 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setSelectedMetric(null);
     setMappedResidues([]);
     setMatchReport(null);
-    setSettings(DEFAULT_VIEWER_SETTINGS);
+    setViewSpec(DEFAULT_VIEW_SPEC);
+    setSavedViews([]);
     setIsSettingsLoaded(false);
     setError(null);
   }, []);
@@ -546,12 +641,6 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     loadSettings();
   }, [loadStructureFiles, loadSources, loadSettings]);
 
-  // Resolve `transform` against the selected metric once, so the 3D view, the
-  // chart, the table and the export payloads all see the same concrete value.
-  const effectiveSettings = useMemo<ViewerSettings>(
-    () => ({ ...settings, transform: resolveTransform(settings, selectedMetric) }),
-    [settings, selectedMetric]
-  );
   
   // Load metrics when source/step changes
   useEffect(() => {
@@ -578,19 +667,21 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     matchReport,
     isLoading,
     error,
-    settings: effectiveSettings,
+    settings,
+    viewSpec,
+    savedViews,
     isSettingsLoaded,
     
     // Actions
     loadStructureFiles,
     uploadStructureFile,
     deleteStructureFile,
-    setSelectedStructureFile,
+    setSelectedStructureFile: selectStructureFile,
     loadSources,
-    setSelectedSource,
-    setSelectedStep,
+    setSelectedSource: selectSource,
+    setSelectedStep: selectStep,
     loadMetrics,
-    setSelectedMetric,
+    setSelectedMetric: selectMetric,
     loadMapping,
     setOffset,
     setChain,
@@ -603,11 +694,13 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setPalette,
     setReverse,
     setNoDataStyle,
-    setUseAbsForThickness,
-    setColorBySignedValue,
     setTransform,
     loadSettings,
     saveSettings,
+    saveCurrentView,
+    applySavedView,
+    deleteSavedView,
+    resetViewSpec,
     exportPyMOL,
     exportChimeraX,
     exportCSV,

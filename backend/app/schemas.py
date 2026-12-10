@@ -2,6 +2,7 @@ from datetime import datetime
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from typing import List, Optional
 from .services.fitting.method_emitter import U64Seed
+from .services.structure.view_spec import SavedView, ViewSpec
 
 class Token(BaseModel):
     access_token: str
@@ -582,6 +583,16 @@ class AutoOffsetResponse(BaseModel):
     total: int
     report: MatchReport
 
+class ViewerSettingsEnvelope(BaseModel):
+    """Viewer state in both shapes during the ViewSpec transition.
+
+    ``view_spec`` is canonical. ``settings`` is the flattened legacy shape and
+    is kept for one release so older clients keep working.
+    """
+    settings: "ViewerSettings"
+    view_spec: "ViewSpec"
+    saved_views: List["SavedView"] = []
+
 class StructureChainInfo(BaseModel):
     """One chain of a structure file, in both numbering schemes."""
     id: str
@@ -655,4 +666,9 @@ class ViewerSettingsUpdate(BaseModel):
     color_by_signed_value: Optional[bool] = None
     # "signed" / "abs"; null means "derive from the metric".
     transform: Optional[str] = None
+    #: Canonical view state. Replaces the flat fields above, which are still
+    #: accepted (and converted) for one release.
+    view_spec: Optional[ViewSpec] = None
+    #: Named saved views; omitted means "keep the stored ones".
+    saved_views: Optional[List[SavedView]] = None
 
