@@ -363,6 +363,56 @@ def test_legacy_patch_is_converted_to_a_view_spec(project_client):
     assert body["view_spec"]["structure"]["offset"] == 5
 
 
+def test_patch_persists_when_the_project_already_has_settings(project_client, client_and_db):
+    """Regression: a project with existing settings silently ignored PATCHes.
+
+    Mutating the loaded ``settings`` dict in place and assigning the same object
+    back left SQLAlchemy nothing to detect, so the UPDATE never ran. Every real
+    project already has settings, which is why the saved view never changed.
+    """
+    client, headers, proj_uuid = project_client
+
+    # Simulate a project saved by the previous version: flat legacy keys.
+    from app import models
+
+    _, SessionLocal, _ = client_and_db
+    db = SessionLocal()
+    project = db.query(models.Project).filter(models.Project.project_uuid == proj_uuid).first()
+    project.settings = {
+        "structure_viewer": {
+            "structure_file": "structures/deleted.pdb",
+            "chain": "A",
+            "offset": 0,
+        }
+    }
+    db.add(project)
+    db.commit()
+    db.close()
+
+    spec = format_view_spec_dict(ViewSpec(
+        structure=StructureSpec(file="structures/9JMT.cif", chains=["B"], offset=4),
+    ))
+    response = client.patch(
+        f"/api/projects/{proj_uuid}/structure/settings",
+        headers=headers,
+        json={"view_spec": spec},
+    )
+    assert response.status_code == 200, response.text
+
+    body = client.get(f"/api/projects/{proj_uuid}/structure/settings", headers=headers).json()
+    assert body["view_spec"]["structure"]["file"] == "structures/9JMT.cif"
+    assert body["view_spec"]["structure"]["chains"] == ["B"]
+    assert body["view_spec"]["structure"]["offset"] == 4
+
+    # And the stored blob is in the new shape, not the flat one.
+    db = SessionLocal()
+    project = db.query(models.Project).filter(models.Project.project_uuid == proj_uuid).first()
+    stored = project.settings["structure_viewer"]
+    db.close()
+    assert "view_spec" in stored
+    assert stored["view_spec"]["structure"]["file"] == "structures/9JMT.cif"
+
+
 def test_patching_saved_views_round_trips(project_client):
     client, headers, proj_uuid = project_client
 

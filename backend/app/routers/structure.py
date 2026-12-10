@@ -18,6 +18,7 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Query
 from fastapi.responses import FileResponse, StreamingResponse, Response
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from .. import models, database, security
 from ..features import structure_viewer_enabled
@@ -1039,7 +1040,11 @@ def update_viewer_settings(
     """
     _check_feature_enabled()
 
-    raw = project.settings or {}
+    # Copy: mutating the loaded dict in place and assigning the same object back
+    # is invisible to SQLAlchemy's attribute history, so the UPDATE is skipped
+    # and the change silently disappears (only for projects that already have
+    # settings, which is every real one).
+    raw = dict(project.settings or {})
     stored = raw.get("structure_viewer", {})
     if not isinstance(stored, dict):
         stored = {}
@@ -1071,6 +1076,8 @@ def update_viewer_settings(
     }
     project.settings = raw
     db.add(project)
+    # Belt and braces: JSON columns are not mutation-tracked by default.
+    flag_modified(project, "settings")
 
     db.commit()
     db.refresh(project)
