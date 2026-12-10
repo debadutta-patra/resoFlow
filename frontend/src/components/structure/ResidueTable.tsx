@@ -244,6 +244,9 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
               return (
                 <tr
                   key={residue.nmr_key}
+                  data-nmr-key={residue.nmr_key}
+                  data-selected={isSelected ? 'true' : 'false'}
+                  aria-selected={isSelected}
                   onMouseEnter={() => onHover?.(residue)}
                   onMouseLeave={() => onHover?.(null)}
                   onClick={() => {

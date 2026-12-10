@@ -118,10 +118,13 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     }
   };
   
-  // Handle row click in table
-  const handleRowClick = useCallback((residue: MappedResidue) => {
+  // Selecting in the table or the chart frames the residue in the 3D view.
+  const selectResidue = useCallback((residue: MappedResidue | null) => {
     setSelectedResidue(residue);
+    if (residue) viewerHandleRef.current?.focusResidue(residue);
   }, []);
+
+  const handleRowClick = selectResidue;
 
   // Camera: read the live pose into the spec, or drop it and re-frame.
   const handleRememberCamera = useCallback(() => {
@@ -525,7 +528,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                   highlightedResidue={highlightedResidue}
                   selectedResidue={selectedResidue}
                   onHover={setHighlightedResidue}
-                  onClick={setSelectedResidue}
+                  onClick={selectResidue}
                 />
               </div>
             )}

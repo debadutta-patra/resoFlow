@@ -366,7 +366,7 @@ Residues with values are always at least several times thicker than the grey tra
 - **3D Viewer** — the structure as a putty tube. Tube width and colour follow the selected metric; residues without data are thin grey. The view follows the app's light/dark theme.
 - **Table** — one row per mapped residue with value, error, and mapping scope. Sortable and filterable; a **probe** filter separates backbone and side-chain probes.
 - **Bar chart** — the metric along the sequence.
-- Hovering a row, or a bar, highlights the residue in the 3D view; clicking selects it.
+- The three views are linked both ways: hovering a row or a bar highlights the residue in 3D, clicking a row or a bar selects it **and moves the camera to it**, and clicking a residue in the 3D view selects it in the table and chart. Clicking empty space clears the selection.
 
 Display options in **Colour**:
 

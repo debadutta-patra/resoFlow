@@ -13,6 +13,7 @@ import React, { useEffect, useRef, useState, useContext } from 'react';
 import { PluginContext } from 'molstar/lib/mol-plugin/context.js';
 import { DefaultPluginSpec } from 'molstar/lib/mol-plugin/spec.js';
 import { StructureProperties, StructureElement, Unit } from 'molstar/lib/mol-model/structure.js';
+import { OrderedSet } from 'molstar/lib/mol-data/int.js';
 import { Color } from 'molstar/lib/mol-util/color/index.js';
 import type { Location } from 'molstar/lib/mol-model/location.js';
 import { MolScriptBuilder as MS } from 'molstar/lib/mol-script/language/builder.js';
@@ -44,6 +45,8 @@ export interface ImageExportOptions {
 /** Imperative API the parent uses for snapshots and camera control. */
 export interface Structure3DHandle {
   exportPNG: (options?: ImageExportOptions) => Promise<Blob | null>;
+  /** Frame a residue: what a click in the table or chart does. */
+  focusResidue: (residue: MappedResidue) => void;
   /** Current camera pose, or null before the plugin is ready. */
   getCamera: () => CameraSpec | null;
   /** Apply a saved pose (best effort). */
@@ -143,6 +146,35 @@ function residueKeys(location: Location): string[] {
   }
 }
 
+/**
+ * The mapped residue behind a picked Mol* Loci.
+ *
+ * A plain click gives an atomic location; the residue may be in either auth or
+ * label numbering, so both key forms are tried.
+ */
+function residueFromLoci(
+  loci: unknown,
+  index: Map<string, MappedResidue>
+): MappedResidue | null {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const picked = loci as any;
+  if (!picked || !StructureElement.Loci.is(picked)) return null;
+  const elements = picked.elements;
+  if (!elements || elements.length === 0) return null;
+
+  const element = elements[0];
+  const location = StructureElement.Location.create(picked.structure);
+  // element.indices are UnitIndex values; a Location wants an ElementIndex.
+  const unitIndex = OrderedSet.getAt(element.indices, 0);
+  const elementIndex = element.unit.elements[unitIndex];
+  StructureElement.Location.set(location, picked.structure, element.unit, elementIndex);
+  for (const key of residueKeys(location)) {
+    const residue = index.get(key);
+    if (residue) return residue;
+  }
+  return null;
+}
+
 function normalizedFor(
   residue: MappedResidue,
   settings: ViewerSettings,
@@ -171,6 +203,9 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   const lastReprRef = useRef<{ components: unknown[] } | null>(null);
   // Serialised pose last applied, so a spec change does not fight the user.
   const appliedCameraRef = useRef<string>('');
+  // Residue last selected by a click *inside* Mol*, so the focus effect does
+  // not move the camera a second time.
+  const internalSelectionRef = useRef<string | null>(null);
   const theme = useContext(ThemeContext)?.theme ?? 'light';
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -367,7 +402,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   // Hand the snapshot API to the parent once the plugin is mounted.
   useEffect(() => {
     if (!ready || !onReady) return;
-    onReady({ exportPNG, getCamera, applyCamera, resetCamera });
+    onReady({ exportPNG, focusResidue, getCamera, applyCamera, resetCamera });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, onReady]);
 
@@ -562,6 +597,54 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     viewSpec.representation.show_sidechains,
     viewSpec.representation.sphere_scale,
   ]);
+
+  // Mirror picks and hovers in Mol* back into the app, so clicking a residue in
+  // 3D selects it in the table and chart (the other direction lives in the
+  // highlight effect and the focusResidue handle).
+  useEffect(() => {
+    if (!ready) return;
+    const plugin = pluginRef.current;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const interaction = (plugin?.behaviors as any)?.interaction;
+    if (!interaction) return;
+
+    let lastHoverKey: string | null = null;
+
+    const handle = (event: { current?: { loci?: unknown } }, kind: 'click' | 'hover') => {
+      const residues = latestRef.current.mappedResidues;
+      const index = buildResidueIndex(residues);
+      const residue = residueFromLoci(event?.current?.loci, index);
+      const key = residue ? `${residue.chain}|${residue.struct_res_num}` : null;
+
+      if (kind === 'click') {
+        internalSelectionRef.current = key;
+        latestRef.current.onResidueClick?.(residue);
+        return;
+      }
+      if (key === lastHoverKey) return;
+      lastHoverKey = key;
+      latestRef.current.onResidueHover?.(residue);
+    };
+
+    const subs = [
+      interaction.click?.subscribe((e: { current?: { loci?: unknown } }) => handle(e, 'click')),
+      interaction.hover?.subscribe((e: { current?: { loci?: unknown } }) => handle(e, 'hover')),
+    ].filter(Boolean);
+
+    return () => {
+      for (const sub of subs) sub?.unsubscribe();
+    };
+  }, [ready]);
+
+  // Focus the camera when the selection came from outside the 3D view (a table
+  // row or a bar). A click inside Mol* already placed the camera.
+  useEffect(() => {
+    if (!ready || !selectedResidue) return;
+    const key = `${selectedResidue.chain}|${selectedResidue.struct_res_num}`;
+    if (internalSelectionRef.current === key) return;
+    focusResidue(selectedResidue);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, selectedResidue]);
 
   // Apply the stored camera when it changes without reloading the structure,
   // e.g. when a saved view is applied.
@@ -823,6 +906,38 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     }
   };
 
+  /** Loci for the given residues, in both numbering schemes. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const lociForResidues = (plugin: PluginContext, wanted: Set<string>): any[] => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const structure: any = structureRef?.cell?.obj?.data;
+    if (!structure || !structure.units) return [];
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const lociList: any[] = [];
+    for (const unit of structure.units) {
+      if (!Unit.isAtomic(unit)) continue;
+      const hierarchy = unit.model.atomicHierarchy;
+      const residueCount = hierarchy.residues._rowCount;
+      for (let r = 0; r < residueCount; r++) {
+        const element = hierarchy.residueAtomSegments.offsets[r];
+        const loc = StructureElement.Location.create(structure, unit, element);
+        const chain = StructureProperties.chain.auth_asym_id(loc);
+        const seq = StructureProperties.residue.auth_seq_id(loc);
+        const labelSeq = StructureProperties.residue.label_seq_id(loc);
+        if (
+          wanted.has(`${chain}|${seq}`) ||
+          (!Number.isNaN(labelSeq) && wanted.has(`${chain}|${labelSeq}`))
+        ) {
+          lociList.push({ kind: 'element-location', structure, unit, element });
+        }
+      }
+    }
+    return lociList;
+  };
+
   /** Highlight hovered/selected residues in the 3D view. */
   const highlightResidues = async (
     plugin: PluginContext,
@@ -841,28 +956,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       return;
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const structure: any = structureRef?.cell?.obj?.data;
-    if (!structure || !structure.units) return;
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const lociList: any[] = [];
-    for (const unit of structure.units) {
-      if (!Unit.isAtomic(unit)) continue;
-      const hierarchy = unit.model.atomicHierarchy;
-      const residueCount = hierarchy.residues._rowCount;
-      for (let r = 0; r < residueCount; r++) {
-        const element = hierarchy.residueAtomSegments.offsets[r];
-        const loc = StructureElement.Location.create(structure, unit, element);
-        const chain = StructureProperties.chain.auth_asym_id(loc);
-        const seq = StructureProperties.residue.auth_seq_id(loc);
-        if (!wanted.has(`${chain}|${seq}`)) continue;
-        lociList.push({ kind: 'element-location', structure, unit, element });
-      }
-    }
-
+    const lociList = lociForResidues(plugin, wanted);
     if (lociList.length === 0) {
       plugin.managers.interactivity.lociHighlights.clearHighlights();
       return;
@@ -873,6 +967,23 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       await (plugin.managers.interactivity.lociHighlights as any).highlightOnly({ loci: lociList });
     } catch (err) {
       console.warn('Failed to highlight residues', err);
+    }
+  };
+
+  /** Frame one residue. Called when the table or chart selects it. */
+  const focusResidue = (residue: MappedResidue) => {
+    const plugin = pluginRef.current;
+    if (!plugin) return;
+    const lociList = lociForResidues(
+      plugin,
+      new Set([`${residue.chain}|${residue.struct_res_num}`])
+    );
+    if (lociList.length === 0) return;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (plugin.managers.camera as any).focusLoci(lociList, { durationMs: 250 });
+    } catch (err) {
+      console.warn('[Structure3D] could not focus the residue', err);
     }
   };
 
