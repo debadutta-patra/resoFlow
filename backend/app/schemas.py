@@ -606,6 +606,7 @@ class ExportRequest(BaseModel):
     manual_min: Optional[float] = None
     manual_max: Optional[float] = None
     palette: str = "viridis"
+    reverse: bool = False
     no_data_style: str = "thin_grey"  # "thin_grey", "hidden"
     structure_file: Optional[str] = None
 
@@ -615,6 +616,7 @@ class ViewerSettings(BaseModel):
     step: Optional[str] = None
     metric_key: Optional[str] = None
     chain: str = "A"
+    numbering: str = "auth"  # "auth" | "label"
     offset: int = 0
     all_chains: bool = False
     scale: str = "linear"
@@ -622,6 +624,7 @@ class ViewerSettings(BaseModel):
     manual_min: Optional[float] = None
     manual_max: Optional[float] = None
     palette: str = "viridis"
+    reverse: bool = False
     no_data_style: str = "thin_grey"
     use_abs_for_thickness: bool = True
     color_by_signed_value: bool = True
@@ -638,6 +641,7 @@ class ViewerSettingsUpdate(BaseModel):
     step: Optional[str] = None
     metric_key: Optional[str] = None
     chain: Optional[str] = None
+    numbering: Optional[str] = None
     offset: Optional[int] = None
     all_chains: Optional[bool] = None
     scale: Optional[str] = None
@@ -645,6 +649,7 @@ class ViewerSettingsUpdate(BaseModel):
     manual_min: Optional[float] = None
     manual_max: Optional[float] = None
     palette: Optional[str] = None
+    reverse: Optional[bool] = None
     no_data_style: Optional[str] = None
     use_abs_for_thickness: Optional[bool] = None
     color_by_signed_value: Optional[bool] = None

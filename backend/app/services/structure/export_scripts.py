@@ -116,11 +116,16 @@ def normalize_value(
     return max(0.0, min(1.0, (value - vmin) / (vmax - vmin)))
 
 
-def get_pymol_color_ramp(palette: str, diverging: bool = False) -> str:
+def reverse_stops(stops: List[Tuple[float, Tuple[float, float, float]]]):
+    """Mirror a list of (position, rgb) stops."""
+    return [(1.0 - pos, rgb) for pos, rgb in reversed(stops)]
+
+
+def get_pymol_color_ramp(palette: str, diverging: bool = False, reverse: bool = False) -> str:
     """Generate PyMOL color ramp commands for a palette."""
     pal = PALETTES.get(palette, PALETTES["viridis"])
     name = pal["pymol_name"]
-    stops = pal["stops"]
+    stops = reverse_stops(pal["stops"]) if reverse else pal["stops"]
     
     lines = []
     for i, (pos, rgb) in enumerate(stops):
@@ -166,6 +171,7 @@ def build_pymol_script(
     manual_min: Optional[float] = None,
     manual_max: Optional[float] = None,
     palette: str = "viridis",
+    reverse: bool = False,
     no_data_style: str = "thin_grey",
     transform: Optional[str] = None,
     color_by_signed_value: bool = True,
@@ -241,7 +247,7 @@ def build_pymol_script(
         no_data_lines.append(f'    ("{chain_id}", {resi}, "{icode}"),')
     
     # Color ramp
-    color_ramp = get_pymol_color_ramp(palette, diverging=use_diverging)
+    color_ramp = get_pymol_color_ramp(palette, diverging=use_diverging, reverse=reverse)
     
     # Spectrum palette name
     spectrum_palette = pal["pymol_name"]
@@ -336,6 +342,7 @@ def build_chimerax_files(
     manual_min: Optional[float] = None,
     manual_max: Optional[float] = None,
     palette: str = "viridis",
+    reverse: bool = False,
     no_data_style: str = "thin_grey",
     transform: Optional[str] = None,
     color_by_signed_value: bool = True,
@@ -412,6 +419,19 @@ def build_chimerax_files(
     
     # Build .cxc content
     chimerax_palette = pal["chimerax"]
+    if reverse:
+        # ChimeraX only accepts named palettes here, so only the diverging pair
+        # can be mirrored by name. Sequential reversal needs explicit stops,
+        # which the Phase 3 exporter rework provides; the header notes it.
+        chimerax_palette = {
+            "blue white red": "red white blue",
+            "red white blue": "blue white red",
+        }.get(chimerax_palette, chimerax_palette)
+    palette_direction_note = (
+        "\n# Palette direction: reversed (this script does not reverse sequential palettes)"
+        if reverse and not use_diverging
+        else ""
+    )
     
     cxc_content = f'''# resoFlow ChimeraX Export
 # Analysis: {analysis.name} (UUID: {analysis.analysis_uuid})
@@ -419,7 +439,7 @@ def build_chimerax_files(
 # Metric: {metric_label} ({metric_key}) [{metric_unit}]
 # Structure: {structure_filename} (chain {chain}, offset {offset})
 # Scale: {scale}, values: {transform or "auto"} (colour range: {color_min:.3f} – {color_max:.3f})
-# Palette: {chimerax_palette}
+# Palette: {chimerax_palette}{palette_direction_note}
 # No-data style: {no_data_style}
 # resoFlow version: 2026.12
 # Date: {datetime.now(timezone.utc).isoformat()}

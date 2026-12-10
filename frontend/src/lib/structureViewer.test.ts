@@ -5,6 +5,7 @@ import {
   isPolymerComponentData,
   normalizeMagnitude,
   normalizeValue,
+  PALETTE_OPTIONS,
   resolveColorRange,
   resolveColorSpec,
   resolveMagnitudeRange,
@@ -347,6 +348,32 @@ describe('typeMismatches', () => {
 
     const mismatched = typeMismatches(residues);
     expect(mismatched.map(r => r.nmr_key)).toEqual(['2N']);
+  });
+});
+
+describe('palette options and direction', () => {
+  it('offers both sequential and diverging palettes', () => {
+    const diverging = PALETTE_OPTIONS.filter(p => p.diverging);
+    expect(diverging.map(p => p.value)).toEqual(['blue_white_red', 'red_white_blue']);
+    expect(PALETTE_OPTIONS.length).toBeGreaterThan(diverging.length);
+  });
+
+  it('reverses a sequential scale end to end', () => {
+    const residues = withValues([1, 2, 3, 4]);
+    const forward = resolveColorSpec(residues, settings({ transform: 'abs' }));
+    const backward = resolveColorSpec(residues, settings({ transform: 'abs', reverse: true }));
+
+    expect(backward.colorFor(1)).toBe(forward.colorFor(4));
+    expect(backward.colorFor(4)).toBe(forward.colorFor(1));
+  });
+
+  it('swaps the diverging ends without moving the midpoint', () => {
+    const residues = withValues([4.2, -4.2]);
+    const forward = resolveColorSpec(residues, settings({ transform: 'signed' }));
+    const backward = resolveColorSpec(residues, settings({ transform: 'signed', reverse: true }));
+
+    expect(backward.colorFor(-4.2)).toBe(forward.colorFor(4.2));
+    expect(backward.colorFor(0)).toBe(forward.colorFor(0));
   });
 });
 

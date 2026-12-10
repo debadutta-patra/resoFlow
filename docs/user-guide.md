@@ -366,13 +366,17 @@ Residues with values are always at least several times thicker than the grey tra
 - **Bar chart** — the metric along the sequence.
 - Hovering a row, or a bar, highlights the residue in the 3D view; clicking selects it.
 
+Display options in **Colour**:
+
+- **Palette** — five sequential ramps (viridis, plasma, cividis, inferno, magma) and two diverging pairs (blue–white–red, red–white–blue), with a live preview. A signed metric drawn on a sequential palette is switched to the diverging pair automatically, and the panel says so.
+- **Reverse palette direction** — flips the low and high ends.
+- **Value range** — automatic from the data, symmetric about zero, or manual min/max.
+- **Scale** — linear (default) or logarithmic for metrics that span orders of magnitude; a log scale plots magnitudes, so a signed metric loses its sign there.
+- **Show residues without data** — thin grey trace (default) or hidden.
+
 Display options in **Residue Mapping**:
 
-- **Chain** and **Map to all chains** (homo-oligomers).
-- **Scale** — linear (default), log, or rank.
-- **Range** — automatic from the data, or manual min/max.
-- **Palette** — viridis, plasma, cividis, inferno, magma, or a diverging blue-white-red / red-white-blue.
-- **Residues without data** — thin grey (default) or hidden.
+- **Residue numbering**, **Chain** and **Map to all chains** (homo-oligomers).
 - **Colour by signed value** — diverging palette when the sign is meaningful (CEST Δω); CPMG Δω has no sign, so it stays sequential.
 
 Viewer settings are remembered per project.

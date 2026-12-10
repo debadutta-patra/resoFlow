@@ -79,6 +79,7 @@ export interface UseStructureViewerActions {
   setRangeMode: (mode: 'auto' | 'symmetric' | 'manual') => void;
   setManualRange: (min: number | null, max: number | null) => void;
   setPalette: (palette: string) => void;
+  setReverse: (reverse: boolean) => void;
   setNoDataStyle: (style: 'thin_grey' | 'hidden') => void;
   setUseAbsForThickness: (use: boolean) => void;
   setColorBySignedValue: (use: boolean) => void;
@@ -193,6 +194,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       manual_min: current.settings.manual_min,
       manual_max: current.settings.manual_max,
       palette: current.settings.palette,
+      reverse: current.settings.reverse,
       no_data_style: current.settings.no_data_style,
       use_abs_for_thickness: current.settings.use_abs_for_thickness,
       color_by_signed_value: current.settings.color_by_signed_value,
@@ -414,7 +416,10 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     } finally {
       setIsLoading(false);
     }
-  }, [projectUuid, selectedSource, selectedStep, selectedMetric, selectedStructureFile, settings, projectSequence]);
+    // Only the fields that change the request should refetch the mapping:
+    // palette, range and other presentation settings do not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectUuid, selectedSource, selectedStep, selectedMetric, selectedStructureFile, settings.chain, settings.numbering, settings.offset, settings.all_chains, projectSequence]);
   
   // Auto-detect offset
   const autoDetectOffset = useCallback(async () => {
@@ -469,6 +474,10 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   
   const setPalette = useCallback((palette: string) => {
     setSettings(prev => ({ ...prev, palette }));
+  }, []);
+
+  const setReverse = useCallback((reverse: boolean) => {
+    setSettings(prev => ({ ...prev, reverse }));
   }, []);
   
   const setNoDataStyle = useCallback((style: 'thin_grey' | 'hidden') => {
@@ -592,6 +601,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setRangeMode,
     setManualRange,
     setPalette,
+    setReverse,
     setNoDataStyle,
     setUseAbsForThickness,
     setColorBySignedValue,

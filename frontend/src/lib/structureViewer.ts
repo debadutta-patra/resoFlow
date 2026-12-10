@@ -173,6 +173,8 @@ export interface ViewerSettings {
   manual_min: number | null;
   manual_max: number | null;
   palette: string;
+  /** Flip the palette direction (low/high swapped). */
+  reverse: boolean;
   no_data_style: 'thin_grey' | 'hidden';
   use_abs_for_thickness: boolean;
   color_by_signed_value: boolean;
@@ -198,6 +200,7 @@ export interface ViewerSettingsUpdate {
   manual_min?: number | null;
   manual_max?: number | null;
   palette?: string;
+  reverse?: boolean;
   no_data_style?: 'thin_grey' | 'hidden';
   use_abs_for_thickness?: boolean;
   color_by_signed_value?: boolean;
@@ -218,6 +221,7 @@ export const DEFAULT_VIEWER_SETTINGS: ViewerSettings = {
   manual_min: null,
   manual_max: null,
   palette: 'viridis',
+  reverse: false,
   no_data_style: 'thin_grey',
   use_abs_for_thickness: true,
   color_by_signed_value: true,
@@ -236,6 +240,7 @@ export interface ExportRequest {
   manual_min: number | null;
   manual_max: number | null;
   palette: string;
+  reverse: boolean;
   no_data_style: 'thin_grey' | 'hidden';
   structure_file: string | null;
   transform: ValueTransform;
@@ -253,6 +258,17 @@ export const PALETTES = {
 } as const;
 
 export type PaletteName = keyof typeof PALETTES;
+
+/** Palettes offered in the UI, with a label that explains the scale type. */
+export const PALETTE_OPTIONS: Array<{ value: PaletteName; label: string; diverging: boolean }> = [
+  { value: 'viridis', label: 'Viridis (sequential)', diverging: false },
+  { value: 'plasma', label: 'Plasma (sequential)', diverging: false },
+  { value: 'cividis', label: 'Cividis (colour-blind safe)', diverging: false },
+  { value: 'inferno', label: 'Inferno (sequential)', diverging: false },
+  { value: 'magma', label: 'Magma (sequential)', diverging: false },
+  { value: 'blue_white_red', label: 'Blue – white – red (diverging)', diverging: true },
+  { value: 'red_white_blue', label: 'Red – white – blue (diverging)', diverging: true },
+];
 
 /**
  * Get default metric key for an analysis type
@@ -443,13 +459,17 @@ export function resolveColorSpec(
     manual_max: settings.manual_max,
   });
   const palette = resolvePalette(settings.palette, range.diverging);
+  const normalized = (value: number) => {
+    const t = normalizeValue(value, range);
+    return settings.reverse ? 1 - t : t;
+  };
   return {
     range,
     palette: palette.name,
     diverging: palette.diverging,
+    normalized,
     colorFor: (value: number) =>
-      getColorForValue(normalizeValue(value, range), palette.name, palette.diverging),
-    normalized: (value: number) => normalizeValue(value, range),
+      getColorForValue(normalized(value), palette.name, palette.diverging),
   };
 }
 
@@ -726,6 +746,7 @@ export function createExportRequest(
     manual_min: settings.manual_min,
     manual_max: settings.manual_max,
     palette: settings.palette,
+    reverse: settings.reverse,
     no_data_style: settings.no_data_style,
     structure_file: settings.structure_file,
     transform: resolveTransform(settings, metricInfo),

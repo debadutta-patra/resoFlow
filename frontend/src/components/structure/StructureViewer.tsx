@@ -7,6 +7,7 @@ import React, { useState, useCallback, Suspense, useRef } from 'react';
 import { MetricBarChart } from './MetricBarChart';
 import { ResidueTable } from './ResidueTable';
 import { MappingControls } from './MappingControls';
+import { ColorControls } from './ColorControls';
 import { ExportMenu } from './ExportMenu';
 import { useStructureViewer } from '../../hooks/useStructureViewer';
 import type { MappedResidue } from '../../lib/structureViewer';
@@ -55,6 +56,12 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     setAllChains,
     autoDetectOffset,
     setTransform,
+    setPalette,
+    setReverse,
+    setRangeMode,
+    setManualRange,
+    setScale,
+    setNoDataStyle,
     
     // Exports
   } = useStructureViewer(projectUuid);
@@ -396,6 +403,17 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                   share of the column, so a tall control stack (numbering, chain,
                   offset, warning, match report) can no longer clip the bottom. */}
               <div className="flex-none max-h-[45%] overflow-y-auto border-t border-slate-200 dark:border-slate-700 p-4 space-y-4">
+                <ColorControls
+                  settings={settings}
+                  residues={mappedResidues}
+                  onPaletteChange={setPalette}
+                  onReverseChange={setReverse}
+                  onRangeModeChange={setRangeMode}
+                  onManualRangeChange={setManualRange}
+                  onScaleChange={setScale}
+                  onNoDataStyleChange={setNoDataStyle}
+                />
+
                 <MappingControls
                   settings={settings}
                   matchReport={matchReport}
