@@ -85,14 +85,21 @@ class MatchReport:
     numbering_fallback: bool = False
 
 
-def parse_structure_file(structure_path: str) -> Dict[str, List[StructureResidue]]:
-    """Parse PDB/mmCIF file and return residues grouped by chain."""
+def parse_structure_file(
+    structure_path: str,
+    model_index: int = 0,
+) -> Dict[str, List[StructureResidue]]:
+    """Parse PDB/mmCIF file and return residues grouped by chain.
+
+    ``model_index`` selects the model for a multi-model file (an NMR ensemble).
+    Any other model is ignored, matching what the viewer shows.
+    """
     ext = structure_path.lower().split('.')[-1]
-    
+
     if ext in ('pdb', 'ent'):
-        return _parse_pdb(structure_path)
+        return _parse_pdb(structure_path, model_index)
     elif ext in ('cif', 'mmcif'):
-        return _parse_mmcif(structure_path)
+        return _parse_mmcif(structure_path, model_index)
     elif ext == 'bcif':
         # BCIF requires binary parsing - fallback to mmcif if available
         raise NotImplementedError("BCIF parsing not yet implemented")
@@ -100,7 +107,68 @@ def parse_structure_file(structure_path: str) -> Dict[str, List[StructureResidue
         raise ValueError(f"Unsupported structure format: {ext}")
 
 
-def _parse_pdb(pdb_path: str) -> Dict[str, List[StructureResidue]]:
+def _pick_model(structure, model_index: int):
+    """The requested model of a parsed BioPython structure, or None.
+
+    BioPython indexes models from 0; an out-of-range index (a stale saved
+    choice after the file was replaced) falls back to the first model rather
+    than failing the whole request.
+    """
+    if model_index is None:
+        model_index = 0
+    if 0 <= model_index < len(structure):
+        return structure[model_index]
+    if len(structure) > 0:
+        logger.warning(
+            "Model %s not present (file has %d); using model 0",
+            model_index,
+            len(structure),
+        )
+        return structure[0]
+    return None
+
+
+def list_structure_models(structure_path: str) -> List[Dict[str, int]]:
+    """Describe every model in a structure file.
+
+    Returns ``[{model, atom_count, residue_count}]``; a single-model file gives
+    one entry, and an unparseable file gives an empty list so the UI can hide
+    the selector instead of failing.
+    """
+    ext = structure_path.lower().split('.')[-1]
+    try:
+        if ext in ('pdb', 'ent'):
+            from Bio.PDB import PDBParser
+
+            structure = PDBParser(QUIET=True).get_structure("structure", structure_path)
+        elif ext in ('cif', 'mmcif'):
+            from Bio.PDB import MMCIFParser
+
+            structure = MMCIFParser(QUIET=True).get_structure("structure", structure_path)
+        else:
+            return []
+    except Exception as exc:  # malformed file: no selector
+        logger.warning("Could not list models for %s: %s", structure_path, exc)
+        return []
+
+    models: List[Dict[str, int]] = []
+    for index, model in enumerate(structure):
+        residues = 0
+        atoms = 0
+        for chain in model:
+            for residue in chain:
+                if residue.id[0] != " ":
+                    continue
+                residues += 1
+                atoms += len(residue)
+        models.append({"model": index, "atom_count": atoms, "residue_count": residues})
+    return models
+
+
+def _parse_pdb(
+    pdb_path: str,
+    model_index: int = 0,
+) -> Dict[str, List[StructureResidue]]:
     """Parse PDB file using BioPython."""
     try:
         from Bio.PDB import PDBParser
@@ -111,8 +179,9 @@ def _parse_pdb(pdb_path: str) -> Dict[str, List[StructureResidue]]:
     structure = parser.get_structure("structure", pdb_path)
     
     chains = {}
-    for model in structure:
-        for chain in model:
+    selected = _pick_model(structure, model_index)
+    if selected is not None:
+        for chain in selected:
             chain_id = chain.id
             if chain_id not in chains:
                 chains[chain_id] = []
@@ -136,12 +205,14 @@ def _parse_pdb(pdb_path: str) -> Dict[str, List[StructureResidue]]:
                     res_name=res_name,
                     res_name_1letter=res_name_1letter,
                 ))
-        break  # Only first model
     
     return chains
 
 
-def _parse_mmcif(cif_path: str) -> Dict[str, List[StructureResidue]]:
+def _parse_mmcif(
+    cif_path: str,
+    model_index: int = 0,
+) -> Dict[str, List[StructureResidue]]:
     """Parse mmCIF file using BioPython."""
     try:
         from Bio.PDB import MMCIFParser
@@ -153,8 +224,9 @@ def _parse_mmcif(cif_path: str) -> Dict[str, List[StructureResidue]]:
     label_ids = _mmcif_label_seq_lookup(cif_path)
     
     chains = {}
-    for model in structure:
-        for chain in model:
+    selected = _pick_model(structure, model_index)
+    if selected is not None:
+        for chain in selected:
             chain_id = chain.id
             if chain_id not in chains:
                 chains[chain_id] = []
@@ -176,7 +248,6 @@ def _parse_mmcif(cif_path: str) -> Dict[str, List[StructureResidue]]:
                     res_name_1letter=res_name_1letter,
                     label_seq_id=label_ids.get((chain_id, auth_seq_id, ins_code)),
                 ))
-        break  # Only first model
     
     return chains
 

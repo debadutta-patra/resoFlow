@@ -31,6 +31,7 @@ from ..services.structure.mapping import (
     map_nmr_to_structure,
     auto_detect_offset as mapping_auto_detect_offset,
     has_label_numbering,
+    list_structure_models,
 )
 from ..services.structure.view_spec import (
     VIEW_SPEC_VERSION,
@@ -64,6 +65,7 @@ from ..schemas import (
     ViewerSettingsUpdate,
     StructureChainInfo,
     StructureChainsResponse,
+    StructureModelInfo,
     ViewerSettingsEnvelope,
     ViewSpecExportRequest,
 )
@@ -385,9 +387,15 @@ def get_structure_chains(
             has_label_numbering=bool(label_numbers),
         ))
 
+    models = [
+        StructureModelInfo(**entry)
+        for entry in list_structure_models(structure_path)
+    ]
+
     return StructureChainsResponse(
         chains=infos,
         has_label_numbering=has_label_numbering(structure_chains),
+        models=models,
     )
 
 
@@ -511,6 +519,7 @@ def get_residue_mapping(
     offset: int = Query(0),
     all_chains: bool = Query(False),
     numbering: str = Query("auth", pattern="^(auth|label)$"),
+    model: int = Query(0, ge=0),
     structure_file: Optional[str] = Query(None),
     project: models.Project = Depends(get_project),
     db: Session = Depends(database.get_db),
@@ -547,8 +556,8 @@ def get_residue_mapping(
         raise HTTPException(status_code=404, detail="Structure file not found on disk")
     
     try:
-        # Parse structure file
-        structure_chains = parse_structure_file(structure_path)
+        # Parse the selected model of the structure file
+        structure_chains = parse_structure_file(structure_path, model_index=model)
         
         # Get NMR residues from analysis
         nmr_residues = get_nmr_residues_from_analysis(analysis, step)
@@ -677,7 +686,9 @@ def auto_detect_offset(
         raise HTTPException(status_code=404, detail="Structure file not found on disk")
     
     try:
-        structure_chains = parse_structure_file(structure_path)
+        structure_chains = parse_structure_file(
+            structure_path, model_index=request.model
+        )
         nmr_residues = get_nmr_residues_from_analysis(analysis, request.step)
         
         stored_sequence, sequence_offset = _project_sequence(project)

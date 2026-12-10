@@ -83,6 +83,8 @@ const SIDECHAIN_LABEL = 'resoFlow sidechains';
 const LABEL_COMPONENT_LABEL = 'resoFlow labels';
 /** Label for the probe-atom sphere component. */
 const PROBE_COMPONENT_LABEL = 'resoFlow probes';
+/** Label for the base polymer component (one model at a time). */
+const POLYMER_LABEL = 'resoFlow polymer';
 
 /**
  * Mol* representation for a base style.
@@ -109,6 +111,24 @@ const NO_DATA_SIZE = 0.08;
 /** Data residues are always clearly wider than the trace, even at the low end. */
 const DATA_SIZE_MIN = 0.55;
 const DATA_SIZE_SPAN = 1.65;
+
+/** Mol* expression: atoms of one model only (0-based, file order). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function modelTest(modelIndex: number): any {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return MS.core.rel.eq([(MS.struct.atomProperty as any).core.modelIndex(), modelIndex]);
+}
+
+/** The polymer of one model: what the viewer draws. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function polymerQuery(modelIndex: number): any {
+  return MS.struct.generator.atomGroups({
+    'atom-test': MS.core.logic.and([
+      MS.core.set.has([MS.ammp('entityType'), 'polymer']),
+      modelTest(modelIndex),
+    ]),
+  });
+}
 
 function structureFormat(url: string): 'pdb' | 'mmcif' {
   const lower = url.toLowerCase();
@@ -610,6 +630,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     viewSpec.representation.data_mode,
     viewSpec.representation.show_sidechains,
     viewSpec.representation.probe_spheres,
+    viewSpec.structure.model,
     viewSpec.representation.sphere_scale,
     viewSpec.highlight.label_residues,
     viewSpec.highlight.threshold,
@@ -721,6 +742,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       viewSpec: currentViewSpec,
     } = latestRef.current;
     const representationSpec = currentViewSpec.representation;
+    const modelIndex = currentViewSpec.structure.model ?? 0;
     const builder = plugin.builders.structure.representation;
     const hierarchy = plugin.managers.structure.hierarchy;
     const structures = hierarchy.current?.structures ?? [];
@@ -824,50 +846,53 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     await removeExtraComponent(plugin, SIDECHAIN_LABEL);
     await removeExtraComponent(plugin, LABEL_COMPONENT_LABEL);
     await removeExtraComponent(plugin, PROBE_COMPONENT_LABEL);
+    await removeExtraComponent(plugin, POLYMER_LABEL);
 
-    // Collect polymer component cells, then drop their representations.
-    // Non-polymer components (ions, ligands, waters) are removed outright: they
-    // carry no metric and used to be given putty, which drew phantom spheres.
-    const components: { cell: unknown }[] = [];
-    const representationsToRemove: unknown[] = [];
+    // Drop every representation the preset created: from here on this view
+    // owns what is drawn.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const nonPolymerComponents: any[] = [];
+    const presetRepresentations: any[] = [];
     for (const structure of structures) {
       for (const component of structure.components) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const data = (component.cell as any)?.obj?.data;
-        if (isPolymerComponentData(data)) {
-          components.push({ cell: component.cell });
-          representationsToRemove.push(...component.representations);
-        } else {
-          nonPolymerComponents.push(component);
-        }
+        presetRepresentations.push(...component.representations);
+      }
+    }
+    if (presetRepresentations.length > 0) {
+      await hierarchy.remove(presetRepresentations);
+    }
+
+    // Draw the polymer of the selected model only. Building our own component
+    // is what makes the model selector work: the preset gives one component
+    // containing every model of an ensemble.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const structureRef = hierarchy.current?.structures[0] as any;
+    const components: { cell: unknown }[] = [];
+    if (structureRef?.cell) {
+      try {
+        const created = await plugin.builders.structure.tryCreateComponentFromExpression(
+          structureRef.cell,
+          polymerQuery(modelIndex),
+          'resoflow-polymer',
+          { label: POLYMER_LABEL }
+        );
+        if (created) components.push({ cell: created.cell });
+      } catch (err) {
+        console.warn('[Structure3D] could not build the polymer component', err);
       }
     }
 
-    // A file with no polymer at all (e.g. a small-molecule test case) would
-    // otherwise render nothing: fall back to every component.
+    // Fallback for a file the expression rejects (or a polymer-free test case):
+    // use the preset's polymer components as before.
     if (components.length === 0) {
       for (const structure of structures) {
         for (const component of structure.components) {
-          components.push({ cell: component.cell });
-          representationsToRemove.push(...component.representations);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const data = (component.cell as any)?.obj?.data;
+          if (isPolymerComponentData(data)) components.push({ cell: component.cell });
         }
       }
-      nonPolymerComponents.length = 0;
     }
 
-    if (representationsToRemove.length > 0) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await hierarchy.remove(representationsToRemove as any);
-    }
-    if (nonPolymerComponents.length > 0) {
-      try {
-        await hierarchy.remove(nonPolymerComponents);
-      } catch (err) {
-        console.warn('[Structure3D] could not remove non-polymer components', err);
-      }
-    }
 
     const base = baseRepresentationProps(representationSpec.base);
     // Surfaces ignore the size theme, and a colour-only view must not let width
@@ -951,6 +976,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const numbers = residues.map(r => r.struct_auth_res_num ?? r.struct_res_num);
     const query = MS.struct.generator.atomGroups({
       'residue-test': MS.core.set.has([MS.ammp('auth_seq_id'), ...numbers]),
+      'atom-test': modelTest(latestRef.current.viewSpec.structure.model ?? 0),
     });
 
     try {
@@ -993,6 +1019,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       'atom-test': MS.core.logic.and([
         MS.core.set.has([MS.ammp('entityType'), 'polymer']),
         MS.core.logic.not([MS.core.set.has([MS.ammp('label_atom_id'), 'N', 'CA', 'C', 'O'])]),
+        modelTest(latestRef.current.viewSpec.structure.model ?? 0),
       ]),
     });
 
@@ -1064,7 +1091,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const numbers = dataResidues.map(r => r.struct_auth_res_num ?? r.struct_res_num);
     const query = MS.struct.generator.atomGroups({
       'residue-test': MS.core.set.has([MS.ammp('auth_seq_id'), ...numbers]),
-      'atom-test': MS.core.set.has([MS.ammp('label_atom_id'), 'N']),
+      'atom-test': MS.core.logic.and([
+        MS.core.set.has([MS.ammp('label_atom_id'), 'N']),
+        modelTest(latestRef.current.viewSpec.structure.model ?? 0),
+      ]),
     });
 
     try {

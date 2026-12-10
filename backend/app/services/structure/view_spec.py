@@ -47,6 +47,8 @@ class StructureSpec(BaseModel):
     chains: List[str] = Field(default_factory=lambda: ["A"])
     offset: int = 0
     map_all_chains: bool = False
+    #: Model of a multi-model file (NMR ensemble); 0 for a single model.
+    model: int = 0
 
 
 class MetricSpec(BaseModel):

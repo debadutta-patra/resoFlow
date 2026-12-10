@@ -99,7 +99,9 @@ def resolve_export_payload(
 
     mapped, _report = map_nmr_to_structure(
         nmr_residues=get_nmr_residues_from_analysis(analysis, step),
-        structure_chains=parse_structure_file(structure_path),
+        structure_chains=parse_structure_file(
+            structure_path, model_index=spec.structure.model
+        ),
         chain=chain,
         offset=spec.structure.offset,
         all_chains=spec.structure.map_all_chains,

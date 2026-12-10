@@ -29,6 +29,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     selectedStructureFile,
     chains,
     hasLabelNumbering,
+    models,
     uploadStructureFile,
     fetchStructureFile,
     deleteStructureFile,
@@ -64,6 +65,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     setOffset,
     setChain,
     setNumbering,
+    setModel,
     setAllChains,
     autoDetectOffset,
     setTransform,
@@ -730,6 +732,8 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                 matchReport={matchReport}
                 chains={chains}
                 hasLabelNumbering={hasLabelNumbering}
+                models={models}
+                onModelChange={setModel}
                 residues={mappedResidues}
                 onChainChange={setChain}
                 onNumberingChange={setNumbering}

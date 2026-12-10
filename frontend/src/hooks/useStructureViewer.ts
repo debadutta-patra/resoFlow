@@ -17,6 +17,7 @@ import type {
   NumberingMode,
   ScaleMode,
   StructureChainInfo,
+  StructureModelInfo,
 } from '../lib/structureViewer';
 import {
   cloneViewSpec,
@@ -38,6 +39,8 @@ export interface UseStructureViewerState {
   /** Chains of the selected structure file (real data, not a guess). */
   chains: StructureChainInfo[];
   hasLabelNumbering: boolean;
+  /** Models of the selected file; more than one means an NMR ensemble. */
+  models: StructureModelInfo[];
   
   // Sources (analyses)
   sources: StructureSourceInfo[];
@@ -95,6 +98,8 @@ export interface UseStructureViewerActions {
   setOffset: (offset: number) => void;
   setChain: (chain: string) => void;
   setNumbering: (numbering: NumberingMode) => void;
+  /** Choose a model of a multi-model file. */
+  setModel: (model: number) => void;
   setAllChains: (all: boolean) => void;
   autoDetectOffset: () => Promise<void>;
   
@@ -144,6 +149,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   const [selectedStructureFile, setSelectedStructureFile] = useState<string | null>(null);
   const [chains, setChains] = useState<StructureChainInfo[]>([]);
   const [hasLabelNumbering, setHasLabelNumbering] = useState(false);
+  const [models, setModels] = useState<StructureModelInfo[]>([]);
   
   const [sources, setSources] = useState<StructureSourceInfo[]>([]);
   const [selectedSource, setSelectedSource] = useState<StructureSourceInfo | null>(null);
@@ -324,6 +330,12 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       );
       setChains(response.data.chains || []);
       setHasLabelNumbering(Boolean(response.data.has_label_numbering));
+      const fileModels: StructureModelInfo[] = response.data.models || [];
+      setModels(fileModels);
+      // A saved model index can be stale after swapping structures.
+      if (fileModels.length > 0 && !fileModels.some(m => m.model === settings.model)) {
+        setViewSpec(prev => setSection(prev, 'structure', { model: fileModels[0].model }));
+      }
     } catch (err) {
       console.warn('Failed to load structure chains', err);
       setChains([]);
@@ -487,6 +499,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
             numbering: settings.numbering,
             offset: settings.offset,
             all_chains: settings.all_chains,
+            model: settings.model,
             structure_file: selectedStructureFile,
           },
         }
@@ -517,6 +530,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
               sequence: projectSequence || '',
               structure_file: selectedStructureFile,
               numbering: settings.numbering,
+              model: settings.model,
             }
           );
           const detected = autoResp.data?.offset;
@@ -544,7 +558,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     // Only the fields that change the request should refetch the mapping:
     // palette, range and other presentation settings do not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectUuid, selectedSource, selectedStep, selectedMetric, selectedStructureFile, settings.chain, settings.numbering, settings.offset, settings.all_chains, projectSequence]);
+  }, [projectUuid, selectedSource, selectedStep, selectedMetric, selectedStructureFile, settings.chain, settings.numbering, settings.offset, settings.all_chains, settings.model, projectSequence]);
   
   // Second pane: fetch the same mapping with a different metric.
   useEffect(() => {
@@ -572,6 +586,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
               numbering: settings.numbering,
               offset: settings.offset,
               all_chains: settings.all_chains,
+              model: settings.model,
               structure_file: selectedStructureFile,
             },
           }
@@ -613,6 +628,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
           sequence: projectSequence || '',
           structure_file: selectedStructureFile,
           numbering: settings.numbering,
+          model: settings.model,
         }
       );
       setViewSpec(prev => setSection(prev, 'structure', {
@@ -624,7 +640,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     } finally {
       setIsAutoOffsetting(false);
     }
-  }, [projectUuid, selectedSource, selectedStep, settings.chain, settings.numbering, projectSequence, selectedStructureFile]);
+  }, [projectUuid, selectedSource, selectedStep, settings.chain, settings.numbering, settings.model, projectSequence, selectedStructureFile]);
   
   // Selection setters must write through to the spec: the export payload and
   // every derived value are built from it.
@@ -662,6 +678,10 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
 
   const setNumbering = useCallback((numbering: NumberingMode) => {
     setViewSpec(prev => setSection(prev, 'structure', { numbering }));
+  }, []);
+
+  const setModel = useCallback((model: number) => {
+    setViewSpec(prev => setSection(prev, 'structure', { model }));
   }, []);
 
   const setAllChains = useCallback((all: boolean) => {
@@ -831,6 +851,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     selectedStructureFile,
     chains,
     hasLabelNumbering,
+    models,
     sources,
     selectedSource,
     selectedStep,
@@ -866,6 +887,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setOffset,
     setChain,
     setNumbering,
+    setModel,
     setAllChains,
     autoDetectOffset,
     setScale,

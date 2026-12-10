@@ -146,9 +146,16 @@ export interface StructureChainInfo {
   has_label_numbering: boolean;
 }
 
+export interface StructureModelInfo {
+  model: number;
+  atom_count: number;
+  residue_count: number;
+}
+
 export interface StructureChainsResponse {
   chains: StructureChainInfo[];
   has_label_numbering: boolean;
+  models: StructureModelInfo[];
 }
 
 /**
@@ -203,6 +210,8 @@ export interface ViewerSettings {
   numbering: NumberingMode;
   offset: number;
   all_chains: boolean;
+  /** Model of a multi-model file (0 for a single model). */
+  model: number;
   scale: ScaleMode;
   range_mode: RangeMode;
   manual_min: number | null;
@@ -234,6 +243,7 @@ export interface ViewerSettingsUpdate {
   numbering?: NumberingMode;
   offset?: number;
   all_chains?: boolean;
+  model?: number;
   scale?: ScaleMode;
   range_mode?: RangeMode;
   manual_min?: number | null;
@@ -258,6 +268,7 @@ export const DEFAULT_VIEWER_SETTINGS: ViewerSettings = {
   numbering: 'auth',
   offset: 0,
   all_chains: false,
+  model: 0,
   scale: 'linear',
   range_mode: 'auto',
   manual_min: null,

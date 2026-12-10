@@ -399,6 +399,7 @@ Display options in **Scene**:
 Display options in **Residue Mapping**:
 
 - **Residue numbering**, **Chain** and **Map to all chains** (homo-oligomers).
+- **Model** — only for a multi-model file (an NMR ensemble). The mapping and the 3D view both use the model you pick; a single-model file hides the control.
 
 ### Saving and reusing a view
 

@@ -564,6 +564,7 @@ class MappingRequest(BaseModel):
     offset: int = 0
     all_chains: bool = False
     numbering: str = "auth"
+    model: int = 0
 
 class MappingResponse(BaseModel):
     residues: List[MappedResidue]
@@ -576,6 +577,7 @@ class AutoOffsetRequest(BaseModel):
     sequence: str = ""
     structure_file: Optional[str] = None
     numbering: str = "auth"
+    model: int = 0
 
 class AutoOffsetResponse(BaseModel):
     offset: int
@@ -605,9 +607,16 @@ class StructureChainInfo(BaseModel):
     label_range: List[int] = []
     has_label_numbering: bool = False
 
+class StructureModelInfo(BaseModel):
+    """One model of a structure file (an NMR ensemble has several)."""
+    model: int
+    atom_count: int = 0
+    residue_count: int = 0
+
 class StructureChainsResponse(BaseModel):
     chains: List[StructureChainInfo]
     has_label_numbering: bool = False
+    models: List[StructureModelInfo] = []
 
 class ExportRequest(BaseModel):
     analysis_uuid: str

@@ -86,6 +86,7 @@ describe('settingsFromViewSpec', () => {
         chains: ['B'],
         offset: 4,
         map_all_chains: true,
+        model: 0,
       },
       metric: { analysis_uuid: 'an', step: 'STEP1', name: 'dw_ab', transform: 'abs' },
       color: {

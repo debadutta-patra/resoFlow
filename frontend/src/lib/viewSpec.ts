@@ -41,6 +41,8 @@ export interface ViewSpecStructure {
   chains: string[];
   offset: number;
   map_all_chains: boolean;
+  /** Model of a multi-model file (NMR ensemble); 0 for a single model. */
+  model: number;
 }
 
 export interface ViewSpecMetric {
@@ -115,6 +117,7 @@ export const DEFAULT_VIEW_SPEC: ViewSpec = {
     chains: [DEFAULT_VIEWER_SETTINGS.chain],
     offset: 0,
     map_all_chains: false,
+    model: 0,
   },
   metric: {
     analysis_uuid: null,
@@ -199,6 +202,7 @@ export function settingsFromViewSpec(
     numbering: spec.structure.numbering,
     offset: spec.structure.offset,
     all_chains: spec.structure.map_all_chains,
+    model: spec.structure.model,
     scale: spec.color.scale,
     range_mode: spec.color.range.mode,
     manual_min: spec.color.range.min,
@@ -225,6 +229,7 @@ export function viewSpecFromSettings(settings: ViewerSettings): ViewSpec {
       chains: [settings.chain],
       offset: settings.offset,
       map_all_chains: settings.all_chains,
+      model: settings.model,
     },
     metric: {
       analysis_uuid: settings.analysis_uuid,
@@ -330,6 +335,7 @@ export function normalizeViewSpec(raw: unknown): ViewSpec {
       chains: chains.length > 0 ? chains : [DEFAULT_VIEW_SPEC.structure.chains[0]],
       offset: Math.trunc(finiteNumber(structure.offset, 0)),
       map_all_chains: structure.map_all_chains === true,
+      model: Math.max(0, Math.trunc(finiteNumber(structure.model, 0))),
     },
     metric: {
       analysis_uuid: nullableString(metric.analysis_uuid),

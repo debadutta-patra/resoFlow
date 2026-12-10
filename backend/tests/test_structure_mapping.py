@@ -20,6 +20,7 @@ from app.services.structure.mapping import (
     auto_detect_offset as mapping_auto_detect_offset,
     parse_structure_file,
     has_label_numbering,
+    list_structure_models,
 )
 
 
@@ -1044,3 +1045,88 @@ def test_bfactor_export_writes_the_structure(test_project_with_structure):
     # The provenance travels in REMARKs, before the coordinates.
     assert "REMARK 999" in response.text
     assert response.text.index("REMARK 999") < response.text.index("ATOM")
+
+
+# --- Multi-model files (NMR ensembles) ----------------------------------------
+
+TWO_MODEL_CIF = """data_ensemble
+#
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.pdbx_PDB_ins_code
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.occupancy
+_atom_site.B_iso_or_equiv
+_atom_site.auth_seq_id
+_atom_site.auth_asym_id
+_atom_site.pdbx_PDB_model_num
+ATOM 1 N N . CYS A 1 1 ? 0.0 0.0 0.0 1.0 0.0 14 A 1
+ATOM 2 C CA . CYS A 1 1 ? 1.5 0.0 0.0 1.0 0.0 14 A 1
+ATOM 3 N N . THR A 1 2 ? 3.0 0.0 0.0 1.0 0.0 23 A 1
+ATOM 4 C CA . THR A 1 2 ? 4.5 0.0 0.0 1.0 0.0 23 A 1
+ATOM 5 N N . GLY A 1 3 ? 0.0 1.0 0.0 1.0 0.0 50 A 2
+ATOM 6 C CA . GLY A 1 3 ? 1.5 1.0 0.0 1.0 0.0 50 A 2
+ATOM 7 N N . SER A 1 4 ? 3.0 1.0 0.0 1.0 0.0 51 A 2
+ATOM 8 C CA . SER A 1 4 ? 4.5 1.0 0.0 1.0 0.0 51 A 2
+#
+"""
+
+
+def test_models_are_listed(tmp_path):
+    path = tmp_path / "ensemble.cif"
+    path.write_text(TWO_MODEL_CIF)
+
+    models = list_structure_models(str(path))
+
+    assert [m["model"] for m in models] == [0, 1]
+    assert all(m["residue_count"] == 2 for m in models)
+
+
+def test_the_selected_model_is_parsed(tmp_path):
+    path = tmp_path / "ensemble.cif"
+    path.write_text(TWO_MODEL_CIF)
+
+    first = parse_structure_file(str(path))
+    second = parse_structure_file(str(path), model_index=1)
+
+    assert [r.auth_seq_id for r in first["A"]] == [14, 23]
+    assert [r.auth_seq_id for r in second["A"]] == [50, 51]
+
+
+def test_a_stale_model_index_falls_back_to_the_first(tmp_path):
+    path = tmp_path / "ensemble.cif"
+    path.write_text(TWO_MODEL_CIF)
+
+    # e.g. the saved view pointed at model 3 of a file that now has two.
+    residues = parse_structure_file(str(path), model_index=7)
+
+    assert [r.auth_seq_id for r in residues["A"]] == [14, 23]
+
+
+def test_mapping_uses_the_selected_model(tmp_path):
+    path = tmp_path / "ensemble.cif"
+    path.write_text(TWO_MODEL_CIF)
+    structure = parse_structure_file(str(path), model_index=1)
+    nmr = [("50N", 50, "G", "N"), ("51N", 51, "S", "N")]
+
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="GS",
+    )
+
+    assert report.matched == 2
+    assert [r.struct_res_num for r in mapped] == [50, 51]

@@ -6,6 +6,7 @@
 import React from 'react';
 import type {
   ViewerSettings,
+  StructureModelInfo,
   MatchReport,
   MappedResidue,
   NumberingMode,
@@ -19,6 +20,8 @@ interface MappingControlsProps {
   /** Chains of the selected structure file, in both numbering schemes. */
   chains: StructureChainInfo[];
   hasLabelNumbering: boolean;
+  models: StructureModelInfo[];
+  onModelChange: (model: number) => void;
   /** All mapped residues, used to detect NMR/structure type mismatches. */
   residues: MappedResidue[];
   onChainChange: (chain: string) => void;
@@ -34,6 +37,8 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
   matchReport,
   chains,
   hasLabelNumbering,
+  models,
+  onModelChange,
   residues,
   onChainChange,
   onNumberingChange,
@@ -96,6 +101,33 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
             : 'PDB files have no label numbering; auth numbering is used.'}
         </p>
       </div>
+
+      {/* Model: only meaningful for an ensemble */}
+      {models.length > 1 && (
+        <div>
+          <label
+            htmlFor="structure-model"
+            className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1"
+          >
+            Model
+          </label>
+          <select
+            id="structure-model"
+            value={settings.model}
+            onChange={e => onModelChange(Number(e.target.value))}
+            className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"
+          >
+            {models.map(entry => (
+              <option key={entry.model} value={entry.model}>
+                Model {entry.model + 1} ({entry.residue_count} residues)
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            This file holds {models.length} models; the mapping uses the one selected.
+          </p>
+        </div>
+      )}
 
       {/* Chain Selector */}
       <div>
