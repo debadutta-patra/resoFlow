@@ -88,6 +88,21 @@ export function statusColor(status: ResidueStatus): string {
   return status === 'ok' ? STATUS_COLORS.no_data : STATUS_COLORS[status];
 }
 
+/**
+ * Does a Mol* component carry polymer residues?
+ *
+ * Mol*'s default preset splits a model into polymer, ligand, ion and water
+ * components. Only the polymer one may receive the metric putty: a putty
+ * representation over a single-atom ion is drawn as a lone sphere, which is
+ * what appeared as an unexplained ball at a chain terminus.
+ *
+ * Kept pure and outside the viewer so it can be tested without loading Mol*.
+ */
+export function isPolymerComponentData(data: unknown): boolean {
+  const value = data as { polymerResidueCount?: unknown } | null | undefined;
+  return typeof value?.polymerResidueCount === 'number' && value.polymerResidueCount > 0;
+}
+
 export interface MatchReport {
   total_nmr: number;
   total_struct: number;

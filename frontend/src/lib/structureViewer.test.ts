@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   autoDetectOffsetClient,
   buildBarSeries,
+  isPolymerComponentData,
   normalizeMagnitude,
   normalizeValue,
   resolveColorRange,
@@ -313,6 +314,18 @@ describe('residue status helpers', () => {
     for (const bar of bars) {
       expect(statusColor(bar.residue.status)).toBeTruthy();
     }
+  });
+});
+
+describe('isPolymerComponentData', () => {
+  it('accepts components that carry polymer residues', () => {
+    expect(isPolymerComponentData({ polymerResidueCount: 120 })).toBe(true);
+  });
+
+  it('rejects lone ions and waters, which would render as phantom spheres', () => {
+    expect(isPolymerComponentData({ polymerResidueCount: 0 })).toBe(false);
+    expect(isPolymerComponentData(undefined)).toBe(false);
+    expect(isPolymerComponentData({})).toBe(false);
   });
 });
 

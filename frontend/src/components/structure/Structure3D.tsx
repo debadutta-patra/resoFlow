@@ -16,6 +16,7 @@ import { StructureProperties, StructureElement, Unit } from 'molstar/lib/mol-mod
 import { Color } from 'molstar/lib/mol-util/color/index.js';
 import type { Location } from 'molstar/lib/mol-model/location.js';
 import {
+  isPolymerComponentData,
   normalizeMagnitude,
   resolveColorSpec,
   resolveMagnitudeRange,
@@ -439,18 +440,48 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       console.warn('Failed to register custom Mol* themes', err);
     }
 
-    // Collect existing component cells, then drop their representations.
+    // Collect polymer component cells, then drop their representations.
+    // Non-polymer components (ions, ligands, waters) are removed outright: they
+    // carry no metric and used to be given putty, which drew phantom spheres.
     const components: { cell: unknown }[] = [];
     const representationsToRemove: unknown[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const nonPolymerComponents: any[] = [];
     for (const structure of structures) {
       for (const component of structure.components) {
-        components.push({ cell: component.cell });
-        representationsToRemove.push(...component.representations);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const data = (component.cell as any)?.obj?.data;
+        if (isPolymerComponentData(data)) {
+          components.push({ cell: component.cell });
+          representationsToRemove.push(...component.representations);
+        } else {
+          nonPolymerComponents.push(component);
+        }
       }
     }
+
+    // A file with no polymer at all (e.g. a small-molecule test case) would
+    // otherwise render nothing: fall back to every component.
+    if (components.length === 0) {
+      for (const structure of structures) {
+        for (const component of structure.components) {
+          components.push({ cell: component.cell });
+          representationsToRemove.push(...component.representations);
+        }
+      }
+      nonPolymerComponents.length = 0;
+    }
+
     if (representationsToRemove.length > 0) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       await hierarchy.remove(representationsToRemove as any);
+    }
+    if (nonPolymerComponents.length > 0) {
+      try {
+        await hierarchy.remove(nonPolymerComponents);
+      } catch (err) {
+        console.warn('[Structure3D] could not remove non-polymer components', err);
+      }
     }
 
     const builder = plugin.builders.structure.representation;
