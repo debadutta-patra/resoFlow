@@ -798,12 +798,21 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setError(null);
   }, []);
   
-  // Load initial data
+  // Load initial data.
+  // `loadSettings` is deliberately not a dependency here: its identity changes
+  // whenever sources/metrics change, which re-ran this effect and re-fetched
+  // the file list and sources endlessly (hundreds of requests per session).
   useEffect(() => {
-    loadStructureFiles();
-    loadSources();
-    loadSettings();
-  }, [loadStructureFiles, loadSources, loadSettings]);
+    void loadStructureFiles();
+    void loadSources();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadStructureFiles, loadSources]);
+
+  // Settings need the analysis list in order to resolve the saved source, so
+  // they load once it is known; didLoadSettings keeps it to a single run.
+  useEffect(() => {
+    void loadSettings();
+  }, [loadSettings]);
 
   
   // Load metrics when source/step changes

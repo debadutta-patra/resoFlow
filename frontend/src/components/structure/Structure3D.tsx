@@ -1146,26 +1146,24 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     }
   };
 
-  if (error) {
-    return (
-      <div
-        style={{ width: '100%', height: '100%', minHeight: 400 }}
-        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center"
-      >
-        <div className="text-center px-4">
-          <p className="font-medium text-red-500">Failed to load 3D viewer</p>
-          <p className="text-sm text-slate-500 mt-1">{error}</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div
       style={{ width: '100%', height: '100%', position: 'relative' }}
       className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden"
     >
       <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
+      {error && (
+        // An overlay, not a replacement: the canvas node stays mounted, so a
+        // retry (or a corrected structure file) can actually draw again.
+        <div className="absolute inset-0 flex items-center justify-center bg-white/85 dark:bg-slate-900/85">
+          <div className="text-center px-4 max-w-sm">
+            <p className="font-medium text-red-600 dark:text-red-400">
+              Failed to load 3D viewer
+            </p>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{error}</p>
+          </div>
+        </div>
+      )}
       {viewSpec.scene.legend && (
         <div className="absolute bottom-3 left-3 z-10 pointer-events-none">
           <ColorBarLegend
