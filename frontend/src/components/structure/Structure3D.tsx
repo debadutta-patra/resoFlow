@@ -563,7 +563,16 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         console.error('Failed to load structure into Mol*', err);
         loadedUrlRef.current = null;
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : String(err));
+          // A 404 here means the file the view points at is gone; say so in
+          // words rather than showing "Request failed with status code 404".
+          const status = (err as { response?: { status?: number } })?.response?.status;
+          setError(
+            status === 404
+              ? 'The structure file for this view no longer exists. Pick another file or upload it again.'
+              : err instanceof Error
+                ? err.message
+                : String(err)
+          );
           setIsLoading(false);
         }
       }
