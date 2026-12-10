@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        working-directory: backend
+        run: uv sync --frozen
+
+      # The structure-viewer suite is fast and self-contained (in-memory
+      # SQLite), so it gates every change.
+      - name: Structure viewer tests
+        working-directory: backend
+        run: uv run pytest tests/test_structure_api.py tests/test_structure_mapping.py tests/test_structure_view_spec.py tests/test_structure_export_golden.py tests/test_structure_camera_export.py tests/test_structure_bfactor_export.py -q
+
+      # The whole suite is reported but does not block yet: some of it has only
+      # ever been run on a developer machine. Flip continue-on-error off once a
+      # few runs are green.
+      - name: Full suite (informational)
+        working-directory: backend
+        continue-on-error: true
+        run: uv run pytest -q
+
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Unit tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
+  exporters:
+    name: Export scripts run in PyMOL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install PyMOL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pymol
+
+      - name: Install dependencies
+        working-directory: backend
+        run: uv sync --frozen
+
+      # Renders the exported .pml through the real PyMOL and asserts the log is
+      # free of errors. The ChimeraX equivalents in the same file skip when the
+      # binary is absent.
+      - name: PyMOL / ChimeraX smoke tests
+        working-directory: backend
+        run: uv run pytest tests/test_structure_export_golden.py tests/test_structure_camera_export.py -q -k "runs_without_errors or accepts_the_view"
