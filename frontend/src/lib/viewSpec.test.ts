@@ -64,6 +64,7 @@ describe('normalizeViewSpec', () => {
       target: [0, 0, 0],
       up: [0, 1, 0],
       fov: 30,
+      radius: null,
     });
 
     const bad = normalizeViewSpec({

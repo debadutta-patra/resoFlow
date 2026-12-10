@@ -131,6 +131,54 @@ def test_chimerax_golden():
         assert text == expected, f"{name} differs from the golden"
 
 
+def _export_with_camera() -> ResolvedExport:
+    from app.services.structure.exporters.camera import CameraPose
+    from app.services.structure.view_spec import CameraSpec, ViewSpec
+
+    export = _export()
+    export.spec = ViewSpec(
+        scene={"camera": CameraSpec(
+            position=[10.0, 20.0, 30.0],
+            target=[1.0, 2.0, 3.0],
+            up=[0.0, 1.0, 0.0],
+            fov=45.0,
+            radius=12.0,
+        )},
+    )
+    export.camera = CameraPose(
+        position=(10.0, 20.0, 30.0),
+        target=(1.0, 2.0, 3.0),
+        up=(0.0, 1.0, 0.0),
+        fov=45.0,
+        radius=12.0,
+    )
+    return export
+
+
+def test_pymol_camera_golden():
+    files = get_exporter("pymol").build(_export_with_camera())
+    text = _normalise(files["view.pml"].decode())
+
+    if UPDATE:
+        (GOLDEN_DIR / "view_camera.pml").write_text(text + "\n")
+        return
+
+    expected = _normalise((GOLDEN_DIR / "view_camera.pml").read_text())
+    assert text == expected
+
+
+def test_chimerax_camera_golden():
+    files = get_exporter("chimerax").build(_export_with_camera())
+    text = _normalise(files["view.cxc"].decode())
+
+    if UPDATE:
+        (GOLDEN_DIR / "view_camera.cxc").write_text(text + "\n")
+        return
+
+    expected = _normalise((GOLDEN_DIR / "view_camera.cxc").read_text())
+    assert text == expected
+
+
 def test_csv_golden():
     files = get_exporter("csv").build(_export())
     text = files["dw_ab.csv"].decode()

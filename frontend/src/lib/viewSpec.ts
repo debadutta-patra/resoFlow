@@ -30,6 +30,8 @@ export interface CameraSpec {
   target: [number, number, number];
   up: [number, number, number];
   fov: number;
+  /** Scene radius at capture time, used to size export clip planes. */
+  radius: number | null;
 }
 
 export interface ViewSpecStructure {
@@ -264,6 +266,7 @@ function cameraSpec(value: unknown): CameraSpec | null {
     target: tuple(value.target, [0, 0, 0]),
     up: tuple(value.up, [0, 1, 0]),
     fov: finiteNumber(value.fov, 45),
+    radius: nullableNumber(value.radius),
   };
 }
 

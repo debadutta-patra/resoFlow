@@ -34,6 +34,8 @@ class CameraSpec(BaseModel):
     target: List[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0])
     up: List[float] = Field(default_factory=lambda: [0.0, 1.0, 0.0])
     fov: float = 45.0
+    #: Scene radius at capture time, used to size the export clip planes.
+    radius: Optional[float] = None
 
 
 class StructureSpec(BaseModel):

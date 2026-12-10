@@ -420,7 +420,11 @@ pymol view.pml              # PyMOL
 chimerax view.cxc           # ChimeraX (.defattr sits next to it)
 ```
 
-Both are exercised by the test suite against the real programs, so a release cannot ship a script that fails to load. Two limits worth knowing:
+Both are exercised by the test suite against the real programs, so a release cannot ship a script that fails to load.
+
+**Camera.** If you pressed **Remember camera**, the pose you captured is written into both scripts: PyMOL gets a `set_view` matrix (column-major model→camera rotation, rotation origin, clip planes, signed field of view) and ChimeraX a `view matrix camera` (row-major rotation plus translation). Without a stored camera the scripts frame the structure themselves (`orient`). The conversion is **best effort** — the two programs handle projection and aspect ratio slightly differently, so the framing matches but is not pixel-identical. Both paths are tested against the installed binaries, including a round trip through PyMOL's `get_position`.
+
+Two limits worth knowing:
 
 - **PyMOL width** uses the putty radius settings. Some PyMOL builds draw putty, others keep the cartoon uniform; the colour always works either way.
 - **ChimeraX insertion codes** cannot be expressed in an atom spec, so those residues are matched by number only and the `.defattr` lists them in a comment.

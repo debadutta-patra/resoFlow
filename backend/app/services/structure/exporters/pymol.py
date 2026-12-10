@@ -13,6 +13,7 @@ from typing import Dict
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from .base import ScriptExporter
+from .camera import pymol_set_view_command
 from .model import ResolvedExport, ResolvedResidue
 
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
@@ -82,7 +83,9 @@ class PyMOLExporter(ScriptExporter):
             "putty_range": f"{resolved.putty_range:.3f}",
             "hide_no_value": resolved.spec.color.no_data_style == "hidden",
             "no_value_radius": no_value_radius,
-            "camera": None,
+            "camera": (
+                pymol_set_view_command(resolved.camera) if resolved.camera else None
+            ),
             "background": "black" if resolved.spec.scene.background == "black" else "white",
         }
 

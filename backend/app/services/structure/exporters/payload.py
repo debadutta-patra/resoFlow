@@ -22,6 +22,7 @@ from ..mapping import (
 )
 from ..metrics import build_metric_catalogue
 from ..view_spec import ViewSpec
+from .camera import CameraPose
 from .colors import resolve_color_range
 from .model import ResolvedExport, ResolvedResidue, palette_for
 
@@ -138,6 +139,18 @@ def resolve_export_payload(
         manual_max=spec.color.range.max,
     )
 
+    camera = None
+    stored_camera = spec.scene.camera
+    if stored_camera is not None:
+        camera = CameraPose(
+            position=tuple(stored_camera.position),  # type: ignore[arg-type]
+            target=tuple(stored_camera.target),  # type: ignore[arg-type]
+            up=tuple(stored_camera.up),  # type: ignore[arg-type]
+            fov=stored_camera.fov,
+            radius=stored_camera.radius,
+            orthographic=spec.scene.ortho,
+        )
+
     return ResolvedExport(
         spec=spec,
         analysis_name=analysis.name,
@@ -153,4 +166,5 @@ def resolve_export_payload(
         palette=palette_for(spec),
         reverse=spec.color.reverse,
         numbering=spec.structure.numbering,
+        camera=camera,
     )

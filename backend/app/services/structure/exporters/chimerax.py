@@ -13,6 +13,7 @@ from typing import Dict, List
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from .base import ScriptExporter
+from .camera import chimerax_view_command
 from .model import ResolvedExport, ResolvedResidue
 
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
@@ -114,6 +115,9 @@ class ChimeraXExporter(ScriptExporter):
             "structure_file": resolved.structure_filename.split("/")[-1],
             "defattr_file": attribute_name,
             "representation": "\n".join(commands),
+            "camera": (
+                chimerax_view_command(resolved.camera) if resolved.camera else None
+            ),
         }
 
         cxc = _env.get_template("chimerax.cxc.j2").render(**context)

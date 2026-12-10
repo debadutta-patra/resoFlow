@@ -18,3 +18,9 @@ defattr "{{ defattr_file }}"
 
 # ---- Representation --------------------------------------------------------
 {{ representation }}
+{% if camera %}
+
+# ---- View ------------------------------------------------------------------
+# Camera captured in resoFlow (best effort: projection differs slightly).
+{{ camera }}
+{% endif %}

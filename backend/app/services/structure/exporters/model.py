@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from ..view_spec import ViewSpec
+from .camera import CameraPose
 from .colors import ColorRange
 from .palettes import Palette, get_palette, stops_for
 
@@ -72,6 +73,8 @@ class ResolvedExport:
     reverse: bool
     #: "auth" | "label" — for the provenance header only.
     numbering: str
+    #: Stored camera pose, or None to let the program frame the scene itself.
+    camera: Optional[CameraPose] = None
     resoflow_version: str = "2026.12"
     generated_at: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat(timespec="seconds")

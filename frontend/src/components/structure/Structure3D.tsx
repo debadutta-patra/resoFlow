@@ -226,6 +226,8 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         target: [snapshot.target[0], snapshot.target[1], snapshot.target[2]],
         up: [snapshot.up[0], snapshot.up[1], snapshot.up[2]],
         fov: snapshot.fov,
+        // Mol* tracks the scene radius; the exporters use it for clip planes.
+        radius: typeof snapshot.radius === 'number' ? snapshot.radius : null,
       };
     } catch (err) {
       console.warn('[Structure3D] could not read the camera', err);

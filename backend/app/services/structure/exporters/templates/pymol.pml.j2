@@ -66,7 +66,8 @@ cmd.set("cartoon_putty_radius", {{ no_value_radius }}, "polymer and q=0")
 
 # ---- View ------------------------------------------------------------------
 {% if camera %}
-cmd.set_view([{{ camera }}])
+# Camera captured in resoFlow (best effort: projection differs slightly).
+{{ camera }}
 {% else %}
 cmd.orient("polymer")
 {% endif %}
