@@ -50,6 +50,12 @@ export interface UseStructureViewerState {
   // Mapping
   mappedResidues: MappedResidue[];
   matchReport: MatchReport | null;
+
+  // Comparison pane (second metric, same mapping)
+  comparisonMetricKey: string | null;
+  comparisonMetric: MetricInfo | null;
+  comparisonResidues: MappedResidue[];
+  setComparisonMetricKey: (key: string | null) => void;
   
   // UI State
   isLoading: boolean;
@@ -143,6 +149,10 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   const [selectedMetric, setSelectedMetric] = useState<MetricInfo | null>(null);
   
   const [mappedResidues, setMappedResidues] = useState<MappedResidue[]>([]);
+  // Comparison pane: a second metric over the same structure/mapping. Kept
+  // outside the ViewSpec because it is a page mode, not part of one saved view.
+  const [comparisonMetricKey, setComparisonMetricKey] = useState<string | null>(null);
+  const [comparisonResidues, setComparisonResidues] = useState<MappedResidue[]>([]);
   const [matchReport, setMatchReport] = useState<MatchReport | null>(null);
   
   const [isLoading, setIsLoading] = useState(false);
@@ -500,6 +510,59 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectUuid, selectedSource, selectedStep, selectedMetric, selectedStructureFile, settings.chain, settings.numbering, settings.offset, settings.all_chains, projectSequence]);
   
+  // Second pane: fetch the same mapping with a different metric.
+  useEffect(() => {
+    if (
+      !comparisonMetricKey ||
+      !selectedSource ||
+      !selectedStep ||
+      !selectedStructureFile
+    ) {
+      setComparisonResidues([]);
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await api.get(
+          `/api/projects/${projectUuid}/structure/mapping`,
+          {
+            params: {
+              analysis_uuid: selectedSource.analysis_uuid,
+              step: selectedStep,
+              metric_key: comparisonMetricKey,
+              chain: settings.chain,
+              numbering: settings.numbering,
+              offset: settings.offset,
+              all_chains: settings.all_chains,
+              structure_file: selectedStructureFile,
+            },
+          }
+        );
+        if (!cancelled) setComparisonResidues(response.data.residues ?? []);
+      } catch (err) {
+        console.warn('Failed to load the comparison metric', err);
+        if (!cancelled) setComparisonResidues([]);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    comparisonMetricKey,
+    projectUuid,
+    selectedSource,
+    selectedStep,
+    selectedStructureFile,
+    settings.chain,
+    settings.numbering,
+    settings.offset,
+    settings.all_chains,
+  ]);
+
   // Auto-detect offset
   const autoDetectOffset = useCallback(async () => {
     if (!selectedSource || !selectedStep) return;
@@ -730,6 +793,11 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     selectedMetric,
     mappedResidues,
     matchReport,
+    comparisonMetricKey,
+    comparisonMetric:
+      metrics.find(metric => metric.key === comparisonMetricKey) ?? null,
+    comparisonResidues,
+    setComparisonMetricKey,
     isLoading,
     isAutoOffsetting,
     error,

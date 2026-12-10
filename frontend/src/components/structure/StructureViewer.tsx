@@ -16,6 +16,7 @@ import { ExportMenu } from './ExportMenu';
 import { useStructureViewer } from '../../hooks/useStructureViewer';
 import type { MappedResidue } from '../../lib/structureViewer';
 import type { Structure3DHandle } from './Structure3D';
+import type { CameraSpec } from '../../lib/viewSpec';
 
 const LazyStructure3DComponent = React.lazy(() => 
   import('./Structure3D').then(mod => ({ default: mod.Structure3D }))
@@ -48,6 +49,10 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     // Mapping
     mappedResidues,
     matchReport,
+    comparisonMetricKey,
+    comparisonMetric,
+    comparisonResidues,
+    setComparisonMetricKey,
     
     // State
     isAutoOffsetting,
@@ -101,6 +106,36 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
   const handleViewerReady = useCallback((handle: Structure3DHandle) => {
     viewerHandleRef.current = handle;
   }, []);
+
+  // Comparison pane: its own viewer, with the camera mirrored between them.
+  const compareHandleRef = useRef<Structure3DHandle | null>(null);
+  const handleCompareReady = useCallback((handle: Structure3DHandle) => {
+    compareHandleRef.current = handle;
+  }, []);
+  // Which pane is being driven by a sync, so an applied pose is not echoed back.
+  const syncingPaneRef = useRef<'main' | 'compare' | null>(null);
+
+  const syncCamera = useCallback((from: 'main' | 'compare', camera: CameraSpec) => {
+    if (syncingPaneRef.current === from) return;
+    const target = from === 'main' ? compareHandleRef : viewerHandleRef;
+    if (!target.current) return;
+    syncingPaneRef.current = from === 'main' ? 'compare' : 'main';
+    target.current.applyCamera(camera);
+    window.requestAnimationFrame(() => {
+      syncingPaneRef.current = null;
+    });
+  }, []);
+
+  const handleMainCameraMove = useCallback(
+    (camera: CameraSpec) => syncCamera('main', camera),
+    [syncCamera]
+  );
+  const handleCompareCameraMove = useCallback(
+    (camera: CameraSpec) => syncCamera('compare', camera),
+    [syncCamera]
+  );
+
+  const comparisonActive = Boolean(comparisonMetricKey && comparisonMetric);
   
   // Handle file upload
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -293,6 +328,29 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                       {m.label} {m.scope === 'global_shared' && '(global)'} {m.scope === 'fixed' && '(fixed)'}
                     </option>
                   ))}
+                </select>
+              </div>
+            )}
+
+            {/* Comparison pane: same mapping, second metric */}
+            {metrics.length > 1 && (
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Compare with:
+                </label>
+                <select
+                  value={comparisonMetricKey ?? ''}
+                  onChange={e => setComparisonMetricKey(e.target.value || null)}
+                  className="px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="">Off</option>
+                  {metrics
+                    .filter(metric => metric.key !== selectedMetric?.key)
+                    .map(metric => (
+                      <option key={metric.key} value={metric.key}>
+                        {metric.label}
+                      </option>
+                    ))}
                 </select>
               </div>
             )}
@@ -497,19 +555,63 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
                   </div>
                 }>
-                  <LazyStructure3DComponent
-                    structureFileUrl={structureFileUrl}
-                    mappedResidues={mappedResidues}
-                    settings={settings}
-                    viewSpec={viewSpec}
-                    metricLabel={selectedMetric?.label ?? ''}
-                    metricUnit={selectedMetric?.unit ?? ''}
-                    onResidueHover={setHighlightedResidue}
-                    onResidueClick={setSelectedResidue}
-                    highlightedResidue={highlightedResidue}
-                    selectedResidue={selectedResidue}
-                    onReady={handleViewerReady}
-                  />
+                  <div
+                    className={
+                      comparisonActive
+                        ? 'grid grid-cols-2 gap-1 h-full'
+                        : 'h-full'
+                    }
+                  >
+                    <div className="relative min-h-0 min-w-0">
+                      {comparisonActive && (
+                        <span
+                          data-testid="pane-label"
+                          className="absolute top-2 left-2 z-10 rounded bg-white/90 dark:bg-slate-900/85 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 shadow-sm"
+                        >
+                          {selectedMetric?.label ?? 'main'}
+                        </span>
+                      )}
+                      <LazyStructure3DComponent
+                        structureFileUrl={structureFileUrl}
+                        mappedResidues={mappedResidues}
+                        settings={settings}
+                        viewSpec={viewSpec}
+                        metricLabel={selectedMetric?.label ?? ''}
+                        metricUnit={selectedMetric?.unit ?? ''}
+                        onResidueHover={setHighlightedResidue}
+                        onResidueClick={setSelectedResidue}
+                        highlightedResidue={highlightedResidue}
+                        selectedResidue={selectedResidue}
+                        onReady={handleViewerReady}
+                        onCameraMove={comparisonActive ? handleMainCameraMove : undefined}
+                      />
+                    </div>
+
+                    {comparisonActive && (
+                      <div className="relative min-h-0 min-w-0">
+                        <span
+                          data-testid="pane-label"
+                          className="absolute top-2 left-2 z-10 rounded bg-white/90 dark:bg-slate-900/85 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 shadow-sm"
+                        >
+                          {comparisonMetric?.label ?? 'comparison'}
+                        </span>
+                        <LazyStructure3DComponent
+                          structureFileUrl={structureFileUrl}
+                          mappedResidues={comparisonResidues}
+                          settings={settings}
+                          viewSpec={viewSpec}
+                          metricLabel={comparisonMetric?.label ?? ''}
+                          metricUnit={comparisonMetric?.unit ?? ''}
+                          onResidueHover={setHighlightedResidue}
+                          onResidueClick={setSelectedResidue}
+                          highlightedResidue={highlightedResidue}
+                          selectedResidue={selectedResidue}
+                          onReady={handleCompareReady}
+                          onCameraMove={handleCompareCameraMove}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </Suspense>
               ) : (
                 <div className="flex items-center justify-center h-full text-slate-500">

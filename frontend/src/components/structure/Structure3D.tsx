@@ -65,6 +65,8 @@ interface Structure3DProps {
   /** Shown in the colour bar. */
   metricLabel?: string;
   metricUnit?: string;
+  /** Fired while the camera moves, for a linked second pane. */
+  onCameraMove?: (camera: CameraSpec) => void;
   onResidueHover?: (residue: MappedResidue | null) => void;
   onResidueClick?: (residue: MappedResidue | null) => void;
   highlightedResidue?: MappedResidue | null;
@@ -193,6 +195,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   viewSpec,
   metricLabel = '',
   metricUnit = '',
+  onCameraMove,
   onResidueHover,
   onResidueClick,
   highlightedResidue,
@@ -650,6 +653,30 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     focusResidue(selectedResidue);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, selectedResidue]);
+
+  // Report camera movement so a comparison pane can follow it. Throttled to one
+  // update per frame; the parent guards against echo loops.
+  useEffect(() => {
+    if (!ready || !onCameraMove) return;
+    const canvas = pluginRef.current?.canvas3d;
+    if (!canvas?.camera) return;
+
+    let frame: number | null = null;
+    const subscription = canvas.camera.stateChanged.subscribe(() => {
+      if (frame !== null) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = null;
+        const camera = getCamera();
+        if (camera) onCameraMove(camera);
+      });
+    });
+
+    return () => {
+      subscription.unsubscribe();
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, onCameraMove]);
 
   // Apply the stored camera when it changes without reloading the structure,
   // e.g. when a saved view is applied.

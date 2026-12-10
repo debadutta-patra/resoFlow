@@ -77,7 +77,7 @@ const h = vi.hoisted(() => {
     step_specific: false,
   };
 
-  return { focusResidue, residues, source, metric };
+  return { focusResidue, residues, source, metric, comparisonKey: null as string | null };
 });
 
 vi.mock('./Structure3D', () => ({
@@ -141,10 +141,16 @@ vi.mock('../../hooks/useStructureViewer', () => ({
     selectedStep: 'STEP1',
     setSelectedSource: vi.fn(),
     setSelectedStep: vi.fn(),
-    metrics: [h.metric],
+    metrics: [h.metric, { ...h.metric, key: 'pb', label: 'pB', unit: '%', signed: false }],
     selectedMetric: h.metric,
     setSelectedMetric: vi.fn(),
     mappedResidues: h.residues,
+    comparisonMetricKey: h.comparisonKey,
+    comparisonMetric: h.comparisonKey
+      ? { ...h.metric, key: h.comparisonKey, label: 'pB', unit: '%' }
+      : null,
+    comparisonResidues: h.residues,
+    setComparisonMetricKey: vi.fn(),
     matchReport: {
       total_nmr: 2,
       total_struct: 2,
@@ -301,5 +307,30 @@ describe('linked selection', () => {
     expect(h.focusResidue).toHaveBeenCalledTimes(1);
     expect((h.focusResidue.mock.calls[0][0] as { nmr_key: string }).nmr_key).toBe('23N');
     expect(selectedRow('23N').getAttribute('data-selected')).toBe('true');
+  });
+});
+
+describe('comparison pane', () => {
+  afterEach(() => {
+    h.comparisonKey = null;
+  });
+
+  it('renders one viewer when comparison is off', async () => {
+    renderViewer();
+    await screen.findByTestId('mock-3d');
+    expect(screen.getAllByTestId('mock-3d')).toHaveLength(1);
+  });
+
+  it('renders a second viewer for the comparison metric', async () => {
+    h.comparisonKey = 'pb';
+    renderViewer();
+
+    const panes = await screen.findAllByTestId('mock-3d');
+    expect(panes).toHaveLength(2);
+    // Each pane is labelled with its metric.
+    expect(screen.getAllByTestId('pane-label').map(el => el.textContent)).toEqual([
+      'Δω_AB',
+      'pB',
+    ]);
   });
 });
