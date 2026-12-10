@@ -10,20 +10,17 @@ interface Structure3DProps {
   structureFileUrl: string;
   mappedResidues: MappedResidue[];
   settings: ViewerSettings;
-  _onResidueHover?: (residue: MappedResidue | null) => void;
-  _onResidueClick?: (residue: MappedResidue | null) => void;
-  _highlightedResidue?: any | null;
-  _selectedResidue?: any | null;
+  onResidueHover?: (residue: MappedResidue | null) => void;
+  onResidueClick?: (residue: MappedResidue | null) => void;
+  highlightedResidue?: any | null;
+  selectedResidue?: any | null;
 }
 
 export const Structure3D: React.FC<Structure3DProps> = ({
   structureFileUrl,
   mappedResidues,
   settings,
-  _onResidueHover,
-  _onResidueClick,
-  _highlightedResidue,
-  _selectedResidue,
+  ..._rest
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
