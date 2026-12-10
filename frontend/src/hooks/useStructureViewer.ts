@@ -2,7 +2,7 @@
  * Structure Viewer - React hook for state management and API calls.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../services/api';
 import { useProjectSettings } from './useProjectSettings';
 import type {
@@ -13,8 +13,10 @@ import type {
   MatchReport,
   ViewerSettings,
   ViewerSettingsUpdate,
+  ValueTransform,
+  RangeMode,
 } from '../lib/structureViewer';
-import { DEFAULT_VIEWER_SETTINGS } from '../lib/structureViewer';
+import { DEFAULT_VIEWER_SETTINGS, resolveTransform } from '../lib/structureViewer';
 
 export interface UseStructureViewerState {
   // Files
@@ -68,12 +70,13 @@ export interface UseStructureViewerActions {
   
   // View settings
   setScale: (scale: 'linear' | 'log' | 'rank') => void;
-  setRangeMode: (mode: 'auto' | 'manual') => void;
+  setRangeMode: (mode: 'auto' | 'symmetric' | 'manual') => void;
   setManualRange: (min: number | null, max: number | null) => void;
   setPalette: (palette: string) => void;
   setNoDataStyle: (style: 'thin_grey' | 'hidden') => void;
   setUseAbsForThickness: (use: boolean) => void;
   setColorBySignedValue: (use: boolean) => void;
+  setTransform: (transform: ValueTransform | null) => void;
   
   // Persistence
   loadSettings: () => Promise<void>;
@@ -184,6 +187,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
       no_data_style: current.settings.no_data_style,
       use_abs_for_thickness: current.settings.use_abs_for_thickness,
       color_by_signed_value: current.settings.color_by_signed_value,
+      transform: current.settings.transform,
     };
 
     try {
@@ -399,7 +403,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setSettings(prev => ({ ...prev, scale }));
   }, []);
   
-  const setRangeMode = useCallback((mode: 'auto' | 'manual') => {
+  const setRangeMode = useCallback((mode: RangeMode) => {
     setSettings(prev => ({ ...prev, range_mode: mode }));
   }, []);
   
@@ -421,6 +425,14 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   
   const setColorBySignedValue = useCallback((use: boolean) => {
     setSettings(prev => ({ ...prev, color_by_signed_value: use }));
+  }, []);
+
+  /**
+   * Set the Signed / |abs| presentation explicitly. Passing `null` restores
+   * the automatic choice derived from the metric.
+   */
+  const setTransform = useCallback((transform: ValueTransform | null) => {
+    setSettings(prev => ({ ...prev, transform }));
   }, []);
   
   // Export functions
@@ -466,6 +478,13 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     loadSources();
     loadSettings();
   }, [loadStructureFiles, loadSources, loadSettings]);
+
+  // Resolve `transform` against the selected metric once, so the 3D view, the
+  // chart, the table and the export payloads all see the same concrete value.
+  const effectiveSettings = useMemo<ViewerSettings>(
+    () => ({ ...settings, transform: resolveTransform(settings, selectedMetric) }),
+    [settings, selectedMetric]
+  );
   
   // Load metrics when source/step changes
   useEffect(() => {
@@ -490,7 +509,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     matchReport,
     isLoading,
     error,
-    settings,
+    settings: effectiveSettings,
     isSettingsLoaded,
     
     // Actions
@@ -515,6 +534,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setNoDataStyle,
     setUseAbsForThickness,
     setColorBySignedValue,
+    setTransform,
     loadSettings,
     saveSettings,
     exportPyMOL,

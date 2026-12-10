@@ -600,6 +600,9 @@ class ViewerSettings(BaseModel):
     no_data_style: str = "thin_grey"
     use_abs_for_thickness: bool = True
     color_by_signed_value: bool = True
+    # "signed" / "abs"; null means "derive from the metric" (see the frontend
+    # resolveTransform helper and its backend mirror in export_scripts).
+    transform: Optional[str] = None
 
 class ViewerSettingsResponse(BaseModel):
     settings: ViewerSettings
@@ -620,4 +623,6 @@ class ViewerSettingsUpdate(BaseModel):
     no_data_style: Optional[str] = None
     use_abs_for_thickness: Optional[bool] = None
     color_by_signed_value: Optional[bool] = None
+    # "signed" / "abs"; null means "derive from the metric".
+    transform: Optional[str] = None
 

@@ -51,9 +51,13 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     setChain,
     setAllChains,
     autoDetectOffset,
+    setTransform,
     
     // Exports
   } = useStructureViewer(projectUuid);
+
+  // The hook already resolved `transform` against the selected metric.
+  const transform = settings.transform ?? 'abs';
   
   // UI State
   const [highlightedResidue, setHighlightedResidue] = useState<MappedResidue | null>(null);
@@ -199,6 +203,51 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                     </option>
                   ))}
                 </select>
+              </div>
+            )}
+
+            {/* Signed / |abs| — only meaningful for metrics that can be negative */}
+            {selectedMetric?.signed && (
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-slate-700 dark:text-slate-300">Values:</label>
+                <div
+                  role="group"
+                  aria-label="Metric value transform"
+                  className="flex rounded-lg border border-slate-300 dark:border-slate-600 overflow-hidden"
+                >
+                  <button
+                    onClick={() => setTransform('signed')}
+                    aria-pressed={transform === 'signed'}
+                    title="Keep the sign and use a diverging colour scale centred on zero"
+                    className={`px-3 py-2 text-sm font-medium transition-colors ${
+                      transform === 'signed'
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    Signed
+                  </button>
+                  <button
+                    onClick={() => setTransform('abs')}
+                    aria-pressed={transform === 'abs'}
+                    title="Plot the magnitude and use a sequential colour scale"
+                    className={`px-3 py-2 text-sm font-medium transition-colors border-l border-slate-300 dark:border-slate-600 ${
+                      transform === 'abs'
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    |abs|
+                  </button>
+                </div>
+                {transform === 'signed' && !selectedMetric.sign_defined && (
+                  <span
+                    className="text-xs text-amber-800 dark:text-amber-400"
+                    title="ChemEx cannot determine the sign of this shift, so the direction shown is arbitrary"
+                  >
+                    sign undefined
+                  </span>
+                )}
               </div>
             )}
           </div>

@@ -638,6 +638,7 @@ def export_pymol_script(
     manual_max: Optional[float] = Query(None),
     palette: str = Query("viridis"),
     no_data_style: str = Query("thin_grey"),
+    transform: Optional[str] = Query(None),
     structure_file: Optional[str] = Query(None),
     project: models.Project = Depends(get_project),
     db: Session = Depends(database.get_db),
@@ -671,6 +672,7 @@ def export_pymol_script(
             manual_max=manual_max,
             palette=palette,
             no_data_style=no_data_style,
+            transform=transform,
             color_by_signed_value=True,
             use_abs_for_thickness=True,
         )
@@ -704,6 +706,7 @@ def export_chimerax_script(
     manual_max: Optional[float] = Query(None),
     palette: str = Query("viridis"),
     no_data_style: str = Query("thin_grey"),
+    transform: Optional[str] = Query(None),
     structure_file: Optional[str] = Query(None),
     project: models.Project = Depends(get_project),
     db: Session = Depends(database.get_db),
@@ -737,6 +740,7 @@ def export_chimerax_script(
             manual_max=manual_max,
             palette=palette,
             no_data_style=no_data_style,
+            transform=transform,
             color_by_signed_value=True,
             use_abs_for_thickness=True,
         )
@@ -818,6 +822,7 @@ def export_png_snapshot(
     manual_max: Optional[float] = Query(None),
     palette: str = Query("viridis"),
     no_data_style: str = Query("thin_grey"),
+    transform: Optional[str] = Query(None),
     structure_file: Optional[str] = Query(None),
     project: models.Project = Depends(get_project),
     db: Session = Depends(database.get_db),
@@ -864,6 +869,7 @@ def get_viewer_settings(
         no_data_style=structure_settings.get("no_data_style", "thin_grey"),
         use_abs_for_thickness=structure_settings.get("use_abs_for_thickness", True),
         color_by_signed_value=structure_settings.get("color_by_signed_value", True),
+        transform=structure_settings.get("transform"),
     )
     
     return ViewerSettingsResponse(settings=settings)
@@ -908,6 +914,7 @@ def update_viewer_settings(
         no_data_style=structure_settings.get("no_data_style", "thin_grey"),
         use_abs_for_thickness=structure_settings.get("use_abs_for_thickness", True),
         color_by_signed_value=structure_settings.get("color_by_signed_value", True),
+        transform=structure_settings.get("transform"),
     )
     
     return ViewerSettingsResponse(settings=settings)

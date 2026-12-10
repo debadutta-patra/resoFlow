@@ -39,6 +39,7 @@ export async function exportPyMOL(
     range_mode: settings.range_mode,
     palette: settings.palette,
     no_data_style: settings.no_data_style,
+    transform: settings.transform ?? 'abs',
   });
   
   if (settings.manual_min !== null) params.set('manual_min', settings.manual_min.toString());
@@ -73,6 +74,7 @@ export async function exportChimeraX(
     range_mode: settings.range_mode,
     palette: settings.palette,
     no_data_style: settings.no_data_style,
+    transform: settings.transform ?? 'abs',
   });
   
   if (settings.manual_min !== null) params.set('manual_min', settings.manual_min.toString());
@@ -136,6 +138,7 @@ export async function exportPNG(
     range_mode: settings.range_mode,
     palette: settings.palette,
     no_data_style: settings.no_data_style,
+    transform: settings.transform ?? 'abs',
   });
   
   if (settings.manual_min !== null) params.set('manual_min', settings.manual_min.toString());

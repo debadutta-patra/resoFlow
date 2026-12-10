@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { autoDetectOffsetClient } from './structureViewer';
+import {
+  autoDetectOffsetClient,
+  buildBarSeries,
+  normalizeMagnitude,
+  normalizeValue,
+  resolveColorRange,
+  resolveColorSpec,
+  resolveMagnitudeRange,
+  resolvePalette,
+  resolveTransform,
+  type MappedResidue,
+  type ViewerSettings,
+} from './structureViewer';
+import { DEFAULT_VIEWER_SETTINGS } from './structureViewer';
 
 /** A short synthetic chain numbered 100..109 (VAL, GLY, ALA, ...). */
 const structureResidues = [
@@ -51,3 +64,243 @@ describe('autoDetectOffsetClient', () => {
     expect(onB.matches).toBe(3);
   });
 });
+
+function residue(overrides: Partial<MappedResidue>): MappedResidue {
+  return {
+    nmr_key: '14N',
+    nmr_res_num: 14,
+    nmr_symbol: 'G',
+    chain: 'A',
+    struct_res_num: 17,
+    struct_ins_code: '',
+    struct_res_name: 'GLY',
+    nmr_res_name: 'G',
+    value: null,
+    error: null,
+    has_data: false,
+    scope: 'per_residue',
+    probe: 'N',
+    ...overrides,
+  };
+}
+
+function withValues(values: number[]): MappedResidue[] {
+  return values.map((value, i) =>
+    residue({ nmr_key: `${14 + i}N`, struct_res_num: 17 + i, value, has_data: true })
+  );
+}
+
+function settings(overrides: Partial<ViewerSettings> = {}): ViewerSettings {
+  return { ...DEFAULT_VIEWER_SETTINGS, ...overrides };
+}
+
+describe('resolveColorRange', () => {
+  it('keeps negative Δω and centres a signed scale on zero', () => {
+    // Regression: the old readout reported "Min: 4.23" because values were
+    // folded to |value| before the range was computed.
+    const residues = withValues([4.23, -4.232, 1.5]);
+    const range = resolveColorRange(residues, {
+      scale: 'linear',
+      transform: 'signed',
+      range_mode: 'auto',
+      manual_min: null,
+      manual_max: null,
+    });
+
+    expect(range.min).toBeCloseTo(-4.232, 6);
+    expect(range.max).toBeCloseTo(4.232, 6);
+    expect(range.diverging).toBe(true);
+    expect(range.useAbs).toBe(false);
+  });
+
+  it('folds to magnitudes for the abs transform', () => {
+    const residues = withValues([4.23, -4.232, 1.5]);
+    const range = resolveColorRange(residues, {
+      scale: 'linear',
+      transform: 'abs',
+      range_mode: 'auto',
+      manual_min: null,
+      manual_max: null,
+    });
+
+    expect(range.min).toBeCloseTo(1.5, 6);
+    expect(range.max).toBeCloseTo(4.232, 6);
+    expect(range.diverging).toBe(false);
+    expect(range.useAbs).toBe(true);
+  });
+
+  it('stretches manual bounds symmetrically for a signed metric', () => {
+    const range = resolveColorRange(withValues([1, 2]), {
+      scale: 'linear',
+      transform: 'signed',
+      range_mode: 'manual',
+      manual_min: 0,
+      manual_max: 3,
+    });
+
+    expect(range.min).toBe(-3);
+    expect(range.max).toBe(3);
+    expect(range.diverging).toBe(true);
+  });
+
+  it('uses the log of the magnitude and never diverges on a log scale', () => {
+    const range = resolveColorRange(withValues([10, 100]), {
+      scale: 'log',
+      transform: 'signed',
+      range_mode: 'auto',
+      manual_min: null,
+      manual_max: null,
+    });
+
+    expect(range.min).toBeCloseTo(1, 6);
+    expect(range.max).toBeCloseTo(2, 6);
+    expect(range.diverging).toBe(false);
+    expect(range.useAbs).toBe(true);
+  });
+
+  it('falls back to a unit range when nothing has data', () => {
+    const signed = resolveColorRange([residue({})], {
+      scale: 'linear',
+      transform: 'signed',
+      range_mode: 'auto',
+      manual_min: null,
+      manual_max: null,
+    });
+    expect(signed).toEqual({ min: -1, max: 1, diverging: true, useAbs: false });
+
+    const abs = resolveColorRange([], {
+      scale: 'linear',
+      transform: 'abs',
+      range_mode: 'auto',
+      manual_min: null,
+      manual_max: null,
+    });
+    expect(abs).toEqual({ min: 0, max: 1, diverging: false, useAbs: true });
+  });
+});
+
+describe('resolveTransform', () => {
+  const cest = { signed: true, sign_defined: true };
+  const cpmg = { signed: true, sign_defined: false };
+  const rate = { signed: false, sign_defined: false };
+
+  it('starts CEST Δω as signed and CPMG Δω as |abs|', () => {
+    expect(resolveTransform(settings(), cest)).toBe('signed');
+    expect(resolveTransform(settings(), cpmg)).toBe('abs');
+    expect(resolveTransform(settings(), rate)).toBe('abs');
+    expect(resolveTransform(settings(), null)).toBe('abs');
+  });
+
+  it('honours an explicit choice over the metric default', () => {
+    expect(resolveTransform(settings({ transform: 'abs' }), cest)).toBe('abs');
+    expect(resolveTransform(settings({ transform: 'signed' }), cpmg)).toBe('signed');
+  });
+});
+
+describe('resolvePalette', () => {
+  it('substitutes a diverging palette for a signed scale on a sequential palette', () => {
+    expect(resolvePalette('viridis', true)).toEqual({
+      name: 'blue_white_red',
+      diverging: true,
+    });
+  });
+
+  it('uses a diverging palette only when the scale diverges', () => {
+    expect(resolvePalette('blue_white_red', false).diverging).toBe(false);
+    expect(resolvePalette('blue_white_red', true)).toEqual({
+      name: 'blue_white_red',
+      diverging: true,
+    });
+  });
+
+  it('falls back to viridis for an unknown palette name', () => {
+    expect(resolvePalette('nope', false).name).toBe('viridis');
+  });
+});
+
+describe('resolveColorSpec', () => {
+  it('puts zero at the midpoint of a diverging scale', () => {
+    const spec = resolveColorSpec(withValues([4.23, -4.232]), settings({ transform: 'signed' }));
+
+    expect(spec.diverging).toBe(true);
+    expect(spec.colorFor(0)).toBe('#ffffff');
+    // Opposite signs get opposite ends of the ramp — a negative Δω must never
+    // look like a positive one.
+    expect(spec.colorFor(-4.232)).toBe('#374eb8');
+    expect(spec.colorFor(4.232)).toBe('#df3b3b');
+  });
+
+  it('uses the sequential ramp for the same values under |abs|', () => {
+    const spec = resolveColorSpec(withValues([4.23, -4.232]), settings({ transform: 'abs' }));
+
+    expect(spec.diverging).toBe(false);
+    expect(spec.palette).toBe('viridis');
+    // -4.232 and 4.232 have the same magnitude, so they must share a colour.
+    expect(spec.colorFor(-4.232)).toBe(spec.colorFor(4.232));
+  });
+});
+
+describe('buildBarSeries', () => {
+  it('keeps the sign of Δω instead of plotting the maximum magnitude', () => {
+    const bars = buildBarSeries(withValues([4.23, -4.232, 1.5]));
+
+    expect(bars.map(b => b.value)).toEqual([4.23, -4.232, 1.5]);
+    // The headline regression: the old chart reported 4.232 for every bar.
+    expect(bars.some(b => (b.value ?? 0) < 0)).toBe(true);
+  });
+
+  it('does not merge residues that share a number on different chains', () => {
+    const residues = [
+      residue({ chain: 'A', struct_res_num: 17, value: 1.0, has_data: true }),
+      residue({ chain: 'B', struct_res_num: 17, value: -2.0, has_data: true }),
+    ];
+    const bars = buildBarSeries(residues);
+
+    expect(bars).toHaveLength(2);
+    expect(bars.map(b => b.label)).toEqual(['A 17', 'B 17']);
+    expect(bars.map(b => b.value)).toEqual([1.0, -2.0]);
+  });
+
+  it('picks the largest-magnitude probe but keeps its sign', () => {
+    const residues = [
+      residue({ nmr_key: '14N', struct_res_num: 17, value: 1.0, has_data: true }),
+      residue({ nmr_key: '14HN', struct_res_num: 17, value: -3.5, has_data: true }),
+    ];
+    const bars = buildBarSeries(residues);
+
+    expect(bars).toHaveLength(1);
+    expect(bars[0].value).toBe(-3.5);
+    expect(bars[0].residue.nmr_key).toBe('14HN');
+  });
+
+  it('emits a bar with no value for a residue without data', () => {
+    const bars = buildBarSeries([residue({ struct_res_num: 17 })]);
+    expect(bars[0].value).toBeNull();
+  });
+});
+
+describe('magnitude helpers', () => {
+  it('computes the width range from absolute values', () => {
+    expect(resolveMagnitudeRange(withValues([4.2, -4.2, 1.1]))).toEqual({
+      min: 1.1,
+      max: 4.2,
+    });
+  });
+
+  it('normalises magnitudes, clamping to [0, 1]', () => {
+    const range = { min: 0, max: 4 };
+    expect(normalizeMagnitude(-2, 'linear', range)).toBeCloseTo(0.5, 6);
+    expect(normalizeMagnitude(9, 'linear', range)).toBe(1);
+  });
+});
+
+describe('normalizeValue', () => {
+  it('clamps signed values into the resolved range', () => {
+    const range = { min: -4, max: 4, diverging: true, useAbs: false };
+    expect(normalizeValue(-4, range)).toBe(0);
+    expect(normalizeValue(4, range)).toBe(1);
+    expect(normalizeValue(0, range)).toBeCloseTo(0.5, 6);
+    expect(normalizeValue(-9, range)).toBe(0);
+  });
+});
+

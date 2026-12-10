@@ -134,6 +134,20 @@ def get_pymol_color_ramp(palette: str, diverging: bool = False) -> str:
     return "\n".join(lines)
 
 
+def _is_signed_presentation(
+    transform: Optional[str],
+    metric_key: str,
+) -> bool:
+    """Decide whether the exported view shows a signed (diverging) metric.
+
+    Mirrors ``resolveTransform`` in ``frontend/src/lib/structureViewer.ts``:
+    the caller's explicit choice wins, otherwise Δω metrics default to signed.
+    """
+    if transform in ("signed", "abs"):
+        return transform == "signed"
+    return metric_key.startswith("dw_")
+
+
 def build_pymol_script(
     analysis: Analysis,
     step: str,
@@ -153,6 +167,7 @@ def build_pymol_script(
     manual_max: Optional[float] = None,
     palette: str = "viridis",
     no_data_style: str = "thin_grey",
+    transform: Optional[str] = None,
     color_by_signed_value: bool = True,
     use_abs_for_thickness: bool = True,
 ) -> str:
@@ -183,8 +198,7 @@ def build_pymol_script(
     signed_vmax = max(values) if values else vmax
     
     # Determine if diverging palette should be used
-    is_signed_metric = metric_key.startswith("dw_")  # Δω metrics
-    use_diverging = is_signed_metric and color_by_signed_value and any(v < 0 for v in values)
+    use_diverging = _is_signed_presentation(transform, metric_key) and color_by_signed_value
     
     pal = PALETTES.get(palette, PALETTES["viridis"])
     if use_diverging:
@@ -237,8 +251,8 @@ def build_pymol_script(
 # Step: {step}
 # Metric: {metric_label} ({metric_key}) [{metric_unit}]
 # Structure: {structure_filename} (chain {chain}, offset {offset})
-# Scale: {scale} (range: {vmin:.3f} – {vmax:.3f})
-# Palette: {palette}
+# Scale: {scale}, values: {transform or "auto"} (colour range: {color_range_min:.3f} – {color_range_max:.3f})
+# Palette: {"blue_white_red" if use_diverging else palette}
 # No-data style: {no_data_style}
 # resoFlow version: 2026.12
 # Date: {datetime.now(timezone.utc).isoformat()}
@@ -323,6 +337,7 @@ def build_chimerax_files(
     manual_max: Optional[float] = None,
     palette: str = "viridis",
     no_data_style: str = "thin_grey",
+    transform: Optional[str] = None,
     color_by_signed_value: bool = True,
     use_abs_for_thickness: bool = True,
 ) -> Tuple[str, str]:
@@ -349,8 +364,8 @@ def build_chimerax_files(
     signed_vmin = min(values) if values else -vmax
     signed_vmax = max(values) if values else vmax
     
-    is_signed_metric = metric_key.startswith("dw_")
-    use_diverging = is_signed_metric and color_by_signed_value and any(v < 0 for v in values)
+    is_signed_metric = _is_signed_presentation(transform, metric_key)
+    use_diverging = is_signed_metric and color_by_signed_value
     
     pal = PALETTES.get(palette, PALETTES["viridis"])
     if use_diverging:
@@ -403,8 +418,8 @@ def build_chimerax_files(
 # Step: {step}
 # Metric: {metric_label} ({metric_key}) [{metric_unit}]
 # Structure: {structure_filename} (chain {chain}, offset {offset})
-# Scale: {scale} (range: {vmin:.3f} – {vmax:.3f})
-# Palette: {palette}
+# Scale: {scale}, values: {transform or "auto"} (colour range: {color_min:.3f} – {color_max:.3f})
+# Palette: {chimerax_palette}
 # No-data style: {no_data_style}
 # resoFlow version: 2026.12
 # Date: {datetime.now(timezone.utc).isoformat()}

@@ -334,6 +334,15 @@ Pick an **Analysis**, **Step**, and **Metric**. The metric list adapts to the an
 
 Parameters that are the same for every residue (global kex/pB in a global fit) or held fixed in a step are shown dimmed with an explanation, rather than hidden.
 
+### Signed versus magnitude
+
+Chemical-shift differences (Δω) are negative for downfield-shifted nuclei, so their sign is information. For a signed metric the viewer shows a **Signed / |abs|** toggle next to the metric picker:
+
+- **Signed** — values keep their sign. The colour scale is centred on zero and symmetric (`-|Δω|ₘₐₓ … +|Δω|ₘₐₓ`) with a diverging palette, so negative and positive shifts are distinguishable at a glance. The bar chart draws bars on both sides of a zero line and the legend reports the signed minimum and maximum.
+- **|abs|** — values are plotted as magnitudes on a sequential palette, which is useful for spotting the largest shift regardless of direction.
+
+The starting choice follows the metric: CEST Δω is signed because the experiment determines the sign, CPMG Δω starts as **|abs|** because ChemEx cannot determine its sign (the toggle then warns *sign undefined*). Metrics that cannot be negative (kex, pB, rates) have no toggle. Tube width always encodes the magnitude, since a width has no sign.
+
 ### The linked views
 
 - **3D Viewer** — the structure as a putty tube. Tube width and colour follow the selected metric; residues without data are thin grey. The view follows the app's light/dark theme.

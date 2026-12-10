@@ -4,7 +4,7 @@
 
 import React, { useMemo, useState } from 'react';
 import type { MappedResidue, ViewerSettings } from '../../lib/structureViewer';
-import { getColorForValue, computeValueRange } from '../../lib/structureViewer';
+import { getColorForValue, resolveColorSpec } from '../../lib/structureViewer';
 
 interface ResidueTableProps {
   residues: MappedResidue[];
@@ -32,9 +32,16 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
   const [scopeFilter, setScopeFilter] = useState<'all' | 'per_residue' | 'global_shared' | 'fixed'>('all');
   const [showOnlyWithData, setShowOnlyWithData] = useState(false);
   
-  const { min, max } = useMemo(
-    () => computeValueRange(residues, settings.scale, settings.use_abs_for_thickness),
-    [residues, settings.scale, settings.use_abs_for_thickness]
+  // The legend, the bar chart and the 3D view all read this one scale.
+  const colorSpec = useMemo(() => resolveColorSpec(residues, settings), [residues, settings]);
+  const gradient = useMemo(
+    () =>
+      'linear-gradient(90deg, ' +
+      [0, 0.25, 0.5, 0.75, 1]
+        .map(t => getColorForValue(t, colorSpec.palette, colorSpec.diverging))
+        .join(', ') +
+      ')',
+    [colorSpec]
   );
   
   const filteredResidues = useMemo(() => {
@@ -248,22 +255,21 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
         </table>
       </div>
       
-      {/* Color legend */}
+      {/* Colour scale */}
       <div className="p-3 border-t border-slate-200 dark:border-slate-700">
-        <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-400 flex-wrap">
-          <span>Value color scale:</span>
-          <div className="flex items-center gap-1">
-            {['viridis', 'plasma', 'cividis', 'inferno', 'magma'].map(p => (
-              <div
-                key={p}
-                className="w-24 h-4 rounded"
-                style={{ background: 'linear-gradient(90deg, ' + getColorForValue(0, p as any) + ', ' + getColorForValue(0.5, p as any) + ', ' + getColorForValue(1, p as any) + ')' }}
-                title={p}
-              />
-            ))}
-          </div>
-          <span className="ml-auto">
-            Min: {min?.toFixed(2) ?? '\u2014'} | Max: {max?.toFixed(2) ?? '\u2014'}
+        <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400 flex-wrap">
+          <span>Colour scale:</span>
+          <div
+            className="w-40 h-4 rounded border border-slate-200 dark:border-slate-700"
+            style={{ background: gradient }}
+            title={colorSpec.palette}
+          />
+          <span className="font-mono">
+            {colorSpec.palette}
+            {colorSpec.diverging ? ' (diverging)' : ''}
+          </span>
+          <span className="ml-auto font-mono">
+            Min: {colorSpec.range.min.toFixed(2)} | Max: {colorSpec.range.max.toFixed(2)}
           </span>
         </div>
       </div>

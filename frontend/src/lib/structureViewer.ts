@@ -69,6 +69,14 @@ export interface MatchReport {
   unmatched_struct: number[];
 }
 
+/** How a metric value is presented: keep the sign, or plot its magnitude. */
+export type ValueTransform = 'signed' | 'abs';
+
+/** Colour-range strategy. Signed metrics default to a symmetric range. */
+export type RangeMode = 'auto' | 'symmetric' | 'manual';
+
+export type ScaleMode = 'linear' | 'log' | 'rank';
+
 export interface ViewerSettings {
   structure_file: string | null;
   analysis_uuid: string | null;
@@ -77,14 +85,20 @@ export interface ViewerSettings {
   chain: string;
   offset: number;
   all_chains: boolean;
-  scale: 'linear' | 'log' | 'rank';
-  range_mode: 'auto' | 'manual';
+  scale: ScaleMode;
+  range_mode: RangeMode;
   manual_min: number | null;
   manual_max: number | null;
   palette: string;
   no_data_style: 'thin_grey' | 'hidden';
   use_abs_for_thickness: boolean;
   color_by_signed_value: boolean;
+  /**
+   * Explicit Signed / |abs| choice. `null` means "decide from the metric":
+   * a signed metric whose sign ChemEx determines (CEST Δω) starts as signed,
+   * everything else as |abs|.
+   */
+  transform: ValueTransform | null;
 }
 
 export interface ViewerSettingsUpdate {
@@ -95,14 +109,15 @@ export interface ViewerSettingsUpdate {
   chain?: string;
   offset?: number;
   all_chains?: boolean;
-  scale?: 'linear' | 'log' | 'rank';
-  range_mode?: 'auto' | 'manual';
+  scale?: ScaleMode;
+  range_mode?: RangeMode;
   manual_min?: number | null;
   manual_max?: number | null;
   palette?: string;
   no_data_style?: 'thin_grey' | 'hidden';
   use_abs_for_thickness?: boolean;
   color_by_signed_value?: boolean;
+  transform?: ValueTransform | null;
 }
 
 export const DEFAULT_VIEWER_SETTINGS: ViewerSettings = {
@@ -121,6 +136,7 @@ export const DEFAULT_VIEWER_SETTINGS: ViewerSettings = {
   no_data_style: 'thin_grey',
   use_abs_for_thickness: true,
   color_by_signed_value: true,
+  transform: null,
 };
 
 export interface ExportRequest {
@@ -130,13 +146,14 @@ export interface ExportRequest {
   chain: string;
   offset: number;
   all_chains: boolean;
-  scale: 'linear' | 'log' | 'rank';
-  range_mode: 'auto' | 'manual';
+  scale: ScaleMode;
+  range_mode: RangeMode;
   manual_min: number | null;
   manual_max: number | null;
   palette: string;
   no_data_style: 'thin_grey' | 'hidden';
   structure_file: string | null;
+  transform: ValueTransform;
 }
 
 // Palette definitions matching backend
@@ -165,55 +182,225 @@ export function getDefaultMetricKey(analysisType: string): string {
 }
 
 /**
- * Normalize value based on scale
+ * Resolved colour scale for one metric: the value range, and how values are
+ * folded into it.
+ *
+ * `diverging` means the scale is centred on zero (signed metrics), so the
+ * palette is interpolated through its midpoint and the bar chart gets a
+ * symmetric axis.
  */
-export function normalizeValue(
-  value: number,
-  scale: 'linear' | 'log' | 'rank',
-  vmin: number,
-  vmax: number,
-  useAbs: boolean = true
-): number {
-  if (scale === 'log') {
-    const v = useAbs ? Math.abs(value) : value;
-    if (v <= 0) return 0;
-    const logV = Math.log10(v);
-    const logMin = Math.log10(Math.max(vmin, 1e-10));
-    const logMax = Math.log10(Math.max(vmax, 1e-10));
-    if (logMax <= logMin) return 0.5;
-    return Math.max(0, Math.min(1, (logV - logMin) / (logMax - logMin)));
-  }
-  if (scale === 'rank') {
-    // Rank normalization would need all values - simplified to linear here
-    return normalizeValue(value, 'linear', vmin, vmax, useAbs);
-  }
-  // linear
-  if (vmax <= vmin) return 0.5;
-  const v = useAbs ? Math.abs(value) : value;
-  return Math.max(0, Math.min(1, (v - vmin) / (vmax - vmin)));
+export interface RangeSpec {
+  min: number;
+  max: number;
+  /** Centred on zero: use a diverging palette and a symmetric axis. */
+  diverging: boolean;
+  /** Values are folded to |value| before normalising (magnitude metrics, log scale). */
+  useAbs: boolean;
+}
+
+export interface RangeOptions {
+  scale: ScaleMode;
+  transform: ValueTransform;
+  range_mode: RangeMode;
+  manual_min: number | null;
+  manual_max: number | null;
 }
 
 /**
- * Compute value range for mapped residues
+ * Decide whether a metric is shown signed or as a magnitude.
+ *
+ * The persisted setting wins. With no explicit choice we follow the metric:
+ * a signed metric whose sign ChemEx can determine (CEST Δω) starts signed;
+ * CPMG Δω has no defined sign, so it starts as |Δω|.
  */
-export function computeValueRange(
+export function resolveTransform(
+  settings: Pick<ViewerSettings, 'transform'>,
+  metric: Pick<MetricInfo, 'signed' | 'sign_defined'> | null
+): ValueTransform {
+  if (settings.transform) return settings.transform;
+  return metric && metric.signed && metric.sign_defined ? 'signed' : 'abs';
+}
+
+function log10(value: number): number {
+  return Math.log10(Math.max(Math.abs(value), 1e-10));
+}
+
+/**
+ * Compute the colour range for the mapped residues.
+ *
+ * - `abs` transform: range over |value| (sequential palette).
+ * - `signed` transform: symmetric range `[-M, +M]` with `M = max|value|`, so
+ *   zero sits at the palette midpoint. Negative shifts are never hidden.
+ * - `log` scale: range over `log10|value|`; always sequential.
+ * - `manual`: the given min/max win; a symmetric range is stretched to ±max
+ *   when the transform is signed.
+ */
+export function resolveColorRange(
   residues: MappedResidue[],
-  scale: 'linear' | 'log' | 'rank',
-  useAbs: boolean = true
-): { min: number; max: number } {
+  options: RangeOptions
+): RangeSpec {
   const values = residues
-    .filter(r => r.has_data && r.value !== null)
-    .map(r => useAbs ? Math.abs(r.value!) : r.value!);
-  
-  if (values.length === 0) return { min: 0, max: 1 };
-  
-  if (scale === 'log') {
-    const logValues = values.filter(v => v > 0).map(v => Math.log10(v));
-    if (logValues.length === 0) return { min: 0, max: 1 };
-    return { min: Math.min(...logValues), max: Math.max(...logValues) };
+    .filter(r => r.has_data && r.value !== null && Number.isFinite(r.value))
+    .map(r => r.value as number);
+
+  const logScale = options.scale === 'log';
+  // A signed metric on a log scale has no meaningful sign; fall back to |value|.
+  const signed = options.transform === 'signed' && !logScale;
+
+  const manual =
+    options.range_mode === 'manual' &&
+    options.manual_min !== null &&
+    options.manual_max !== null;
+
+  if (manual) {
+    let lo = options.manual_min as number;
+    let hi = options.manual_max as number;
+    if (logScale) {
+      lo = log10(lo);
+      hi = log10(hi);
+    }
+    if (lo > hi) {
+      const swap = lo;
+      lo = hi;
+      hi = swap;
+    }
+    if (signed) {
+      // Manual bounds on a signed metric are read as ±max so zero stays centred.
+      const magnitude = Math.max(Math.abs(lo), Math.abs(hi));
+      lo = -magnitude;
+      hi = magnitude;
+    }
+    if (!(hi > lo)) hi = lo + 1;
+    return { min: lo, max: hi, diverging: signed && lo < 0 && hi > 0, useAbs: !signed };
   }
-  
-  return { min: Math.min(...values), max: Math.max(...values) };
+
+  const fallback: RangeSpec = signed
+    ? { min: -1, max: 1, diverging: true, useAbs: false }
+    : { min: 0, max: 1, diverging: false, useAbs: true };
+
+  if (values.length === 0) return fallback;
+
+  if (logScale) {
+    const logs = values.filter(v => Math.abs(v) > 0).map(log10);
+    if (logs.length === 0) return fallback;
+    return {
+      min: Math.min(...logs),
+      max: Math.max(...logs),
+      diverging: false,
+      useAbs: true,
+    };
+  }
+
+  if (signed) {
+    const magnitude = Math.max(...values.map(v => Math.abs(v))) || 1;
+    return { min: -magnitude, max: magnitude, diverging: true, useAbs: false };
+  }
+
+  const magnitudes = values.map(v => Math.abs(v));
+  return {
+    min: Math.min(...magnitudes),
+    max: Math.max(...magnitudes),
+    diverging: false,
+    useAbs: true,
+  };
+}
+
+/** Map a value into [0, 1] using an already-resolved range. */
+export function normalizeValue(value: number, spec: RangeSpec): number {
+  if (!Number.isFinite(value)) return 0.5;
+  if (spec.max <= spec.min) return 0.5;
+  const v = spec.useAbs ? Math.abs(value) : value;
+  return Math.max(0, Math.min(1, (v - spec.min) / (spec.max - spec.min)));
+}
+
+/**
+ * Pick the palette that will actually be drawn.
+ *
+ * A diverging scale needs a palette with a neutral midpoint. When the user has
+ * chosen a sequential palette (the default is viridis) we substitute the
+ * diverging pair rather than drawing a signed metric on a one-sided ramp.
+ */
+export function resolvePalette(
+  palette: string,
+  diverging: boolean
+): { name: PaletteName; diverging: boolean } {
+  const name = (palette in PALETTES ? palette : 'viridis') as PaletteName;
+  const paletteDiverges = PALETTES[name].diverging;
+  if (diverging && !paletteDiverges) {
+    return { name: 'blue_white_red', diverging: true };
+  }
+  return { name, diverging: diverging && paletteDiverges };
+}
+
+/** Everything needed to colour one metric consistently across all views. */
+export interface ColorSpec {
+  range: RangeSpec;
+  palette: PaletteName;
+  diverging: boolean;
+  colorFor: (value: number) => string;
+  normalized: (value: number) => number;
+}
+
+/**
+ * Resolve range + palette in one place. The 3D viewer, bar chart, table and
+ * export scripts must all go through this so they cannot disagree.
+ */
+export function resolveColorSpec(
+  residues: MappedResidue[],
+  settings: ViewerSettings
+): ColorSpec {
+  const transform: ValueTransform = settings.transform ?? 'abs';
+  const range = resolveColorRange(residues, {
+    scale: settings.scale,
+    transform,
+    range_mode: settings.range_mode,
+    manual_min: settings.manual_min,
+    manual_max: settings.manual_max,
+  });
+  const palette = resolvePalette(settings.palette, range.diverging);
+  return {
+    range,
+    palette: palette.name,
+    diverging: palette.diverging,
+    colorFor: (value: number) =>
+      getColorForValue(normalizeValue(value, range), palette.name, palette.diverging),
+    normalized: (value: number) => normalizeValue(value, range),
+  };
+}
+
+/**
+ * Range of |value|, used for putty thickness. Width can never encode a sign,
+ * so it always uses magnitudes regardless of the colour transform.
+ */
+export function resolveMagnitudeRange(residues: MappedResidue[]): {
+  min: number;
+  max: number;
+} {
+  const magnitudes = residues
+    .filter(r => r.has_data && r.value !== null && Number.isFinite(r.value))
+    .map(r => Math.abs(r.value as number));
+  if (magnitudes.length === 0) return { min: 0, max: 1 };
+  return { min: Math.min(...magnitudes), max: Math.max(...magnitudes) };
+}
+
+/** Normalise |value| into [0, 1] for the putty size theme. */
+export function normalizeMagnitude(
+  value: number,
+  scale: ScaleMode,
+  range: { min: number; max: number }
+): number {
+  const magnitude = Math.abs(value);
+  if (!Number.isFinite(magnitude)) return 0;
+  if (scale === 'log') {
+    if (magnitude <= 0) return 0;
+    const logV = Math.log10(magnitude);
+    const logMin = log10(range.min);
+    const logMax = log10(range.max);
+    if (logMax <= logMin) return 0.5;
+    return Math.max(0, Math.min(1, (logV - logMin) / (logMax - logMin)));
+  }
+  if (range.max <= range.min) return 0.5;
+  return Math.max(0, Math.min(1, (magnitude - range.min) / (range.max - range.min)));
 }
 
 /**
@@ -274,6 +461,60 @@ function interpolateColor(c1: string, c2: string, t: number): string {
 }
 
 /**
+ * One bar of the sequence chart: a (chain, residue) position and the value to
+ * plot. A residue with several probes contributes a single bar — the probe with
+ * the largest magnitude — but the value keeps its sign.
+ */
+export interface BarDatum {
+  /** chain + residue number, unique per bar */
+  key: string;
+  position: number;
+  /** axis label ("17", or "B 17" when several chains are shown) */
+  label: string;
+  value: number | null;
+  residue: MappedResidue;
+}
+
+/** Group mapped residues into one bar per (chain, residue number). */
+export function buildBarSeries(residues: MappedResidue[]): BarDatum[] {
+  const grouped = new Map<string, MappedResidue[]>();
+  for (const r of residues) {
+    const key = `${r.chain}|${r.struct_res_num}`;
+    const list = grouped.get(key) || [];
+    list.push(r);
+    grouped.set(key, list);
+  }
+  const multiChain = new Set(residues.map(r => r.chain)).size > 1;
+
+  return Array.from(grouped.entries())
+    .sort(([, a], [, b]) => {
+      if (a[0].struct_res_num !== b[0].struct_res_num) {
+        return a[0].struct_res_num - b[0].struct_res_num;
+      }
+      return a[0].chain.localeCompare(b[0].chain);
+    })
+    .map(([key, items]) => {
+      const withData = items.filter(i => i.has_data && i.value !== null);
+      const representative =
+        withData.length > 0
+          ? withData.reduce((best, cur) =>
+              Math.abs(cur.value as number) > Math.abs(best.value as number) ? cur : best
+            )
+          : null;
+      const residue = representative ?? items[0];
+      return {
+        key,
+        position: residue.struct_res_num,
+        label: multiChain
+          ? `${residue.chain} ${residue.struct_res_num}`
+          : String(residue.struct_res_num),
+        value: representative ? (representative.value as number) : null,
+        residue,
+      };
+    });
+}
+
+/**
  * Sort residues by sequence position
  */
 export function sortMappedResidues(residues: MappedResidue[]): MappedResidue[] {
@@ -288,42 +529,6 @@ export function sortMappedResidues(residues: MappedResidue[]): MappedResidue[] {
     }
     return 0;
   });
-}
-
-/**
- * Get residues for bar chart (one per sequence position, using max |value| for multi-probe)
- */
-export function getBarChartData(residues: MappedResidue[]): Array<{
-  position: number;
-  label: string;
-  value: number | null;
-  has_data: boolean;
-  color: string;
-}> {
-  // Group by struct_res_num
-  const grouped = new Map<number, MappedResidue[]>();
-  for (const r of residues) {
-    const list = grouped.get(r.struct_res_num) || [];
-    list.push(r);
-    grouped.set(r.struct_res_num, list);
-  }
-  
-  return Array.from(grouped.entries())
-    .sort(([a], [b]) => a - b)
-    .map(([pos, items]) => {
-      const withData = items.filter(i => i.has_data);
-      const value = withData.length > 0 
-        ? Math.max(...withData.map(i => Math.abs(i.value || 0)))
-        : null;
-      const hasData = value !== null;
-      return {
-        position: pos,
-        label: `${pos}`,
-        value,
-        has_data: hasData,
-        color: hasData ? getColorForValue(0.5, 'viridis') : '#94a3b8', // placeholder
-      };
-    });
 }
 
 /**
@@ -422,7 +627,7 @@ export function autoDetectOffsetClient(
  */
 export function createExportRequest(
   settings: ViewerSettings,
-  _metricInfo: MetricInfo | null
+  metricInfo: MetricInfo | null
 ): ExportRequest {
   return {
     analysis_uuid: settings.analysis_uuid || '',
@@ -438,5 +643,6 @@ export function createExportRequest(
     palette: settings.palette,
     no_data_style: settings.no_data_style,
     structure_file: settings.structure_file,
+    transform: resolveTransform(settings, metricInfo),
   };
 }

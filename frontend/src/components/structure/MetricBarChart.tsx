@@ -5,7 +5,7 @@
 import React, { useMemo } from 'react';
 import Plot from '../Plot';
 import type { MappedResidue, ViewerSettings } from '../../lib/structureViewer';
-import { getColorForValue, computeValueRange, normalizeValue } from '../../lib/structureViewer';
+import { resolveColorSpec, buildBarSeries } from '../../lib/structureViewer';
 
 interface MetricBarChartProps {
   residues: MappedResidue[];
@@ -28,95 +28,72 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
   onHover,
   onClick,
 }) => {
-  // Group by structure residue position for bar chart
-  const barData = useMemo(() => {
-    const grouped = new Map<number, MappedResidue[]>();
-    for (const r of residues) {
-      const list = grouped.get(r.struct_res_num) || [];
-      list.push(r);
-      grouped.set(r.struct_res_num, list);
-    }
-    
-    return Array.from(grouped.entries())
-      .sort(([a], [b]) => a - b)
-      .map(([pos, items]) => {
-        const withData = items.filter(i => i.has_data);
-        const value = withData.length > 0 
-          ? Math.max(...withData.map(i => Math.abs(i.value || 0)))
-          : null;
-        const hasData = value !== null;
-        const first = items[0];
-        
-        return {
-          position: pos,
-          label: String(pos),
-          value,
-          has_data: hasData,
-          color: hasData 
-            ? getColorForValue(
-                value !== null ? value : 0,
-                settings.palette as any,
-                true
-              ) 
-            : '#94a3b8',
-          residue: first,
-        };
-      });
-  }, [residues, settings]);
-  
-  const { min, max } = useMemo(
-    () => computeValueRange(residues, settings.scale, settings.use_abs_for_thickness),
-    [residues, settings.scale, settings.use_abs_for_thickness]
+  // One bar per (chain, residue). Grouping by number alone would merge chains
+  // in a homo-oligomer and silently drop one chain's value.
+  const barData = useMemo(() => buildBarSeries(residues), [residues]);
+
+  // Same resolver as the 3D view and the table, so bar colours cannot drift.
+  const colorSpec = useMemo(() => resolveColorSpec(residues, settings), [residues, settings]);
+
+  const barsWithColors = useMemo(
+    () =>
+      barData.map(bar => ({
+        ...bar,
+        color: bar.value !== null ? colorSpec.colorFor(bar.value) : '#94a3b8',
+      })),
+    [barData, colorSpec]
   );
-  
-  const barsWithColors = useMemo(() => 
-    barData.map(bar => ({
-      ...bar,
-      color: bar.has_data && bar.value !== null
-        ? getColorForValue(
-            normalizeValue(bar.value, settings.scale, min, max, settings.use_abs_for_thickness),
-            settings.palette as any,
-            true
-          )
-        : '#94a3b8',
-    })), [barData, settings.palette, settings.scale, min, max, settings.use_abs_for_thickness]);
-  
-  const xValues = barsWithColors.map(b => b.position);
+
+  const xValues = barsWithColors.map(b => b.label);
   const yValues = barsWithColors.map(b => b.value ?? 0);
   const colors = barsWithColors.map(b => b.color);
   
+  const residueKey = (r: MappedResidue | null | undefined): string | null =>
+    r ? `${r.chain}|${r.struct_res_num}` : null;
+
   function getLineColors(
-    bars: { position: number }[],
+    bars: { key: string }[],
     selected: MappedResidue | null,
     highlighted: MappedResidue | null
   ): string[] {
-    return bars.map(b => 
-      selected && selected.struct_res_num === b.position ? '#ef4444' :
-      highlighted && highlighted.struct_res_num === b.position ? '#6366f1' :
+    const selectedKey = residueKey(selected);
+    const highlightedKey = residueKey(highlighted);
+    return bars.map(b =>
+      selectedKey === b.key ? '#ef4444' :
+      highlightedKey === b.key ? '#6366f1' :
       'transparent'
     );
   }
 
   function getLineWidths(
-    bars: { position: number }[],
+    bars: { key: string }[],
     selected: MappedResidue | null,
     highlighted: MappedResidue | null
   ): number[] {
-    return bars.map(b => 
-      selected && selected.struct_res_num === b.position ? 2 :
-      highlighted && highlighted.struct_res_num === b.position ? 1.5 : 0
+    const selectedKey = residueKey(selected);
+    const highlightedKey = residueKey(highlighted);
+    return bars.map(b =>
+      selectedKey === b.key ? 2 :
+      highlightedKey === b.key ? 1.5 : 0
     );
   }
-  
+
   const lineColors = getLineColors(barsWithColors, selectedResidue ?? null, highlightedResidue ?? null);
   const lineWidths = getLineWidths(barsWithColors, selectedResidue ?? null, highlightedResidue ?? null);
-  
-  const labels = barsWithColors.map(b => 
-    b.has_data 
-      ? b.residue.nmr_key + ' (' + b.residue.struct_res_name + (b.residue.struct_ins_code || '') + ') ' + (b.value?.toFixed(2) ?? '') + ' ' + metricUnit
+
+  const formatValue = (value: number | null, error: number | null | undefined): string => {
+    if (value === null) return 'no data';
+    const rounded = value.toFixed(2);
+    return error !== null && error !== undefined ? `${rounded} \u00B1 ${error.toFixed(2)}` : rounded;
+  };
+
+  const labels = barsWithColors.map(b =>
+    b.value !== null
+      ? b.residue.nmr_key + ' (' + b.residue.struct_res_name + (b.residue.struct_ins_code || '') + ') ' +
+        formatValue(b.value, b.residue.error) + ' ' + metricUnit
       : b.residue.nmr_key + ' - No data'
   );
-  
+
   // Build trace object step by step to avoid TypeScript issues
   const traceMarker = {
     color: colors,
@@ -124,7 +101,7 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
       color: lineColors,
       width: lineWidths,
     },
-    opacity: barsWithColors.map(b => b.has_data ? 0.9 : 0.4),
+    opacity: barsWithColors.map(b => (b.value !== null ? 0.9 : 0.4)),
     hoverinfo: 'text' as const,
     hovertext: labels,
     customdata: barsWithColors.map(b => b.residue.nmr_key),
@@ -149,7 +126,9 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
     },
     yaxis: {
       title: metricUnit ? metricUnit : 'Value',
-      zeroline: false,
+      // A signed metric is meaningless without its zero line.
+      zeroline: colorSpec.range.diverging,
+      zerolinecolor: '#94a3b8',
     },
     margin: { l: 60, r: 20, b: 80, t: 40 },
     dragmode: false as const,

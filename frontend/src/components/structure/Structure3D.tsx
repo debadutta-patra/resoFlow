@@ -16,11 +16,11 @@ import { StructureProperties, StructureElement, Unit } from 'molstar/lib/mol-mod
 import { Color } from 'molstar/lib/mol-util/color/index.js';
 import type { Location } from 'molstar/lib/mol-model/location.js';
 import {
-  computeValueRange,
-  getColorForValue,
-  PALETTES,
+  normalizeMagnitude,
+  resolveColorSpec,
+  resolveMagnitudeRange,
+  type ColorSpec,
   type MappedResidue,
-  type PaletteName,
   type ViewerSettings,
 } from '../../lib/structureViewer';
 import api from '../../services/api';
@@ -94,40 +94,7 @@ function normalizedFor(
   settings: ViewerSettings,
   range: { min: number; max: number }
 ): number {
-  const value = residue.value ?? 0;
-  const useAbs = settings.use_abs_for_thickness;
-  const v = useAbs ? Math.abs(value) : value;
-
-  if (settings.scale === 'log') {
-    const magnitude = Math.abs(value);
-    if (magnitude <= 0) return 0;
-    const logV = Math.log10(magnitude);
-    const logMin = Math.log10(Math.max(range.min, 1e-10));
-    const logMax = Math.log10(Math.max(range.max, 1e-10));
-    if (logMax <= logMin) return 0.5;
-    return Math.max(0, Math.min(1, (logV - logMin) / (logMax - logMin)));
-  }
-
-  if (range.max <= range.min) return 0.5;
-  return Math.max(0, Math.min(1, (v - range.min) / (range.max - range.min)));
-}
-
-function resolveRange(residues: MappedResidue[], settings: ViewerSettings) {
-  if (
-    settings.range_mode === 'manual' &&
-    settings.manual_min !== null &&
-    settings.manual_max !== null &&
-    settings.manual_max > settings.manual_min
-  ) {
-    const min = settings.use_abs_for_thickness
-      ? Math.abs(settings.manual_min)
-      : settings.manual_min;
-    const max = settings.use_abs_for_thickness
-      ? Math.abs(settings.manual_max)
-      : settings.manual_max;
-    return { min: Math.min(min, max), max: Math.max(min, max) };
-  }
-  return computeValueRange(residues, settings.scale, settings.use_abs_for_thickness);
+  return normalizeMagnitude(residue.value ?? 0, settings.scale, range);
 }
 
 export const Structure3D: React.FC<Structure3DProps> = ({
@@ -351,6 +318,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     settings.metric_key,
     settings.palette,
     settings.scale,
+    settings.transform,
     settings.range_mode,
     settings.manual_min,
     settings.manual_max,
@@ -375,11 +343,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     if (structures.length === 0) return;
 
     const residueIndex = buildResidueIndex(residues.filter(r => r.has_data));
-    const range = resolveRange(residues, currentSettings);
-    const palette = currentSettings.palette as PaletteName;
-    const diverging =
-      (PALETTES[palette]?.diverging ?? false) ||
-      (currentSettings.color_by_signed_value && range.min < 0 && range.max > 0);
+    // Colour and width are resolved separately: colour can encode the sign of
+    // a signed metric, width can only encode its magnitude.
+    const colorSpec: ColorSpec = resolveColorSpec(residues, currentSettings);
+    const widthRange = resolveMagnitudeRange(residues);
 
     const colorFactory = () => ({
       // 'group' = one colour per residue, which is what per-residue metrics
@@ -392,8 +359,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         for (const key of keys) {
           const residue = residueIndex.get(key);
           if (residue && residue.value !== null) {
-            const t = normalizedFor(residue, currentSettings, range);
-            return Color.fromHexStyle(getColorForValue(t, palette, diverging));
+            return Color.fromHexStyle(colorSpec.colorFor(residue.value));
           }
         }
         return currentSettings.no_data_style === 'hidden'
@@ -423,7 +389,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         for (const key of keys) {
           const residue = residueIndex.get(key);
           if (residue && residue.value !== null) {
-            const t = normalizedFor(residue, currentSettings, range);
+            const t = normalizedFor(residue, currentSettings, widthRange);
             // 0.3 .. 2.2 (× sizeFactor below) keeps the tube readable while
             // still showing a clear visual difference across the value range.
             return 0.3 + t * 1.9;
