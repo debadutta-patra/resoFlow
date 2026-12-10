@@ -14,6 +14,10 @@ from sqlalchemy.pool import StaticPool
 from app import database, models, security
 from app.main import app
 from app.services.results_bundle.ingest import ingest_results
+from app.services.structure.mapping import (
+    StructureResidue,
+    map_nmr_to_structure,
+)
 
 
 @pytest.fixture(scope="module")
@@ -390,3 +394,130 @@ def test_auto_offset_without_sequence_aligns_numbering():
 
     assert offset == 86  # 14 -> 100
     assert report.matched == 3
+
+
+# --- Residue status derivation -------------------------------------------------
+#
+# The viewer distinguishes four states so a fit failure is never shown as
+# "no data" and a mismatched residue is never shown as a fitted one.
+
+def _chain_a():
+    return {
+        "A": [
+            StructureResidue("A", 11, "", "GLY", "G"),
+            StructureResidue("A", 12, "", "SER", "S"),
+            StructureResidue("A", 13, "", "ALA", "A"),
+        ]
+    }
+
+
+def test_status_distinguishes_ok_failed_no_data_and_missing():
+    nmr_residues = [
+        ("1N", 1, "G", "N"),
+        ("2N", 2, "S", "N"),
+        ("3N", 3, "A", "N"),
+        ("99N", 99, "X", "N"),
+    ]
+    # 1N has a value, 2N was fitted but produced nothing, 3N was never computed.
+    metric_values = {
+        "1N": (1.5, 0.1, "per_residue"),
+        "2N": (None, None, "per_residue"),
+    }
+
+    mapped, _ = map_nmr_to_structure(
+        nmr_residues=nmr_residues,
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=10,
+        all_chains=False,
+        project_sequence="GSA",
+        metric_values=metric_values,
+    )
+    by_key = {m.nmr_key: m for m in mapped}
+
+    assert by_key["1N"].status == "ok"
+    assert by_key["1N"].has_data is True
+    assert by_key["2N"].status == "failed"
+    assert by_key["2N"].has_data is False
+    # A null value that was *fitted* must not be reported as "never computed".
+    assert by_key["3N"].status == "no_data"
+    assert by_key["99N"].status == "missing"
+    assert by_key["99N"].struct_res_name == "UNK"
+
+
+def test_status_ok_requires_a_value_not_just_a_key():
+    mapped, _ = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=10,
+        all_chains=False,
+        project_sequence="GSA",
+        metric_values={"1N": (0.0, 0.0, "per_residue")},
+    )
+
+    assert mapped[0].status == "ok"
+    assert mapped[0].has_data is True
+
+
+def test_type_match_flags_a_wrong_offset():
+    correct, _ = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=10,
+        all_chains=False,
+        project_sequence="GSA",
+        metric_values={},
+    )
+    wrong, _ = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=11,  # lands on SER instead of GLY
+        all_chains=False,
+        project_sequence="GSA",
+        metric_values={},
+    )
+
+    assert correct[0].type_match is True
+    assert wrong[0].type_match is False
+    # The wrong offset still maps by number; only the type check fails.
+    assert wrong[0].status == "no_data"
+
+
+def test_missing_residue_is_never_type_matched():
+    mapped, _ = map_nmr_to_structure(
+        nmr_residues=[("99N", 99, "G", "N")],
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="G",
+        metric_values={"99N": (2.0, None, "per_residue")},
+    )
+
+    assert mapped[0].status == "missing"
+    assert mapped[0].type_match is False
+    # A value can exist for a residue that is absent from the structure, but it
+    # must not count as data for colouring.
+    assert mapped[0].has_data is False
+
+
+def test_status_survives_the_api_response(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    # The fixture structure has residues 1-3; the analysis has 14N/55N/65N, so
+    # at offset 0 every NMR residue is missing from the structure.
+    response = client.get(
+        f"/api/projects/{proj_uuid}/structure/mapping"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=0",
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    residues = response.json()["residues"]
+    assert len(residues) == 3
+    for residue in residues:
+        assert residue["status"] == "missing"
+        assert residue["type_match"] is False

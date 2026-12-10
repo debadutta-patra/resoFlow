@@ -41,6 +41,16 @@ export interface MetricInfo {
   step_specific: boolean;
 }
 
+/**
+ * Why a residue does or does not have a value.
+ *
+ * - `ok`       — mapped to the structure and the metric has a value
+ * - `failed`   — the metric was fitted but produced no value (fit failure)
+ * - `no_data`  — the metric was never computed for this residue
+ * - `missing`  — the NMR residue has no counterpart in the structure
+ */
+export type ResidueStatus = 'ok' | 'failed' | 'no_data' | 'missing';
+
 export interface MappedResidue {
   nmr_key: string;
   nmr_res_num: number;
@@ -53,8 +63,29 @@ export interface MappedResidue {
   value: number | null;
   error: number | null;
   has_data: boolean;
+  status: ResidueStatus;
+  type_match: boolean;
   scope: 'per_residue' | 'global_shared' | 'fixed';
   probe: string;
+}
+
+/** Colour for a residue state that carries no value (matches the 3D view). */
+export const STATUS_COLORS: Record<Exclude<ResidueStatus, 'ok'>, string> = {
+  failed: '#d97706',
+  no_data: '#94a3b8',
+  missing: '#ef4444',
+};
+
+export const STATUS_LABELS: Record<ResidueStatus, string> = {
+  ok: 'Fitted',
+  failed: 'Fit failed',
+  no_data: 'No data',
+  missing: 'Missing from structure',
+};
+
+/** Colour for a residue that has no value, by status. */
+export function statusColor(status: ResidueStatus): string {
+  return status === 'ok' ? STATUS_COLORS.no_data : STATUS_COLORS[status];
 }
 
 export interface MatchReport {

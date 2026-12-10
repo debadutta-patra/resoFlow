@@ -424,6 +424,8 @@ def get_residue_mapping(
                 value=r.value,
                 error=r.error,
                 has_data=r.has_data,
+                status=r.status,
+                type_match=r.type_match,
                 scope=r.scope,
                 probe=r.probe,
             )
@@ -615,6 +617,8 @@ def _get_common_export_data(
             "value": r.value,
             "error": r.error,
             "has_data": r.has_data,
+            "status": r.status,
+            "type_match": r.type_match,
             "scope": r.scope,
             "probe": r.probe,
         }

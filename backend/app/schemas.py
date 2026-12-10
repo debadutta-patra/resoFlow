@@ -530,6 +530,10 @@ class MappedResidue(BaseModel):
     value: Optional[float] = None
     error: Optional[float] = None
     has_data: bool
+    #: "ok" | "failed" | "no_data" | "missing" — see structure.mapping.MappedResidue.
+    status: str = "no_data"
+    #: NMR residue type matches the structure residue type after the offset.
+    type_match: bool = False
     scope: str
     probe: str
 

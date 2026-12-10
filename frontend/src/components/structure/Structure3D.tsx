@@ -47,7 +47,13 @@ const COLOR_THEME_NAME = 'resoflow-metric';
 const SIZE_THEME_NAME = 'resoflow-metric';
 
 const NO_DATA_COLOR = Color(0xbbbbbb);
-const NO_DATA_SIZE = 0.15;
+/** Fit failed / produced no value: distinct from both data and "never computed". */
+const FAILED_COLOR = Color(0xd97706);
+/** No-data residues stay visible as a thin trace, never as a competing tube. */
+const NO_DATA_SIZE = 0.08;
+/** Data residues are always clearly wider than the trace, even at the low end. */
+const DATA_SIZE_MIN = 0.55;
+const DATA_SIZE_SPAN = 1.65;
 
 function structureFormat(url: string): 'pdb' | 'mmcif' {
   const lower = url.toLowerCase();
@@ -342,7 +348,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const structures = hierarchy.current?.structures ?? [];
     if (structures.length === 0) return;
 
-    const residueIndex = buildResidueIndex(residues.filter(r => r.has_data));
+    const residueIndex = buildResidueIndex(residues);
     // Colour and width are resolved separately: colour can encode the sign of
     // a signed metric, width can only encode its magnitude.
     const colorSpec: ColorSpec = resolveColorSpec(residues, currentSettings);
@@ -358,9 +364,13 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         const keys = residueKeys(location);
         for (const key of keys) {
           const residue = residueIndex.get(key);
-          if (residue && residue.value !== null) {
+          if (!residue) continue;
+          if (residue.status === 'ok' && residue.value !== null) {
             return Color.fromHexStyle(colorSpec.colorFor(residue.value));
           }
+          if (residue.status === 'failed') return FAILED_COLOR;
+          // 'no_data' (and any unexpected state) falls through to grey.
+          break;
         }
         return currentSettings.no_data_style === 'hidden'
           ? Color(0x3a3a3a)
@@ -368,7 +378,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       },
       props: {},
       description:
-        'Colours residues by the selected NMR metric. Residues without data are grey.',
+        'Colours residues by the selected NMR metric; grey = no data, amber = fit failed.',
     });
 
     const colorTheme = {
@@ -388,11 +398,12 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         const keys = residueKeys(location);
         for (const key of keys) {
           const residue = residueIndex.get(key);
-          if (residue && residue.value !== null) {
+          if (residue?.status === 'ok' && residue.value !== null) {
             const t = normalizedFor(residue, currentSettings, widthRange);
-            // 0.3 .. 2.2 (× sizeFactor below) keeps the tube readable while
-            // still showing a clear visual difference across the value range.
-            return 0.3 + t * 1.9;
+            // Every data residue is at least ~7x wider than the no-data trace,
+            // so mapped residues read immediately even at the bottom of the
+            // value range; the span still separates low from high values.
+            return DATA_SIZE_MIN + t * DATA_SIZE_SPAN;
           }
         }
         return currentSettings.no_data_style === 'hidden' ? 0.02 : NO_DATA_SIZE;

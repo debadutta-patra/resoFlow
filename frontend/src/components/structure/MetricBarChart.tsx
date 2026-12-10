@@ -5,7 +5,8 @@
 import React, { useMemo } from 'react';
 import Plot from '../Plot';
 import type { MappedResidue, ViewerSettings } from '../../lib/structureViewer';
-import { resolveColorSpec, buildBarSeries } from '../../lib/structureViewer';
+import { resolveColorSpec, buildBarSeries, statusColor, STATUS_LABELS } from '../../lib/structureViewer';
+import { StatusLegend } from './StatusLegend';
 
 interface MetricBarChartProps {
   residues: MappedResidue[];
@@ -39,7 +40,10 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
     () =>
       barData.map(bar => ({
         ...bar,
-        color: bar.value !== null ? colorSpec.colorFor(bar.value) : '#94a3b8',
+        color:
+          bar.value !== null && bar.residue.status === 'ok'
+            ? colorSpec.colorFor(bar.value)
+            : statusColor(bar.residue.status),
       })),
     [barData, colorSpec]
   );
@@ -88,10 +92,10 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
   };
 
   const labels = barsWithColors.map(b =>
-    b.value !== null
+    b.residue.status === 'ok' && b.value !== null
       ? b.residue.nmr_key + ' (' + b.residue.struct_res_name + (b.residue.struct_ins_code || '') + ') ' +
         formatValue(b.value, b.residue.error) + ' ' + metricUnit
-      : b.residue.nmr_key + ' - No data'
+      : b.residue.nmr_key + ' - ' + STATUS_LABELS[b.residue.status]
   );
 
   // Build trace object step by step to avoid TypeScript issues
@@ -175,7 +179,7 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
         onUnhover={() => onHover?.(null)}
         onClick={handleClick}
       />
-      <div className="mt-2 flex items-center gap-4 text-xs text-slate-500">
+      <div className="mt-2 flex items-center gap-4 text-xs text-slate-500 flex-wrap">
         <span>
           <span className="inline-block w-3 h-3 rounded mr-1" style={{ backgroundColor: '#6366f1' }}></span>
           Hovered
@@ -184,10 +188,7 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
           <span className="inline-block w-3 h-3 rounded mr-1" style={{ backgroundColor: '#ef4444' }}></span>
           Selected
         </span>
-        <span>
-          <span className="inline-block w-3 h-3 rounded mr-1" style={{ backgroundColor: '#94a3b8' }}></span>
-          No data
-        </span>
+        <StatusLegend />
       </div>
     </div>
   );

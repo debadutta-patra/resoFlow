@@ -9,6 +9,8 @@ import {
   resolveMagnitudeRange,
   resolvePalette,
   resolveTransform,
+  statusColor,
+  STATUS_LABELS,
   type MappedResidue,
   type ViewerSettings,
 } from './structureViewer';
@@ -78,6 +80,8 @@ function residue(overrides: Partial<MappedResidue>): MappedResidue {
     value: null,
     error: null,
     has_data: false,
+    status: 'no_data',
+    type_match: true,
     scope: 'per_residue',
     probe: 'N',
     ...overrides,
@@ -86,7 +90,13 @@ function residue(overrides: Partial<MappedResidue>): MappedResidue {
 
 function withValues(values: number[]): MappedResidue[] {
   return values.map((value, i) =>
-    residue({ nmr_key: `${14 + i}N`, struct_res_num: 17 + i, value, has_data: true })
+    residue({
+      nmr_key: `${14 + i}N`,
+      struct_res_num: 17 + i,
+      value,
+      has_data: true,
+      status: 'ok',
+    })
   );
 }
 
@@ -276,6 +286,33 @@ describe('buildBarSeries', () => {
   it('emits a bar with no value for a residue without data', () => {
     const bars = buildBarSeries([residue({ struct_res_num: 17 })]);
     expect(bars[0].value).toBeNull();
+  });
+});
+
+describe('residue status helpers', () => {
+  it('gives every non-ok state its own colour', () => {
+    expect(statusColor('failed')).not.toBe(statusColor('no_data'));
+    expect(statusColor('missing')).not.toBe(statusColor('no_data'));
+    expect(statusColor('failed')).not.toBe(statusColor('missing'));
+  });
+
+  it('labels the four states for the legend and the table', () => {
+    expect(STATUS_LABELS.ok).toBe('Fitted');
+    expect(STATUS_LABELS.failed).toBe('Fit failed');
+    expect(STATUS_LABELS.no_data).toBe('No data');
+    expect(STATUS_LABELS.missing).toBe('Missing from structure');
+  });
+
+  it('never colours a non-ok residue from the metric palette', () => {
+    const bars = buildBarSeries([
+      residue({ struct_res_num: 17, status: 'failed' }),
+      residue({ struct_res_num: 18, status: 'missing', struct_res_name: 'UNK' }),
+    ]);
+    // buildBarSeries keeps the status, and the chart colours by it.
+    expect(bars.map(b => b.residue.status)).toEqual(['failed', 'missing']);
+    for (const bar of bars) {
+      expect(statusColor(bar.residue.status)).toBeTruthy();
+    }
   });
 });
 

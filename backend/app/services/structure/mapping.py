@@ -45,6 +45,15 @@ class MappedResidue:
     value: Optional[float]
     error: Optional[float]
     has_data: bool
+    #: Why the residue has (or lacks) a value. One of:
+    #: ``ok``       - mapped, and the metric has a value;
+    #: ``failed``   - the metric was fitted for this residue but produced no value;
+    #: ``no_data``  - the metric was never computed for this residue;
+    #: ``missing``  - the NMR residue has no counterpart in the structure.
+    status: str
+    #: True when the NMR residue type matches the structure residue type after
+    #: the offset was applied (only meaningful when a project sequence exists).
+    type_match: bool
     scope: str
     probe: str
 
@@ -402,13 +411,19 @@ def map_nmr_to_structure(
             struct_key = (ch, struct_res_num)
             if struct_key in struct_lookup:
                 sr = struct_lookup[struct_key]
-                value, error, scope = (None, None, "per_residue")
-                if metric_values and nmr_key in metric_values:
-                    value, error, scope = metric_values[nmr_key]
+                # A key present in the metric map means the metric *was* fitted
+                # for this residue; a null value then means the fit produced
+                # nothing, which is different from "metric never computed".
+                has_metric = bool(metric_values) and nmr_key in metric_values
+                value, error, scope = (
+                    metric_values[nmr_key] if has_metric else (None, None, "per_residue")
+                )
+                has_data = value is not None
+                status = "ok" if has_data else ("failed" if has_metric else "no_data")
                 
                 # Check type match
                 nmr_type = project_sequence[nmr_res_num - 1] if project_sequence and nmr_res_num > 0 and nmr_res_num <= len(project_sequence) else nmr_symbol
-                type_match = nmr_type and nmr_type.upper() == sr.res_name_1letter.upper()
+                type_match = bool(nmr_type and nmr_type.upper() == sr.res_name_1letter.upper())
                 if type_match:
                     type_matches += 1
                 
@@ -423,7 +438,9 @@ def map_nmr_to_structure(
                     nmr_res_name=nmr_type,
                     value=value,
                     error=error,
-                    has_data=value is not None,
+                    has_data=has_data,
+                    status=status,
+                    type_match=type_match,
                     scope=scope,
                     probe=probe,
                 ))
@@ -434,7 +451,8 @@ def map_nmr_to_structure(
         
         if not found:
             unmatched_nmr.append(nmr_key)
-            # Still add to mapped with has_data=False for display
+            # Still add to mapped for display: the table and chart show where the
+            # residue *would* have landed, flagged as missing from the structure.
             value, error, scope = (None, None, "per_residue")
             if metric_values and nmr_key in metric_values:
                 value, error, scope = metric_values[nmr_key]
@@ -451,6 +469,8 @@ def map_nmr_to_structure(
                 value=value,
                 error=error,
                 has_data=False,
+                status="missing",
+                type_match=False,
                 scope=scope,
                 probe=probe,
             ))

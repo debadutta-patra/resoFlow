@@ -343,6 +343,19 @@ Chemical-shift differences (Δω) are negative for downfield-shifted nuclei, so 
 
 The starting choice follows the metric: CEST Δω is signed because the experiment determines the sign, CPMG Δω starts as **|abs|** because ChemEx cannot determine its sign (the toggle then warns *sign undefined*). Metrics that cannot be negative (kex, pB, rates) have no toggle. Tube width always encodes the magnitude, since a width has no sign.
 
+### Which residues have data
+
+Every mapped residue is in exactly one of four states, shown with the same colour in the 3D view, the bar chart and the table:
+
+| State | 3D view | Meaning |
+|---|---|---|
+| **Fitted** | coloured, clearly thicker tube | mapped, and the metric has a value |
+| **Fit failed** | amber, thin | the metric was fitted for this residue but produced no value |
+| **No data** | grey, thin | the metric was never computed for this residue |
+| **Missing from structure** | not drawn | the NMR residue has no counterpart in the structure (red in the chart and table) |
+
+Residues with values are always at least several times thicker than the grey trace, so their colour and width are readable against the rest of the chain. The table's **status filter** isolates, for example, every residue whose fit failed.
+
 ### The linked views
 
 - **3D Viewer** — the structure as a putty tube. Tube width and colour follow the selected metric; residues without data are thin grey. The view follows the app's light/dark theme.

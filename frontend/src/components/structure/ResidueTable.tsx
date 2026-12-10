@@ -4,7 +4,13 @@
 
 import React, { useMemo, useState } from 'react';
 import type { MappedResidue, ViewerSettings } from '../../lib/structureViewer';
-import { getColorForValue, resolveColorSpec } from '../../lib/structureViewer';
+import {
+  getColorForValue,
+  resolveColorSpec,
+  STATUS_LABELS,
+  type ResidueStatus,
+} from '../../lib/structureViewer';
+import { StatusLegend } from './StatusLegend';
 
 interface ResidueTableProps {
   residues: MappedResidue[];
@@ -30,6 +36,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
   const [sortConfig, setSortConfig] = useState<SortConfig>(null);
   const [filter, setFilter] = useState('');
   const [scopeFilter, setScopeFilter] = useState<'all' | 'per_residue' | 'global_shared' | 'fixed'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | ResidueStatus>('all');
   const [showOnlyWithData, setShowOnlyWithData] = useState(false);
   
   // The legend, the bar chart and the 3D view all read this one scale.
@@ -59,7 +66,11 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
     if (scopeFilter !== 'all') {
       result = result.filter(r => r.scope === scopeFilter);
     }
-    
+
+    if (statusFilter !== 'all') {
+      result = result.filter(r => r.status === statusFilter);
+    }
+
     if (showOnlyWithData) {
       result = result.filter(r => r.has_data);
     }
@@ -87,7 +98,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
     }
     
     return result;
-  }, [residues, filter, scopeFilter, showOnlyWithData, sortConfig]);
+  }, [residues, filter, scopeFilter, statusFilter, showOnlyWithData, sortConfig]);
   
   const handleSort = (key: string) => {
     setSortConfig(prev => {
@@ -108,6 +119,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
     { key: 'struct_res_num', label: 'Struct Pos', width: '80px' },
     { key: 'struct_res_name', label: 'AA', width: '50px' },
     { key: 'chain', label: 'Chain', width: '60px' },
+    { key: 'status', label: 'Status', width: '130px' },
     { key: 'scope', label: 'Scope', width: '100px' },
     { key: 'value', label: 'Value', width: '100px' },
     { key: 'error', label: 'Error', width: '80px' },
@@ -116,17 +128,29 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
   
   // Render value cell
   function renderValueCell(residue: MappedResidue): React.ReactNode {
-    if (residue.has_data && residue.value !== null) {
+    if (residue.status === 'ok' && residue.value !== null) {
       return residue.value.toFixed(3);
     }
     return <span className="text-slate-400 italic">-</span>;
   }
   
   function renderErrorCell(residue: MappedResidue): React.ReactNode {
-    if (residue.has_data && residue.error !== null) {
+    if (residue.status === 'ok' && residue.error !== null) {
       return '\u00B1' + residue.error.toFixed(3);
     }
     return <span className="text-slate-400 italic">-</span>;
+  }
+  
+  function renderStatusCell(residue: MappedResidue): React.ReactNode {
+    const className = [
+      'inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium',
+      residue.status === 'ok' && 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300',
+      residue.status === 'failed' && 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
+      residue.status === 'missing' && 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
+      residue.status === 'no_data' && 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+    ].join(' ');
+
+    return <span className={className}>{STATUS_LABELS[residue.status]}</span>;
   }
   
   function renderScopeBadge(residue: MappedResidue): React.ReactNode {
@@ -165,6 +189,18 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
           <option value="per_residue">Per-residue</option>
           <option value="global_shared">Global shared</option>
           <option value="fixed">Fixed</option>
+        </select>
+        <select
+          value={statusFilter}
+          onChange={e => setStatusFilter(e.target.value as 'all' | ResidueStatus)}
+          className="px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg"
+          aria-label="Filter by residue status"
+        >
+          <option value="all">All statuses</option>
+          <option value="ok">Fitted</option>
+          <option value="failed">Fit failed</option>
+          <option value="no_data">No data</option>
+          <option value="missing">Missing from structure</option>
         </select>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -237,6 +273,9 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
                     {residue.chain}
                   </td>
                   <td className="px-3 py-2">
+                    {renderStatusCell(residue)}
+                  </td>
+                  <td className="px-3 py-2">
                     {renderScopeBadge(residue)}
                   </td>
                   <td className="px-3 py-2 font-mono text-slate-900 dark:text-white">
@@ -272,6 +311,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
             Min: {colorSpec.range.min.toFixed(2)} | Max: {colorSpec.range.max.toFixed(2)}
           </span>
         </div>
+        <StatusLegend className="mt-2" />
       </div>
     </div>
   );
