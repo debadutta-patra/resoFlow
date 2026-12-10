@@ -101,7 +101,7 @@ const AdminDashboard: React.FC = () => {
         <div className="mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <div className="flex items-center space-x-4">
-              <Link to="/dashboard" className="text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors bg-slate-100 dark:bg-slate-800 p-2 rounded-lg">
+              <Link to="/dashboard" className="text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors bg-slate-100 dark:bg-slate-800 p-2 rounded-lg">
                 <ChevronLeft className="w-5 h-5" />
               </Link>
               <div className="bg-indigo-600 p-2 rounded-lg">
@@ -116,11 +116,11 @@ const AdminDashboard: React.FC = () => {
               <ThemeToggle />
               <div className="flex flex-col text-right">
                 <span className="text-sm font-medium text-slate-900 dark:text-white">{user?.full_name || 'Admin'}</span>
-                <span className="text-xs text-indigo-600 dark:text-indigo-400">Superuser</span>
+                <span className="text-xs text-indigo-800 dark:text-indigo-500">Superuser</span>
               </div>
               <button
                 onClick={logout}
-                className="text-slate-500 dark:text-slate-400 hover:text-red-500 dark:hover:text-red-400 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="text-slate-900 dark:text-slate-200 hover:text-red-500 dark:hover:text-red-400 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title="Sign out"
               >
                 <LogOut className="w-5 h-5" />
@@ -136,12 +136,12 @@ const AdminDashboard: React.FC = () => {
         <div className="flex sm:flex-row flex-col sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-white">User Management</h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-1">Manage accounts, roles, and access across the platform.</p>
+            <p className="text-slate-900 dark:text-slate-200 mt-1">Manage accounts, roles, and access across the platform.</p>
           </div>
         </div>
 
         {error && (
-            <div className="bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 p-4 rounded-xl border border-red-100 dark:border-red-500/50 flex items-start">
+            <div className="bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-500 p-4 rounded-xl border border-red-100 dark:border-red-500/50 flex items-start">
               <div className="flex-1">{error}</div>
             </div>
         )}
@@ -152,7 +152,7 @@ const AdminDashboard: React.FC = () => {
           <div className="p-4 border-b border-slate-100 dark:border-slate-700/50 bg-slate-50/50 dark:bg-slate-800/50 flex justify-between items-center transition-colors">
              <div className="relative max-w-sm w-full">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-4 w-4 text-slate-400 dark:text-slate-500" />
+                <Search className="h-4 w-4 text-slate-900 dark:text-slate-200" />
               </div>
               <input
                 type="text"
@@ -162,8 +162,8 @@ const AdminDashboard: React.FC = () => {
                 className="w-full pl-10 px-4 py-2 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:focus:ring-indigo-500/50 focus:border-indigo-500 transition-all text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500"
               />
             </div>
-            <div className="flex items-center space-x-2 text-sm text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900/50 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-sm transition-colors">
-              <Users className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+            <div className="flex items-center space-x-2 text-sm text-slate-900 dark:text-slate-200 bg-white dark:bg-slate-900/50 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-sm transition-colors">
+              <Users className="w-4 h-4 text-indigo-800 dark:text-indigo-500" />
               <span className="font-medium text-slate-900 dark:text-white">{filteredUsers.length}</span> Users
             </div>
           </div>
@@ -171,7 +171,7 @@ const AdminDashboard: React.FC = () => {
           {/* Data Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm whitespace-nowrap">
-              <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-medium transition-colors">
+              <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-200 font-medium transition-colors">
                 <tr>
                   <th className="px-6 py-4">User</th>
                   <th className="px-6 py-4">Status</th>
@@ -184,23 +184,23 @@ const AdminDashboard: React.FC = () => {
                   <tr key={u.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors group">
                     <td className="px-6 py-4">
                       <div className="flex items-center">
-                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900 dark:to-purple-900 flex items-center justify-center text-indigo-700 dark:text-indigo-300 font-semibold ring-2 ring-white dark:ring-slate-800 shadow-sm transition-colors">
+                        <div className="h-10 w-10 rounded-full bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900 dark:to-purple-900 flex items-center justify-center text-indigo-800 dark:text-indigo-500 font-semibold ring-2 ring-white dark:ring-slate-800 shadow-sm transition-colors">
                           {u.full_name ? u.full_name.charAt(0).toUpperCase() : u.email.charAt(0).toUpperCase()}
                         </div>
                         <div className="ml-4">
                           <div className="font-medium text-slate-900 dark:text-white">{u.full_name || 'No Name Provided'}</div>
-                          <div className="text-slate-500 dark:text-slate-400 max-w-[200px] truncate">{u.email}</div>
+                          <div className="text-slate-900 dark:text-slate-200 max-w-[200px] truncate">{u.email}</div>
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
                       {u.is_active ? (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-500/30 shadow-sm">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-500 border border-emerald-200/60 dark:border-emerald-500/30 shadow-sm">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
                           Active
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-sm">
                           <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-500 mr-1.5"></span>
                           Inactive
                         </span>
@@ -208,12 +208,12 @@ const AdminDashboard: React.FC = () => {
                     </td>
                     <td className="px-6 py-4">
                       {u.is_superuser ? (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-500/30 shadow-sm">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-500 border border-indigo-200/60 dark:border-indigo-500/30 shadow-sm">
                           <ShieldCheck className="w-3 h-3 mr-1" />
                           Admin
                         </span>
                       ) : (
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 shadow-sm">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shadow-sm">
                           <Users className="w-3 h-3 mr-1" />
                           User
                         </span>
@@ -227,8 +227,8 @@ const AdminDashboard: React.FC = () => {
                           onClick={() => toggleUserStatus(u.id, 'is_superuser', u.is_superuser)}
                           className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                             u.is_superuser 
-                              ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200/60 dark:border-amber-500/30' 
-                              : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border border-indigo-200/60 dark:border-indigo-500/30'
+                              ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200/60 dark:border-amber-500/30' 
+                              : 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-500 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border border-indigo-200/60 dark:border-indigo-500/30'
                           }`}
                         >
                           {u.is_superuser ? (
@@ -245,8 +245,8 @@ const AdminDashboard: React.FC = () => {
                           onClick={() => toggleUserStatus(u.id, 'is_active', u.is_active)}
                           className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                             u.is_active 
-                              ? 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200/60 dark:border-red-500/30' 
-                              : 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200/60 dark:border-emerald-500/30'
+                              ? 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-500 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200/60 dark:border-red-500/30' 
+                              : 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-500 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200/60 dark:border-emerald-500/30'
                           }`}
                         >
                           {u.is_active ? (
@@ -281,8 +281,8 @@ const AdminDashboard: React.FC = () => {
                 ))}
                 {filteredUsers.length === 0 && (
                    <tr>
-                    <td colSpan={4} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
-                      <Users className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+                    <td colSpan={4} className="px-6 py-12 text-center text-slate-900 dark:text-slate-200">
+                      <Users className="w-8 h-8 text-slate-900 dark:text-slate-200 mx-auto mb-3" />
                       <p>No users found matching "{searchTerm}"</p>
                     </td>
                   </tr>

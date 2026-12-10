@@ -81,7 +81,7 @@ export const StepResultRow: React.FC<{ result: StepResultBadge; onOpenMcmc?: () 
   );
 };
 
-const iconBtn = 'p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed';
+const iconBtn = 'p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-900 dark:text-slate-200 disabled:opacity-30 disabled:cursor-not-allowed';
 
 export const StepTabs: React.FC<StepTabsProps> = ({
   steps,
@@ -169,10 +169,10 @@ export const StepTabs: React.FC<StepTabsProps> = ({
               <div className="flex items-center gap-1.5">
                 {!readOnly && (
                   <span title="Drag to reorder step">
-                    <GripVertical className="w-3 h-3 text-slate-900 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <GripVertical className="w-3 h-3 text-slate-900 dark:text-slate-200 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity" />
                   </span>
                 )}
-                <span className="font-mono text-xs text-slate-900">{idx + 1}</span>
+                <span className="font-mono text-xs text-slate-900 dark:text-slate-200">{idx + 1}</span>
 
                 {editing ? (
                   <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
@@ -192,7 +192,7 @@ export const StepTabs: React.FC<StepTabsProps> = ({
                         renameError ? 'border-red-500' : 'border-blue-500'
                       }`}
                     />
-                    <button type="button" onMouseDown={e => e.preventDefault()} onClick={commitRename} disabled={!!renameError} className="text-emerald-800 hover:text-emerald-500 p-0.5 disabled:opacity-30" aria-label="Save step name">
+                    <button type="button" onMouseDown={e => e.preventDefault()} onClick={commitRename} disabled={!!renameError} className="text-emerald-800 dark:text-emerald-700 hover:text-emerald-500 p-0.5 disabled:opacity-30" aria-label="Save step name">
                       <Check className="w-3.5 h-3.5" />
                     </button>
                   </div>

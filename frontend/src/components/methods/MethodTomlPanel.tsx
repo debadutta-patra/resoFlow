@@ -94,11 +94,11 @@ export const MethodTomlPanel: React.FC<MethodTomlPanelProps> = ({
 
       <div className={`${collapsed ? 'hidden lg:flex' : 'flex'} flex-col min-h-0 flex-1`}>
         {diff && stats && (
-          <div className="px-3 py-1.5 text-xs bg-slate-800 text-slate-900 border-b border-slate-700 flex items-center gap-2">
-            <span className="text-emerald-800">+{stats.added}</span>
+          <div className="px-3 py-1.5 text-xs bg-slate-800 text-slate-900 dark:text-slate-200 border-b border-slate-700 flex items-center gap-2">
+            <span className="text-emerald-800 dark:text-emerald-700">+{stats.added}</span>
             <span className="text-red-500">−{stats.removed}</span>
             <span>vs last run{lastRunAt ? ` (${new Date(lastRunAt).toLocaleString()})` : ''}</span>
-            {stats.added + stats.removed === 0 && <span className="text-slate-900">— identical</span>}
+            {stats.added + stats.removed === 0 && <span className="text-slate-900 dark:text-slate-200">— identical</span>}
           </div>
         )}
         <div className="p-3 bg-slate-900 overflow-auto flex-1 min-h-[8rem]">

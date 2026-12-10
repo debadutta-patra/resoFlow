@@ -12,6 +12,7 @@ import ProjectDetails from './pages/ProjectDetails';
 import SpectraAnalysis from './pages/SpectraAnalysis';
 import AnalysisDetails from './pages/AnalysisDetails';
 import AnalysisReport from './pages/AnalysisReport';
+import StructureViewerPage from './pages/StructureViewer';
 import Layout from './components/Layout';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -87,6 +88,13 @@ const AppRoutes = () => {
       <Route path="/projects/:projectUuid/analysis/:analysisUuid/report" element={
         <ProtectedRoute>
           <AnalysisReport />
+        </ProtectedRoute>
+      } />
+      <Route path="/projects/:projectUuid/structure" element={
+        <ProtectedRoute>
+          <Layout>
+            <StructureViewerPage />
+          </Layout>
         </ProtectedRoute>
       } />
       <Route path="/admin" element={

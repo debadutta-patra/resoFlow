@@ -240,13 +240,13 @@ interface CestAnalysisManagerProps {
 // ── Helpers ─────────────────────────────────────────────────────────────
 
 const STATUS_COLORS: Record<string, string> = {
-  PENDING: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
-  RUNNING: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800',
-  CANCELLING: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
-  CANCELLED: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-  COMPLETED: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800',
-  COMPLETED_WITH_ERRORS: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
-  FAILED: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800',
+  PENDING: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
+  RUNNING: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-500 dark:border-blue-800',
+  CANCELLING: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-400 dark:border-amber-700',
+  CANCELLED: 'bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
+  COMPLETED: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-500 dark:border-emerald-800',
+  COMPLETED_WITH_ERRORS: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
+  FAILED: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-500 dark:border-red-800',
 };
 
 // ── Component ───────────────────────────────────────────────────────────
@@ -963,14 +963,14 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'
     } ${
       activeTab === key
-        ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50'
-        : 'text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/50'
+        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50'
+        : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'
     }`;
-  const inputCls = 'w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 dark:text-slate-200';
-  const labelCls = 'block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1 uppercase tracking-wider';
+  const inputCls = 'w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 dark:text-slate-200';
+  const labelCls = 'block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1 uppercase tracking-wider';
   const sectionCls = 'bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700';
   const btnPrimary = 'px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-all shadow-sm disabled:opacity-50';
-  const btnSecondary = 'px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-sm font-medium rounded-lg transition-all';
+  const btnSecondary = 'px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg transition-all';
 
   const selectedCestSpectra = useMemo(
     () => cestSpectra.filter(s => selectedSpectrumIds.includes(s.id)),
@@ -1001,7 +1001,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${STATUS_COLORS[status] || ''}`}>
             {(status === 'RUNNING' || status === 'PENDING' || status === 'CANCELLING' || isRunning) && <Loader2 className="w-3 h-3 animate-spin" />}
-            {status === 'COMPLETED' && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+            {status === 'COMPLETED' && <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />}
             <span>{status}</span>
           </span>
 
@@ -1013,8 +1013,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase border ${
             fitMode === 'global' 
-              ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800'
-              : 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-900/20 dark:text-indigo-400 dark:border-indigo-800'
+              ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-500 dark:border-blue-800'
+              : 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-900/20 dark:text-indigo-500 dark:border-indigo-800'
           }`}>
             {fitMode} Fit
           </span>
@@ -1029,15 +1029,15 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
             <button
               onClick={handleStop}
               disabled={isCancelling || status === 'CANCELLING'}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-600 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
             >
               <Square size={13} fill="currentColor" /> {isCancelling || status === 'CANCELLING' ? 'Cancelling...' : 'Stop Run'}
             </button>
           )}
           <div role="radiogroup" aria-labelledby="fit-mode-label" className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700" title={FIT_MODE_HELP}>
-            <span className="px-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300" id="fit-mode-label">Fit mode</span>
-            <button onClick={() => setFitMode('global')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'global' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-500 hover:text-slate-700'}`}>Global</button>
-            <button onClick={() => setFitMode('individual')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'individual' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-500 hover:text-slate-700'}`}>Individual</button>
+            <span className="px-1.5 text-xs font-semibold text-slate-900 dark:text-slate-200" id="fit-mode-label">Fit mode</span>
+            <button onClick={() => setFitMode('global')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'global' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-900 hover:text-slate-700'}`}>Global</button>
+            <button onClick={() => setFitMode('individual')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'individual' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-900 hover:text-slate-700'}`}>Individual</button>
             <FitModeHelp />
           </div>
 
@@ -1084,8 +1084,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         </div>
       </div>
 
-      {error && <div className="p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-400 text-sm flex items-start gap-2 whitespace-pre-line"><AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" /> <div>{error}</div></div>}
-      {successMsg && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-700 text-sm flex items-center gap-2"><Check className="w-4 h-4" /> {successMsg}</div>}
+      {error && <div className="p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-500 text-sm flex items-start gap-2 whitespace-pre-line"><AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" /> <div>{error}</div></div>}
+      {successMsg && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 dark:text-emerald-700 text-sm flex items-center gap-2"><Check className="w-4 h-4" /> {successMsg}</div>}
 
       <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm flex flex-col md:flex-row min-h-[600px]">
         {/* Sidebar */}
@@ -1103,7 +1103,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
             <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Parameters</span>
           </button>
           <button onClick={() => setActiveTab('methods')} className={tabCls('methods')} title="Methods">
-            <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-500 dark:text-indigo-400" />
+            <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-700 dark:text-indigo-500" />
             <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Methods</span>
           </button>
           <button onClick={() => setActiveTab('logs')} className={tabCls('logs')} title="Logs">
@@ -1124,7 +1124,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                 setIsSidebarCollapsed(newVal);
                 localStorage.setItem('resoFlow_sidebar_collapsed', String(newVal));
               }}
-              className={`flex items-center px-4 py-3 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850 rounded-xl transition-all gap-3 ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
+              className={`flex items-center px-4 py-3 text-sm font-medium text-slate-900 hover:text-slate-800 dark:text-slate-200 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850 rounded-xl transition-all gap-3 ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
               title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
             >
               {isSidebarCollapsed ? <ChevronRight className="w-4 h-4 flex-shrink-0" /> : <ChevronLeft className="w-4 h-4 flex-shrink-0" />}
@@ -1148,14 +1148,14 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className={sectionCls}>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-3">Select CEST Spectra</h4>
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-3">Select CEST Spectra</h4>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
                     {cestSpectra.map(s => (
                       <label key={s.id} className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all ${selectedSpectrumIds.includes(s.id) ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-slate-200 hover:border-slate-300'}`}>
                         <input type="checkbox" checked={selectedSpectrumIds.includes(s.id)} onChange={() => toggleSpectrumSelection(s.id)} className="w-4 h-4 accent-blue-600 rounded" />
                         <div className="flex-1 min-w-0">
-                          <span className="text-sm font-medium text-slate-800 dark:text-slate-200 block truncate">{s.name}</span>
-                          <div className="flex gap-3 text-[10px] text-slate-500 mt-0.5">
+                          <span className="text-sm font-medium text-slate-900 dark:text-slate-200 block truncate">{s.name}</span>
+                          <div className="flex gap-3 text-[10px] text-slate-900 dark:text-slate-200 mt-0.5">
                             {s.b1 != null && <span>B1: {s.b1} Hz</span>}
                             {s.b0 != null && <span>B0: {s.b0} MHz</span>}
                           </div>
@@ -1166,7 +1166,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                 </div>
                 <div className="space-y-4">
                   <div className={sectionCls}>
-                    <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-3">CEST Parameters</h4>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-3">CEST Parameters</h4>
                     <div className="grid grid-cols-2 gap-3 mb-4">
                       <div><label className={labelCls}>Kinetic Model</label>
                         <select value={model} onChange={e => setModel(e.target.value)} className={inputCls}>
@@ -1204,12 +1204,12 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
                   {generatedExperiments.length > 0 && (
                     <div className={sectionCls}>
-                      <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Generated Experiments</h4>
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-3">Generated Experiments</h4>
                       <div className="space-y-2 max-h-48 overflow-y-auto">
                         {generatedExperiments.map((exp, i) => (
                           <div key={i} onClick={() => handlePreviewFile(exp.path)} className="flex items-center justify-between p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all group">
-                            <span className="font-mono text-slate-600 dark:text-slate-400 group-hover:text-blue-600 truncate mr-2">{exp.path?.split('/').pop() || 'Experiment'}</span>
-                            <div className="flex gap-2 text-blue-600 dark:text-blue-400 font-bold shrink-0">
+                            <span className="font-mono text-slate-900 dark:text-slate-200 group-hover:text-blue-600 truncate mr-2">{exp.path?.split('/').pop() || 'Experiment'}</span>
+                            <div className="flex gap-2 text-blue-700 dark:text-blue-500 font-bold shrink-0">
                               <span>B1: {exp.b1} Hz</span>
                               <span>Offsets: {exp.offsets?.length || 0}</span>
                             </div>
@@ -1331,13 +1331,13 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                 <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 rounded-xl p-3.5 space-y-2 shadow-2xs">
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400" />
-                      <span className="font-bold text-blue-900 dark:text-blue-100">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700 dark:text-blue-500" />
+                      <span className="font-bold text-blue-900 dark:text-blue-500">
                         {progressInfo.message || progressInfo.stage || "Fitting in progress..."}
                       </span>
                     </div>
                     {progressInfo.percent !== undefined && (
-                      <span className="font-mono font-extrabold text-blue-800 dark:text-blue-300">
+                      <span className="font-mono font-extrabold text-blue-800 dark:text-blue-500">
                         {progressInfo.percent.toFixed(1)}%
                       </span>
                     )}
@@ -1356,7 +1356,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
               <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
                 <div className="flex items-center gap-2">
                   <span className={`w-2 h-2 rounded-full ${status === 'RUNNING' ? 'bg-emerald-500 animate-ping' : status === 'COMPLETED' ? 'bg-emerald-500' : status === 'FAILED' ? 'bg-rose-500' : 'bg-slate-400'}`} />
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="font-semibold text-slate-900 dark:text-slate-200">
                     {status === 'RUNNING' ? 'Live Execution Logs' : 'Process Execution Log'}
                   </span>
                 </div>
@@ -1368,10 +1368,10 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                       setTimeout(() => setCopyFeedback(false), 2000);
                     }}
                     disabled={!logs}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
                     title="Copy logs to clipboard"
                   >
-                    {copyFeedback ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copyFeedback ? <Check className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copyFeedback ? 'Copied!' : 'Copy'}</span>
                   </button>
                   <button
@@ -1385,7 +1385,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                       URL.revokeObjectURL(url);
                     }}
                     disabled={!logs}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
                     title="Download full log file"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -1504,12 +1504,12 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
               <div className="space-y-6 animate-in fade-in">
                 {status === 'COMPLETED_WITH_ERRORS' && (
                   <div className="p-4 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 flex items-start gap-3">
-                    <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <AlertTriangle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-semibold text-amber-900 dark:text-amber-200 text-sm">
+                      <div className="font-semibold text-amber-900 dark:text-amber-400 text-sm">
                         Fit completed with warnings / post-processing issues
                       </div>
-                      <div className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                      <div className="text-xs text-amber-800 dark:text-amber-400 mt-1">
                         {analysis.error_message || 'Results bundle was partially generated. Raw ChemEx output files remain intact.'}
                       </div>
                     </div>
@@ -1519,7 +1519,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                 {/* Results Header & Controls */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                   <div className="flex items-center gap-3 flex-wrap">
-                    <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
                       {analysisResults.fit_mode === 'individual' && currentResultResidue ? `Metrics for ${analysisResults.residue_mapping?.[currentResultResidue] || currentResultResidue}` : 'Global Analysis Summary'}
                     </h4>
@@ -1527,11 +1527,11 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                     {/* Step Selector Dropdown */}
                     {analysisResults.is_multi_step && analysisResults.step_order && analysisResults.step_order.length > 1 && (
                       <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs">
-                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Step:</span>
+                        <span className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">Step:</span>
                         <select
                           value={selectedStep}
                           onChange={(e) => handleStepSelect(e.target.value)}
-                          className="text-xs font-bold bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                          className="text-xs font-bold bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
                         >
                           {analysisResults.step_order.map(sname => {
                             const sObj = analysisResults.steps?.[sname];
@@ -1574,8 +1574,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                         onClick={() => setResultsViewMode('single')}
                         className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
                           resultsViewMode === 'single'
-                            ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
-                            : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                            ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                            : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
                         }`}
                         title="Single residue detailed profile"
                       >
@@ -1587,8 +1587,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                         onClick={() => setResultsViewMode('grid')}
                         className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
                           resultsViewMode === 'grid'
-                            ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
-                            : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                            ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                            : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
                         }`}
                         title="Small-multiples thumbnail layout of all residues"
                       >
@@ -1599,16 +1599,16 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
                     {/* Provisional State Badge */}
                     {analysisResults.is_provisional && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                        <AlertTriangle className="w-3 h-3 text-amber-500" />
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                        <AlertTriangle className="w-3 h-3 text-amber-800" />
                         Provisional
                       </span>
                     )}
 
                     {/* Partial Step Badge */}
                     {isStepPartial && !analysisResults.is_provisional && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                        <AlertTriangle className="w-3 h-3 text-amber-500" />
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                        <AlertTriangle className="w-3 h-3 text-amber-800" />
                         Partial Step
                       </span>
                     )}
@@ -1631,7 +1631,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                           alert('Failed to download report. Please check if the analysis results exist.');
                         }
                       }}
-                      className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 shadow-xs"
+                      className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 shadow-xs"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       Report (PDF)
@@ -1655,7 +1655,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                       }}
                       disabled={analysis.status !== 'COMPLETED'}
                       title={analysis.status !== 'COMPLETED' ? 'Analysis must be completed to export archive' : 'Download reproducible archive (ZIP)'}
-                      className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-800 dark:text-indigo-500 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Download Output (ZIP)
@@ -1678,13 +1678,13 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                 {/* Missing Step Empty State */}
                 {isStepMissing ? (
                   <div className="p-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
-                    <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-500">
+                    <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-800">
                       <AlertTriangle className="w-6 h-6" />
                     </div>
-                    <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">
                       Step '{selectedStep}' was not reached
                     </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                    <p className="text-xs text-slate-900 dark:text-slate-200 max-w-md mx-auto">
                       This step was planned in the method configuration, but the fit was interrupted or halted before this step was executed. No parameters or curves were written to disk for this step.
                     </p>
                   </div>
@@ -1694,7 +1694,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
                       {/* Card 1: k_ex (ab) */}
                       <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                           k_ex (ab)
                         </div>
                         <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1704,7 +1704,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
                       {/* Card 2: p_b */}
                       <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                           p_b
                         </div>
                         <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1714,7 +1714,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
                       {/* Card 3: k_ab */}
                       <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                           k_ab (forward)
                         </div>
                         <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1724,7 +1724,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
                       {/* Card 4: k_ba */}
                       <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                           k_ba (backward)
                         </div>
                         <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1735,24 +1735,24 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                       {/* Card 5: τ_B (Excited state lifetime, resoFlow-derived) */}
                       <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 shadow-xs relative">
                         <div className="flex items-center justify-between gap-1 mb-1">
-                          <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-widest">
+                          <div className="text-[10px] font-bold text-indigo-800 dark:text-indigo-500 uppercase tracking-widest">
                             τ_B (Lifetime)
                           </div>
                           <span 
-                            className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800 cursor-help"
+                            className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-500 font-bold border border-indigo-200 dark:border-indigo-800 cursor-help"
                             title="resoFlow-derived: τ_B = 1/K_BA with error σ(τ_B) = σ(K_BA)/K_BA²"
                           >
                             derived*
                           </span>
                         </div>
-                        <div className="text-lg font-extrabold text-indigo-900 dark:text-indigo-200 font-mono">
+                        <div className="text-lg font-extrabold text-indigo-900 dark:text-indigo-500 font-mono">
                           {formattedTauB.formatted}
                         </div>
                       </div>
 
                       {/* Card 6: Reduced χ² */}
                       <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                           Reduced χ²
                         </div>
                         <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1762,13 +1762,13 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
                       {/* Card 7: Overall χ² */}
                       <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                           Overall χ²
                         </div>
                         <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono flex items-baseline gap-1.5">
                           <span>{chisqrVal != null ? chisqrVal.toFixed(1) : '—'}</span>
                           {ndataVal != null && (
-                            <span className="text-[10px] font-normal text-slate-400 font-sans">
+                            <span className="text-[10px] font-normal text-slate-900 dark:text-slate-200 font-sans">
                               (N={ndataVal}, p={nvarysVal ?? '—'})
                             </span>
                           )}
@@ -1778,7 +1778,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                       {/* Card 8: AIC (if available) */}
                       {aicVal != null && (
                         <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                          <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                          <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                             AIC (Akaike)
                           </div>
                           <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1812,21 +1812,21 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                         {/* Table Header & Search */}
                         <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
                           <div className="flex items-center justify-between">
-                            <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                            <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200 flex items-center gap-1.5">
                               <span>Residues</span>
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-200">
                                 {resKeys.length} / {Object.keys(activeResidues).length}
                               </span>
                             </h5>
                           </div>
                           <div className="relative">
-                            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-900 dark:text-slate-200" />
                             <input
                               type="text"
                               value={resultsSearchQuery}
                               onChange={(e) => setResultsSearchQuery(e.target.value)}
                               placeholder="Filter residues (e.g. 13N)..."
-                              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
                             />
                           </div>
                         </div>
@@ -1834,7 +1834,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                         {/* Residues Table */}
                         <div className="overflow-y-auto max-h-[480px]">
                           <table className="w-full text-left text-xs border-collapse">
-                            <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 z-10">
+                            <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 z-10">
                               <tr>
                                 <th 
                                   onClick={() => handleToggleSort('res')}
@@ -1894,11 +1894,11 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                                 const r2Err = resObj?.r2_a?.stderr ?? (p?.r2_a as any)?.stderr;
                                 const formattedR2 = formatUncertainty(r2Val, r2Err, { unit: '' });
 
-                                let redChiBadgeCls = 'text-emerald-600 dark:text-emerald-400';
+                                let redChiBadgeCls = 'text-emerald-800 dark:text-emerald-500';
                                 if (rChi2Red != null && rChi2Red > 2.0) {
-                                  redChiBadgeCls = 'text-red-600 dark:text-red-400 font-bold';
+                                  redChiBadgeCls = 'text-red-600 dark:text-red-500 font-bold';
                                 } else if (rChi2Red != null && rChi2Red > 1.2) {
-                                  redChiBadgeCls = 'text-amber-600 dark:text-amber-400';
+                                  redChiBadgeCls = 'text-amber-800 dark:text-amber-400';
                                 }
 
                                 return (
@@ -1906,7 +1906,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                                     key={res} 
                                     onClick={() => setCurrentResultResidue(res)}
                                     title={rChi2Raw != null ? `resoFlow-derived raw χ²*: ${rChi2Raw.toFixed(1)} (DOF = Ndata - Nvarys)` : undefined}
-                                    className={`cursor-pointer transition-colors ${isSelected ? 'bg-blue-600 text-white font-bold' : 'hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+                                    className={`cursor-pointer transition-colors ${isSelected ? 'bg-blue-600 text-white font-bold' : 'hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
                                   >
                                     <td className="px-3 py-2 font-sans font-medium">
                                       {analysisResults.residue_mapping?.[res] || res}
@@ -1917,7 +1917,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                                     <td className={`px-2 py-2 ${isSelected ? 'text-white' : redChiBadgeCls}`}>
                                       {rChi2Red != null ? rChi2Red.toFixed(2) : '—'}
                                     </td>
-                                    <td className="px-2 py-2 text-slate-500 dark:text-slate-400">
+                                    <td className="px-2 py-2 text-slate-900 dark:text-slate-200">
                                       {formattedR2.formatted}
                                     </td>
                                   </tr>
@@ -1928,15 +1928,15 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                         </div>
 
                         {/* Footnote (§3.7) */}
-                        <div className="p-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-[10px] text-slate-400 italic">
+                        <div className="p-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-[10px] text-slate-900 dark:text-slate-200 italic">
                           Δω from DW_AB; Reduced χ² and R₂ with covariance error bars. τ_B = 1/K_BA is resoFlow-derived.
                         </div>
 
                         {/* Colors Customization */}
                         <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                          <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center justify-between">
+                          <h5 className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-2 flex items-center justify-between">
                             <span>B₁ Fields & Colors</span>
-                            <RotateCcw className="w-3 h-3 cursor-pointer hover:rotate-180 transition-transform text-slate-400 hover:text-slate-600" onClick={() => setFieldColors({})} />
+                            <RotateCcw className="w-3 h-3 cursor-pointer hover:rotate-180 transition-transform text-slate-900 dark:text-slate-200 hover:text-slate-600" onClick={() => setFieldColors({})} />
                           </h5>
                           <div className="flex flex-wrap gap-2">
                             {Object.keys(fieldColors).map(label => (
@@ -1947,7 +1947,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                                   onChange={(e) => setFieldColors({ ...fieldColors, [label]: e.target.value })}
                                   className="w-3.5 h-3.5 rounded cursor-pointer border-none bg-transparent p-0"
                                 />
-                                <span className="text-[9px] font-bold text-slate-700 dark:text-slate-300 font-mono">{label}</span>
+                                <span className="text-[9px] font-bold text-slate-900 dark:text-slate-200 font-mono">{label}</span>
                               </div>
                             ))}
                           </div>
@@ -1960,10 +1960,10 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                           /* Thumbnail Grid View (§4 Small Multiples) */
                           <div className="space-y-4">
                             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                              <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">
                                 All Residues Thumbnail Grid ({resKeys.length} items)
                               </h4>
-                              <p className="text-[10px] text-slate-400">Click any thumbnail to promote to single view</p>
+                              <p className="text-[10px] text-slate-900 dark:text-slate-200">Click any thumbnail to promote to single view</p>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 max-h-[640px] overflow-y-auto pr-1">
                               {resKeys.map(res => {
@@ -1983,7 +1983,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                                     className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-500 hover:shadow-md cursor-pointer transition-all bg-slate-50/50 dark:bg-slate-800/40 group"
                                   >
                                     <div className="flex items-center justify-between mb-1.5">
-                                      <span className="text-xs font-bold text-slate-800 dark:text-white group-hover:text-blue-600">
+                                      <span className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-blue-600">
                                         {analysisResults.residue_mapping?.[res] || res}
                                       </span>
                                       <div className="flex items-center gap-1">
@@ -1993,7 +1993,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                                           </span>
                                         )}
                                         {rChi2Red != null && (
-                                          <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${rChi2Red > 2.0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                                          <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${rChi2Red > 2.0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-800 dark:text-emerald-700'}`}>
                                             χ²: {rChi2Red.toFixed(2)}
                                           </span>
                                         )}
@@ -2116,19 +2116,19 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                                     <h4 className="text-lg font-bold text-slate-900 dark:text-white leading-none mb-1">
                                       {analysisResults.residue_mapping?.[resToUse] || resToUse || 'Select a Residue'}
                                     </h4>
-                                    <p className="text-[10px] font-medium text-slate-500 italic">
+                                    <p className="text-[10px] font-medium text-slate-900 dark:text-slate-200 italic">
                                       Ground state CS_A (solid blue), excited state CS_B (dashed red), and normalized I/I₀ profiles
                                     </p>
                                   </div>
                                   <div className="flex items-center gap-2 text-xs font-mono flex-wrap">
                                     {csA != null && (
-                                      <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-semibold flex items-center gap-1">
+                                      <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-500 border border-blue-200 dark:border-blue-800 font-semibold flex items-center gap-1">
                                         <span className="w-2 h-0.5 bg-blue-600 inline-block" />
                                         CS_A: {typeof csA === 'number' ? csA.toFixed(2) : csA} ppm
                                       </span>
                                     )}
                                     {csB != null && (
-                                      <span className="px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 font-semibold flex items-center gap-1">
+                                      <span className="px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-500 border border-red-200 dark:border-red-800 font-semibold flex items-center gap-1">
                                         <span className="w-2 h-0.5 border-t-2 border-dashed border-red-600 inline-block" />
                                         CS_B: {typeof csB === 'number' ? csB.toFixed(2) : csB} ppm
                                       </span>
@@ -2298,7 +2298,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
                       {/* Panel 1: Reduced χ² vs Residue */}
                       <div className={sectionCls}>
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                        <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
                           <span className="w-1.5 h-4 bg-blue-500 rounded-full" /> Reduced χ² vs Residue
                         </h4>
                         <Plot
@@ -2328,7 +2328,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
                       {/* Panel 2: R₂ Values vs Residue */}
                       <div className={sectionCls}>
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                        <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
                           <span className="w-1.5 h-4 bg-emerald-500 rounded-full" /> R₂ (s⁻¹) vs Residue
                         </h4>
                         <Plot
@@ -2378,7 +2378,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
                       {/* Panel 3: Δω vs Residue (§1.2) */}
                       <div className={sectionCls}>
-                        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+                        <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
                           <span className="w-1.5 h-4 bg-purple-500 rounded-full" /> Δω (ppm) vs Residue
                         </h4>
                         <Plot
@@ -2432,25 +2432,25 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
                         <button
                           type="button"
                           onClick={() => setShowProvenance(prev => !prev)}
-                          className="w-full p-3 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                          className="w-full p-3 flex items-center justify-between text-xs font-bold text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                         >
                           <div className="flex items-center gap-2">
-                            <Info className="w-4 h-4 text-slate-400" />
+                            <Info className="w-4 h-4 text-slate-900 dark:text-slate-200" />
                             <span>Run Provenance & Execution Details</span>
                           </div>
-                          {showProvenance ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
+                          {showProvenance ? <ChevronUp className="w-4 h-4 text-slate-900 dark:text-slate-200" /> : <ChevronDown className="w-4 h-4 text-slate-900 dark:text-slate-200" />}
                         </button>
                         {showProvenance && (
                           <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-xs font-mono space-y-2">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600 dark:text-slate-400">
-                              <div><strong className="text-slate-800 dark:text-slate-200 font-sans">ChemEx Version:</strong> {analysisResults.provenance.chemex_version || '2026.6.1'}</div>
-                              <div><strong className="text-slate-800 dark:text-slate-200 font-sans">Execution Date:</strong> {analysisResults.provenance.date || '—'}</div>
-                              <div className="sm:col-span-2"><strong className="text-slate-800 dark:text-slate-200 font-sans">Command:</strong> {analysisResults.provenance.command || 'chemex fit'}</div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-900 dark:text-slate-200">
+                              <div><strong className="text-slate-900 dark:text-slate-200 font-sans">ChemEx Version:</strong> {analysisResults.provenance.chemex_version || '2026.6.1'}</div>
+                              <div><strong className="text-slate-900 dark:text-slate-200 font-sans">Execution Date:</strong> {analysisResults.provenance.date || '—'}</div>
+                              <div className="sm:col-span-2"><strong className="text-slate-900 dark:text-slate-200 font-sans">Command:</strong> {analysisResults.provenance.command || 'chemex fit'}</div>
                               {analysisResults.provenance.root_seed && (
-                                <div><strong className="text-slate-800 dark:text-slate-200 font-sans">Root Seed:</strong> {analysisResults.provenance.root_seed}</div>
+                                <div><strong className="text-slate-900 dark:text-slate-200 font-sans">Root Seed:</strong> {analysisResults.provenance.root_seed}</div>
                               )}
                               {analysisResults.provenance.git_commit && (
-                                <div><strong className="text-slate-800 dark:text-slate-200 font-sans">Git Commit:</strong> {analysisResults.provenance.git_commit}</div>
+                                <div><strong className="text-slate-900 dark:text-slate-200 font-sans">Git Commit:</strong> {analysisResults.provenance.git_commit}</div>
                               )}
                             </div>
                           </div>
@@ -2472,19 +2472,19 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
             <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
-                  <FileText className="text-blue-600 dark:text-blue-400" size={20} />
+                  <FileText className="text-blue-700 dark:text-blue-500" size={20} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 leading-none">{previewFile.name}</h3>
-                  <p className="text-xs text-slate-500 mt-1">Generated Experiment Preview</p>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-none">{previewFile.name}</h3>
+                  <p className="text-xs text-slate-900 dark:text-slate-200 mt-1">Generated Experiment Preview</p>
                 </div>
               </div>
-              <button onClick={() => setPreviewFile(null)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-400 hover:text-slate-600 transition-all">
+              <button onClick={() => setPreviewFile(null)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-900 dark:text-slate-200 hover:text-slate-600 transition-all">
                 <ChevronRight className="rotate-45" size={24} />
               </button>
             </div>
             <div className="flex-1 overflow-auto p-6">
-              <pre className="font-mono text-xs leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre">
+              <pre className="font-mono text-xs leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre">
                 {previewFile.content}
               </pre>
             </div>

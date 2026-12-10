@@ -38,6 +38,16 @@ the API layer, so an experimental record written while the flag was on still
 deserialises after it is turned off.
 """
 
+ENABLE_STRUCTURE_VIEWER = "RESOFLOW_ENABLE_STRUCTURE_VIEWER"
+"""Gates the Structure viewer page (PDB/mmCIF viewer with putty mapping).
+
+Default false. When disabled the API returns 404 for all structure endpoints
+and the frontend hides the Structure tab in the project navbar.
+
+The database columns and pydantic fields exist regardless -- gating is at
+the API layer, so structure files and viewer settings persist regardless.
+"""
+
 _TRUTHY = {"1", "true", "yes", "on"}
 
 
@@ -53,6 +63,11 @@ def experimental_sdm_rex_enabled() -> bool:
     return _flag(ENABLE_EXPERIMENTAL_SDM_REX, default=False)
 
 
+def structure_viewer_enabled() -> bool:
+    """Whether the Structure viewer page is enabled."""
+    return _flag(ENABLE_STRUCTURE_VIEWER, default=False)
+
+
 def capabilities() -> Dict[str, object]:
     """The capability set the frontend reads to decide what to render.
 
@@ -64,9 +79,11 @@ def capabilities() -> Dict[str, object]:
     return {
         "features": {
             "experimental_sdm_rex": experimental_sdm_rex_enabled(),
+            "structure_viewer": structure_viewer_enabled(),
         },
         "flags": {
             "experimental_sdm_rex": ENABLE_EXPERIMENTAL_SDM_REX,
+            "structure_viewer": ENABLE_STRUCTURE_VIEWER,
         },
         "chemex": {
             "available": CHEMEX_AVAILABLE,

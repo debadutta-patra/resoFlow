@@ -103,7 +103,7 @@ export interface CpmgDispersionTabProps {
 
 const FIELD_PALETTE = ["#3b82f6", "#a855f7", "#06b6d4", "#f43f5e", "#10b981", "#f59e0b"];
 const num = (v: number | null | undefined, d = 1) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(d) : null);
-const dot = <span className="text-slate-300 dark:text-slate-600">·</span>;
+const dot = <span className="text-slate-900 dark:text-slate-200">·</span>;
 
 export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
   profiles = [],
@@ -260,7 +260,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
       className: "text-right",
       render: id => {
         const r = rexOf(id);
-        return r.rex === null ? dot : <span title={REX_DEFINITION}>{r.rex.toFixed(1)}{r.err !== null ? <span className="text-slate-400"> ±{r.err.toFixed(1)}</span> : null}</span>;
+        return r.rex === null ? dot : <span title={REX_DEFINITION}>{r.rex.toFixed(1)}{r.err !== null ? <span className="text-slate-900 dark:text-slate-200"> ±{r.err.toFixed(1)}</span> : null}</span>;
       },
       sortValue: id => rexOf(id).rex,
     },
@@ -271,7 +271,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
       render: id => {
         const ratio = dupRatioOf(id);
         if (ratio === null) return dot;
-        return <span className={dupFlagged(id) ? "text-amber-600 dark:text-amber-400 font-bold" : ""}>{ratio.toFixed(1)}×{dupFlagged(id) ? " ▲" : ""}</span>;
+        return <span className={dupFlagged(id) ? "text-amber-800 dark:text-amber-400 font-bold" : ""}>{ratio.toFixed(1)}×{dupFlagged(id) ? " ▲" : ""}</span>;
       },
       sortValue: id => dupRatioOf(id),
     },
@@ -296,7 +296,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
         if (dw === null) return dot;
         const c = cestRexConsistency(dw, seedOf(id), consistencyTol);
         return (
-          <span className={c === "disagree" ? "text-amber-600 dark:text-amber-400 font-bold" : ""} data-consistency={c}>
+          <span className={c === "disagree" ? "text-amber-800 dark:text-amber-400 font-bold" : ""} data-consistency={c}>
             {dw >= 0 ? "+" : "−"}{Math.abs(dw).toFixed(2)} {c === "consistent" ? "✓" : c === "disagree" ? "⚠" : ""}
           </span>
         );
@@ -409,7 +409,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
   };
 
   const sectionCls = "bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700";
-  const inputCls = "w-20 text-xs px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded text-slate-800 dark:text-slate-200";
+  const inputCls = "w-20 text-xs px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-slate-200";
 
   return (
     <div className="space-y-4 animate-in fade-in">
@@ -435,7 +435,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
       <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           onClick={() => setShowScreeningModal(!showScreeningModal)}
-          className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
+          className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 dark:text-blue-500 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
         >
           <BarChart2 className="w-3.5 h-3.5" />
           Screen on Rex Cutoff
@@ -443,7 +443,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
         {inheritable.length > 0 && (
           <button
             onClick={inheritFromCest}
-            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-500 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
             title={`Set DW_AB = CS_B − CS_A (signed) from ${cestSourceLabel} for ${inheritable.length} residue(s)`}
           >
             <ArrowDownToLine className="w-3.5 h-3.5" />
@@ -464,10 +464,10 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
       {showScreeningModal && (
         <div className="bg-white dark:bg-slate-900 p-4 border border-blue-200 dark:border-blue-800/80 rounded-xl shadow-md space-y-3" data-testid="rex-screening">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <BarChart2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <BarChart2 className="w-4 h-4 text-blue-700 dark:text-blue-500" />
               Rex screening
-              <span title={REX_DEFINITION}><Info className="w-3.5 h-3.5 text-slate-400" /></span>
+              <span title={REX_DEFINITION}><Info className="w-3.5 h-3.5 text-slate-900 dark:text-slate-200" /></span>
             </h4>
             <div className="flex items-center gap-3 text-xs">
               <label className="flex items-center gap-1.5">
@@ -475,7 +475,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
                 <input type="number" step={0.1} value={rexCutoff} onChange={e => setRexCutoff(parseFloat(e.target.value) || 0)} className={inputCls} aria-label="Rex cutoff" />
                 s⁻¹
               </label>
-              <span className="font-semibold text-emerald-700 dark:text-emerald-300" data-testid="rex-above-count">
+              <span className="font-semibold text-emerald-800 dark:text-emerald-500" data-testid="rex-above-count">
                 {aboveCutoff.length} / {safeProfiles.length} above cutoff
               </span>
               <button onClick={handleApplyCutoff} className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 text-white font-bold rounded-lg">
@@ -483,7 +483,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
               </button>
             </div>
           </div>
-          <p className="text-[11px] text-slate-500">{REX_DEFINITION} Drag the dashed line or type a value; click a bar to open that residue.</p>
+          <p className="text-[11px] text-slate-900 dark:text-slate-200">{REX_DEFINITION} Drag the dashed line or type a value; click a bar to open that residue.</p>
           <Plot
             data={[barTrace]}
             layout={{
@@ -514,10 +514,10 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-label="Seed |Δω| from Rex">
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl max-w-lg w-full p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100">Seed |Δω| from Rex</h4>
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Seed |Δω| from Rex</h4>
               <button onClick={() => setShowSeedDialog(false)} aria-label="Close"><X className="w-4 h-4" /></button>
             </div>
-            <p className="text-slate-600 dark:text-slate-300">
+            <p className="text-slate-900 dark:text-slate-200">
               Fast-exchange relation <span className="font-mono">Rex ≈ pA·pB·Δω²/kex</span>, so |Δω| = √(Rex·kex / (pA·pB)). Only the product
               pA·pB·Δω² is determined by Rex: the seed is shown as a range over the pB and kex spans below. Rex uses the field with the largest Rex.
               The sign is unknown; use Pick CEST to set it.
@@ -547,7 +547,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
                 </div>
               );
             })()}
-            {rexSeed && <p className="text-slate-400">Last applied {new Date(rexSeed.appliedAt).toLocaleString()}: pB {rexSeed.pb}, kex {rexSeed.kex} ({rexSeed.residues} residues).</p>}
+            {rexSeed && <p className="text-slate-900 dark:text-slate-200">Last applied {new Date(rexSeed.appliedAt).toLocaleString()}: pB {rexSeed.pb}, kex {rexSeed.kex} ({rexSeed.residues} residues).</p>}
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowSeedDialog(false)} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600">Cancel</button>
               <button onClick={applySeeds} className="px-3 py-1.5 rounded-lg bg-purple-600 text-white font-bold">
@@ -562,9 +562,9 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className={`lg:col-span-2 ${sectionCls} space-y-3`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
-              <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <span>{currentProfile.full_residue || currentProfile.residue}</span>
-                <span className="text-xs font-normal text-slate-400 font-mono">({currentProfile.residue})</span>
+                <span className="text-xs font-normal text-slate-900 dark:text-slate-200 font-mono">({currentProfile.residue})</span>
               </h3>
               <div className="flex items-center gap-2 text-xs flex-wrap">
                 {(currentProfile.experiments || []).map((exp, idx) => {
@@ -578,11 +578,11 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
                   return (
                     <div key={idx} className="flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold" style={{ borderColor: color + "40", backgroundColor: color + "15" }} data-testid="field-chip">
                       <span style={{ color }}>{formatFieldMHz(exp?.b0)}:</span>
-                      <span className="text-slate-800 dark:text-slate-200" title={REX_DEFINITION}>
+                      <span className="text-slate-900 dark:text-slate-200" title={REX_DEFINITION}>
                         Rex = {num(rex) ?? "—"}{num(err) ? ` ± ${num(err)}` : ""} s⁻¹
                       </span>
-                      <span className="text-slate-500" title="RMS of the reported R2,eff errors in use">σ in use {num(used, 2) ?? "—"}</span>
-                      <span className={flagged ? "text-amber-600 dark:text-amber-400" : "text-slate-500"} title="Pooled SD of duplicate ν_CPMG points">
+                      <span className="text-slate-900 dark:text-slate-200" title="RMS of the reported R2,eff errors in use">σ in use {num(used, 2) ?? "—"}</span>
+                      <span className={flagged ? "text-amber-800 dark:text-amber-400" : "text-slate-900"} title="Pooled SD of duplicate ν_CPMG points">
                         pooled dup {num(f?.duplicates?.pooled_sd, 2) ?? "n/a"}{ratio !== null ? ` (${ratio.toFixed(1)}×)` : ""}
                         {flagged && <AlertTriangle className="inline w-3 h-3 ml-0.5" />}
                       </span>
@@ -592,7 +592,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-900 dark:text-slate-200">
               <label className="flex items-center gap-1">
                 <input type="checkbox" checked={showGuide} onChange={e => setShowGuide(e.target.checked)} /> Guide line through mean R2,eff
               </label>
@@ -606,7 +606,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
                   <input type="number" min={0} step={0.05} value={consistencyTol} onChange={e => setConsistencyTol(parseFloat(e.target.value) || 0)} className={inputCls} aria-label="CEST tolerance" />
                 </label>
               )}
-              {anyDup && <span className="text-slate-400">◆ = duplicate ν_CPMG</span>}
+              {anyDup && <span className="text-slate-900 dark:text-slate-200">◆ = duplicate ν_CPMG</span>}
             </div>
 
             <div className="rounded-xl overflow-hidden bg-white dark:bg-slate-900 p-2 border border-slate-200 dark:border-slate-700">
@@ -631,7 +631,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
           <ResidueTable browser={browser} columns={columns} filters={filters} rowClassName={id => (dupFlagged(id) ? "border-l-2 border-amber-400" : "")} className="h-[560px]" />
         </div>
       ) : (
-        <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-500">
+        <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-200">
           No CPMG dispersion profiles available. Select spectra in the Experiments tab and click Generate Data Files.
         </div>
       )}

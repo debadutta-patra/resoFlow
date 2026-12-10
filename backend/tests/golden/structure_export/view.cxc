@@ -1,0 +1,31 @@
+# resoFlow Structure Export (ChimeraX)
+#
+# The attribute file next to this script carries one value per residue:
+#   attribute: resoFlow_metric
+#   recipient: residues
+#   match mode: 1-to-1
+#
+# Values are literal; nothing is recomputed at run time.
+
+# Analysis: CEST Figure 2 (UUID: abcdef12-3456-7890-abcd-ef1234567890)
+# Step: STEP2
+# Metric: dw_AB (dw_ab) [ppm]
+# Structure: structures/9jmt.cif
+# Numbering: auth
+# Colour range: -6.523 .. 6.523 (signed)
+# Palette: blue_white_red
+# resoFlow version: 2026.12
+# Script format: 2
+
+# ---- Load structure --------------------------------------------------------
+# The structure is expected next to this script (the ZIP bundle ships it).
+open "9jmt.cif"
+
+# ---- Attribute values ------------------------------------------------------
+defattr "dw_ab.defattr"
+
+# ---- Representation --------------------------------------------------------
+# palette: blue_white_red as explicit colour stops
+color byattribute r:resoFlow_metric palette "0.000,#374eb8:0.500,#ffffff:1.000,#df3b3b" range -6.523,6.523 noValueColor #bbbbbb
+cartoon byattribute r:resoFlow_metric min:0.2 max:1.5
+key

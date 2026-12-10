@@ -260,8 +260,8 @@ export const CpmgModuleSelector: React.FC<CpmgModuleSelectorProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+          <Layers className="w-4 h-4 text-blue-700 dark:text-blue-500" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             ChemEx CPMG Experiment Module
           </h3>
         </div>
@@ -269,7 +269,7 @@ export const CpmgModuleSelector: React.FC<CpmgModuleSelectorProps> = ({
           href={selectedDef.docsUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-1 font-medium"
+          className="text-xs text-blue-700 hover:text-blue-700 dark:text-blue-500 dark:hover:text-blue-300 flex items-center gap-1 font-medium"
         >
           <span>ChemEx Docs</span>
           <ExternalLink className="w-3 h-3" />
@@ -279,13 +279,13 @@ export const CpmgModuleSelector: React.FC<CpmgModuleSelectorProps> = ({
       {/* Grid: Module selector and Details Box */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+          <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
             Selected Module
           </label>
           <select
             value={selectedParentId}
             onChange={(e) => onSelectParent(e.target.value)}
-            className="w-full text-sm px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-medium focus:ring-2 focus:ring-blue-500"
+            className="w-full text-sm px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200 font-medium focus:ring-2 focus:ring-blue-500"
           >
             {CPMG_MODULE_GROUPS.map((grp) => (
               <optgroup key={grp.groupName} label={grp.groupName}>
@@ -302,20 +302,20 @@ export const CpmgModuleSelector: React.FC<CpmgModuleSelectorProps> = ({
         {/* Right column: Badge & Description */}
         <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200 dark:border-slate-700/60 flex flex-col justify-center space-y-1 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedDef.name}</span>
-            <span className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-mono text-[10px] font-bold">
+            <span className="font-semibold text-slate-900 dark:text-slate-200">{selectedDef.name}</span>
+            <span className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-500 font-mono text-[10px] font-bold">
               {selectedDef.probe}
             </span>
             <span className="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 font-mono text-[10px] font-bold">
               key: {selectedDef.spinKeyExample}
             </span>
             {is0013 && selectedDef.has0013Variant && (
-              <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-mono text-[10px] font-bold">
+              <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-500 font-mono text-[10px] font-bold">
                 [0013]
               </span>
             )}
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+          <p className="text-[11px] text-slate-900 dark:text-slate-200 leading-snug">
             {selectedDef.description}
           </p>
         </div>
@@ -324,12 +324,12 @@ export const CpmgModuleSelector: React.FC<CpmgModuleSelectorProps> = ({
       {/* Variant Toggles */}
       {(selectedDef.has0013Variant || selectedDef.hasAntiTrosy || selectedDef.hasSmallProtein || selectedDef.hasDqFlag) && (
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-4 text-xs">
-          <span className="text-slate-400 font-semibold uppercase text-[10px] tracking-wider">
+          <span className="text-slate-900 dark:text-slate-200 font-semibold uppercase text-[10px] tracking-wider">
             Variant Options:
           </span>
 
           {selectedDef.has0013Variant && (
-            <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
+            <label className="flex items-center gap-2 cursor-pointer text-slate-900 dark:text-slate-200 font-medium">
               <input
                 type="checkbox"
                 checked={is0013}
@@ -341,7 +341,7 @@ export const CpmgModuleSelector: React.FC<CpmgModuleSelectorProps> = ({
           )}
 
           {selectedDef.hasAntiTrosy && (
-            <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
+            <label className="flex items-center gap-2 cursor-pointer text-slate-900 dark:text-slate-200 font-medium">
               <input
                 type="checkbox"
                 checked={isAntiTrosy}
@@ -353,7 +353,7 @@ export const CpmgModuleSelector: React.FC<CpmgModuleSelectorProps> = ({
           )}
 
           {selectedDef.hasSmallProtein && (
-            <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
+            <label className="flex items-center gap-2 cursor-pointer text-slate-900 dark:text-slate-200 font-medium">
               <input
                 type="checkbox"
                 checked={isSmallProtein}
@@ -365,7 +365,7 @@ export const CpmgModuleSelector: React.FC<CpmgModuleSelectorProps> = ({
           )}
 
           {selectedDef.hasDqFlag && (
-            <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-300 font-medium">
+            <label className="flex items-center gap-2 cursor-pointer text-slate-900 dark:text-slate-200 font-medium">
               <input
                 type="checkbox"
                 checked={isDoubleQuantum}

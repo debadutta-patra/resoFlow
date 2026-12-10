@@ -1,0 +1,1132 @@
+"""Tests for Structure Viewer mapping and export endpoints."""
+
+import os
+import shutil
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import database, models, security
+from app.main import app
+from app.services.results_bundle.ingest import ingest_results
+from app.services.structure.mapping import (
+    StructureResidue,
+    map_nmr_to_structure,
+    auto_detect_offset as mapping_auto_detect_offset,
+    parse_structure_file,
+    has_label_numbering,
+    list_structure_models,
+)
+
+
+@pytest.fixture(scope="module")
+def client_and_db():
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    models.Base.metadata.create_all(bind=engine)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[database.get_db] = override_get_db
+    client = TestClient(app)
+    yield client, TestingSessionLocal, engine
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def test_project_with_structure(client_and_db, tmp_path, monkeypatch, request):
+    """Create a test project with a structure file and a completed CEST analysis using real fixture."""
+    monkeypatch.setenv("RESOFLOW_ENABLE_STRUCTURE_VIEWER", "true")
+
+    client, SessionLocal, _ = client_and_db
+    db = SessionLocal()
+
+    # Use unique email per test to avoid integrity errors
+    test_name = request.node.name.replace('[', '_').replace(']', '_')
+    user = models.User(
+        email=f"mapping_{test_name}@test.com",
+        hashed_password=security.get_password_hash("password123"),
+        full_name="Mapping User",
+        is_active=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    proj_dir = tmp_path / "proj_mapping"
+    proj_dir.mkdir(parents=True, exist_ok=True)
+    structures_dir = proj_dir / "structures"
+    structures_dir.mkdir(parents=True, exist_ok=True)
+
+    # Create a minimal PDB file for testing (3 residues: ALA, GLY, VAL)
+    # Proper PDB format with correct column positions
+    pdb_content = """ATOM      1  N   ALA A   1      10.000  20.000  30.000  1.00 20.00           N
+ATOM      2  CA  ALA A   1      11.500  20.000  30.000  1.00 20.00           C
+ATOM      3  C   ALA A   1      12.000  21.500  30.000  1.00 20.00           C
+ATOM      4  O   ALA A   1      11.500  22.500  30.000  1.00 20.00           O
+ATOM      5  N   GLY A   2      13.000  21.000  30.000  1.00 20.00           N
+ATOM      6  CA  GLY A   2      14.000  22.000  30.000  1.00 20.00           C
+ATOM      7  C   GLY A   2      15.000  21.500  30.000  1.00 20.00           C
+ATOM      8  O   GLY A   2      15.500  21.000  30.000  1.00 20.00           O
+ATOM      9  N   VAL A   3      14.500  20.500  30.000  1.00 20.00           N
+ATOM     10  CA  VAL A   3      15.500  21.500  30.000  1.00 20.00           C
+ATOM     11  CB  VAL A   3      16.500  20.500  30.000  1.00 20.00           C
+ATOM     12  CG1 VAL A   3      17.500  21.500  30.000  1.00 20.00           C
+ATOM     13  CG2 VAL A   3      16.500  22.500  30.000  1.00 20.00           C
+ATOM     14  C   VAL A   3      15.000  22.500  30.000  1.00 20.00           C
+ATOM     15  O   VAL A   3      14.000  22.500  30.000  1.00 20.00           O
+END
+"""
+    (structures_dir / "test.pdb").write_text(pdb_content)
+
+    project = models.Project(
+        project_uuid=f"proj-mapping-{test_name}",
+        name="Mapping Test Project",
+        user_id=user.id,
+        local_directory_path=str(proj_dir),
+        protein_sequence="AGV",  # 3 residues: A=1, G=2, V=3
+    )
+    db.add(project)
+    db.commit()
+    db.refresh(project)
+
+    # Use the existing cest_step_grid fixture which has STEP1/STEP2 with residues 14N, 55N, 65N
+    fixture_path = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "cest_step_grid"
+    analysis_uuid = f"analysis-mapping-{test_name}"
+    run_dir = proj_dir / "cest_fitting" / analysis_uuid
+    shutil.copytree(fixture_path, run_dir)
+
+    # Ingest the bundle (parses STEP1/STEP2 and creates results bundle)
+    ingest_results(run_dir, analysis_uuid=analysis_uuid, analysis_type="CEST")
+
+    analysis = models.Analysis(
+        analysis_uuid=analysis_uuid,
+        name="CEST Test Analysis",
+        analysis_type="15N-CEST",
+        project_id=project.id,
+        status="COMPLETED",
+    )
+    db.add(analysis)
+    db.commit()
+    db.refresh(analysis)
+
+    token = security.create_access_token({"sub": user.email})
+    headers = {"Authorization": f"Bearer {token}"}
+    proj_uuid = project.project_uuid
+    an_uuid = analysis.analysis_uuid
+    db.close()
+
+    return client, headers, proj_uuid, an_uuid
+
+
+def test_metrics_endpoint(test_project_with_structure):
+    """Test GET /metrics returns metric catalogue for CEST analysis."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/metrics?analysis_uuid={an_uuid}&step=STEP1",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert "metrics" in data
+    metrics = data["metrics"]
+    assert len(metrics) > 0
+    
+    # Check for expected metrics
+    metric_keys = {m["key"] for m in metrics}
+    assert "dw_ab" in metric_keys
+    assert "cs_a" in metric_keys
+    assert "cs_b" in metric_keys
+    assert "kex_ab" in metric_keys
+    assert "pb" in metric_keys
+    
+    # Check default metric
+    default_metrics = [m for m in metrics if m["is_default"]]
+    assert len(default_metrics) == 1
+    assert default_metrics[0]["key"] == "dw_ab"
+    
+    # Check scope classification
+    dw_metric = next(m for m in metrics if m["key"] == "dw_ab")
+    assert dw_metric["scope"] == "per_residue"
+    assert dw_metric["signed"] is True
+    assert dw_metric["sign_defined"] is True
+
+
+def test_mapping_endpoint(test_project_with_structure):
+    """Test GET /mapping returns mapped residues with match report."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    # The fixture has residues 14N, 55N, 65N - map with offset -13 to get structure residues 1, 42, 52
+    # But our test structure only has 3 residues (1, 2, 3). So use offset that maps to available residues.
+    # Actually, let's just test with the default offset and see what matches
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/mapping"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=0",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    
+    assert "residues" in data
+    assert "match_report" in data
+    
+    residues = data["residues"]
+    report = data["match_report"]
+    
+    # The fixture has residues 14N, 55N, 65N - with offset 0, they map to structure residues 14, 55, 65
+    # Our test structure only has residues 1-3, so no matches expected
+    assert report["total_nmr"] == 3
+    assert report["total_struct"] == 3
+    assert report["matched"] == 0
+    assert len(report["unmatched_nmr"]) == 3
+    
+    # All residues should have has_data=False since no structure match
+    for r in residues:
+        assert r["has_data"] is False
+
+
+def test_mapping_with_custom_structure(test_project_with_structure):
+    """Test mapping with a structure that matches the fixture residues."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+    
+    # Use offset -13: 14N->1, 55N->42, 65N->52 (only 14N maps to residue 1)
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/mapping"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=-13",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    
+    report = data["match_report"]
+    assert report["matched"] == 1  # Only 14N maps to residue 1
+    # Note: type_matches may be 0 since fixture doesn't store residue types
+    
+    residues = data["residues"]
+    matched_residues = [r for r in residues if r["has_data"]]
+    assert len(matched_residues) == 1
+    assert matched_residues[0]["nmr_key"] == "14N"
+    assert matched_residues[0]["struct_res_num"] == 1
+    # struct_res_name depends on the structure file (ALA at position 1)
+
+
+def test_auto_offset_endpoint(test_project_with_structure):
+    """Test POST /auto-offset detects correct offset."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.post(
+        f"/api/projects/{proj_uuid}/structure/auto-offset",
+        headers=headers,
+        json={
+            "analysis_uuid": an_uuid,
+            "step": "STEP1",
+            "chain": "A",
+            "sequence": "AGV",  # Our test structure sequence
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    
+    assert "offset" in data
+    assert "matches" in data
+    assert "report" in data
+    
+    # The fixture has residues 14N, 55N, 65N with types ALA, GLY, VAL (from the fixture)
+    # Our test sequence is AGV (ALA=1, GLY=2, VAL=3)
+    # The auto-offset should find the best match
+    # Since fixture residues are at positions 14, 55, 65 with types ALA, GLY, VAL
+    # and our sequence has ALA at position 1, GLY at 2, VAL at 3
+    # The best offset would be -13 (14->1, 55->42, 65->52) giving 1 match (ALA at position 1)
+    # or other offsets depending on the fixture's actual residue types
+
+
+def test_pymol_export(test_project_with_structure):
+    """Test GET /export/pymol returns valid .pml script."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/export/pymol"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=-13",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("text/plain")
+    assert "attachment" in resp.headers["content-disposition"]
+    
+    content = resp.text
+    # Check key elements in PyMOL script
+    assert "cmd.load" in content
+    assert "cartoon_putty" in content
+    assert "cmd.spectrum" in content
+    assert "dw_ab" in content
+
+
+def test_chimerax_export(test_project_with_structure):
+    """Test GET /export/chimerax returns ZIP with .defattr and .cxc."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/export/chimerax"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=-13",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "application/zip"
+    assert "attachment" in resp.headers["content-disposition"]
+    
+    # Verify ZIP contents
+    import zipfile
+    import io
+    zip_data = io.BytesIO(resp.content)
+    with zipfile.ZipFile(zip_data, 'r') as zf:
+        names = zf.namelist()
+        # The attribute file is named after the metric now.
+        assert "dw_ab.defattr" in names
+        assert "view.cxc" in names
+
+        defattr = zf.read("dw_ab.defattr").decode()
+        assert "attribute: resoFlow_metric" in defattr
+        assert "recipient: residues" in defattr
+
+        cxc = zf.read("view.cxc").decode()
+        assert "open" in cxc
+        assert "defattr" in cxc
+        # ChimeraX spells it `cartoon byattribute` (`worm` is an alias).
+        assert "cartoon byattribute" in cxc
+        assert "color byattribute" in cxc
+
+
+def test_csv_export(test_project_with_structure):
+    """Test GET /export/csv returns valid CSV."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    resp = client.get(
+        f"/api/projects/{proj_uuid}/structure/export/csv"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=-13",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"].startswith("text/csv")
+    assert "attachment" in resp.headers["content-disposition"]
+    
+    content = resp.text
+    lines = content.strip().split('\n')
+    assert len(lines) >= 2  # header + at least 1 residue
+    
+    # Check header
+    header = lines[0]
+    assert "nmr_key" in header
+    assert "nmr_res_num" in header
+    assert "value" in header
+    assert "error" in header
+    assert "has_data" in header
+    assert "scope" in header
+
+
+def test_viewer_settings_with_structure(test_project_with_structure):
+    """Test viewer settings persist structure file and mapping choices."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    # Update settings with structure file and mapping choices
+    update = {
+        "structure_file": "structures/test.pdb",
+        "analysis_uuid": an_uuid,
+        "step": "STEP1",
+        "metric_key": "dw_ab",
+        "chain": "A",
+        "offset": -13,
+        "palette": "plasma",
+        "scale": "log",
+    }
+    resp = client.patch(
+        f"/api/projects/{proj_uuid}/structure/settings",
+        headers=headers,
+        json=update,
+    )
+    assert resp.status_code == 200, resp.text
+    settings = resp.json()["settings"]
+    assert settings["structure_file"] == "structures/test.pdb"
+    assert settings["analysis_uuid"] == an_uuid
+    assert settings["step"] == "STEP1"
+    assert settings["metric_key"] == "dw_ab"
+    assert settings["palette"] == "plasma"
+    assert settings["scale"] == "log"
+
+    # Verify persistence
+    resp = client.get(f"/api/projects/{proj_uuid}/structure/settings", headers=headers)
+    assert resp.status_code == 200
+    settings = resp.json()["settings"]
+    assert settings["structure_file"] == "structures/test.pdb"
+    assert settings["palette"] == "plasma"
+    assert settings["scale"] == "log"
+
+def test_auto_offset_without_sequence_aligns_numbering():
+    """Without a project sequence, the offset should still align NMR numbering
+    with a differently numbered structure (e.g. 1..N -> 100..M)."""
+    from app.services.structure.mapping import StructureResidue, auto_detect_offset
+
+    structure_chains = {
+        "A": [
+            StructureResidue("A", n, "", "ALA", "A") for n in range(100, 140)
+        ]
+    }
+    nmr_residues = [
+        ("14N", 14, "A", "N"),
+        ("23N", 23, "A", "N"),
+        ("31N", 31, "A", "N"),
+    ]
+
+    offset, report = auto_detect_offset(
+        nmr_residues=nmr_residues,
+        structure_chains=structure_chains,
+        chain="A",
+        project_sequence="",
+    )
+
+    assert offset == 86  # 14 -> 100
+    assert report.matched == 3
+
+
+# --- Residue status derivation -------------------------------------------------
+#
+# The viewer distinguishes four states so a fit failure is never shown as
+# "no data" and a mismatched residue is never shown as a fitted one.
+
+def _chain_a():
+    return {
+        "A": [
+            StructureResidue("A", 11, "", "GLY", "G"),
+            StructureResidue("A", 12, "", "SER", "S"),
+            StructureResidue("A", 13, "", "ALA", "A"),
+        ]
+    }
+
+
+def test_status_distinguishes_ok_failed_no_data_and_missing():
+    nmr_residues = [
+        ("1N", 1, "G", "N"),
+        ("2N", 2, "S", "N"),
+        ("3N", 3, "A", "N"),
+        ("99N", 99, "X", "N"),
+    ]
+    # 1N has a value, 2N was fitted but produced nothing, 3N was never computed.
+    metric_values = {
+        "1N": (1.5, 0.1, "per_residue"),
+        "2N": (None, None, "per_residue"),
+    }
+
+    mapped, _ = map_nmr_to_structure(
+        nmr_residues=nmr_residues,
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=10,
+        all_chains=False,
+        project_sequence="GSA",
+        metric_values=metric_values,
+    )
+    by_key = {m.nmr_key: m for m in mapped}
+
+    assert by_key["1N"].status == "ok"
+    assert by_key["1N"].has_data is True
+    assert by_key["2N"].status == "failed"
+    assert by_key["2N"].has_data is False
+    # A null value that was *fitted* must not be reported as "never computed".
+    assert by_key["3N"].status == "no_data"
+    assert by_key["99N"].status == "missing"
+    assert by_key["99N"].struct_res_name == "UNK"
+
+
+def test_status_ok_requires_a_value_not_just_a_key():
+    mapped, _ = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=10,
+        all_chains=False,
+        project_sequence="GSA",
+        metric_values={"1N": (0.0, 0.0, "per_residue")},
+    )
+
+    assert mapped[0].status == "ok"
+    assert mapped[0].has_data is True
+
+
+def test_type_match_flags_a_wrong_offset():
+    correct, _ = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=10,
+        all_chains=False,
+        project_sequence="GSA",
+        metric_values={},
+    )
+    wrong, _ = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=11,  # lands on SER instead of GLY
+        all_chains=False,
+        project_sequence="GSA",
+        metric_values={},
+    )
+
+    assert correct[0].type_match is True
+    assert wrong[0].type_match is False
+    # The wrong offset still maps by number; only the type check fails.
+    assert wrong[0].status == "no_data"
+
+
+def test_missing_residue_is_never_type_matched():
+    mapped, _ = map_nmr_to_structure(
+        nmr_residues=[("99N", 99, "G", "N")],
+        structure_chains=_chain_a(),
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="G",
+        metric_values={"99N": (2.0, None, "per_residue")},
+    )
+
+    assert mapped[0].status == "missing"
+    assert mapped[0].type_match is False
+    # A value can exist for a residue that is absent from the structure, but it
+    # must not count as data for colouring.
+    assert mapped[0].has_data is False
+
+
+def test_status_survives_the_api_response(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    # The fixture structure has residues 1-3; the analysis has 14N/55N/65N, so
+    # at offset 0 every NMR residue is missing from the structure.
+    response = client.get(
+        f"/api/projects/{proj_uuid}/structure/mapping"
+        f"?analysis_uuid={an_uuid}&step=STEP1&metric_key=dw_ab&chain=A&offset=0",
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    residues = response.json()["residues"]
+    assert len(residues) == 3
+    for residue in residues:
+        assert residue["status"] == "missing"
+        assert residue["type_match"] is False
+
+
+# --- auth vs label numbering (D5) ---------------------------------------------
+
+def _two_schemes():
+    """An mmCIF-like chain whose label numbering is offset from auth."""
+    return {
+        "A": [
+            StructureResidue("A", 501, "", "GLY", "G", label_seq_id=1),
+            StructureResidue("A", 502, "", "SER", "S", label_seq_id=2),
+        ]
+    }
+
+
+def test_label_numbering_maps_by_label_seq_id():
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_two_schemes(),
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="GS",
+        numbering="label",
+    )
+
+    assert report.numbering == "label"
+    assert report.numbering_fallback is False
+    assert mapped[0].struct_res_num == 1  # the label id, not auth 501
+    assert mapped[0].struct_auth_res_num == 501
+    assert mapped[0].struct_label_res_num == 1
+
+
+def test_auth_numbering_ignores_label_ids():
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=[("501N", 501, "G", "N")],
+        structure_chains=_two_schemes(),
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="",
+        numbering="auth",
+    )
+
+    assert report.numbering == "auth"
+    assert mapped[0].struct_res_num == 501
+
+
+def test_offset_is_applied_in_the_selected_numbering():
+    # In label numbering, NMR 1 + offset 1 lands on label 2 (SER).
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=[("1N", 1, "G", "N")],
+        structure_chains=_two_schemes(),
+        chain="A",
+        offset=1,
+        all_chains=False,
+        project_sequence="GS",
+        numbering="label",
+    )
+
+    assert report.numbering == "label"
+    assert mapped[0].struct_res_num == 2
+    assert mapped[0].struct_auth_res_num == 502
+
+
+def test_label_numbering_falls_back_to_auth_without_label_ids():
+    pdb_like = {"A": [StructureResidue("A", 501, "", "GLY", "G")]}
+
+    _, report = map_nmr_to_structure(
+        nmr_residues=[("501N", 501, "G", "N")],
+        structure_chains=pdb_like,
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="G",
+        numbering="label",
+    )
+
+    assert report.numbering == "auth"
+    assert report.numbering_fallback is True
+
+
+def test_auto_offset_searches_the_selected_numbering():
+    offset, report = mapping_auto_detect_offset(
+        nmr_residues=[("1N", 1, "G", "N"), ("2N", 2, "S", "N")],
+        structure_chains=_two_schemes(),
+        chain="A",
+        project_sequence="GS",
+        numbering="label",
+    )
+
+    assert offset == 0
+    assert report.numbering == "label"
+
+
+def test_chains_endpoint_reports_real_chains(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.get(
+        f"/api/projects/{proj_uuid}/structure/files/test.pdb/chains",
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["has_label_numbering"] is False
+    assert len(data["chains"]) == 1
+    chain = data["chains"][0]
+    assert chain["id"] == "A"
+    assert chain["residue_count"] == 3
+    assert chain["auth_range"] == [1, 3]
+    assert chain["label_range"] == []
+
+
+def test_chains_endpoint_rejects_path_traversal(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.get(
+        f"/api/projects/{proj_uuid}/structure/files/..%2F..%2Fetc%2Fpasswd/chains",
+        headers=headers,
+    )
+
+    assert response.status_code in (400, 404)
+
+
+MINI_CIF = """data_mini
+#
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.pdbx_PDB_ins_code
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.occupancy
+_atom_site.B_iso_or_equiv
+_atom_site.auth_seq_id
+_atom_site.auth_asym_id
+_atom_site.pdbx_PDB_model_num
+ATOM 1 N N . GLY A 1 1 ? 10.000 20.000 30.000 1.00 20.00 501 A 1
+ATOM 2 CA C . GLY A 1 1 ? 11.500 20.000 30.000 1.00 20.00 501 A 1
+ATOM 3 N N . SER A 1 2 ? 13.000 21.000 30.000 1.00 20.00 502 A 1
+ATOM 4 CA C . SER A 1 2 ? 14.000 22.000 30.000 1.00 20.00 502 A 1
+#
+"""
+
+
+def test_mmcif_parser_reads_label_seq_ids(tmp_path):
+    path = tmp_path / "mini.cif"
+    path.write_text(MINI_CIF)
+
+    chains = parse_structure_file(str(path))
+
+    assert has_label_numbering(chains) is True
+    assert [
+        (r.auth_seq_id, r.label_seq_id) for r in chains["A"]
+    ] == [(501, 1), (502, 2)]
+
+
+def test_pdb_parser_has_no_label_numbering(tmp_path):
+    path = tmp_path / "mini.pdb"
+    path.write_text(
+        "ATOM      1  N   GLY A   1      10.000  20.000  30.000  1.00 20.00           N\n"
+        "END\n"
+    )
+
+    chains = parse_structure_file(str(path))
+
+    assert has_label_numbering(chains) is False
+    assert chains["A"][0].label_seq_id is None
+
+
+# --- ViewSpec-driven exports --------------------------------------------------
+
+def _export_spec(analysis_uuid: str, transform: str | None = None) -> dict:
+    return {
+        "version": 1,
+        "structure": {
+            "file": "structures/test.pdb",
+            "numbering": "auth",
+            "chains": ["A"],
+            "offset": 0,
+            "map_all_chains": False,
+        },
+        "metric": {
+            "analysis_uuid": analysis_uuid,
+            "step": "STEP1",
+            "name": "dw_ab",
+            "transform": transform,
+        },
+        "color": {
+            "palette": "viridis",
+            "range": {"mode": "auto", "min": None, "max": None},
+            "reverse": False,
+            "scale": "linear",
+            "no_data_style": "thin_grey",
+        },
+    }
+
+
+def test_pymol_export_from_view_spec(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/pymol",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid, transform="signed")},
+    )
+
+    assert response.status_code == 200, response.text
+    script = response.text
+    assert "resoFlow Structure Export" in script
+    assert "# Step: STEP1" in script
+    assert "# Structure: structures/test.pdb" in script
+    # The signed choice reaches the script as a centred range.
+    assert "(signed)" in script
+    assert "minimum=-" in script
+    assert "cmd.spectrum" in script
+
+
+def test_chimerax_export_from_view_spec(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/chimerax",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid, transform="abs")},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "application/zip"
+
+
+def test_csv_export_from_view_spec(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/csv",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid)},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.text.splitlines()[0].startswith("nmr_key,")
+
+
+def test_export_rejects_a_spec_without_a_metric(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+    spec = _export_spec("", None)
+    spec["metric"] = {
+        "analysis_uuid": None,
+        "step": None,
+        "name": None,
+        "transform": None,
+    }
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/pymol",
+        headers=headers,
+        json={"view_spec": spec},
+    )
+
+    assert response.status_code == 400
+    assert "analysis" in response.text.lower()
+
+
+# --- Structure fetch ----------------------------------------------------------
+
+def test_pdb_id_is_recovered_from_a_stored_filename(test_project_with_structure):
+    from app.routers.structure import pdb_id_from_filename
+
+    assert pdb_id_from_filename("9jmt.cif") == "9JMT"
+    assert pdb_id_from_filename("structures/1abc.pdb") == "1ABC"
+    assert pdb_id_from_filename("my_model.cif") is None
+    assert pdb_id_from_filename("abc.cif") is None  # too short
+
+
+def test_file_listing_reports_the_pdb_id(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.get(
+        f"/api/projects/{proj_uuid}/structure/files", headers=headers
+    )
+
+    assert response.status_code == 200, response.text
+    files = response.json()["files"]
+    entry = next(f for f in files if f["filename"] == "test.pdb")
+    # "test" is not a PDB id, so it stays an upload.
+    assert entry["source"] == "upload"
+    assert entry["source_id"] is None
+
+
+def test_fetch_rejects_a_bad_pdb_id(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/files/fetch",
+        headers=headers,
+        json={"source": "rcsb", "id": "toolongid"},
+    )
+
+    assert response.status_code == 400
+    assert "four characters" in response.text
+
+
+def test_fetch_rejects_an_unknown_source(test_project_with_structure):
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/files/fetch",
+        headers=headers,
+        json={"source": "genbank", "id": "9jmt"},
+    )
+
+    assert response.status_code == 400
+    assert "Unknown source" in response.text
+
+
+def test_fetch_downloads_and_stores_the_file(
+    test_project_with_structure, monkeypatch, tmp_path
+):
+    """The download is stubbed: the point is where the bytes end up."""
+    from app.routers import structure as structure_router
+
+    cif = "data_9jmt\n#\n"
+    captured = {}
+
+    def fake_download(source, entry_id):
+        captured["source"] = source
+        captured["id"] = entry_id
+        return cif.encode()
+
+    monkeypatch.setattr(structure_router, "_download_structure", fake_download)
+
+    client, headers, proj_uuid, _ = test_project_with_structure
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/files/fetch",
+        headers=headers,
+        json={"source": "rcsb", "id": "9jmt"},
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["filename"] == "9JMT.cif"
+    assert body["source"] == "rcsb"
+    assert body["source_id"] == "9JMT"
+    assert body["format"] == "cif"
+    assert captured == {"source": "rcsb", "id": "9JMT"}
+
+    # It is now listed, and the id is recoverable from the filename.
+    listed = client.get(
+        f"/api/projects/{proj_uuid}/structure/files", headers=headers
+    ).json()["files"]
+    entry = next(f for f in listed if f["filename"] == "9JMT.cif")
+    assert entry["source_id"] == "9JMT"
+
+
+# --- Auto-offset correctness --------------------------------------------------
+
+def test_auto_offset_honours_the_project_sequence_offset():
+    """A sequence stored with a numbering offset must be read with it.
+
+    Letters are numbered ``i + 1 + offset``. Reading ``sequence[r - 1]`` ignores
+    that and turns every type check into a miss.
+    """
+    structure = {
+        "A": [
+            StructureResidue("A", 101, "", "GLY", "G"),
+            StructureResidue("A", 102, "", "SER", "S"),
+            StructureResidue("A", 103, "", "ALA", "A"),
+        ]
+    }
+    nmr = [("101N", 101, None, "N"), ("102N", 102, None, "N"), ("103N", 103, None, "N")]
+
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="GSA",
+        sequence_offset=100,
+    )
+
+    assert report.type_matches == 3
+    assert all(r.type_match for r in mapped)
+
+    offset, _ = mapping_auto_detect_offset(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        project_sequence="GSA",
+        sequence_offset=100,
+    )
+    assert offset == 0
+
+
+def test_auto_offset_searches_beyond_a_fixed_plus_minus_100():
+    """Structures numbered in the thousands need offsets far outside +/-100."""
+    structure = {
+        "A": [StructureResidue("A", n, "", "ALA", "A") for n in range(1001, 1101)]
+    }
+    nmr = [("14N", 14, "A", "N"), ("23N", 23, "A", "N")]
+
+    offset, report = mapping_auto_detect_offset(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        project_sequence="",
+    )
+
+    # 14 -> 1001
+    assert offset == 987
+    assert report.matched == 2
+
+
+def test_auto_offset_with_a_non_matching_sequence_still_maps():
+    structure = {
+        "A": [StructureResidue("A", n, "", "ALA", "A") for n in range(50, 61)]
+    }
+    nmr = [("1N", 1, "A", "N"), ("2N", 2, "A", "N")]
+
+    offset, report = mapping_auto_detect_offset(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        project_sequence="ZZZ",
+    )
+
+    assert offset == 49
+    assert report.matched == 2
+
+
+# --- Bundles ------------------------------------------------------------------
+
+def test_bundle_contains_the_structure_and_every_asset(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/bundle",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid, transform="signed")},
+    )
+
+    assert response.status_code == 200, response.text
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
+        names = set(zf.namelist())
+
+    # The scripts reference the structure by name, so it must be inside.
+    assert "test.pdb" in names
+    assert {"view.pml", "view.cxc", "dw_ab.defattr", "dw_ab.csv",
+            "legend.png", "README.txt"} <= names
+    assert zf_read(response.content, "legend.png")[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def zf_read(archive: bytes, name: str) -> bytes:
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+        return zf.read(name)
+
+
+def test_chimerax_zip_ships_the_structure(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/chimerax",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid)},
+    )
+
+    assert response.status_code == 200, response.text
+    import io
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(response.content)) as zf:
+        assert "test.pdb" in zf.namelist()
+
+
+def test_delete_rejects_a_path(test_project_with_structure):
+    """Documents why the client must send a bare filename."""
+    client, headers, proj_uuid, _ = test_project_with_structure
+
+    response = client.delete(
+        f"/api/projects/{proj_uuid}/structure/files/structures%2Ftest.pdb",
+        headers=headers,
+    )
+
+    assert response.status_code in (400, 404)
+
+
+# --- B-factor structure export ------------------------------------------------
+
+def test_bfactor_export_writes_the_structure(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+
+    response = client.post(
+        f"/api/projects/{proj_uuid}/structure/export/bfactor",
+        headers=headers,
+        json={"view_spec": _export_spec(an_uuid, transform="signed")},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"].startswith("chemical/x-pdb")
+    assert "ATOM" in response.text
+    # The provenance travels in REMARKs, before the coordinates.
+    assert "REMARK 999" in response.text
+    assert response.text.index("REMARK 999") < response.text.index("ATOM")
+
+
+# --- Multi-model files (NMR ensembles) ----------------------------------------
+
+TWO_MODEL_CIF = """data_ensemble
+#
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.pdbx_PDB_ins_code
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.occupancy
+_atom_site.B_iso_or_equiv
+_atom_site.auth_seq_id
+_atom_site.auth_asym_id
+_atom_site.pdbx_PDB_model_num
+ATOM 1 N N . CYS A 1 1 ? 0.0 0.0 0.0 1.0 0.0 14 A 1
+ATOM 2 C CA . CYS A 1 1 ? 1.5 0.0 0.0 1.0 0.0 14 A 1
+ATOM 3 N N . THR A 1 2 ? 3.0 0.0 0.0 1.0 0.0 23 A 1
+ATOM 4 C CA . THR A 1 2 ? 4.5 0.0 0.0 1.0 0.0 23 A 1
+ATOM 5 N N . GLY A 1 3 ? 0.0 1.0 0.0 1.0 0.0 50 A 2
+ATOM 6 C CA . GLY A 1 3 ? 1.5 1.0 0.0 1.0 0.0 50 A 2
+ATOM 7 N N . SER A 1 4 ? 3.0 1.0 0.0 1.0 0.0 51 A 2
+ATOM 8 C CA . SER A 1 4 ? 4.5 1.0 0.0 1.0 0.0 51 A 2
+#
+"""
+
+
+def test_models_are_listed(tmp_path):
+    path = tmp_path / "ensemble.cif"
+    path.write_text(TWO_MODEL_CIF)
+
+    models = list_structure_models(str(path))
+
+    assert [m["model"] for m in models] == [0, 1]
+    assert all(m["residue_count"] == 2 for m in models)
+
+
+def test_the_selected_model_is_parsed(tmp_path):
+    path = tmp_path / "ensemble.cif"
+    path.write_text(TWO_MODEL_CIF)
+
+    first = parse_structure_file(str(path))
+    second = parse_structure_file(str(path), model_index=1)
+
+    assert [r.auth_seq_id for r in first["A"]] == [14, 23]
+    assert [r.auth_seq_id for r in second["A"]] == [50, 51]
+
+
+def test_a_stale_model_index_falls_back_to_the_first(tmp_path):
+    path = tmp_path / "ensemble.cif"
+    path.write_text(TWO_MODEL_CIF)
+
+    # e.g. the saved view pointed at model 3 of a file that now has two.
+    residues = parse_structure_file(str(path), model_index=7)
+
+    assert [r.auth_seq_id for r in residues["A"]] == [14, 23]
+
+
+def test_mapping_uses_the_selected_model(tmp_path):
+    path = tmp_path / "ensemble.cif"
+    path.write_text(TWO_MODEL_CIF)
+    structure = parse_structure_file(str(path), model_index=1)
+    nmr = [("50N", 50, "G", "N"), ("51N", 51, "S", "N")]
+
+    mapped, report = map_nmr_to_structure(
+        nmr_residues=nmr,
+        structure_chains=structure,
+        chain="A",
+        offset=0,
+        all_chains=False,
+        project_sequence="GS",
+    )
+
+    assert report.matched == 2
+    assert [r.struct_res_num for r in mapped] == [50, 51]

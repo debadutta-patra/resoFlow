@@ -339,7 +339,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
           </h3>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700"
+            className="text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700"
           >
             <X className="w-5 h-5" />
           </button>
@@ -351,7 +351,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
             title="Go up (Backspace)"
             disabled={!parentItem}
             onClick={() => parentItem && fetchDirectory(parentItem.path)}
-            className="p-2 shrink-0 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            className="p-2 shrink-0 text-slate-900 hover:text-slate-700 dark:text-slate-200 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <CornerLeftUp className="w-5 h-5" />
           </button>
@@ -386,12 +386,12 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                       e.stopPropagation();
                       navigateToCrumb(-1);
                     }}
-                    className="shrink-0 font-medium text-blue-600 dark:text-indigo-400 hover:underline"
+                    className="shrink-0 font-medium text-blue-700 dark:text-indigo-500 hover:underline"
                   >
                     {breadcrumb.root.name}
                   </button>
                   {breadcrumb.segments.length > 0 && (
-                    <ChevronRight className="w-3.5 h-3.5 mx-0.5 shrink-0 text-slate-400" />
+                    <ChevronRight className="w-3.5 h-3.5 mx-0.5 shrink-0 text-slate-900 dark:text-slate-200" />
                   )}
                 </>
               )}
@@ -405,18 +405,18 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                     className={`shrink-0 hover:underline ${
                       idx === breadcrumb.segments.length - 1
                         ? 'text-slate-900 dark:text-white font-medium'
-                        : 'text-slate-500 dark:text-slate-400'
+                        : 'text-slate-900 dark:text-slate-200'
                     }`}
                   >
                     {segment}
                   </button>
                   {idx < breadcrumb.segments.length - 1 && (
-                    <ChevronRight className="w-3.5 h-3.5 mx-0.5 shrink-0 text-slate-400" />
+                    <ChevronRight className="w-3.5 h-3.5 mx-0.5 shrink-0 text-slate-900 dark:text-slate-200" />
                   )}
                 </React.Fragment>
               ))}
               {!breadcrumb && (
-                <span className="text-slate-400">Click to enter a path...</span>
+                <span className="text-slate-900 dark:text-slate-200">Click to enter a path...</span>
               )}
             </div>
           )}
@@ -428,8 +428,8 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
               onClick={() => setIsCreatingFolder(!isCreatingFolder)}
               className={`p-2 shrink-0 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                 isCreatingFolder
-                  ? 'bg-blue-100 text-blue-600 dark:bg-indigo-900/60 dark:text-indigo-400'
-                  : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                  ? 'bg-blue-100 text-blue-700 dark:bg-indigo-900/60 dark:text-indigo-500'
+                  : 'text-slate-900 hover:text-slate-700 dark:text-slate-200 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
               }`}
             >
               <FolderPlus className="w-5 h-5" />
@@ -441,7 +441,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
           {/* Quick access */}
           {quickLinks.length > 0 && (
             <div className="hidden md:flex w-48 shrink-0 flex-col border-r border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-y-auto p-2">
-              <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+              <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-900 dark:text-slate-200">
                 Quick access
               </p>
               {quickLinks.map(link => (
@@ -451,14 +451,14 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                   title={link.display_path}
                   className={`flex items-center px-2 py-1.5 rounded text-sm text-left truncate transition-colors ${
                     link.path === currentPath
-                      ? 'bg-blue-50 text-blue-700 dark:bg-indigo-900/40 dark:text-indigo-200'
-                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60'
+                      ? 'bg-blue-50 text-blue-700 dark:bg-indigo-900/40 dark:text-indigo-500'
+                      : 'text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60'
                   }`}
                 >
                   {link.isRoot ? (
-                    <HardDrive className="w-4 h-4 mr-2 shrink-0 text-slate-400" />
+                    <HardDrive className="w-4 h-4 mr-2 shrink-0 text-slate-900 dark:text-slate-200" />
                   ) : (
-                    <Folder className="w-4 h-4 mr-2 shrink-0 text-slate-400" />
+                    <Folder className="w-4 h-4 mr-2 shrink-0 text-slate-900 dark:text-slate-200" />
                   )}
                   <span className="truncate">{link.name}</span>
                 </button>
@@ -469,7 +469,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
           <div className="flex-1 min-w-0 flex flex-col">
             {/* Filter */}
             <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0 flex items-center">
-              <Search className="w-4 h-4 mr-2 shrink-0 text-slate-400" />
+              <Search className="w-4 h-4 mr-2 shrink-0 text-slate-900 dark:text-slate-200" />
               <input
                 type="text"
                 value={nameFilter}
@@ -484,7 +484,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
               {nameFilter && (
                 <button
                   onClick={() => setNameFilter('')}
-                  className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded"
+                  className="p-1 text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 rounded"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -498,7 +498,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
               className="flex-1 overflow-y-auto p-2 bg-slate-50 dark:bg-slate-900/50 min-h-[300px] focus:outline-none"
             >
               {error ? (
-                <div className="flex justify-center items-center h-full text-red-500 dark:text-red-400 text-sm p-4 text-center">
+                <div className="flex justify-center items-center h-full text-red-500 dark:text-red-500 text-sm p-4 text-center">
                   {error}
                 </div>
               ) : isLoading && items.length === 0 ? (
@@ -511,7 +511,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                   {isCreatingFolder && (
                     <div className="flex items-center px-3 py-2 bg-blue-50/50 dark:bg-indigo-900/20 rounded-md border border-blue-200 dark:border-indigo-800/50 mb-2 animate-in slide-in-from-top-2 duration-200">
                       <div className="mr-3">
-                        <FolderPlus className="w-5 h-5 text-blue-500 dark:text-indigo-400" />
+                        <FolderPlus className="w-5 h-5 text-blue-700 dark:text-indigo-500" />
                       </div>
                       <input
                         autoFocus
@@ -532,7 +532,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                         <button
                           onClick={handleCreateFolder}
                           disabled={isMkdirLoading || !newFolderName.trim()}
-                          className="p-1 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded disabled:opacity-50"
+                          className="p-1 text-emerald-800 dark:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded disabled:opacity-50"
                         >
                           <Check className="w-4 h-4" />
                         </button>
@@ -566,10 +566,10 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                           selectable || item.is_dir ? 'cursor-pointer' : 'cursor-default'
                         } ${
                           isSelected
-                            ? 'bg-blue-100 dark:bg-indigo-900/60 text-blue-900 dark:text-indigo-100'
+                            ? 'bg-blue-100 dark:bg-indigo-900/60 text-blue-900 dark:text-indigo-500'
                             : isFocused
-                            ? 'bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800/80'
+                            ? 'bg-slate-200/70 dark:bg-slate-800 text-slate-900 dark:text-slate-200'
+                            : 'text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-800/80'
                         } ${!selectable && item.name !== '..' && !item.is_dir ? 'opacity-60' : ''}`}
                       >
                         <div className="mr-3 shrink-0">
@@ -577,21 +577,21 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                             <Folder
                               className={`w-5 h-5 ${
                                 isSelected
-                                  ? 'text-blue-600 dark:text-indigo-400'
-                                  : 'text-blue-400 dark:text-indigo-500/70'
+                                  ? 'text-blue-700 dark:text-indigo-500'
+                                  : 'text-blue-700 dark:text-indigo-500/70'
                               }`}
                               fill="currentColor"
                               fillOpacity={0.2}
                             />
                           ) : (
-                            <File className="w-5 h-5 text-slate-400 dark:text-slate-500" />
+                            <File className="w-5 h-5 text-slate-900 dark:text-slate-200" />
                           )}
                         </div>
                         <span className="flex-1 truncate text-sm" title={item.display_path}>
                           {item.name}
                           {item.is_symlink && (
                             <span
-                              className="ml-1 text-slate-400 dark:text-slate-500"
+                              className="ml-1 text-slate-900 dark:text-slate-200"
                               title={isBroken ? 'Broken symbolic link' : 'Symbolic link'}
                             >
                               {isBroken ? '⚠' : '↗'}
@@ -600,10 +600,10 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                         </span>
                         {item.name !== '..' && (
                           <>
-                            <span className="hidden sm:block w-20 shrink-0 text-right text-xs tabular-nums text-slate-400 dark:text-slate-500">
+                            <span className="hidden sm:block w-20 shrink-0 text-right text-xs tabular-nums text-slate-900 dark:text-slate-200">
                               {formatSize(item.size)}
                             </span>
-                            <span className="hidden sm:block w-28 shrink-0 text-right text-xs text-slate-400 dark:text-slate-500">
+                            <span className="hidden sm:block w-28 shrink-0 text-right text-xs text-slate-900 dark:text-slate-200">
                               {formatModified(item.modified)}
                             </span>
                           </>
@@ -617,7 +617,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                               e.stopPropagation();
                               openItem(item);
                             }}
-                            className="ml-2 p-1 shrink-0 rounded text-slate-400 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-slate-300/60 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition-opacity"
+                            className="ml-2 p-1 shrink-0 rounded text-slate-900 dark:text-slate-200 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-slate-300/60 dark:hover:bg-slate-700 hover:text-slate-700 dark:hover:text-slate-200 transition-opacity"
                           >
                             <ChevronRight className="w-4 h-4" />
                           </button>
@@ -627,7 +627,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                   })}
 
                   {filteredItems.length === 0 && (
-                    <div className="text-center text-slate-500 py-10 text-sm px-4">
+                    <div className="text-center text-slate-900 dark:text-slate-200 py-10 text-sm px-4">
                       {nameFilter ? (
                         <>
                           <p>
@@ -635,7 +635,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                           </p>
                           <button
                             onClick={() => setNameFilter('')}
-                            className="mt-2 text-blue-600 dark:text-indigo-400 hover:underline"
+                            className="mt-2 text-blue-700 dark:text-indigo-500 hover:underline"
                           >
                             Clear filter
                           </button>
@@ -663,7 +663,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0 flex items-center justify-between">
-          <div className="flex-1 truncate mr-4 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex-1 truncate mr-4 text-xs text-slate-900 dark:text-slate-200">
             {selectedItemPath ? (
               <span className="font-mono bg-slate-100 dark:bg-slate-900 px-2 py-1 rounded select-all">
                 {items.find(i => i.path === selectedItemPath)?.display_path ?? selectedItemPath}
@@ -677,7 +677,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
           <div className="flex space-x-3 shrink-0">
             <button
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none transition-colors"
+              className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none transition-colors"
             >
               Cancel
             </button>

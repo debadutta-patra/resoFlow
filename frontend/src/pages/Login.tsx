@@ -59,7 +59,7 @@ const Login: React.FC = () => {
         <h2 className="mt-2 text-center text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           resoFlow Platform
         </h2>
-        <p className="mt-2 text-center text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-2 text-center text-sm text-slate-900 dark:text-slate-200">
           Sign in to your Structural Biology workspace
         </p>
       </div>
@@ -71,14 +71,14 @@ const Login: React.FC = () => {
               <div className="bg-red-50 dark:bg-red-900/30 border-l-4 border-red-500 dark:border-red-500/50 p-4 rounded-md">
                 <div className="flex">
                   <div className="ml-3">
-                    <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
+                    <p className="text-sm text-red-700 dark:text-red-500">{error}</p>
                   </div>
                 </div>
               </div>
             )}
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="email" className="block text-sm font-medium text-slate-900 dark:text-slate-200">
                 Email Address
               </label>
               <div className="mt-1">
@@ -95,7 +95,7 @@ const Login: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+              <label htmlFor="password" className="block text-sm font-medium text-slate-900 dark:text-slate-200">
                 Password
               </label>
               <div className="mt-1">
@@ -128,12 +128,12 @@ const Login: React.FC = () => {
                 <div className="w-full border-t border-slate-200 dark:border-slate-700" />
               </div>
               <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400">New to resoFlow?</span>
+                <span className="px-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200">New to resoFlow?</span>
               </div>
             </div>
 
             <div className="mt-6 text-center">
-              <Link to="/register" className="font-medium text-blue-600 dark:text-indigo-400 hover:text-blue-500 dark:hover:text-indigo-300 transition-colors">
+              <Link to="/register" className="font-medium text-blue-700 dark:text-indigo-500 hover:text-blue-500 dark:hover:text-indigo-300 transition-colors">
                 Create an account
               </Link>
             </div>

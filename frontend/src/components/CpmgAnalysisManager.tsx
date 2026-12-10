@@ -111,13 +111,13 @@ interface CpmgAnalysisManagerProps {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800",
-  RUNNING: "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800",
-  CANCELLING: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700",
-  CANCELLED: "bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
-  COMPLETED: "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800",
-  COMPLETED_WITH_ERRORS: "bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800",
-  FAILED: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800",
+  PENDING: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800",
+  RUNNING: "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-500 dark:border-blue-800",
+  CANCELLING: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-400 dark:border-amber-700",
+  CANCELLED: "bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700",
+  COMPLETED: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-500 dark:border-emerald-800",
+  COMPLETED_WITH_ERRORS: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800",
+  FAILED: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-500 dark:border-red-800",
 };
 
 export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
@@ -711,12 +711,12 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
       isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'
     } ${
       activeTab === key
-        ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 font-semibold text-sm shadow-2xs border border-blue-200/60 dark:border-blue-800/60'
-        : 'text-sm text-slate-600 hover:text-slate-900 hover:bg-white dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/50 border border-transparent'
+        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-sm shadow-2xs border border-blue-200/60 dark:border-blue-800/60'
+        : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-white dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50 border border-transparent'
     }`;
 
   const btnPrimary = 'px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-all shadow-sm disabled:opacity-50';
-  const btnSecondary = 'px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 transition-all';
+  const btnSecondary = 'px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 transition-all';
   const sectionCls = "bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700";
 
   return (
@@ -726,7 +726,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${STATUS_COLORS[status] || STATUS_COLORS.PENDING}`}>
             {(status === "RUNNING" || status === "CANCELLING" || isFitting) && <Loader2 className="w-3 h-3 animate-spin" />}
-            {status === "COMPLETED" && <CheckCircle2 className="w-3 h-3 text-emerald-600" />}
+            {status === "COMPLETED" && <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />}
             <span>{status}</span>
           </span>
 
@@ -734,8 +734,8 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
 
           <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase border ${
             fitMode === 'global' 
-              ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800'
-              : 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-900/20 dark:text-indigo-400 dark:border-indigo-800'
+              ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-500 dark:border-blue-800'
+              : 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-900/20 dark:text-indigo-500 dark:border-indigo-800'
           }`}>
             {fitMode} Fit
           </span>
@@ -755,7 +755,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
             <button
               onClick={handleStop}
               disabled={isCancelling || status === "CANCELLING"}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-600 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
             >
               <Square size={13} fill="currentColor" />
               <span>{isCancelling || status === "CANCELLING" ? "Cancelling..." : "Stop Run"}</span>
@@ -764,13 +764,13 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
 
           {/* Fit Mode Switcher */}
           <div role="radiogroup" aria-labelledby="fit-mode-label" title={FIT_MODE_HELP} className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
-            <span className="px-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300" id="fit-mode-label">Fit mode</span>
+            <span className="px-1.5 text-xs font-semibold text-slate-900 dark:text-slate-200" id="fit-mode-label">Fit mode</span>
             <button
               onClick={() => setFitMode("global")}
               className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
                 fitMode === "global"
-                  ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-600"
-                  : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600"
+                  : "text-slate-900 hover:text-slate-700 dark:text-slate-200 dark:hover:text-slate-200"
               }`}
             >
               Global
@@ -779,8 +779,8 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
               onClick={() => setFitMode("individual")}
               className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
                 fitMode === "individual"
-                  ? "bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-600"
-                  : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                  ? "bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600"
+                  : "text-slate-900 hover:text-slate-700 dark:text-slate-200 dark:hover:text-slate-200"
               }`}
             >
               Individual
@@ -827,7 +827,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
 
       {/* Messages */}
       {error && (
-        <div className="p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl text-xs text-red-700 dark:text-red-300 flex items-center justify-between">
+        <div className="p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl text-xs text-red-700 dark:text-red-500 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -838,7 +838,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
         </div>
       )}
       {successMsg && (
-        <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+        <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-800 dark:text-emerald-500 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{successMsg}</span>
         </div>
@@ -880,7 +880,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
           </button>
 
           <button onClick={() => setActiveTab("methods")} className={tabCls("methods")} title="Methods">
-            <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-500 dark:text-indigo-400" />
+            <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-700 dark:text-indigo-500" />
             <span className={isSidebarCollapsed ? "md:hidden" : "md:inline"}>Methods</span>
           </button>
 
@@ -911,7 +911,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
                 setIsSidebarCollapsed(newVal);
                 localStorage.setItem("resoFlow_sidebar_collapsed", String(newVal));
               }}
-              className={`flex items-center px-4 py-3 text-sm font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850 rounded-xl transition-all gap-3 ${
+              className={`flex items-center px-4 py-3 text-sm font-medium text-slate-900 hover:text-slate-800 dark:text-slate-200 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850 rounded-xl transition-all gap-3 ${
                 isSidebarCollapsed ? "justify-center" : "justify-start"
               }`}
               title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
@@ -944,7 +944,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Select CPMG Spectra */}
                 <div className={sectionCls}>
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-3">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-3">
                     Select CPMG Spectra
                   </h4>
                   <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -970,10 +970,10 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
                             className="w-4 h-4 accent-blue-600 rounded"
                           />
                           <div className="flex-1 min-w-0">
-                            <span className="text-sm font-medium text-slate-800 dark:text-slate-200 block truncate">
+                            <span className="text-sm font-medium text-slate-900 dark:text-slate-200 block truncate">
                               {s.name}
                             </span>
-                            <div className="flex gap-3 text-[10px] text-slate-500 mt-0.5">
+                            <div className="flex gap-3 text-[10px] text-slate-900 dark:text-slate-200 mt-0.5">
                               {s.b0 != null && <span>B0: {s.b0} MHz</span>}
                               {s.t_relax != null && <span>time_t2: {s.t_relax} s</span>}
                             </div>
@@ -1008,7 +1008,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
 
                   {generatedExperiments.length > 0 && (
                     <div className={sectionCls}>
-                      <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-3">
                         Generated Experiments
                       </h4>
                       <div className="space-y-2 max-h-48 overflow-y-auto">
@@ -1023,10 +1023,10 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
                             }
                             className="flex items-center justify-between p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all group"
                           >
-                            <span className="font-mono text-slate-600 dark:text-slate-400 group-hover:text-blue-600 truncate mr-2">
+                            <span className="font-mono text-slate-900 dark:text-slate-200 group-hover:text-blue-600 truncate mr-2">
                               {exp.filename || `Experiment ${i + 1}`}
                             </span>
-                            <div className="flex gap-2 text-blue-600 dark:text-blue-400 font-bold shrink-0">
+                            <div className="flex gap-2 text-blue-700 dark:text-blue-500 font-bold shrink-0">
                               <span>Profiles: {exp.profiles_count || 0}</span>
                             </div>
                           </div>
@@ -1120,13 +1120,13 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
                 <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 rounded-xl p-3.5 space-y-2 shadow-2xs">
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600 dark:text-blue-400" />
-                      <span className="font-bold text-blue-900 dark:text-blue-100">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700 dark:text-blue-500" />
+                      <span className="font-bold text-blue-900 dark:text-blue-500">
                         {progressInfo.message || progressInfo.stage || "Fitting in progress..."}
                       </span>
                     </div>
                     {progressInfo.percent !== undefined && (
-                      <span className="font-mono font-extrabold text-blue-800 dark:text-blue-300">
+                      <span className="font-mono font-extrabold text-blue-800 dark:text-blue-500">
                         {progressInfo.percent.toFixed(1)}%
                       </span>
                     )}
@@ -1145,7 +1145,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
               <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
                 <div className="flex items-center gap-2">
                   <span className={`w-2 h-2 rounded-full ${status === 'RUNNING' ? 'bg-emerald-500 animate-ping' : status === 'COMPLETED' ? 'bg-emerald-500' : status === 'FAILED' ? 'bg-rose-500' : 'bg-slate-400'}`} />
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="font-semibold text-slate-900 dark:text-slate-200">
                     {status === 'RUNNING' ? 'Live Execution Logs' : 'Process Execution Log'}
                   </span>
                 </div>
@@ -1157,10 +1157,10 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
                       setTimeout(() => setCopyFeedback(false), 2000);
                     }}
                     disabled={!logs}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
                     title="Copy logs to clipboard"
                   >
-                    {copyFeedback ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copyFeedback ? <Check className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copyFeedback ? 'Copied!' : 'Copy'}</span>
                   </button>
                   <button
@@ -1174,7 +1174,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
                       URL.revokeObjectURL(url);
                     }}
                     disabled={!logs}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
                     title="Download full log file"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -1195,12 +1195,12 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
             <>
               {status === "COMPLETED_WITH_ERRORS" && (
                 <div className="mb-6 p-4 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <AlertTriangle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
                   <div>
-                    <div className="font-semibold text-amber-900 dark:text-amber-200 text-sm">
+                    <div className="font-semibold text-amber-900 dark:text-amber-400 text-sm">
                       Fit completed with warnings / post-processing issues
                     </div>
-                    <div className="text-xs text-amber-700 dark:text-amber-300 mt-1">
+                    <div className="text-xs text-amber-800 dark:text-amber-400 mt-1">
                       {analysis.error_message || "Results bundle was partially generated. Raw ChemEx output files remain intact."}
                     </div>
                   </div>
@@ -1238,18 +1238,18 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 max-h-[85vh] overflow-hidden">
             <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-base font-bold text-slate-800 dark:text-slate-100 font-mono">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 font-mono">
                 {previewFile.name}
               </h3>
               <button
                 onClick={() => setPreviewFile(null)}
-                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-400 hover:text-slate-600"
+                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-900 dark:text-slate-200 hover:text-slate-600"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="flex-1 overflow-auto p-6">
-              <pre className="font-mono text-xs leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre">
+              <pre className="font-mono text-xs leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre">
                 {previewFile.content}
               </pre>
             </div>

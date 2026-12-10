@@ -794,7 +794,7 @@ export const MethodTemplatesModal: React.FC<{
                   <p className="text-xs text-slate-900 dark:text-slate-200 leading-relaxed max-w-lg">{tmpl.description}</p>
                   {fitParams.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1 pt-1">
-                      <span className="text-xs text-slate-900 font-semibold uppercase tracking-wider mr-1">Fitted:</span>
+                      <span className="text-xs text-slate-900 dark:text-slate-200 font-semibold uppercase tracking-wider mr-1">Fitted:</span>
                       {fitParams.map(p => (
                         <span key={p} className="px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-200 font-mono text-xs font-bold">
                           {p}
@@ -872,7 +872,7 @@ export const MethodImportModal: React.FC<{
             };
             reader.readAsText(file);
           }}
-          className="block w-full text-xs text-slate-900 file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-900/30 dark:file:text-blue-300"
+          className="block w-full text-xs text-slate-900 dark:text-slate-200 file:mr-4 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-900/30 dark:file:text-blue-300"
         />
         <textarea
           aria-label="Method TOML"
@@ -922,7 +922,7 @@ export const MethodImportModal: React.FC<{
                     </li>
                   ))}
                 </ul>
-                <p className="mt-1 text-xs text-slate-900">They stay listed above the editor after import; use raw mode to keep them verbatim.</p>
+                <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">They stay listed above the editor after import; use raw mode to keep them verbatim.</p>
               </div>
             )}
           </div>

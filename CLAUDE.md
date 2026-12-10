@@ -4,12 +4,13 @@ NMR relaxation/exchange analysis. React SPA → FastAPI → Celery → ephemeral
 ## Map
 `backend/app/`: `main.py` API · `celery_app.py` worker (queues chemex/peakfit/stats) · `models.py` User/Project/Spectrum/Job/Analysis · `security.py` JWT
 `routers/` HTTP only, `deps.py` = ownership-checked fetchers · `services/` fitting, reporting, export, `path_utils`, `json_sync`
-`frontend/src/`: `pages/` · `components/` (`*AnalysisManager.tsx` orchestrate) · `lib/` pure logic + TOML codecs · `context/` state · `plugins/` experiments
-`containers/` images+Caddy · `deploy/` installers · `backend/migrations/` Alembic
+`services/structure/`: `view_spec.py` (versioned ViewSpec + migration) · `mapping.py` · `metrics.py` · `exporters/` (payload → pymol/chimerax/csv/bfactor/bundle, `colors.py`, `camera.py`, `palettes.py`)
+`frontend/src/`: `pages/` · `components/` (`*AnalysisManager.tsx` orchestrate) · `components/structure/` · `lib/` pure logic + TOML codecs + `viewSpec`/`structureViewer`/`legend` · `context/` state · `plugins/` experiments
+`containers/` images+Caddy · `deploy/` installers · `backend/migrations/` Alembic · `.github/workflows/ci.yml`
 
 ## Stack
-Python 3.13 + **uv**: FastAPI, SQLAlchemy 2, Celery+Redis, Postgres, chemex, lmfit, nmrglue, WeasyPrint.
-Node 24 + **npm**: React 19 TS, Vite, Tailwind, Plotly, axios, Vitest.
+Python 3.13 + **uv**: FastAPI, SQLAlchemy 2, Celery+Redis, Postgres, chemex, lmfit, nmrglue, WeasyPrint, Jinja2, matplotlib.
+Node 24 + **npm**: React 19 TS, Vite, Tailwind, Plotly, axios, Vitest, **molstar 5.x** (lazy chunk).
 
 ## Commands
 ```bash
@@ -18,8 +19,13 @@ cd backend;  uv sync; uv run alembic upgrade head; uv run pytest
              uv run uvicorn app.main:app --reload
              uv run celery -A app.celery_app worker -Q chemex,peakfit,stats,celery
 cd frontend; npm run dev  # also: lint, test (vitest), build
+
+python3 dev/contrast_audit.py [--fix] [files...]   # WCAG AA; no files = default set
+RESOFLOW_UPDATE_GOLDENS=1 uv run pytest tests/test_structure_export_golden.py
+pymol -cq view.pml ; chimerax --nogui --exit --script view.cxc   # export smoke (optional)
 ```
 Web :5173 (proxies /api,/auth→:8000) · PG :5433 · Redis :6380
+Deployed stack: `./containers/build.sh && resoflow restart` (Podman; `restart` recreates containers so new images take effect).
 
 ## Invariants
 - UUIDs not PKs in URLs; routes are `/api/projects/{project_uuid}/…`; fetch via `routers/deps.py` (enforces ownership), never inline queries.
@@ -32,3 +38,14 @@ Web :5173 (proxies /api,/auth→:8000) · PG :5433 · Redis :6380
 - Frontend state = React Context only (Auth/Runs/Theme); HTTP via `services/api.ts`.
 - `PascalCase.tsx`, `camelCase.ts`, colocated `*.test.ts(x)`; `snake_case.py`, `tests/test_*.py`.
 - New experiments register an `ExperimentPlugin`, never branches in shared components.
+
+## Structure viewer invariants
+- **ViewSpec is canonical.** It is persisted per project (`projects.settings.structure_viewer.view_spec` + `saved_views`); the flat `ViewerSettings` the components read is *derived* via `settingsFromViewSpec`. Never persist both shapes; legacy flat keys are migrated on read only.
+- **One colour scale.** `lib/structureViewer.resolveColorSpec` (frontend) and `services/structure/exporters/colors.py` must agree; goldens pin the scripts. Every view (3D, chart, track, legend, exports) goes through the resolver — no ad-hoc ranges.
+- **Exports are literal.** One line per residue, no runtime data structures; the bundle ships the structure so scripts run unmodified.
+- **JSON columns** (`Project.settings`): assign a *fresh dict* and `flag_modified(project, "settings")`. In-place mutation plus reassigning the same object is invisible to SQLAlchemy and silently never persists.
+- **Load-once effects.** A hook effect must not depend on a callback whose identity changes with loaded data (it re-runs the fetch forever). Settings/mapping code splits mount effects from data-dependent ones.
+- **Text contrast.** Bare Tailwind text tokens apply in both themes and must pass AA in both; run `dev/contrast_audit.py --fix` (it emits `text-… dark:text-…` pairs) and keep it at 0 failures.
+
+## Skills
+`.claude/skills/` — `api-endpoint`, `db-migration`, `method-toml-change`, `chemex-output-parser-change`, `report-template-change`, `add-experiment-module`, `ui-change-review`, `structure-viewer-change`, `structure-export-scripts`, `frontend-server-state`, `repo-map-update`, `docs-page`, `release`.

@@ -500,7 +500,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
           {/* Header */}
           <div className="px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800/60">
+              <div className="p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-500 border border-indigo-200 dark:border-indigo-800/60">
                 <GitFork className="w-5 h-5" />
               </div>
               <div>
@@ -508,21 +508,21 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                     Preview Inherited Parameters
                   </h3>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-500">
                     {sourceRun.name}
                   </span>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200">
                     {sourceRun.fit_mode} Fit
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-900 dark:text-slate-200 mt-0.5">
                   Review values, uncertainties, and options before applying them to this analysis.
                 </p>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -532,13 +532,13 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
           <div className="p-6 space-y-6 max-h-[68vh] overflow-y-auto">
             {isLoading ? (
               <div className="py-20 text-center">
-                <Loader2 className="w-8 h-8 animate-spin mx-auto text-indigo-600 dark:text-indigo-400 mb-3" />
-                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                <Loader2 className="w-8 h-8 animate-spin mx-auto text-indigo-800 dark:text-indigo-500 mb-3" />
+                <p className="text-sm font-medium text-slate-900 dark:text-slate-200">
                   Parsing fitted parameters and fit uncertainties...
                 </p>
               </div>
             ) : error ? (
-              <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-300">
+              <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-500">
                 {error}
               </div>
             ) : (
@@ -546,12 +546,12 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                 {/* 1. Global Parameters Card */}
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-4">
                   <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                      <Sliders className="w-4 h-4 text-indigo-500" />
+                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-slate-200 flex items-center gap-2">
+                      <Sliders className="w-4 h-4 text-indigo-800 dark:text-indigo-700" />
                       <span>Global Kinetics (kex_ab & pb)</span>
                     </h4>
                     {isIndividualSource && (
-                      <span className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800/60">
+                      <span className="text-[11px] font-semibold text-indigo-800 dark:text-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800/60">
                         Collapsed from {sourceGlobals.kex_ab?.stats?.count || 'individual'} residues via inverse-variance weighting
                       </span>
                     )}
@@ -564,11 +564,11 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-sm text-slate-900 dark:text-white">kex_ab</span>
-                            <span className="text-[10px] text-slate-500 dark:text-slate-400">Exchange rate (s⁻¹)</span>
+                            <span className="text-[10px] text-slate-900 dark:text-slate-200">Exchange rate (s⁻¹)</span>
                           </div>
                           <div className="flex items-center gap-2 mt-1">
-                            <span className="text-xs text-slate-500 dark:text-slate-400">Current:</span>
-                            <span className="font-semibold text-xs text-slate-700 dark:text-slate-300">
+                            <span className="text-xs text-slate-900 dark:text-slate-200">Current:</span>
+                            <span className="font-semibold text-xs text-slate-900 dark:text-slate-200">
                               {currentParamConfig.globals.kex_ab?.value !== undefined
                                 ? `${currentParamConfig.globals.kex_ab.value.toFixed(1)} s⁻¹`
                                 : '—'}
@@ -582,24 +582,24 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                             type="checkbox"
                             checked={inheritKex}
                             onChange={(e) => setInheritKex(e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                            className="rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500 w-4 h-4"
                           />
-                          <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Inherit</span>
+                          <span className="text-xs font-bold text-slate-900 dark:text-slate-200">Inherit</span>
                         </label>
                       </div>
 
                       {/* Inherited Value Display */}
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-indigo-900 dark:text-indigo-300 font-semibold">Inherited:</span>
-                          <span className="text-sm font-bold text-indigo-700 dark:text-indigo-400">
+                          <span className="text-xs text-indigo-900 dark:text-indigo-500 font-semibold">Inherited:</span>
+                          <span className="text-sm font-bold text-indigo-800 dark:text-indigo-500">
                             {sourceGlobals.kex_ab?.value !== undefined
                               ? `${sourceGlobals.kex_ab.value.toFixed(1)} ${formatUncertainty(sourceGlobals.kex_ab.err, 1)} s⁻¹`
                               : '—'}
                           </span>
                           {kexHighUncertainty && (
                             <span
-                              className="p-0.5 text-amber-600 dark:text-amber-400 cursor-help"
+                              className="p-0.5 text-amber-800 dark:text-amber-400 cursor-help"
                               title={`Fit uncertainty exceeds 50% relative error (${formatUncertainty(sourceGlobals.kex_ab.err, 1)}). A poorly determined fit may be a worse starting point than the default.`}
                             >
                               <AlertTriangle className="w-3.5 h-3.5" />
@@ -611,8 +611,8 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                         <label
                           className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs font-semibold cursor-pointer transition-colors ${
                             fixKex
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-400'
+                              : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
                           }`}
                           title="Write kex_ab as fixed in the method config instead of fitting it"
                         >
@@ -621,7 +621,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                             checked={fixKex}
                             onChange={(e) => setFixKex(e.target.checked)}
                             disabled={!inheritKex}
-                            className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-3.5 h-3.5"
+                            className="rounded border-slate-300 text-amber-800 focus:ring-amber-500 w-3.5 h-3.5"
                           />
                           {fixKex ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
                           <span>Fix in run</span>
@@ -630,12 +630,12 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
 
                       {/* Spread info for individual fits */}
                       {isIndividualSource && sourceGlobals.kex_ab?.stats && (
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+                        <div className="text-[11px] text-slate-900 dark:text-slate-200 space-y-0.5">
                           <div className="flex justify-between">
                             <span>Median: {sourceGlobals.kex_ab.stats.median.toFixed(1)} s⁻¹</span>
                             <span>IQR: {sourceGlobals.kex_ab.stats.iqr.toFixed(1)} s⁻¹</span>
                           </div>
-                          <div className="flex justify-between text-[10px] text-slate-400">
+                          <div className="flex justify-between text-[10px] text-slate-900 dark:text-slate-200">
                             <span>Range: [{sourceGlobals.kex_ab.stats.min.toFixed(1)}, {sourceGlobals.kex_ab.stats.max.toFixed(1)}]</span>
                             <span>Spread: {((sourceGlobals.kex_ab.stats.iqr / (sourceGlobals.kex_ab.stats.median || 1)) * 100).toFixed(0)}%</span>
                           </div>
@@ -649,11 +649,11 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-sm text-slate-900 dark:text-white">pb</span>
-                            <span className="text-[10px] text-slate-500 dark:text-slate-400">Minor state population (0–0.5)</span>
+                            <span className="text-[10px] text-slate-900 dark:text-slate-200">Minor state population (0–0.5)</span>
                           </div>
                           <div className="flex items-center gap-2 mt-1">
-                            <span className="text-xs text-slate-500 dark:text-slate-400">Current:</span>
-                            <span className="font-semibold text-xs text-slate-700 dark:text-slate-300">
+                            <span className="text-xs text-slate-900 dark:text-slate-200">Current:</span>
+                            <span className="font-semibold text-xs text-slate-900 dark:text-slate-200">
                               {currentParamConfig.globals.pb?.value !== undefined
                                 ? currentParamConfig.globals.pb.value.toFixed(4)
                                 : '—'}
@@ -667,24 +667,24 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                             type="checkbox"
                             checked={inheritPb}
                             onChange={(e) => setInheritPb(e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                            className="rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500 w-4 h-4"
                           />
-                          <span className="text-xs font-bold text-slate-700 dark:text-slate-300">Inherit</span>
+                          <span className="text-xs font-bold text-slate-900 dark:text-slate-200">Inherit</span>
                         </label>
                       </div>
 
                       {/* Inherited Value Display */}
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/40">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-indigo-900 dark:text-indigo-300 font-semibold">Inherited:</span>
-                          <span className="text-sm font-bold text-indigo-700 dark:text-indigo-400">
+                          <span className="text-xs text-indigo-900 dark:text-indigo-500 font-semibold">Inherited:</span>
+                          <span className="text-sm font-bold text-indigo-800 dark:text-indigo-500">
                             {sourceGlobals.pb?.value !== undefined
                               ? `${sourceGlobals.pb.value.toFixed(4)} ${formatUncertainty(sourceGlobals.pb.err, 4)}`
                               : '—'}
                           </span>
                           {pbHighUncertainty && (
                             <span
-                              className="p-0.5 text-amber-600 dark:text-amber-400 cursor-help"
+                              className="p-0.5 text-amber-800 dark:text-amber-400 cursor-help"
                               title={`Fit uncertainty exceeds 50% relative error (${formatUncertainty(sourceGlobals.pb.err, 4)}). A poorly determined fit may be a worse starting point than the default.`}
                             >
                               <AlertTriangle className="w-3.5 h-3.5" />
@@ -696,8 +696,8 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                         <label
                           className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs font-semibold cursor-pointer transition-colors ${
                             fixPb
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-400'
+                              : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
                           }`}
                           title="Write pb as fixed in the method config instead of fitting it"
                         >
@@ -706,7 +706,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                             checked={fixPb}
                             onChange={(e) => setFixPb(e.target.checked)}
                             disabled={!inheritPb}
-                            className="rounded border-slate-300 text-amber-600 focus:ring-amber-500 w-3.5 h-3.5"
+                            className="rounded border-slate-300 text-amber-800 focus:ring-amber-500 w-3.5 h-3.5"
                           />
                           {fixPb ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
                           <span>Fix in run</span>
@@ -715,12 +715,12 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
 
                       {/* Spread info for individual fits */}
                       {isIndividualSource && sourceGlobals.pb?.stats && (
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
+                        <div className="text-[11px] text-slate-900 dark:text-slate-200 space-y-0.5">
                           <div className="flex justify-between">
                             <span>Median: {sourceGlobals.pb.stats.median.toFixed(4)}</span>
                             <span>IQR: {sourceGlobals.pb.stats.iqr.toFixed(4)}</span>
                           </div>
-                          <div className="flex justify-between text-[10px] text-slate-400">
+                          <div className="flex justify-between text-[10px] text-slate-900 dark:text-slate-200">
                             <span>Range: [{sourceGlobals.pb.stats.min.toFixed(4)}, {sourceGlobals.pb.stats.max.toFixed(4)}]</span>
                             <span>Spread: {((sourceGlobals.pb.stats.iqr / (sourceGlobals.pb.stats.median || 1)) * 100).toFixed(0)}%</span>
                           </div>
@@ -735,12 +735,12 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-800 dark:text-emerald-700" />
                         <span className="text-xs font-bold text-slate-900 dark:text-white">
                           Residue Intersection: {matchedResidueCount} of {totalTargetCount} target residues matched
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-900 dark:text-slate-200">
                         {totalTargetCount - matchedResidueCount > 0
                           ? `${totalTargetCount - matchedResidueCount} target residue(s) not in source will use default/existing values.`
                           : 'All target residues found in source run.'}
@@ -752,7 +752,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowUnmatchedDetails(!showUnmatchedDetails)}
-                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 shrink-0"
+                        className="text-xs font-bold text-indigo-800 dark:text-indigo-500 hover:underline flex items-center gap-1 shrink-0"
                       >
                         <span>{showUnmatchedDetails ? 'Hide unmatched' : 'View unmatched residues'}</span>
                         {showUnmatchedDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -764,19 +764,19 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                   {showUnmatchedDetails && (
                     <div className="p-4 rounded-xl bg-slate-100/70 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                       <div>
-                        <span className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                        <span className="font-bold text-slate-900 dark:text-slate-200 block mb-1">
                           In current analysis but NOT in source ({unmatchedInTarget.length}):
                         </span>
-                        <div className="p-2 bg-white dark:bg-slate-900 rounded-lg max-h-24 overflow-y-auto text-slate-600 dark:text-slate-400 font-mono text-[11px]">
+                        <div className="p-2 bg-white dark:bg-slate-900 rounded-lg max-h-24 overflow-y-auto text-slate-900 dark:text-slate-200 font-mono text-[11px]">
                           {unmatchedInTarget.length > 0 ? unmatchedInTarget.join(', ') : 'None'}
                         </div>
                       </div>
 
                       <div>
-                        <span className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                        <span className="font-bold text-slate-900 dark:text-slate-200 block mb-1">
                           In source run but NOT in current analysis ({unmatchedInSource.length}):
                         </span>
-                        <div className="p-2 bg-white dark:bg-slate-900 rounded-lg max-h-24 overflow-y-auto text-slate-600 dark:text-slate-400 font-mono text-[11px]">
+                        <div className="p-2 bg-white dark:bg-slate-900 rounded-lg max-h-24 overflow-y-auto text-slate-900 dark:text-slate-200 font-mono text-[11px]">
                           {unmatchedInSource.length > 0 ? unmatchedInSource.join(', ') : 'None'}
                         </div>
                       </div>
@@ -785,8 +785,8 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
 
                   {/* Pick Conflict Notice */}
                   {pickConflictCount > 0 && (
-                    <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex items-start gap-3 text-xs text-amber-800 dark:text-amber-300">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                    <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex items-start gap-3 text-xs text-amber-800 dark:text-amber-400">
+                      <AlertTriangle className="w-4 h-4 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
                       <div>
                         <span className="font-bold">Chemical shift conflicts detected:</span>{' '}
                         {pickConflictCount} residue{pickConflictCount === 1 ? '' : 's'} have inherited cs_a values that differ from your current peak picks by &gt; {CS_TOLERANCE_PPM} ppm.
@@ -801,7 +801,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                       <div className="flex items-center gap-2">
                         <MinusCircle className="w-4 h-4 text-rose-500 shrink-0" />
                         <div>
-                          <span className="font-bold text-slate-800 dark:text-slate-200">
+                          <span className="font-bold text-slate-900 dark:text-slate-200">
                             Excluded in Source Run ({sourceData.excluded_residues.length}):
                           </span>{' '}
                           <span className="font-mono text-rose-700 dark:text-rose-300">
@@ -826,22 +826,22 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                 <div className="space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-slate-200">
                         Per-Residue Parameters (cs_a & dw_ab)
                       </h4>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => handleSelectAllRows(true)}
-                          className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                          className="text-[11px] font-bold text-indigo-800 dark:text-indigo-500 hover:underline"
                         >
                           Select all matched
                         </button>
-                        <span className="text-slate-300 dark:text-slate-600">•</span>
+                        <span className="text-slate-900 dark:text-slate-200">•</span>
                         <button
                           type="button"
                           onClick={() => handleSelectAllRows(false)}
-                          className="text-[11px] font-bold text-slate-500 hover:underline"
+                          className="text-[11px] font-bold text-slate-900 dark:text-slate-200 hover:underline"
                         >
                           Deselect all
                         </button>
@@ -849,13 +849,13 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                     </div>
 
                     {/* Column Level Toggles */}
-                    <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-900 dark:text-slate-200">
                       <label className="flex items-center gap-1.5 cursor-pointer select-none">
                         <input
                           type="checkbox"
                           checked={inheritCsAColumn}
                           onChange={(e) => setInheritCsAColumn(e.target.checked)}
-                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                          className="rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500 w-3.5 h-3.5"
                         />
                         <span>Inherit cs_a</span>
                       </label>
@@ -864,19 +864,19 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                           type="checkbox"
                           checked={inheritDwABColumn}
                           onChange={(e) => setInheritDwABColumn(e.target.checked)}
-                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                          className="rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500 w-3.5 h-3.5"
                         />
                         <span>Inherit dw_ab</span>
                       </label>
                       <label
-                        className="flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 font-bold"
+                        className="flex items-center gap-1.5 cursor-pointer select-none px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 text-indigo-800 dark:text-indigo-500 font-bold"
                         title="Update and fill chemical shifts (cs_a and cs_b = cs_a + dw_ab) in the Pick CEST tab"
                       >
                         <input
                           type="checkbox"
                           checked={updatePickCestTab}
                           onChange={(e) => setUpdatePickCestTab(e.target.checked)}
-                          className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                          className="rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500 w-3.5 h-3.5"
                         />
                         <span>Fill Pick CEST tab</span>
                       </label>
@@ -886,18 +886,18 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                   <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs">
                     <div className="max-h-72 overflow-y-auto">
                       <table className="w-full text-xs text-left">
-                        <thead className="bg-slate-50 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 sticky top-0 border-b border-slate-200 dark:border-slate-700 z-10">
+                        <thead className="bg-slate-50 dark:bg-slate-800/90 text-slate-900 dark:text-slate-200 sticky top-0 border-b border-slate-200 dark:border-slate-700 z-10">
                           <tr>
                             <th className="px-3 py-2.5 w-10 text-center">
                               <span className="sr-only">Select</span>
                             </th>
                             <th className="px-3 py-2.5 font-bold">Residue</th>
                             <th className="px-3 py-2.5 font-bold">Current cs_a</th>
-                            <th className="px-3 py-2.5 font-bold text-indigo-600 dark:text-indigo-400">
+                            <th className="px-3 py-2.5 font-bold text-indigo-800 dark:text-indigo-500">
                               Inherited cs_a (ppm)
                             </th>
                             <th className="px-3 py-2.5 font-bold">Current dw_ab</th>
-                            <th className="px-3 py-2.5 font-bold text-indigo-600 dark:text-indigo-400">
+                            <th className="px-3 py-2.5 font-bold text-indigo-800 dark:text-indigo-500">
                               Inherited dw_ab (ppm)
                             </th>
                           </tr>
@@ -921,7 +921,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                                 }}
                                 className={`transition-colors ${
                                   !row.isMatched
-                                    ? 'bg-slate-50/50 dark:bg-slate-900/30 text-slate-400 opacity-60'
+                                    ? 'bg-slate-50/50 dark:bg-slate-900/30 text-slate-900 dark:text-slate-200 opacity-60'
                                     : row.selected
                                     ? 'bg-indigo-50/30 dark:bg-indigo-950/20 hover:bg-indigo-50/60 dark:hover:bg-indigo-950/40 cursor-pointer'
                                     : 'hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer'
@@ -933,7 +933,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                                     checked={row.selected && row.isMatched}
                                     disabled={!row.isMatched}
                                     onChange={() => toggleSelectRow(idx)}
-                                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 w-3.5 h-3.5"
+                                    className="rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500 w-3.5 h-3.5"
                                   />
                                 </td>
                                 <td className="px-3 py-2 font-bold font-sans text-slate-900 dark:text-white">
@@ -967,19 +967,19 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                                 {/* Inherited cs_a */}
                                 <td className="px-3 py-2 font-semibold">
                                   {row.inheritedCsA ? (
-                                    <div className="flex items-center gap-1 text-indigo-700 dark:text-indigo-400 font-mono">
+                                    <div className="flex items-center gap-1 text-indigo-800 dark:text-indigo-500 font-mono">
                                       <span>{row.inheritedCsA.value.toFixed(3)}</span>
-                                      <span className="text-[10px] text-indigo-500 opacity-80">
+                                      <span className="text-[10px] text-indigo-800 dark:text-indigo-700 opacity-80">
                                         {formatUncertainty(row.inheritedCsA.err, 3)}
                                       </span>
                                       {isCsAHighErr && (
                                         <span title={`Relative uncertainty > 50% (${formatUncertainty(row.inheritedCsA.err, 3)})`}>
-                                          <AlertTriangle className="w-3 h-3 text-amber-500 ml-0.5" />
+                                          <AlertTriangle className="w-3 h-3 text-amber-800 ml-0.5" />
                                         </span>
                                       )}
                                       {row.hasPickConflict && (
                                         <span
-                                          className="px-1 py-0.2 rounded text-[9px] font-sans font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 ml-1"
+                                          className="px-1 py-0.2 rounded text-[9px] font-sans font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-400 ml-1"
                                           title={`Differs from pick (${row.pickCsA?.toFixed(3)}) by > ${CS_TOLERANCE_PPM} ppm`}
                                         >
                                           Pick Diff
@@ -987,7 +987,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                                       )}
                                     </div>
                                   ) : (
-                                    <span className="text-slate-400 font-sans italic text-[11px]">Unmatched</span>
+                                    <span className="text-slate-900 dark:text-slate-200 font-sans italic text-[11px]">Unmatched</span>
                                   )}
                                 </td>
 
@@ -1008,19 +1008,19 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                                 {/* Inherited dw_ab */}
                                 <td className="px-3 py-2 font-semibold">
                                   {row.inheritedDwAB ? (
-                                    <div className="flex items-center gap-1 text-indigo-700 dark:text-indigo-400 font-mono">
+                                    <div className="flex items-center gap-1 text-indigo-800 dark:text-indigo-500 font-mono">
                                       <span>{row.inheritedDwAB.value.toFixed(3)}</span>
-                                      <span className="text-[10px] text-indigo-500 opacity-80">
+                                      <span className="text-[10px] text-indigo-800 dark:text-indigo-700 opacity-80">
                                         {formatUncertainty(row.inheritedDwAB.err, 3)}
                                       </span>
                                       {isDwHighErr && (
                                         <span title={`Relative uncertainty > 50% (${formatUncertainty(row.inheritedDwAB.err, 3)})`}>
-                                          <AlertTriangle className="w-3 h-3 text-amber-500 ml-0.5" />
+                                          <AlertTriangle className="w-3 h-3 text-amber-800 ml-0.5" />
                                         </span>
                                       )}
                                     </div>
                                   ) : (
-                                    <span className="text-slate-400 font-sans italic text-[11px]">Unmatched</span>
+                                    <span className="text-slate-900 dark:text-slate-200 font-sans italic text-[11px]">Unmatched</span>
                                   )}
                                 </td>
                               </tr>
@@ -1037,14 +1037,14 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
 
           {/* Footer */}
           <div className="px-6 py-4 bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center">
-            <span className="text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-xs text-slate-900 dark:text-slate-200">
               Snapshotting values from <strong>{sourceRun.name}</strong> into parameter configuration.
             </span>
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-700 text-xs transition-colors"
+                className="px-4 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 border border-slate-300 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-700 text-xs transition-colors"
               >
                 Cancel
               </button>

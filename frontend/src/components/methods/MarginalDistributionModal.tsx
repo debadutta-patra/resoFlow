@@ -217,7 +217,7 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-900 font-mono mt-0.5">{parsedLabel.raw}</p>
+              <p className="text-xs text-slate-900 dark:text-slate-200 font-mono mt-0.5">{parsedLabel.raw}</p>
             </div>
           </div>
 
@@ -238,7 +238,7 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-slate-900 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               <X className="w-5 h-5" />
             </button>
@@ -248,8 +248,8 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
         {/* Content */}
         <div className="p-6 overflow-y-auto space-y-5">
           {loading && (
-            <div className="h-72 flex flex-col items-center justify-center gap-3 text-slate-900">
-              <Activity className="w-6 h-6 animate-spin text-indigo-800" />
+            <div className="h-72 flex flex-col items-center justify-center gap-3 text-slate-900 dark:text-slate-200">
+              <Activity className="w-6 h-6 animate-spin text-indigo-800 dark:text-indigo-700" />
               <p className="text-sm font-medium">Loading marginal distribution & Freedman–Diaconis bins...</p>
             </div>
           )}
@@ -293,7 +293,7 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
               {/* Statistics Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 block mb-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
                     Median (50%)
                   </span>
                   <span className="text-sm font-semibold font-mono text-slate-900 dark:text-white">
@@ -302,7 +302,7 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 block mb-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
                     SD ({methodName})
                   </span>
                   <span className="text-sm font-semibold font-mono text-slate-900 dark:text-white">
@@ -311,7 +311,7 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 block mb-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
                     95% Equal-Tailed
                   </span>
                   <span className="text-xs font-semibold font-mono text-indigo-800 dark:text-indigo-500">

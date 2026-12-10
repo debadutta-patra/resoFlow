@@ -457,9 +457,9 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
   const extraPickColumns: ResidueColumn[] = keys.slice(2).map((k, i) => ({
     key: k,
     header: `${k.toUpperCase()} pick`,
-    render: (id: string) => fmt(picks[id]?.[k]) ?? <span className="text-slate-300 dark:text-slate-600">·</span>,
+    render: (id: string) => fmt(picks[id]?.[k]) ?? <span className="text-slate-900 dark:text-slate-200">·</span>,
     sortValue: (id: string) => picks[id]?.[k] ?? null,
-    className: i % 2 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300',
+    className: i % 2 ? 'text-amber-800 dark:text-amber-400' : 'text-emerald-800 dark:text-emerald-500',
   }));
   const columns: ResidueColumn[] = keys.slice(0, 2).flatMap((k, i) => [
     {
@@ -467,7 +467,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
       header: `${k.toUpperCase()} pick`,
       render: (id: string) => {
         const v = fmt(picks[id]?.[k]);
-        if (!v) return <span className="text-slate-300 dark:text-slate-600">·</span>;
+        if (!v) return <span className="text-slate-900 dark:text-slate-200">·</span>;
         return k === 'cs_a' && picks[id]?.cs_a_auto ? (
           <span className="italic opacity-70" title="From the fitted peak position; Accept or move it to confirm" data-auto="true">
             {v}ᵖ
@@ -477,7 +477,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
         );
       },
       sortValue: (id: string) => picks[id]?.[k] ?? null,
-      className: i === 0 ? 'text-blue-700 dark:text-blue-300' : 'text-rose-700 dark:text-rose-300',
+      className: i === 0 ? 'text-blue-700 dark:text-blue-500' : 'text-rose-700 dark:text-rose-300',
     },
     {
       key: `${k}_fit`,
@@ -485,7 +485,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
       render: (id: string) => {
         const v = fmt(fittedOf(id, k));
         const fromOneState = k === 'cs_a' && fittedShifts[id]?.cs_a == null && v !== null;
-        return v ? <span className="text-slate-500" title={fromOneState ? 'One-state fit' : 'Last committed run'}>{v}{fromOneState ? '¹' : ''}</span> : <span className="text-slate-300 dark:text-slate-600">·</span>;
+        return v ? <span className="text-slate-900" title={fromOneState ? 'One-state fit' : 'Last committed run'}>{v}{fromOneState ? '¹' : ''}</span> : <span className="text-slate-900 dark:text-slate-200">·</span>;
       },
       sortValue: (id: string) => fittedOf(id, k),
     },
@@ -496,9 +496,9 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
     header: 'R2 (1-st)',
     render: id => {
       const r2 = oneState?.fits?.[id]?.r2;
-      if (typeof r2 !== 'number') return <span className="text-slate-300 dark:text-slate-600">·</span>;
+      if (typeof r2 !== 'number') return <span className="text-slate-900 dark:text-slate-200">·</span>;
       const high = oneState?.r2_stats?.flagged?.includes(id);
-      return <span className={high ? 'text-amber-600 dark:text-amber-400 font-bold' : ''} title={high ? 'High R2 vs other residues: one-state misfit' : undefined}>{r2.toFixed(1)}{high ? ' ▲' : ''}</span>;
+      return <span className={high ? 'text-amber-800 dark:text-amber-400 font-bold' : ''} title={high ? 'High R2 vs other residues: one-state misfit' : undefined}>{r2.toFixed(1)}{high ? ' ▲' : ''}</span>;
     },
     sortValue: id => oneState?.fits?.[id]?.r2 ?? null,
   });
@@ -536,13 +536,13 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
   const b0 = experiments[0]?.b0 ?? 600;
   const modeCls =
     pickMode === 'cs_a'
-      ? 'bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800'
+      ? 'bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-900/30 dark:text-blue-500 dark:border-blue-800'
       : pickMode === 'cs_b'
       ? 'bg-purple-100 text-purple-700 border-purple-300 dark:bg-purple-900/30 dark:text-purple-400 dark:border-purple-800'
-      : 'bg-emerald-100 text-emerald-700 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800';
+      : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-500 dark:border-emerald-800';
   const chip = 'px-2 py-0.5 rounded-md border text-[11px] font-mono';
   const toggleCls = (on: boolean) =>
-    `px-2.5 py-1 rounded-lg border text-xs font-semibold ${on ? 'bg-slate-700 text-white border-slate-700 dark:bg-slate-200 dark:text-slate-900' : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'}`;
+    `px-2.5 py-1 rounded-lg border text-xs font-semibold ${on ? 'bg-slate-700 text-white border-slate-700 dark:bg-slate-200 dark:text-slate-200' : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 border-slate-300 dark:border-slate-600'}`;
   const nMasked = Object.values(masks).reduce((n, p) => n + p.length, 0);
 
   const acceptCandidate = (residue: string, c: SeedCandidate) => {
@@ -610,19 +610,19 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
                     <span key={k} className={`${chip} inline-flex items-center gap-1`} style={{ borderColor: PICK_COLORS[i] + '66', color: PICK_COLORS[i] }} data-testid={`pick-chip-${k}`}>
                       CS_{state} {v.toFixed(3)}
                       {k === 'cs_a' && pick?.cs_a_auto && (
-                        <span className="text-slate-500 italic" title="Initialised from the fitted peak position. Drag it, click to re-pick, or Accept to confirm" data-testid="cs-a-auto">
+                        <span className="text-slate-900 dark:text-slate-200 italic" title="Initialised from the fitted peak position. Drag it, click to re-pick, or Accept to confirm" data-testid="cs-a-auto">
                           (peak fit)
                         </span>
                       )}
                       {d && (
-                        <span className="text-slate-600 dark:text-slate-300" title={`Δϖ = CS_${state} − CS_A`} data-testid={i === 1 ? 'delta-varpi' : `delta-varpi-${k}`}>
+                        <span className="text-slate-900 dark:text-slate-200" title={`Δϖ = CS_${state} − CS_A`} data-testid={i === 1 ? 'delta-varpi' : `delta-varpi-${k}`}>
                           · Δϖ{i > 1 ? `_A${state}` : ''} {signed(d.ppm, 3)} ppm ({signed(d.hz, 1)} Hz)
                         </span>
                       )}
                       <button
                         type="button"
                         onClick={() => commitPick(profile.residue, k, null, `Remove CS_${state} ${profile.residue}`)}
-                        className="ml-0.5 text-slate-400 hover:text-rose-600"
+                        className="ml-0.5 text-slate-900 dark:text-slate-200 hover:text-rose-600"
                         title={`Remove the CS_${state} pick`}
                         aria-label={`Remove CS_${state}`}
                       >
@@ -635,14 +635,14 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
                   <button
                     type="button"
                     onClick={() => setPickMode(nextNewState)}
-                    className={`${chip} border-dashed border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-slate-500`}
+                    className={`${chip} border-dashed border-slate-300 dark:border-slate-600 text-slate-900 dark:text-slate-200 hover:border-slate-500`}
                     title={`Arm CS_${nextNewState.slice(3).toUpperCase()}: the next click on the plot picks an additional excited state (key ${nextNewState.slice(3).toUpperCase()})`}
                   >
                     + Add state {nextNewState.slice(3).toUpperCase()}
                   </button>
                 )}
                 {pickedStates(pick) > nStates && (
-                  <span className={`${chip} border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300`} data-testid="model-states-warning">
+                  <span className={`${chip} border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400`} data-testid="model-states-warning">
                     <AlertTriangle className="inline w-3 h-3 mr-1" />
                     Picks define {pickedStates(pick)} states; model {model} fits {nStates}
                     {onChangeModel && (
@@ -653,13 +653,13 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
                   </span>
                 )}
                 {suggestion && (
-                  <span className={`${chip} border-dashed border-blue-300 text-blue-600 dark:text-blue-300`} title="Dotted line; drag it or press Accept to commit">
+                  <span className={`${chip} border-dashed border-blue-300 text-blue-700 dark:text-blue-500`} title="Dotted line; drag it or press Accept to commit">
                     suggested CS_A {suggestion.value.toFixed(3)} ({suggestion.source})
                   </span>
                 )}
                 {fit && !fit.error && (
                   <span
-                    className={`${chip} ${r2High ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 font-bold' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}`}
+                    className={`${chip} ${r2High ? 'border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 font-bold' : 'border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-200'}`}
                     title={`One-state fit, B1 inhomogeneity as dephasing. R1 = ${fit.r1.toFixed(2)} s⁻¹ ${fit.r1_fixed ? `(fixed: ${fit.r1_fixed_reason ?? 'given'})` : `(fitted${fit.r1_err ? ` ± ${fit.r1_err.toFixed(2)}` : ''})`}. ${r2High ? 'R2 is high relative to other residues: a one-state misfit inflates R2 and is a known source of false positives.' : ''}`}
                     data-testid="one-state-r2"
                   >
@@ -696,7 +696,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
                 onClick={handlePlotClick}
                 onRelayout={handleRelayout}
               />
-              <p className="px-2 pt-1 text-[10px] text-slate-400">
+              <p className="px-2 pt-1 text-[10px] text-slate-900 dark:text-slate-200">
                 Click near a dip to pick (snaps to the local minimum; hold Alt for no snap). Drag a pick line to move it.
                 Shift-click a point to mask/unmask that offset{nMasked ? ` (${nMasked} masked)` : ''}. ChemEx filters per experiment, so a mask drops that offset for every residue of that B1 field via filter_planes in the experiment TOML.
               </p>
@@ -705,19 +705,19 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
             {seeder && (
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-3 text-xs space-y-2" data-testid="seeder-panel">
                 <div className="flex items-center gap-2 font-semibold"><Sparkles className="w-3.5 h-3.5 text-rose-500" /> Candidate minor dips ({seeder.name})</div>
-                {seeds.length === 0 ? <div className="text-slate-400">No candidates for this residue.</div> : (
+                {seeds.length === 0 ? <div className="text-slate-900 dark:text-slate-200">No candidates for this residue.</div> : (
                   <ul className="space-y-1">
                     {seeds.map((c, i) => (
                       <li key={i} className="flex items-center gap-2">
                         <span className="font-mono">{c.cs_ppm.toFixed(3)} {unitLabel}</span>
-                        <span className="text-slate-500">confidence {c.confidence.toFixed(2)}</span>
-                        <button type="button" className="ml-auto underline text-blue-600" onClick={() => acceptCandidate(profile.residue, c)}>accept</button>
+                        <span className="text-slate-900 dark:text-slate-200">confidence {c.confidence.toFixed(2)}</span>
+                        <button type="button" className="ml-auto underline text-blue-700" onClick={() => acceptCandidate(profile.residue, c)}>accept</button>
                       </li>
                     ))}
                   </ul>
                 )}
                 <div className="flex items-center gap-2">
-                  <label className="text-slate-500">Threshold</label>
+                  <label className="text-slate-900 dark:text-slate-200">Threshold</label>
                   <input type="range" min={0} max={1} step={0.05} value={seedThreshold} onChange={e => setSeedThreshold(parseFloat(e.target.value))} />
                   <span className="font-mono">{seedThreshold.toFixed(2)}</span>
                   <button type="button" className="ml-auto px-2 py-1 rounded border border-slate-300 dark:border-slate-600" onClick={acceptAllAbove}>
@@ -734,12 +734,12 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
       )}
 
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl">
-        <button type="button" onClick={() => setShowHeatmap(v => !v)} className="w-full flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-200" aria-expanded={showHeatmap}>
+        <button type="button" onClick={() => setShowHeatmap(v => !v)} className="w-full flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-900 dark:text-slate-200" aria-expanded={showHeatmap}>
           {showHeatmap ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
           Overview heatmap (residues × offset, I/I0)
         </button>
         {showHeatmap && (
-          <div className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs text-slate-600 dark:text-slate-300">
+          <div className="flex flex-wrap items-center gap-2 px-4 pb-2 text-xs text-slate-900 dark:text-slate-200">
             <span>Colour:</span>
             <button type="button" className={toggleCls(heatNorm === 'row')} aria-pressed={heatNorm === 'row'} onClick={() => setHeatNorm('row')}
               title="Each row divided by its own off-resonance baseline (median of its top quartile): 1 = plateau, so shallow minor dips stand out in every row">
@@ -749,7 +749,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
               title="Raw I/I0, colour range fitted to the data in each panel">
               Raw I/I0
             </button>
-            <span className="text-slate-400">Rows in residue order. Hover for values; click a cell to open that residue.</span>
+            <span className="text-slate-900 dark:text-slate-200">Rows in residue order. Hover for values; click a cell to open that residue.</span>
           </div>
         )}
         {showHeatmap && (

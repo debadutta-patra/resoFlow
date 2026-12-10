@@ -54,10 +54,13 @@ python3 dev/contrast_audit.py [--fix] [files...]
 
 - Checks text colours against card backgrounds (white/slate-50 light, slate-900/slate-800 dark)
 - Resolves Tailwind classes through CSS variable remapping in `index.css`
-- Dark mode uses different mapping — both themes checked
-- `--fix` rewrites failing `text-<hue>-<shade>` to nearest passing shade of same hue
+- Dark mode uses a different mapping — the middle shades are *surfaces*, so `text-slate-300…600` fails there
+- `--fix` rewrites a failing `dark:text-…` in place, and a **bare** `text-…` (no `dark:` sibling) becomes a pair: `text-slate-900 dark:text-slate-200`, because a bare token applies in both themes
+- `:hover` / `:focus` variants are deliberately skipped — state colours are not audited
+- Known stock shades (incl. `sky-500…800`) are understood, so it can suggest them instead of "no passing shade"
 
-**Run on:** changed component files, or default set (`components/methods/*.tsx`, `components/chemex/*.tsx`).
+**Run on:** changed component files, or the default set (`components/methods/*.tsx`, `components/chemex/*.tsx`).
+**Full app:** `python3 dev/contrast_audit.py --fix $(find frontend/src -name '*.tsx' | sort)` — run it 2–3 times until it reports `0 failing text classes`, then review the diff (79 files, ~1.6k lines last time) before committing.
 
 ## 3. Visual regression screenshots (light + dark)
 

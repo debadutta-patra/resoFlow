@@ -19,7 +19,7 @@ const ProjectNavbar: React.FC = () => {
   const match = location.pathname.match(/\/projects\/([a-zA-Z0-9-]+)/);
   const projectUuid = match ? match[1] : null;
 
-  const [activeDropdown, setActiveDropdown] = useState<'spectra' | 'analyses' | null>(null);
+  const [activeDropdown, setActiveDropdown] = useState<'spectra' | 'analyses' | 'structure' | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,15 +56,15 @@ const ProjectNavbar: React.FC = () => {
               to={`/projects/${projectUuid}`}
               className={`flex items-center px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
                   location.pathname === `/projects/${projectUuid}` 
-                  ? 'bg-blue-100 dark:bg-indigo-900/50 text-blue-700 dark:text-indigo-300' 
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'bg-blue-100 dark:bg-indigo-900/50 text-blue-700 dark:text-indigo-500' 
+                  : 'text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               <Folder className="w-4 h-4 mr-2" />
               <span className="max-w-[150px] sm:max-w-[300px] truncate">{project.name}</span>
             </Link>
 
-            <span className="text-slate-300 dark:text-slate-600">|</span>
+            <span className="text-slate-900 dark:text-slate-200">|</span>
 
             {/* Spectra Dropdown */}
             <div className="relative">
@@ -72,8 +72,8 @@ const ProjectNavbar: React.FC = () => {
                 onClick={() => setActiveDropdown(activeDropdown === 'spectra' ? null : 'spectra')}
                 className={`flex items-center px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
                   location.pathname.includes('/spectra/') || activeDropdown === 'spectra'
-                  ? 'bg-blue-100 dark:bg-indigo-900/50 text-blue-700 dark:text-indigo-300' 
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'bg-blue-100 dark:bg-indigo-900/50 text-blue-700 dark:text-indigo-500' 
+                  : 'text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 <img src={nmrSpectraIcon} className="w-6 h-6 rounded-lg mr-2 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
@@ -92,16 +92,16 @@ const ProjectNavbar: React.FC = () => {
                         }}
                         className={`w-full text-left px-4 py-2 text-sm truncate flex items-center justify-between group ${
                             location.pathname.includes(s.spectrum_uuid) 
-                            ? 'bg-blue-50 dark:bg-indigo-900/30 text-blue-700 dark:text-indigo-300 font-bold' 
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            ? 'bg-blue-50 dark:bg-indigo-900/30 text-blue-700 dark:text-indigo-500 font-bold' 
+                            : 'text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
                         }`}
                       >
                         <span className="truncate pr-2">{s.name}</span>
-                        {s.is_fitted && <span className="text-[9px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 px-1 rounded uppercase font-bold shrink-0">Fitted</span>}
+                        {s.is_fitted && <span className="text-[9px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-700 px-1 rounded uppercase font-bold shrink-0">Fitted</span>}
                       </button>
                     ))
                   ) : (
-                    <div className="px-4 py-3 text-sm text-slate-500 italic flex justify-center">No spectra available</div>
+                    <div className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200 italic flex justify-center">No spectra available</div>
                   )}
                 </div>
               )}
@@ -113,8 +113,8 @@ const ProjectNavbar: React.FC = () => {
                 onClick={() => setActiveDropdown(activeDropdown === 'analyses' ? null : 'analyses')}
                 className={`flex items-center px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
                   location.pathname.includes('/analysis/') || activeDropdown === 'analyses'
-                  ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400' 
-                  : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-500' 
+                  : 'text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 <Activity className="w-4 h-4 mr-2" />
@@ -133,22 +133,22 @@ const ProjectNavbar: React.FC = () => {
                         }}
                         className={`w-full text-left px-4 py-2 text-sm truncate flex justify-between items-center ${
                             location.pathname.includes(a.analysis_uuid) 
-                            ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 font-bold' 
-                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-500 font-bold' 
+                            : 'text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
                         }`}
                       >
                         <span className="truncate pr-2">{a.name}</span>
                          <span className={`text-[9px] font-bold px-1 rounded uppercase shrink-0 ${
-                            a.status === 'COMPLETED' ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600' :
+                            a.status === 'COMPLETED' ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-700' :
                             a.status === 'FAILED' ? 'bg-red-100 dark:bg-red-900/40 text-red-600' :
-                            'bg-blue-100 dark:bg-blue-900/40 text-blue-600'
+                            'bg-blue-100 dark:bg-blue-900/40 text-blue-700'
                         }`}>
                             {a.status}
                         </span>
                       </button>
                     ))
                   ) : (
-                    <div className="px-4 py-3 text-sm text-slate-500 italic flex justify-center">No analyses available</div>
+                    <div className="px-4 py-3 text-sm text-slate-900 dark:text-slate-200 italic flex justify-center">No analyses available</div>
                   )}
                 </div>
               )}

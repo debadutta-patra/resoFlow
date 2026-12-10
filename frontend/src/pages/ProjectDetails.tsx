@@ -16,7 +16,8 @@ import {
   Clock,
   CheckCircle,
   AlertCircle,
-  Trash2
+  Trash2,
+  Box
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
@@ -82,7 +83,7 @@ const ProjectDetails: React.FC = () => {
   const [isFileBrowserOpen, setIsFileBrowserOpen] = useState(false);
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, spectrum: null as Spectrum | null });
   
-  const [activeTab, setActiveTab] = useState<'general' | 'spectra' | 'analysis'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'spectra' | 'analysis' | 'structure'>('general');
   const [isNewAnalysisModalOpen, setIsNewAnalysisModalOpen] = useState(false);
   const [newAnalysisData, setNewAnalysisData] = useState({ name: '', type: 'R1' });
   
@@ -204,9 +205,9 @@ const ProjectDetails: React.FC = () => {
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case 'PENDING': return <Clock className="w-4 h-4 text-slate-400" />;
+      case 'PENDING': return <Clock className="w-4 h-4 text-slate-900 dark:text-slate-200" />;
       case 'RUNNING': return <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600 mr-2"></div>;
-      case 'COMPLETED': return <CheckCircle className="w-4 h-4 text-emerald-500" />;
+      case 'COMPLETED': return <CheckCircle className="w-4 h-4 text-emerald-800 dark:text-emerald-700" />;
       case 'FAILED': return <AlertCircle className="w-4 h-4 text-red-500" />;
       default: return null;
     }
@@ -252,7 +253,7 @@ const ProjectDetails: React.FC = () => {
             <div className="flex items-center space-x-4">
                 <button 
                   onClick={() => navigate('/dashboard')}
-                  className="p-2 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                  className="p-2 text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
@@ -260,7 +261,7 @@ const ProjectDetails: React.FC = () => {
                   <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center">
                     {project?.name}
                   </h1>
-                  <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                  <p className="text-slate-900 dark:text-slate-200 text-sm mt-1">
                     {project?.local_directory_path}
                   </p>
                 </div>
@@ -282,14 +283,14 @@ const ProjectDetails: React.FC = () => {
 
         {/* Alerts */}
         {error && (
-            <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-center text-red-700 dark:text-red-400 text-sm animate-in fade-in">
+            <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-center text-red-700 dark:text-red-500 text-sm animate-in fade-in">
                 <div className="w-2 h-2 bg-red-500 rounded-full mr-3"></div>
                 {error}
             </div>
         )}
         
         {successMsg && (
-            <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-center text-emerald-700 dark:text-emerald-400 text-sm animate-in fade-in">
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-center text-emerald-800 dark:text-emerald-500 text-sm animate-in fade-in">
                 <div className="w-2 h-2 bg-emerald-500 rounded-full mr-3"></div>
                 {successMsg}
             </div>
@@ -301,24 +302,31 @@ const ProjectDetails: React.FC = () => {
             <div className="flex border-b border-slate-200 dark:border-slate-700 overflow-x-auto custom-scrollbar">
                 <button 
                   onClick={() => setActiveTab('general')}
-                  className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'general' ? 'border-blue-500 dark:border-indigo-500 text-blue-600 dark:text-indigo-400 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                  className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'general' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
                     <Info className="w-4 h-4 mr-2" />
                     General Information
                 </button>
                 <button 
                   onClick={() => setActiveTab('spectra')}
-                  className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'spectra' ? 'border-blue-500 dark:border-indigo-500 text-blue-600 dark:text-indigo-400 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                  className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'spectra' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
                     <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 mr-2" alt="" />
                     Spectra
                 </button>
                 <button 
                   onClick={() => setActiveTab('analysis')}
-                  className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'analysis' ? 'border-blue-500 dark:border-indigo-500 text-blue-600 dark:text-indigo-400 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                  className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'analysis' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
                     <Activity className="w-4 h-4 mr-2" />
                     Analysis
+                </button>
+                <button 
+                  onClick={() => navigate(`/projects/${projectUuid}/structure`)}
+                  className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'structure' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
+                >
+                    <Box className="w-4 h-4 mr-2" />
+                    Structure
                 </button>
             </div>
 
@@ -327,7 +335,7 @@ const ProjectDetails: React.FC = () => {
                 {activeTab === 'general' && (
                     <div className="space-y-6 max-w-2xl animate-in fade-in duration-300">
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                            <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">
                                 Project Name
                             </label>
                             <input
@@ -340,7 +348,7 @@ const ProjectDetails: React.FC = () => {
                         </div>
                         
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                            <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">
                                 Protein Sequence
                             </label>
                             <textarea
@@ -351,11 +359,11 @@ const ProjectDetails: React.FC = () => {
                                 placeholder="e.g. MKWVTFISLL LLFSSAYSRG VFRREAAPP..."
                                 className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 dark:focus:ring-indigo-500 focus:border-blue-500 dark:focus:border-indigo-500 text-slate-900 dark:text-white transition-colors font-mono text-sm resize-y"
                             />
-                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Enter the primary amino acid sequence.</p>
+                            <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">Enter the primary amino acid sequence.</p>
                         </div>
 
                         <div>
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+                            <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">
                                 Molecular Weight (kDa)
                             </label>
                             <input
@@ -374,7 +382,7 @@ const ProjectDetails: React.FC = () => {
                 {activeTab === 'spectra' && (
                     <div className="space-y-6 animate-in fade-in duration-300">
                       <div className="bg-blue-50 dark:bg-indigo-900/20 border border-blue-100 dark:border-indigo-800/50 rounded-lg p-4 mb-6">
-                        <h4 className="flex items-center text-blue-800 dark:text-indigo-300 text-sm font-medium mb-1">
+                        <h4 className="flex items-center text-blue-800 dark:text-indigo-500 text-sm font-medium mb-1">
                           <Info className="w-4 h-4 mr-2" />
                           Pseudo 3D Spectra Details
                         </h4>
@@ -412,23 +420,23 @@ const ProjectDetails: React.FC = () => {
                                         {spectrum.name}
                                       </h4>
                                       {spectrum.is_fitted && (
-                                        <span className="flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 uppercase tracking-tight">
+                                        <span className="flex-shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-500 border border-emerald-200 dark:border-emerald-800 uppercase tracking-tight">
                                           Fitted
                                         </span>
                                       )}
                                     </div>
                                     <div className="flex flex-col mt-1">
                                       {spectrum.experiment_type && (
-                                        <span className="text-[10px] font-bold text-blue-600 dark:text-indigo-400 uppercase tracking-widest mb-1">
+                                        <span className="text-[10px] font-bold text-blue-700 dark:text-indigo-500 uppercase tracking-widest mb-1">
                                           {spectrum.experiment_type}
                                         </span>
                                       )}
-                                      <p className="text-xs text-slate-500 dark:text-slate-400 truncate opacity-70" title={spectrum.file_path}>
+                                      <p className="text-xs text-slate-900 dark:text-slate-200 truncate opacity-70" title={spectrum.file_path}>
                                         {spectrum.file_path}
                                       </p>
                                       {spectrum.b0 !== undefined && (
                                         <div className="flex items-center mt-2">
-                                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700/50">
+                                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-900/40 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700/50">
                                             B0: {spectrum.b0} MHz
                                           </span>
                                         </div>
@@ -442,7 +450,7 @@ const ProjectDetails: React.FC = () => {
                                     e.stopPropagation();
                                     setDeleteModal({ isOpen: true, spectrum });
                                 }}
-                                className="text-slate-400 hover:text-red-500 transition-colors p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 mt-1"
+                                className="text-slate-900 dark:text-slate-200 hover:text-red-500 transition-colors p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 mt-1"
                                 title="Remove Spectrum"
                               >
                                 <X className="w-5 h-5" />
@@ -452,10 +460,10 @@ const ProjectDetails: React.FC = () => {
                         ) : (
                           <div className="col-span-full py-8 text-center border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
                             <img src={nmrSpectraIcon} className="w-20 h-20 min-w-[80px] aspect-square object-cover mx-auto mb-4 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700" alt="" />
-                            <p className="text-sm text-slate-500 dark:text-slate-400">No spectra added yet.</p>
+                            <p className="text-sm text-slate-900 dark:text-slate-200">No spectra added yet.</p>
                             <button
                               onClick={() => setIsFileBrowserOpen(true)}
-                              className="mt-2 text-sm text-blue-600 dark:text-indigo-400 hover:underline font-medium"
+                              className="mt-2 text-sm text-blue-700 dark:text-indigo-500 hover:underline font-medium"
                             >
                               Add your first spectrum
                             </button>
@@ -488,18 +496,18 @@ const ProjectDetails: React.FC = () => {
                                     >
                                         <div className="flex items-center space-x-4">
                                             <div className="p-3 bg-blue-50 dark:bg-indigo-900/40 rounded-xl group-hover:bg-blue-100 dark:group-hover:bg-indigo-900/60 transition-colors">
-                                                <Activity className="w-6 h-6 text-blue-600 dark:text-indigo-400" />
+                                                <Activity className="w-6 h-6 text-blue-700 dark:text-indigo-500" />
                                             </div>
                                             <div>
                                                 <h4 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-indigo-400 transition-colors">
                                                     {analysis.name}
                                                 </h4>
                                                 <div className="flex items-center space-x-2 mt-1">
-                                                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                                                    <span className="text-xs font-medium text-slate-900 dark:text-slate-200">
                                                         {analysis.analysis_type}
                                                     </span>
-                                                    <span className="text-slate-300 dark:text-slate-600">•</span>
-                                                    <span className="text-xs text-slate-400 dark:text-slate-500">
+                                                    <span className="text-slate-900 dark:text-slate-200">•</span>
+                                                    <span className="text-xs text-slate-900 dark:text-slate-200">
                                                         Created {new Date(analysis.created_at).toLocaleDateString()}
                                                     </span>
                                                 </div>
@@ -509,19 +517,19 @@ const ProjectDetails: React.FC = () => {
                                         <div className="flex items-center space-x-4">
                                             <div className="flex items-center px-3 py-1 rounded-full bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
                                                 {getStatusIcon(analysis.status)}
-                                                <span className="ml-2 text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-tight">
+                                                <span className="ml-2 text-xs font-semibold text-slate-900 dark:text-slate-200 uppercase tracking-tight">
                                                     {analysis.status}
                                                 </span>
                                             </div>
                                         <div className="flex items-center space-x-2">
                                             <button 
                                               onClick={(e) => handleDeleteAnalysis(analysis.analysis_uuid, e)}
-                                              className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
+                                              className="p-2 text-slate-900 dark:text-slate-200 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                                               title="Delete Analysis"
                                             >
                                               <Trash2 className="w-4 h-4" />
                                             </button>
-                                            <div className="p-2 text-slate-400 group-hover:text-blue-600 dark:group-hover:text-indigo-400 transition-colors">
+                                            <div className="p-2 text-slate-900 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-indigo-400 transition-colors">
                                                 <Settings className="w-5 h-5" />
                                             </div>
                                         </div>
@@ -530,9 +538,9 @@ const ProjectDetails: React.FC = () => {
                                 ))
                             ) : (
                                 <div className="py-12 text-center border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
-                                    <Activity className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
+                                    <Activity className="w-12 h-12 mx-auto text-slate-900 dark:text-slate-200 mb-4" />
                                     <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">No analyses yet</h3>
-                                    <p className="text-slate-500 dark:text-slate-400 text-sm mb-6 max-w-sm mx-auto">
+                                    <p className="text-slate-900 dark:text-slate-200 text-sm mb-6 max-w-sm mx-auto">
                                         Start your first relaxation analysis by selecting the type and project spectra.
                                     </p>
                                     <button
@@ -581,14 +589,14 @@ const ProjectDetails: React.FC = () => {
               <div className="px-6 py-6">
                 <div className="flex items-center justify-between mb-6">
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white">Create New Analysis</h3>
-                  <button onClick={() => setIsNewAnalysisModalOpen(false)} className="text-slate-400 hover:text-slate-500 transition-colors">
+                  <button onClick={() => setIsNewAnalysisModalOpen(false)} className="text-slate-900 dark:text-slate-200 hover:text-slate-500 transition-colors">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
                 
                 <div className="space-y-5">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Analysis Name</label>
+                    <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Analysis Name</label>
                     <input
                       type="text"
                       placeholder="e.g. T1 Relaxation Room Temp"
@@ -599,12 +607,12 @@ const ProjectDetails: React.FC = () => {
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Analysis Type</label>
+                    <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Analysis Type</label>
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                       <button
                         type="button"
                         onClick={() => setNewAnalysisData({...newAnalysisData, type: 'R1'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R1' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'border-slate-100 dark:border-slate-700 text-slate-500 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R1' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
                       >
                         <span className="font-bold text-base">R1</span>
                         <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">T1 Relaxation</span>
@@ -612,7 +620,7 @@ const ProjectDetails: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setNewAnalysisData({...newAnalysisData, type: 'R2'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R2' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'border-slate-100 dark:border-slate-700 text-slate-500 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R2' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
                       >
                         <span className="font-bold text-base">R2</span>
                         <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">T2 Relaxation</span>
@@ -620,7 +628,7 @@ const ProjectDetails: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setNewAnalysisData({...newAnalysisData, type: 'hetNOE'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'hetNOE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'border-slate-100 dark:border-slate-700 text-slate-500 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'hetNOE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
                       >
                         <span className="font-bold text-base">Noe</span>
                         <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">hetNOE Ratio</span>
@@ -628,7 +636,7 @@ const ProjectDetails: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setNewAnalysisData({...newAnalysisData, type: 'SDM'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'SDM' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'border-slate-100 dark:border-slate-700 text-slate-500 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'SDM' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
                       >
                         <span className="font-bold text-base">SDM</span>
                         <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Spectral Density</span>
@@ -636,7 +644,7 @@ const ProjectDetails: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setNewAnalysisData({...newAnalysisData, type: '15N-CEST'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === '15N-CEST' || newAnalysisData.type === 'CEST' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'border-slate-100 dark:border-slate-700 text-slate-500 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === '15N-CEST' || newAnalysisData.type === 'CEST' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
                       >
                         <span className="font-bold text-base">CEST</span>
                         <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">15N-CEST</span>
@@ -644,7 +652,7 @@ const ProjectDetails: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setNewAnalysisData({...newAnalysisData, type: 'CPMG'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'CPMG' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'border-slate-100 dark:border-slate-700 text-slate-500 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'CPMG' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
                       >
                         <span className="font-bold text-base">CPMG</span>
                         <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">CPMG</span>
@@ -652,7 +660,7 @@ const ProjectDetails: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setNewAnalysisData({...newAnalysisData, type: 'EXCHANGE'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'EXCHANGE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' : 'border-slate-100 dark:border-slate-700 text-slate-500 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'EXCHANGE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
                       >
                         <span className="font-bold text-base">Exchange</span>
                         <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Combined</span>
@@ -665,7 +673,7 @@ const ProjectDetails: React.FC = () => {
               <div className="px-6 py-4 bg-slate-50 dark:bg-slate-900/50 flex justify-end space-x-3">
                 <button
                   onClick={() => setIsNewAnalysisModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+                  className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
                 >
                   Cancel
                 </button>

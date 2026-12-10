@@ -2,6 +2,7 @@ from datetime import datetime
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 from typing import List, Optional
 from .services.fitting.method_emitter import U64Seed
+from .services.structure.view_spec import SavedView, ViewSpec
 
 class Token(BaseModel):
     access_token: str
@@ -462,4 +463,226 @@ class MethodConfigSchema(BaseModel):
 
     steps: List[MethodStepSchema] = []
     raw_override: Optional[str] = Field(None, validation_alias=AliasChoices("raw_override", "rawOverride"))
+
+
+# Structure Viewer Schemas
+class StructureFileInfo(BaseModel):
+    filename: str
+    path: str
+    format: str  # "pdb", "cif", "mmcif", "bcif"
+    size: int
+    uploaded_at: str
+    source: str  # "upload", "rcsb", "alphafold"
+    source_id: Optional[str] = None
+
+class StructureFileListResponse(BaseModel):
+    files: List[StructureFileInfo]
+
+class UploadFileRequest(BaseModel):
+    # Handled as multipart/form-data in the endpoint
+    pass
+
+class FetchStructureRequest(BaseModel):
+    source: str  # "rcsb" | "alphafold"
+    id: str      # PDB ID or UniProt ID
+
+class StepInfo(BaseModel):
+    name: str
+    is_primary: bool
+    residue_count: int
+
+class StructureSourceInfo(BaseModel):
+    analysis_uuid: str
+    name: str
+    analysis_type: str
+    status: str
+    steps: List[StepInfo]
+    fit_mode: str
+
+class StructureSourcesResponse(BaseModel):
+    sources: List[StructureSourceInfo]
+
+class MetricInfo(BaseModel):
+    key: str
+    label: str
+    unit: str
+    scope: str  # "per_residue", "global_shared", "fixed"
+    signed: bool
+    sign_defined: bool
+    is_default: bool
+    step_specific: bool
+
+class MetricsRequest(BaseModel):
+    analysis_uuid: str
+    step: str
+
+class MetricsResponse(BaseModel):
+    metrics: List[MetricInfo]
+
+class MappedResidue(BaseModel):
+    nmr_key: str
+    nmr_res_num: int
+    nmr_symbol: Optional[str] = None
+    chain: str
+    struct_res_num: int
+    struct_ins_code: Optional[str] = None
+    struct_res_name: str
+    nmr_res_name: Optional[str] = None
+    value: Optional[float] = None
+    error: Optional[float] = None
+    has_data: bool
+    #: "ok" | "failed" | "no_data" | "missing" — see structure.mapping.MappedResidue.
+    status: str = "no_data"
+    #: NMR residue type matches the structure residue type after the offset.
+    type_match: bool = False
+    scope: str
+    probe: str
+    #: Same residue in the other numbering scheme(s), for exports.
+    struct_auth_res_num: Optional[int] = None
+    struct_label_res_num: Optional[int] = None
+
+class MatchReport(BaseModel):
+    total_nmr: int
+    total_struct: int
+    matched: int
+    type_matches: int
+    offset_used: int
+    chain: str
+    all_chains: bool
+    unmatched_nmr: List[str] = []
+    unmatched_struct: List[int] = []
+    #: "auth" | "label" — the numbering the offset was applied in.
+    numbering: str = "auth"
+    #: True when "label" was requested but the file has no label numbering.
+    numbering_fallback: bool = False
+
+class MappingRequest(BaseModel):
+    analysis_uuid: str
+    step: str
+    metric_key: str
+    chain: str = "A"
+    offset: int = 0
+    all_chains: bool = False
+    numbering: str = "auth"
+    model: int = 0
+
+class MappingResponse(BaseModel):
+    residues: List[MappedResidue]
+    match_report: MatchReport
+
+class AutoOffsetRequest(BaseModel):
+    analysis_uuid: str
+    step: str
+    chain: str = "A"
+    sequence: str = ""
+    structure_file: Optional[str] = None
+    numbering: str = "auth"
+    model: int = 0
+
+class AutoOffsetResponse(BaseModel):
+    offset: int
+    matches: int
+    total: int
+    report: MatchReport
+
+class ViewSpecExportRequest(BaseModel):
+    """Export payload: the full view, so scripts reproduce exactly what is shown."""
+    view_spec: ViewSpec
+
+class ViewerSettingsEnvelope(BaseModel):
+    """Viewer state in both shapes during the ViewSpec transition.
+
+    ``view_spec`` is canonical. ``settings`` is the flattened legacy shape and
+    is kept for one release so older clients keep working.
+    """
+    settings: "ViewerSettings"
+    view_spec: "ViewSpec"
+    saved_views: List["SavedView"] = []
+
+class StructureChainInfo(BaseModel):
+    """One chain of a structure file, in both numbering schemes."""
+    id: str
+    residue_count: int
+    auth_range: List[int] = []
+    label_range: List[int] = []
+    has_label_numbering: bool = False
+
+class StructureModelInfo(BaseModel):
+    """One model of a structure file (an NMR ensemble has several)."""
+    model: int
+    atom_count: int = 0
+    residue_count: int = 0
+
+class StructureChainsResponse(BaseModel):
+    chains: List[StructureChainInfo]
+    has_label_numbering: bool = False
+    models: List[StructureModelInfo] = []
+
+class ExportRequest(BaseModel):
+    analysis_uuid: str
+    step: str
+    metric_key: str
+    chain: str = "A"
+    offset: int = 0
+    all_chains: bool = False
+    scale: str = "linear"  # "linear", "log", "rank"
+    range_mode: str = "auto"  # "auto", "manual"
+    manual_min: Optional[float] = None
+    manual_max: Optional[float] = None
+    palette: str = "viridis"
+    reverse: bool = False
+    no_data_style: str = "thin_grey"  # "thin_grey", "hidden"
+    structure_file: Optional[str] = None
+
+class ViewerSettings(BaseModel):
+    structure_file: Optional[str] = None
+    analysis_uuid: Optional[str] = None
+    step: Optional[str] = None
+    metric_key: Optional[str] = None
+    chain: str = "A"
+    numbering: str = "auth"  # "auth" | "label"
+    offset: int = 0
+    all_chains: bool = False
+    scale: str = "linear"
+    range_mode: str = "auto"
+    manual_min: Optional[float] = None
+    manual_max: Optional[float] = None
+    palette: str = "viridis"
+    reverse: bool = False
+    no_data_style: str = "thin_grey"
+    use_abs_for_thickness: bool = True
+    color_by_signed_value: bool = True
+    # "signed" / "abs"; null means "derive from the metric" (see the frontend
+    # resolveTransform helper and its backend mirror in
+    # services/structure/exporters/payload.py).
+    transform: Optional[str] = None
+
+class ViewerSettingsResponse(BaseModel):
+    settings: ViewerSettings
+
+class ViewerSettingsUpdate(BaseModel):
+    structure_file: Optional[str] = None
+    analysis_uuid: Optional[str] = None
+    step: Optional[str] = None
+    metric_key: Optional[str] = None
+    chain: Optional[str] = None
+    numbering: Optional[str] = None
+    offset: Optional[int] = None
+    all_chains: Optional[bool] = None
+    scale: Optional[str] = None
+    range_mode: Optional[str] = None
+    manual_min: Optional[float] = None
+    manual_max: Optional[float] = None
+    palette: Optional[str] = None
+    reverse: Optional[bool] = None
+    no_data_style: Optional[str] = None
+    use_abs_for_thickness: Optional[bool] = None
+    color_by_signed_value: Optional[bool] = None
+    # "signed" / "abs"; null means "derive from the metric".
+    transform: Optional[str] = None
+    #: Canonical view state. Replaces the flat fields above, which are still
+    #: accepted (and converted) for one release.
+    view_spec: Optional[ViewSpec] = None
+    #: Named saved views; omitted means "keep the stored ones".
+    saved_views: Optional[List[SavedView]] = None
 

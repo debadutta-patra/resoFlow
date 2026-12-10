@@ -44,7 +44,7 @@ const SeedField: React.FC<{ id: string; value?: string; onChange: (v: string | u
     <div className="space-y-0.5">
       <div className="flex items-center justify-between gap-2">
         <label htmlFor={id} className="text-slate-900 dark:text-slate-200 font-medium">
-          Seed <span className="font-normal text-slate-900">(optional)</span>
+          Seed <span className="font-normal text-slate-900 dark:text-slate-200">(optional)</span>
         </label>
         <div className="flex items-center gap-1">
           <input
@@ -57,7 +57,7 @@ const SeedField: React.FC<{ id: string; value?: string; onChange: (v: string | u
             disabled={readOnly}
             className={`${fieldCls} w-56 ${err ? 'border-red-400 dark:border-red-500' : ''}`}
           />
-          <button type="button" disabled={readOnly} onClick={() => onChange(randomSeed())} className="p-1 text-slate-900 hover:text-blue-500 rounded disabled:opacity-40" title="Draw a random 64-bit seed" aria-label={`Random seed for ${id}`}>
+          <button type="button" disabled={readOnly} onClick={() => onChange(randomSeed())} className="p-1 text-slate-900 dark:text-slate-200 hover:text-blue-500 rounded disabled:opacity-40" title="Draw a random 64-bit seed" aria-label={`Random seed for ${id}`}>
             <Dices className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -130,7 +130,7 @@ export const StepStatisticsSection: React.FC<StepStatisticsSectionProps> = ({ st
             }`}
             title="Every MC/BS/BSN replicate is one full refit of this step"
           >
-            <Flame className={`w-3.5 h-3.5 ${highCost ? 'text-amber-800' : 'text-slate-900'}`} />
+            <Flame className={`w-3.5 h-3.5 ${highCost ? 'text-amber-800' : 'text-slate-900 dark:text-slate-200'}`} />
             <span>
               {estimate.refits > 0 && `${estimate.refits} refits`}
               {totalSeconds > 0 && ` ≈ ${formatDuration(totalSeconds)}`}
@@ -226,7 +226,7 @@ export const StepStatisticsSection: React.FC<StepStatisticsSectionProps> = ({ st
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor={`mcmc-burn-${step.id}`} className="text-slate-900 dark:text-slate-200 font-medium">
-                      BURN <span className="font-normal text-slate-900">(optional)</span>
+                      BURN <span className="font-normal text-slate-900 dark:text-slate-200">(optional)</span>
                     </label>
                     <input
                       id={`mcmc-burn-${step.id}`}

@@ -328,7 +328,7 @@ export const StepSearchSection: React.FC<StepSearchSectionProps> = ({
                   type="button"
                   disabled={readOnly}
                   onClick={() => setSearch({ ...search, seed: randomSeed() })}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-slate-900 hover:text-blue-600 border border-slate-200 dark:border-slate-700"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-slate-900 dark:text-slate-200 hover:text-blue-600 border border-slate-200 dark:border-slate-700"
                   title="Draw a new random 64-bit seed"
                 >
                   <Dices className="w-3.5 h-3.5" /> Re-roll
@@ -358,7 +358,7 @@ export const StepSearchSection: React.FC<StepSearchSectionProps> = ({
                       const status = resolved?.axes[idx];
                       return (
                         <tr key={axis.id} id={searchAxisDomId(axis.id)} className="align-top">
-                          <td className="py-2 px-2 font-mono text-slate-900">{idx + 1}</td>
+                          <td className="py-2 px-2 font-mono text-slate-900 dark:text-slate-200">{idx + 1}</td>
                           <td className="py-2 px-2 min-w-[14rem]">
                             <SelectorBuilder
                               value={axisSelector(axis)}
@@ -437,16 +437,16 @@ export const StepSearchSection: React.FC<StepSearchSectionProps> = ({
                           <td className="py-2 px-2 whitespace-nowrap">
                             {!readOnly && (
                               <div className="flex items-center gap-0.5">
-                                <button type="button" onClick={() => moveAxis(idx, -1)} className="p-1 text-slate-900 hover:text-blue-500" aria-label={`Move axis ${idx + 1} up`} title="Move up">
+                                <button type="button" onClick={() => moveAxis(idx, -1)} className="p-1 text-slate-900 dark:text-slate-200 hover:text-blue-500" aria-label={`Move axis ${idx + 1} up`} title="Move up">
                                   <ChevronUp className="w-3.5 h-3.5" />
                                 </button>
-                                <button type="button" onClick={() => moveAxis(idx, 1)} className="p-1 text-slate-900 hover:text-blue-500" aria-label={`Move axis ${idx + 1} down`} title="Move down">
+                                <button type="button" onClick={() => moveAxis(idx, 1)} className="p-1 text-slate-900 dark:text-slate-200 hover:text-blue-500" aria-label={`Move axis ${idx + 1} down`} title="Move down">
                                   <ChevronDown className="w-3.5 h-3.5" />
                                 </button>
-                                <button type="button" onClick={() => resetAxis(axis)} className="p-1 text-slate-900 hover:text-blue-500" title="Reset to physical default range" aria-label={`Reset axis ${idx + 1}`}>
+                                <button type="button" onClick={() => resetAxis(axis)} className="p-1 text-slate-900 dark:text-slate-200 hover:text-blue-500" title="Reset to physical default range" aria-label={`Reset axis ${idx + 1}`}>
                                   <RotateCcw className="w-3.5 h-3.5" />
                                 </button>
-                                <button type="button" onClick={() => setSearch({ ...search, axes: search.axes.filter(a => a.id !== axis.id) })} className="p-1 text-slate-900 hover:text-red-500" title="Remove" aria-label={`Remove axis ${idx + 1}`}>
+                                <button type="button" onClick={() => setSearch({ ...search, axes: search.axes.filter(a => a.id !== axis.id) })} className="p-1 text-slate-900 dark:text-slate-200 hover:text-red-500" title="Remove" aria-label={`Remove axis ${idx + 1}`}>
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>

@@ -52,7 +52,7 @@ const Register: React.FC = () => {
         <h2 className="mt-2 text-center text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           Create an Account
         </h2>
-        <p className="mt-2 text-center text-sm text-slate-600 dark:text-slate-400">
+        <p className="mt-2 text-center text-sm text-slate-900 dark:text-slate-200">
           Join the platform for NMR relaxation analysis
         </p>
       </div>
@@ -61,14 +61,14 @@ const Register: React.FC = () => {
         <div className="bg-white dark:bg-slate-800 py-8 px-4 shadow-xl shadow-slate-200/50 dark:shadow-none sm:rounded-lg sm:px-10 border border-slate-100 dark:border-slate-700 transition-colors duration-200">
           {success ? (
             <div className="text-center space-y-4">
-              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 mb-4">
+              <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-500 mb-4">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white">Registration Successful!</h3>
-              <p className="text-sm text-slate-600 dark:text-slate-400">
+              <p className="text-sm text-slate-900 dark:text-slate-200">
                 Your account has been created and is currently <strong>pending administrative approval</strong>.
               </p>
-              <p className="text-sm text-slate-600 dark:text-slate-400">
+              <p className="text-sm text-slate-900 dark:text-slate-200">
                 You will be able to log in once an administrator activates your account.
               </p>
               <div className="pt-4">
@@ -83,14 +83,14 @@ const Register: React.FC = () => {
                 <div className="bg-red-50 dark:bg-red-900/30 border-l-4 border-red-500 dark:border-red-500/50 p-4 rounded-md">
                   <div className="flex">
                     <div className="ml-3">
-                      <p className="text-sm text-red-700 dark:text-red-400">{error}</p>
+                      <p className="text-sm text-red-700 dark:text-red-500">{error}</p>
                     </div>
                   </div>
                 </div>
               )}
               
               <div>
-                <label htmlFor="fullName" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                <label htmlFor="fullName" className="block text-sm font-medium text-slate-900 dark:text-slate-200">
                   Full Name
                 </label>
                 <div className="mt-1">
@@ -107,7 +107,7 @@ const Register: React.FC = () => {
               </div>
 
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                <label htmlFor="email" className="block text-sm font-medium text-slate-900 dark:text-slate-200">
                   Email Address
                 </label>
                 <div className="mt-1">
@@ -124,7 +124,7 @@ const Register: React.FC = () => {
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                <label htmlFor="password" className="block text-sm font-medium text-slate-900 dark:text-slate-200">
                   Password
                 </label>
                 <div className="mt-1">
@@ -141,7 +141,7 @@ const Register: React.FC = () => {
               </div>
 
               <div>
-                <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-900 dark:text-slate-200">
                   Confirm Password
                 </label>
                 <div className="mt-1">
@@ -172,8 +172,8 @@ const Register: React.FC = () => {
           {!success && (
             <div className="mt-6 border-t border-slate-200 dark:border-slate-700 pt-6">
               <div className="text-center">
-                <span className="text-sm text-slate-500 dark:text-slate-400 mr-2">Already have an account?</span>
-                <Link to="/login" className="font-medium text-sm text-blue-600 dark:text-indigo-400 hover:text-blue-500 dark:hover:text-indigo-300 transition-colors">
+                <span className="text-sm text-slate-900 dark:text-slate-200 mr-2">Already have an account?</span>
+                <Link to="/login" className="font-medium text-sm text-blue-700 dark:text-indigo-500 hover:text-blue-500 dark:hover:text-indigo-300 transition-colors">
                   Sign in
                 </Link>
               </div>

@@ -15,7 +15,7 @@ export const ParameterSparkline: React.FC<ParameterSparklineProps> = ({
 }) => {
   if (!counts || counts.length === 0) {
     return (
-      <div className="w-16 h-5 rounded bg-slate-100 dark:bg-slate-800/50 flex items-center justify-center text-xs text-slate-900">
+      <div className="w-16 h-5 rounded bg-slate-100 dark:bg-slate-800/50 flex items-center justify-center text-xs text-slate-900 dark:text-slate-200">
         —
       </div>
     );

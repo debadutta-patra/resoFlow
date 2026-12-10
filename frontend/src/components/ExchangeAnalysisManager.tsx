@@ -139,12 +139,12 @@ export interface ExchangeAnalysisManagerProps {
 type TabKey = 'experiments' | 'pick_cest' | 'dispersion' | 'parameters' | 'methods' | 'logs' | 'results';
 
 const STATUS_COLORS: Record<string, string> = {
-  PENDING: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
-  RUNNING: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-800',
-  CANCELLING: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
-  CANCELLED: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-  COMPLETED: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800',
-  FAILED: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800',
+  PENDING: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
+  RUNNING: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-500 dark:border-blue-800',
+  CANCELLING: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-400 dark:border-amber-700',
+  CANCELLED: 'bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
+  COMPLETED: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-500 dark:border-emerald-800',
+  FAILED: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-500 dark:border-red-800',
 };
 
 export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = ({
@@ -797,25 +797,25 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
       isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'
     } ${
       activeTab === key
-        ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50'
-        : 'text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/50'
+        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50'
+        : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'
     }`;
 
   const sectionCls = "bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700";
   const btnPrimary = "px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-all shadow-sm disabled:opacity-50";
-  const btnSecondary = "px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-sm font-medium rounded-lg transition-all";
-  const inputCls = "w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-800 dark:text-slate-200";
+  const btnSecondary = "px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg transition-all";
+  const inputCls = "w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 dark:text-slate-200";
 
   return (
     <div className="space-y-6">
       {/* Top Banner & Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{analysis.name}</h2>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{analysis.name}</h2>
           <span className={`px-2 py-0.5 rounded-full text-xs font-bold border ${STATUS_COLORS[status] || 'bg-slate-100'}`}>
             {status}
           </span>
-          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase border bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800">
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase border bg-indigo-50 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-500 border-indigo-200 dark:border-indigo-800">
             Combined Exchange (CEST + CPMG)
           </span>
           {runLocked && progressInfo && <LiveRunBadge progress={progressInfo} />}
@@ -833,7 +833,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             <button
               onClick={handleCancelFit}
               disabled={isCancelling || status === 'CANCELLING'}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-600 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
             >
               <Square size={13} fill="currentColor" /> {isCancelling || status === 'CANCELLING' ? 'Cancelling...' : 'Stop Run'}
             </button>
@@ -878,7 +878,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
       {/* Messages */}
       {error && (
-        <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl text-xs text-red-700 dark:text-red-300 flex items-center justify-between">
+        <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl text-xs text-red-700 dark:text-red-500 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error}</span>
@@ -889,7 +889,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
         </div>
       )}
       {successMsg && (
-        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-800 dark:text-emerald-500 flex items-center gap-2">
           <Check className="w-4 h-4 shrink-0" />
           <span>{successMsg}</span>
         </div>
@@ -903,7 +903,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
             <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Experiments</span>
             {generatedExperiments.length > 0 && !isSidebarCollapsed && (
-              <span className="ml-auto px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 rounded-full text-[10px]">
+              <span className="ml-auto px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-500 rounded-full text-[10px]">
                 {generatedExperiments.length}
               </span>
             )}
@@ -913,7 +913,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             <img src={atomSpinIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
             <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Pick CEST</span>
             {cestProfiles.length > 0 && !isSidebarCollapsed && (
-              <span className="ml-auto px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 rounded-full text-[10px]">
+              <span className="ml-auto px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-500 rounded-full text-[10px]">
                 {cestProfiles.length}
               </span>
             )}
@@ -923,7 +923,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             <img src={atomSpinIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
             <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Inspect Dispersion</span>
             {cpmgProfiles.length > 0 && !isSidebarCollapsed && (
-              <span className="ml-auto px-1.5 py-0.5 bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 rounded-full text-[10px]">
+              <span className="ml-auto px-1.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-500 rounded-full text-[10px]">
                 {cpmgProfiles.length}
               </span>
             )}
@@ -935,7 +935,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
           </button>
 
           <button onClick={() => setActiveTab('methods')} className={tabCls('methods')} title="Methods">
-            <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-500 dark:text-indigo-400" />
+            <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-700 dark:text-indigo-500" />
             <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Methods</span>
           </button>
 
@@ -963,7 +963,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                   /* storage unavailable (private mode): keep the in-memory toggle */
                 }
               }}
-              className="flex items-center gap-2 p-2 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs w-full justify-center transition-colors"
+              className="flex items-center gap-2 p-2 rounded-lg text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs w-full justify-center transition-colors"
               title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
               {isSidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
@@ -980,20 +980,20 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
         <div className="space-y-6 animate-in fade-in">
           {/* Global Experiment Config */}
           <div className={sectionCls}>
-            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200 mb-4 flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-blue-600" />
+            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-4 flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-blue-700" />
               <span>Global Exchange Fit Settings</span>
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Kinetic Exchange Model</label>
+                <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-1.5">Kinetic Exchange Model</label>
                 <select value={model} onChange={e => setModel(e.target.value)} className={inputCls}>
                   {KINETIC_MODELS.map(m => <option key={m} value={m}>{m} State</option>)}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Intensity Metric</label>
+                <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-1.5">Intensity Metric</label>
                 <select value={useHeight ? 'height' : 'amp'} onChange={e => setUseHeight(e.target.value === 'height')} className={inputCls}>
                   <option value="height">Peak Height (Default)</option>
                   <option value="amp">Peak Amplitude / Volume</option>
@@ -1019,15 +1019,15 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             <div className="space-y-6">
               <div className={sectionCls}>
                 <div className="flex items-center justify-between mb-4">
-                  <h4 className="text-sm font-bold text-blue-600 dark:text-blue-400 flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-blue-700 dark:text-blue-500 flex items-center gap-2">
                     <Activity className="w-4 h-4" />
                     <span>CEST Experiments Setup</span>
                   </h4>
-                  <span className="text-xs text-slate-500 font-semibold">{cestSpectra.length} available</span>
+                  <span className="text-xs text-slate-900 dark:text-slate-200 font-semibold">{cestSpectra.length} available</span>
                 </div>
 
                 <div className="mb-4">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">CEST ChemEx Module</label>
+                  <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-1.5">CEST ChemEx Module</label>
                   <select value={cestModuleName} onChange={e => setCestModuleName(e.target.value)} className={inputCls}>
                     <option value="cest_15n">cest_15n (15N standard CEST)</option>
                     <option value="cest_13c">cest_13c (13C standard CEST)</option>
@@ -1035,7 +1035,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                   </select>
                 </div>
 
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">Select CEST Spectra</label>
+                <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-2">Select CEST Spectra</label>
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                   {cestSpectra.map(s => (
                     <label
@@ -1053,8 +1053,8 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                         className="w-4 h-4 accent-blue-600 rounded"
                       />
                       <div className="flex-1 min-w-0">
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">{s.name}</span>
-                        <div className="flex gap-3 text-[10px] text-slate-500 mt-0.5">
+                        <span className="text-xs font-bold text-slate-900 dark:text-slate-200 block truncate">{s.name}</span>
+                        <div className="flex gap-3 text-[10px] text-slate-900 dark:text-slate-200 mt-0.5">
                           {s.b0 != null && <span>B0: {s.b0} MHz</span>}
                           {s.b1 != null && <span>B1: {s.b1} Hz</span>}
                         </div>
@@ -1062,7 +1062,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                     </label>
                   ))}
                   {cestSpectra.length === 0 && (
-                    <p className="text-xs text-slate-500 italic p-3">No CEST spectra in this project.</p>
+                    <p className="text-xs text-slate-900 dark:text-slate-200 italic p-3">No CEST spectra in this project.</p>
                   )}
                 </div>
               </div>
@@ -1096,15 +1096,15 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             <div className="space-y-6">
               <div className={sectionCls}>
                 <div className="flex items-center justify-between mb-4">
-                  <h4 className="text-sm font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+                  <h4 className="text-sm font-bold text-emerald-800 dark:text-emerald-500 flex items-center gap-2">
                     <Sliders className="w-4 h-4" />
                     <span>CPMG Experiments Setup</span>
                   </h4>
-                  <span className="text-xs text-slate-500 font-semibold">{cpmgSpectra.length} available</span>
+                  <span className="text-xs text-slate-900 dark:text-slate-200 font-semibold">{cpmgSpectra.length} available</span>
                 </div>
 
                 <div className="mb-4">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">CPMG ChemEx Module</label>
+                  <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-1.5">CPMG ChemEx Module</label>
                   <select value={cpmgModuleName} onChange={e => setCpmgModuleName(e.target.value)} className={inputCls}>
                     <option value="cpmg_15n_ip">cpmg_15n_ip (15N In-Phase CPMG)</option>
                     <option value="cpmg_15n_ap">cpmg_15n_ap (15N Anti-Phase CPMG)</option>
@@ -1115,7 +1115,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
                 <div className="grid grid-cols-2 gap-3 mb-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">T-Relax (s)</label>
+                    <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-1">T-Relax (s)</label>
                     <input
                       type="number"
                       step="0.005"
@@ -1125,7 +1125,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Carrier (ppm)</label>
+                    <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-1">Carrier (ppm)</label>
                     <input
                       type="number"
                       step="0.5"
@@ -1136,7 +1136,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                   </div>
                 </div>
 
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">Select CPMG Spectra</label>
+                <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-2">Select CPMG Spectra</label>
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                   {cpmgSpectra.map(s => (
                     <label
@@ -1154,8 +1154,8 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                         className="w-4 h-4 accent-emerald-600 rounded"
                       />
                       <div className="flex-1 min-w-0">
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate">{s.name}</span>
-                        <div className="flex gap-3 text-[10px] text-slate-500 mt-0.5">
+                        <span className="text-xs font-bold text-slate-900 dark:text-slate-200 block truncate">{s.name}</span>
+                        <div className="flex gap-3 text-[10px] text-slate-900 dark:text-slate-200 mt-0.5">
                           {s.b0 != null && <span>B0: {s.b0} MHz</span>}
                           {s.temperature != null && <span>Temp: {s.temperature} K</span>}
                         </div>
@@ -1163,7 +1163,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                     </label>
                   ))}
                   {cpmgSpectra.length === 0 && (
-                    <p className="text-xs text-slate-500 italic p-3">No CPMG spectra in this project.</p>
+                    <p className="text-xs text-slate-900 dark:text-slate-200 italic p-3">No CPMG spectra in this project.</p>
                   )}
                 </div>
               </div>
@@ -1173,7 +1173,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
           {/* Generated Experiments List */}
           {generatedExperiments.length > 0 && (
             <div className={sectionCls}>
-              <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Generated Experiment Files</h4>
+              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-3">Generated Experiment Files</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {generatedExperiments.map((exp, i) => (
                   <div
@@ -1185,14 +1185,14 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                     className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-xl text-xs cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all"
                   >
                     <div className="min-w-0 mr-3">
-                      <span className="font-mono font-bold text-slate-800 dark:text-slate-200 truncate block">
+                      <span className="font-mono font-bold text-slate-900 dark:text-slate-200 truncate block">
                         {exp.filename || exp.path?.split('/').pop()}
                       </span>
-                      <span className="text-[10px] text-slate-500">
+                      <span className="text-[10px] text-slate-900 dark:text-slate-200">
                         {exp.type || 'Experiment'} • {exp.residue_count || 0} residues
                       </span>
                     </div>
-                    <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 shrink-0">
+                    <span className="text-[10px] font-bold text-blue-700 dark:text-blue-500 shrink-0">
                       View TOML
                     </span>
                   </div>
@@ -1236,9 +1236,9 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             />
           ) : (
             <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-center">
-              <Activity className="w-12 h-12 text-slate-400 mb-3" />
-              <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No CEST Profiles Available</h4>
-              <p className="text-xs text-slate-500 mt-1 max-w-sm">
+              <Activity className="w-12 h-12 text-slate-900 dark:text-slate-200 mb-3" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">No CEST Profiles Available</h4>
+              <p className="text-xs text-slate-900 dark:text-slate-200 mt-1 max-w-sm">
                 Select CEST spectra in the Experiments tab and click "Generate Experiment Files" to populate the Pick CEST interactive view.
               </p>
             </div>
@@ -1276,9 +1276,9 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             />
           ) : (
             <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-center">
-              <Sliders className="w-12 h-12 text-slate-400 mb-3" />
-              <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">No CPMG Dispersion Profiles Available</h4>
-              <p className="text-xs text-slate-500 mt-1 max-w-sm">
+              <Sliders className="w-12 h-12 text-slate-900 dark:text-slate-200 mb-3" />
+              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">No CPMG Dispersion Profiles Available</h4>
+              <p className="text-xs text-slate-900 dark:text-slate-200 mt-1 max-w-sm">
                 Select CPMG spectra in the Experiments tab and click "Generate Experiment Files" to inspect dispersion curves and seed Δω.
               </p>
             </div>
@@ -1342,23 +1342,23 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 font-mono text-xs overflow-hidden flex flex-col h-[600px]">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4 shrink-0">
               <div className="flex items-center gap-3">
-                <span className="text-emerald-400 font-bold uppercase tracking-widest flex items-center gap-2">
+                <span className="text-emerald-800 dark:text-emerald-500 font-bold uppercase tracking-widest flex items-center gap-2">
                   <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                   <span>{analysis.status}</span>
                 </span>
-                <span className="text-slate-500">•</span>
-                <span className="text-slate-400">UUID: {analysis.analysis_uuid}</span>
+                <span className="text-slate-900 dark:text-slate-200">•</span>
+                <span className="text-slate-900 dark:text-slate-200">UUID: {analysis.analysis_uuid}</span>
               </div>
               <button
                 onClick={fetchLogs}
-                className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg transition-colors"
+                className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg transition-colors"
                 title="Refresh logs"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div ref={logContainerRef} className="flex-1 overflow-y-auto space-y-1 text-slate-300 pr-2 custom-scrollbar-terminal">
+            <div ref={logContainerRef} className="flex-1 overflow-y-auto space-y-1 text-slate-900 dark:text-slate-200 pr-2 custom-scrollbar-terminal">
               <pre className="whitespace-pre-wrap leading-relaxed">
                 {logs || '> Waiting for ChemEx logs...'}
               </pre>
@@ -1590,7 +1590,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             {/* Results Header & Controls */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-3 flex-wrap">
-                <h4 className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
                   Global Analysis Summary
                 </h4>
@@ -1598,11 +1598,11 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                 {/* Step Selector Dropdown */}
                 {analysisResults.is_multi_step && analysisResults.step_order && analysisResults.step_order.length > 1 && (
                   <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs">
-                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Step:</span>
+                    <span className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">Step:</span>
                     <select
                       value={selectedResultStep}
                       onChange={(e) => handleStepSelect(e.target.value)}
-                      className="text-xs font-bold bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
+                      className="text-xs font-bold bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
                     >
                       {analysisResults.step_order.map((sname: string) => {
                         const sObj = analysisResults.steps?.[sname];
@@ -1645,8 +1645,8 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                     onClick={() => setResultsViewMode('single')}
                     className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
                       resultsViewMode === 'single'
-                        ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                        : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
                     }`}
                     title="Single residue detailed profile"
                   >
@@ -1658,8 +1658,8 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                     onClick={() => setResultsViewMode('grid')}
                     className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
                       resultsViewMode === 'grid'
-                        ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                        : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
                     }`}
                     title="Small-multiples thumbnail layout of all residues"
                   >
@@ -1670,16 +1670,16 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
                 {/* Provisional State Badge */}
                 {analysisResults.is_provisional && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                    <AlertTriangle className="w-3 h-3 text-amber-500" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                    <AlertTriangle className="w-3 h-3 text-amber-800" />
                     Provisional
                   </span>
                 )}
 
                 {/* Partial Step Badge */}
                 {isStepPartial && !analysisResults.is_provisional && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                    <AlertTriangle className="w-3 h-3 text-amber-500" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                    <AlertTriangle className="w-3 h-3 text-amber-800" />
                     Partial Step
                   </span>
                 )}
@@ -1702,7 +1702,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                       alert('Failed to download report. Please check if the analysis results exist.');
                     }
                   }}
-                  className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 shadow-xs"
+                  className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 shadow-xs"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   Report (PDF)
@@ -1726,7 +1726,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                   }}
                   disabled={analysis.status !== 'COMPLETED'}
                   title={analysis.status !== 'COMPLETED' ? 'Analysis must be completed to export archive' : 'Download reproducible archive (ZIP)'}
-                  className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-800 dark:text-indigo-500 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Download Output (ZIP)
@@ -1749,13 +1749,13 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             {/* Missing Step Empty State */}
             {isStepMissing ? (
               <div className="p-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
-                <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-500">
+                <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-800">
                   <AlertTriangle className="w-6 h-6" />
                 </div>
-                <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">
                   Step '{selectedResultStep}' was not reached
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                <p className="text-xs text-slate-900 dark:text-slate-200 max-w-md mx-auto">
                   This step was planned in the method configuration, but the fit was interrupted or halted before this step was executed. No parameters or curves were written to disk for this step.
                 </p>
               </div>
@@ -1765,7 +1765,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
                   {/* Card 1: k_ex (ab) */}
                   <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                    <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                       k_ex (ab)
                     </div>
                     <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1775,7 +1775,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
                   {/* Card 2: p_b */}
                   <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                    <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                       p_b
                     </div>
                     <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1785,7 +1785,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
                   {/* Card 3: k_ab */}
                   <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                    <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                       k_ab (forward)
                     </div>
                     <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1795,7 +1795,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
                   {/* Card 4: k_ba */}
                   <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                    <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                       k_ba (backward)
                     </div>
                     <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1806,24 +1806,24 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                   {/* Card 5: τ_B (Excited state lifetime) */}
                   <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 shadow-xs relative">
                     <div className="flex items-center justify-between gap-1 mb-1">
-                      <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-widest">
+                      <div className="text-[10px] font-bold text-indigo-800 dark:text-indigo-500 uppercase tracking-widest">
                         τ_B (Lifetime)
                       </div>
                       <span
-                        className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-indigo-800 cursor-help"
+                        className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-500 font-bold border border-indigo-200 dark:border-indigo-800 cursor-help"
                         title="resoFlow-derived: τ_B = 1/K_BA with error σ(τ_B) = σ(K_BA)/K_BA²"
                       >
                         derived*
                       </span>
                     </div>
-                    <div className="text-lg font-extrabold text-indigo-900 dark:text-indigo-200 font-mono">
+                    <div className="text-lg font-extrabold text-indigo-900 dark:text-indigo-500 font-mono">
                       {formattedTauB.formatted}
                     </div>
                   </div>
 
                   {/* Card 6: Reduced χ² */}
                   <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                    <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                       Reduced χ²
                     </div>
                     <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1833,13 +1833,13 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
                   {/* Card 7: Overall χ² */}
                   <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                    <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                       Overall χ²
                     </div>
                     <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono flex items-baseline gap-1.5">
                       <span>{chisqrVal != null ? chisqrVal.toFixed(1) : '—'}</span>
                       {ndataVal != null && (
-                        <span className="text-[10px] font-normal text-slate-400 font-sans">
+                        <span className="text-[10px] font-normal text-slate-900 dark:text-slate-200 font-sans">
                           (N={ndataVal}, p={nvarysVal ?? '—'})
                         </span>
                       )}
@@ -1849,7 +1849,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                   {/* Card 8: AIC */}
                   {aicVal != null && (
                     <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">
+                      <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                         AIC (Akaike)
                       </div>
                       <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
@@ -1883,21 +1883,21 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                     {/* Table Header & Search */}
                     <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                        <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200 flex items-center gap-1.5">
                           <span>Residues</span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-200">
                             {resKeys.length} / {Object.keys(activeResidues).length}
                           </span>
                         </h5>
                       </div>
                       <div className="relative">
-                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-900 dark:text-slate-200" />
                         <input
                           type="text"
                           value={resultsSearchQuery}
                           onChange={(e) => setResultsSearchQuery(e.target.value)}
                           placeholder="Filter residues (e.g. 13N)..."
-                          className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
                         />
                       </div>
                     </div>
@@ -1905,7 +1905,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                     {/* Residues Table */}
                     <div className="overflow-y-auto max-h-[480px]">
                       <table className="w-full text-left text-xs border-collapse">
-                        <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 z-10">
+                        <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 z-10">
                           <tr>
                             <th
                               onClick={() => handleToggleSort('res')}
@@ -1965,11 +1965,11 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                             const r2Err = resObj?.r2_a?.stderr ?? (p?.r2_a as any)?.stderr;
                             const formattedR2 = formatUncertainty(r2Val, r2Err, { unit: '' });
 
-                            let redChiBadgeCls = 'text-emerald-600 dark:text-emerald-400';
+                            let redChiBadgeCls = 'text-emerald-800 dark:text-emerald-500';
                             if (rChi2Red != null && rChi2Red > 2.0) {
-                              redChiBadgeCls = 'text-red-600 dark:text-red-400 font-bold';
+                              redChiBadgeCls = 'text-red-600 dark:text-red-500 font-bold';
                             } else if (rChi2Red != null && rChi2Red > 1.2) {
-                              redChiBadgeCls = 'text-amber-600 dark:text-amber-400';
+                              redChiBadgeCls = 'text-amber-800 dark:text-amber-400';
                             }
 
                             return (
@@ -1977,7 +1977,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                                 key={res}
                                 onClick={() => setSelectedResultResidue(res)}
                                 title={rChi2Raw != null ? `resoFlow-derived raw χ²*: ${rChi2Raw.toFixed(1)} (DOF = Ndata - Nvarys)` : undefined}
-                                className={`cursor-pointer transition-colors ${isSelected ? 'bg-blue-600 text-white font-bold' : 'hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'}`}
+                                className={`cursor-pointer transition-colors ${isSelected ? 'bg-blue-600 text-white font-bold' : 'hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
                               >
                                 <td className="px-3 py-2 font-sans font-medium">
                                   {analysisResults.residue_mapping?.[res] || residueMapping[res] || res}
@@ -1988,7 +1988,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                                 <td className={`px-2 py-2 ${isSelected ? 'text-white' : redChiBadgeCls}`}>
                                   {rChi2Red != null ? rChi2Red.toFixed(2) : '—'}
                                 </td>
-                                <td className="px-2 py-2 text-slate-500 dark:text-slate-400">
+                                <td className="px-2 py-2 text-slate-900 dark:text-slate-200">
                                   {formattedR2.formatted}
                                 </td>
                               </tr>
@@ -1999,15 +1999,15 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                     </div>
 
                     {/* Footnote */}
-                    <div className="p-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-[10px] text-slate-400 italic">
+                    <div className="p-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-[10px] text-slate-900 dark:text-slate-200 italic">
                       Δω from DW_AB; Reduced χ² and R₂ with covariance error bars. τ_B = 1/K_BA is resoFlow-derived.
                     </div>
 
                     {/* Colors Customization */}
                     <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                      <h5 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center justify-between">
+                      <h5 className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-2 flex items-center justify-between">
                         <span>Fields & Colors</span>
-                        <RotateCcw className="w-3 h-3 cursor-pointer hover:rotate-180 transition-transform text-slate-400 hover:text-slate-600" onClick={() => setFieldColors({})} />
+                        <RotateCcw className="w-3 h-3 cursor-pointer hover:rotate-180 transition-transform text-slate-900 dark:text-slate-200 hover:text-slate-600" onClick={() => setFieldColors({})} />
                       </h5>
                       <div className="flex flex-wrap gap-2">
                         {Object.keys(fieldColors).map(label => (
@@ -2018,7 +2018,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                               onChange={(e) => setFieldColors({ ...fieldColors, [label]: e.target.value })}
                               className="w-3.5 h-3.5 rounded cursor-pointer border-none bg-transparent p-0"
                             />
-                            <span className="text-[9px] font-bold text-slate-700 dark:text-slate-300 font-mono">{label}</span>
+                            <span className="text-[9px] font-bold text-slate-900 dark:text-slate-200 font-mono">{label}</span>
                           </div>
                         ))}
                       </div>
@@ -2031,10 +2031,10 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                       /* Thumbnail Grid View */
                       <div className="space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                          <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                          <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">
                             All Residues Thumbnail Grid ({resKeys.length} items)
                           </h4>
-                          <p className="text-[10px] text-slate-400">Click any thumbnail to promote to single view</p>
+                          <p className="text-[10px] text-slate-900 dark:text-slate-200">Click any thumbnail to promote to single view</p>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 max-h-[640px] overflow-y-auto pr-1">
                           {resKeys.map(res => {
@@ -2056,7 +2056,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                                 className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-500 hover:shadow-md cursor-pointer transition-all bg-slate-50/50 dark:bg-slate-800/40 group"
                               >
                                 <div className="flex items-center justify-between mb-1.5">
-                                  <span className="text-xs font-bold text-slate-800 dark:text-white group-hover:text-blue-600">
+                                  <span className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-blue-600">
                                     {analysisResults.residue_mapping?.[res] || residueMapping[res] || res}
                                   </span>
                                   <div className="flex items-center gap-1">
@@ -2066,7 +2066,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                                       </span>
                                     )}
                                     {rChi2Red != null && (
-                                      <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${rChi2Red > 2.0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600'}`}>
+                                      <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${rChi2Red > 2.0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-800 dark:text-emerald-700'}`}>
                                         χ²: {rChi2Red.toFixed(2)}
                                       </span>
                                     )}
@@ -2168,22 +2168,22 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                         <div className="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
                           <div>
                             <h4 className="text-lg font-bold text-slate-900 dark:text-white leading-none mb-1 flex items-center gap-2">
-                              <Sparkles className="w-4 h-4 text-blue-600" />
+                              <Sparkles className="w-4 h-4 text-blue-700" />
                               <span>{analysisResults.residue_mapping?.[resToUse] || residueMapping[resToUse] || resToUse || 'Select a Residue'}</span>
                             </h4>
-                            <p className="text-[10px] font-medium text-slate-500 italic">
+                            <p className="text-[10px] font-medium text-slate-900 dark:text-slate-200 italic">
                               Combined Exchange Curves: CEST Profile (reversed ppm axis) and CPMG Relaxation Dispersion (forward Hz axis)
                             </p>
                           </div>
                           <div className="flex items-center gap-2 text-xs font-mono flex-wrap">
                             {csA != null && (
-                              <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-semibold flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-500 border border-blue-200 dark:border-blue-800 font-semibold flex items-center gap-1">
                                 <span className="w-2 h-0.5 bg-blue-600 inline-block" />
                                 CS_A: {typeof csA === 'number' ? csA.toFixed(2) : csA} ppm
                               </span>
                             )}
                             {csB != null && (
-                              <span className="px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 font-semibold flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-500 border border-red-200 dark:border-red-800 font-semibold flex items-center gap-1">
                                 <span className="w-2 h-0.5 border-t-2 border-dashed border-red-600 inline-block" />
                                 CS_B: {typeof csB === 'number' ? csB.toFixed(2) : csB} ppm
                               </span>
@@ -2199,9 +2199,9 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                         {/* If CEST experiments exist */}
                         {cestExps.length > 0 && (
                           <div className="space-y-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/20">
-                            <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                            <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
                               <span>CEST Profiles (I/I₀ vs Offset)</span>
-                              <span className="text-[10px] text-slate-400 font-normal">({cestExps.length} experiments)</span>
+                              <span className="text-[10px] text-slate-900 dark:text-slate-200 font-normal">({cestExps.length} experiments)</span>
                             </h5>
 
                             {/* Main CEST Plot */}
@@ -2349,9 +2349,9 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                         {/* If CPMG experiments exist */}
                         {cpmgExps.length > 0 && (
                           <div className="space-y-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/20">
-                            <h5 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                            <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
                               <span>CPMG Relaxation Dispersion (R₂,eff vs ν_CPMG)</span>
-                              <span className="text-[10px] text-slate-400 font-normal">({cpmgExps.length} experiments)</span>
+                              <span className="text-[10px] text-slate-900 dark:text-slate-200 font-normal">({cpmgExps.length} experiments)</span>
                             </h5>
 
                             {/* Main CPMG Profile Plot */}
@@ -2497,7 +2497,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
                         )}
 
                         {cestExps.length === 0 && cpmgExps.length === 0 && (
-                          <p className="text-xs text-slate-500 italic p-4 text-center">Fitted plot points are loading or unavailable for this residue.</p>
+                          <p className="text-xs text-slate-900 dark:text-slate-200 italic p-4 text-center">Fitted plot points are loading or unavailable for this residue.</p>
                         )}
                       </div>
                     )}
@@ -2516,8 +2516,8 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl">
             <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{previewFilePath}</span>
-              <button onClick={() => setPreviewFilePath(null)} className="p-1 text-slate-400 hover:text-slate-600">
+              <span className="font-mono text-xs font-bold text-slate-900 dark:text-slate-200 truncate">{previewFilePath}</span>
+              <button onClick={() => setPreviewFilePath(null)} className="p-1 text-slate-900 dark:text-slate-200 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>

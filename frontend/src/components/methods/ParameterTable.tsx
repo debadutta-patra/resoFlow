@@ -800,7 +800,7 @@ export const ParameterTable: React.FC<ParameterTableProps> = ({
                     {isConstrained && (
                       <div className="space-y-1.5 max-w-md relative">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs text-slate-900">[{meta.name}] =</span>
+                          <span className="font-mono text-xs text-slate-900 dark:text-slate-200">[{meta.name}] =</span>
                           <div className="relative flex-grow">
                             <input
                               type="text"
@@ -816,7 +816,7 @@ export const ParameterTable: React.FC<ParameterTableProps> = ({
                             {/* Autocomplete Dropdown */}
                             {activeAutocompleteParam === meta.name && (
                               <div className="absolute top-full left-0 mt-1 w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg z-20 max-h-36 overflow-y-auto py-1">
-                                <div className="px-2 py-1 text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 dark:border-slate-700">
+                                <div className="px-2 py-1 text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider border-b border-slate-100 dark:border-slate-700">
                                   Insert Parameter Reference:
                                 </div>
                                 {effectiveAvailableParams
@@ -835,7 +835,7 @@ export const ParameterTable: React.FC<ParameterTableProps> = ({
                                       className="w-full text-left px-3 py-1 text-xs font-mono text-slate-900 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 flex items-center justify-between"
                                     >
                                       <span>[{p.name}]</span>
-                                      <span className="text-xs font-sans text-slate-900">{p.gloss.slice(0, 24)}...</span>
+                                      <span className="text-xs font-sans text-slate-900 dark:text-slate-200">{p.gloss.slice(0, 24)}...</span>
                                     </button>
                                   ))}
                               </div>

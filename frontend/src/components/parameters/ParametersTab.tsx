@@ -171,7 +171,7 @@ export const ParametersTab: React.FC<ParametersTabProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in">
       <ChemexTabHeader
-        icon={<Sliders className="w-5 h-5 text-blue-500" />}
+        icon={<Sliders className="w-5 h-5 text-blue-700" />}
         title="ChemEx Parameters Configuration"
         description={capabilities.description}
         actions={
@@ -249,7 +249,7 @@ export const ParametersTab: React.FC<ParametersTabProps> = ({
       />
 
       {editor.notices.length > 0 && (
-        <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 flex items-start justify-between gap-3 text-xs text-blue-800 dark:text-blue-300">
+        <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 flex items-start justify-between gap-3 text-xs text-blue-800 dark:text-blue-500">
           <div className="flex items-start gap-2.5">
             <Info className="w-4 h-4 shrink-0 mt-0.5" />
             <div className="space-y-1">
@@ -265,9 +265,9 @@ export const ParametersTab: React.FC<ParametersTabProps> = ({
       )}
 
       {!editor.isRawParamEditMode && defaultStart.count > 0 && (
-        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-xs text-slate-700 dark:text-slate-300">
+        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-xs text-slate-900 dark:text-slate-200">
           <span className="flex items-center gap-2">
-            <Info className="w-4 h-4 text-slate-500 shrink-0" />
+            <Info className="w-4 h-4 text-slate-900 dark:text-slate-200 shrink-0" />
             <span>
               <strong>
                 {defaultStart.count} of {defaultStart.total}
@@ -289,9 +289,9 @@ export const ParametersTab: React.FC<ParametersTabProps> = ({
       )}
 
       {staleCount > 0 && !editor.isRawParamEditMode && (
-        <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-300">
+        <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-400">
           <div className="flex items-center gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-amber-800 dark:text-amber-400 shrink-0" />
             <span>
               <strong>Starting values out of date:</strong> {capabilities.resync.staleBanner(staleCount)}
             </span>
@@ -330,7 +330,7 @@ export const ParametersTab: React.FC<ParametersTabProps> = ({
             temperatureC={toCelsius(targetAnalysis.temperature)}
           />
           <div className="space-y-2">
-            <h4 className="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+            <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">
               {table.heading}
             </h4>
             <ResidueParametersTable

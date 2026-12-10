@@ -248,9 +248,9 @@ export const TomlPreviewStrip: React.FC<{
         </div>
       </div>
       {open && diff && stats && (
-        <div className="px-4 py-1.5 text-xs bg-slate-800 text-slate-300 border-t border-slate-700 flex items-center gap-2">
-          <span className="text-emerald-400">+{stats.added}</span>
-          <span className="text-red-400">−{stats.removed}</span>
+        <div className="px-4 py-1.5 text-xs bg-slate-800 text-slate-900 dark:text-slate-200 border-t border-slate-700 flex items-center gap-2">
+          <span className="text-emerald-800 dark:text-emerald-500">+{stats.added}</span>
+          <span className="text-red-500 dark:text-red-500">−{stats.removed}</span>
           <span>vs last committed run{baselineAt ? ` (${new Date(baselineAt).toLocaleString()})` : ''}</span>
           {stats.added + stats.removed === 0 && <span>— identical</span>}
         </div>
@@ -294,14 +294,14 @@ export const ChemexModalShell: React.FC<{
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{title}</h3>
-            <p className="text-xs text-slate-900 mt-0.5">{subtitle}</p>
+            <p className="text-xs text-slate-900 dark:text-slate-200 mt-0.5">{subtitle}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-900 hover:text-slate-600"
+          className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-900 dark:text-slate-200 hover:text-slate-600"
         >
           ✕
         </button>

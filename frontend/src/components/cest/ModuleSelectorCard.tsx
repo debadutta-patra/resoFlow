@@ -62,8 +62,8 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+          <Layers className="w-4 h-4 text-blue-700 dark:text-blue-500" />
+          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             ChemEx CEST Experiment Module
           </h3>
         </div>
@@ -71,7 +71,7 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
           href={`https://chemex.readthedocs.io/en/latest/experiments/${selectedModule}.html`}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-1 font-medium"
+          className="text-xs text-blue-700 hover:text-blue-700 dark:text-blue-500 dark:hover:text-blue-300 flex items-center gap-1 font-medium"
         >
           <span>ChemEx Docs</span>
           <ExternalLink className="w-3 h-3" />
@@ -80,13 +80,13 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+          <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
             Selected Module
           </label>
           <select
             value={selectedModule}
             onChange={(e) => onSelectModule(e.target.value)}
-            className="w-full text-sm px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 font-medium focus:ring-2 focus:ring-blue-500"
+            className="w-full text-sm px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200 font-medium focus:ring-2 focus:ring-blue-500"
           >
             {CEST_MODULE_GROUPS.map((grp) => (
               <optgroup key={grp.groupName} label={grp.groupName}>
@@ -102,17 +102,17 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
 
         <div className="flex flex-col justify-center bg-slate-50 dark:bg-slate-800/50 rounded-lg p-3 border border-slate-200/60 dark:border-slate-700/60">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            <span className="text-xs font-bold text-slate-900 dark:text-slate-200">
               {currentMod.name}
             </span>
-            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">
+            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-500">
               {currentMod.probe}
             </span>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300">
               key: {currentMod.key}
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+          <p className="text-xs text-slate-900 dark:text-slate-200 line-clamp-2">
             {currentMod.desc}
           </p>
         </div>
@@ -122,7 +122,7 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
       {selectedModule === "cest_15n_cw" && (
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
               Decoupling Carrier (ppm)
             </label>
             <input
@@ -130,11 +130,11 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
               step="0.1"
               value={extraValues.carrier_dec ?? 8.5}
               onChange={(e) => onChangeExtraValue?.("carrier_dec", parseFloat(e.target.value))}
-              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200"
+              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
               Decoupling B1 Field (Hz)
             </label>
             <input
@@ -142,7 +142,7 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
               step="100"
               value={extraValues.b1_frq_dec ?? 2000}
               onChange={(e) => onChangeExtraValue?.("b1_frq_dec", parseFloat(e.target.value))}
-              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200"
+              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200"
             />
           </div>
         </div>
@@ -151,10 +151,10 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
       {selectedModule === "cest_15n_tr" && (
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">
               Anti-TROSY Mode
             </span>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[11px] text-slate-900 dark:text-slate-200">
               Observe anti-TROSY component instead of standard TROSY component
             </p>
           </div>
@@ -162,7 +162,7 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
             type="checkbox"
             checked={Boolean(flags.antitrosy)}
             onChange={(e) => onToggleFlag?.("antitrosy", e.target.checked)}
-            className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+            className="w-4 h-4 rounded text-blue-700 focus:ring-blue-500"
           />
         </div>
       )}
@@ -170,7 +170,7 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
       {(selectedModule === "cest_1hn_ip_ap" || selectedModule === "cest_ch3_1h_ip_ap") && (
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
               Relaxation Delay d1 (s)
             </label>
             <input
@@ -178,11 +178,11 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
               step="0.1"
               value={extraValues.d1 ?? 1.0}
               onChange={(e) => onChangeExtraValue?.("d1", parseFloat(e.target.value))}
-              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200"
+              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
+            <label className="block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1">
               taua (s)
             </label>
             <input
@@ -190,17 +190,17 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
               step="0.001"
               value={extraValues.taua ?? 0.002}
               onChange={(e) => onChangeExtraValue?.("taua", parseFloat(e.target.value))}
-              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200"
+              className="w-full text-xs px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200"
             />
           </div>
           {selectedModule === "cest_1hn_ip_ap" && (
             <div className="flex flex-col justify-center pt-2">
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-900 dark:text-slate-200">
                 <input
                   type="checkbox"
                   checked={Boolean(flags.eta_block)}
                   onChange={(e) => onToggleFlag?.("eta_block", e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+                  className="w-4 h-4 rounded text-blue-700 focus:ring-blue-500"
                 />
                 <span>eta_block</span>
               </label>
