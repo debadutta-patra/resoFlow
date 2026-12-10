@@ -387,6 +387,7 @@ Display options in **Scene**:
 - **Background** — match the app theme (default), white, or black; a fixed background is what you want for a figure.
 - **Orthographic projection** — removes perspective foreshortening.
 - **Outline silhouette** — draws a dark outline around the model.
+- **Colour bar** — shows the metric's colour scale in the corner of the view, and includes it in image exports.
 
 Display options in **Residue Mapping**:
 
@@ -408,7 +409,7 @@ Everything above — structure, metric, colours, representation, scene and camer
 | **PyMOL (.pml)** | Loads the structure, writes the metric into the B-factor column, and shows a putty cartoon coloured by it |
 | **ChimeraX (.zip)** | `.defattr` attribute file plus a `.cxc` script; the structure file is shipped inside the zip |
 | **CSV** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
-| **PNG** | A snapshot of the current 3D view, rendered in the browser at the current camera position |
+| **PNG** | A snapshot of the current 3D view, rendered off-screen in the browser at 1×, 2× or 4× the on-screen size, optionally with a transparent background, and with the colour bar composited in |
 | **Copy script** | The same PyMOL script, on the clipboard, for pasting into a running PyMOL session |
 
 Exports are generated from the saved view, not from loose query parameters, so a downloaded script reproduces the screen exactly — same scale, range, palette direction, representation and no-data styling.
@@ -419,6 +420,8 @@ The scripts are literal: every residue's value is written into its own line, so 
 pymol view.pml              # PyMOL
 chimerax view.cxc           # ChimeraX (.defattr sits next to it)
 ```
+
+Image exports render off-screen, so **2×/4×** really is that many pixels (not an upscale), and a transparent background is available for slides.
 
 Both are exercised by the test suite against the real programs, so a release cannot ship a script that fails to load.
 

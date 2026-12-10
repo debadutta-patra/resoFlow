@@ -26,12 +26,24 @@ import {
   type ViewerSettings,
 } from '../../lib/structureViewer';
 import type { CameraSpec, ViewSpec } from '../../lib/viewSpec';
+import { drawLegend } from '../../lib/legend';
+import { ColorBarLegend } from './ColorBarLegend';
 import api from '../../services/api';
 import { ThemeContext } from '../../context/ThemeContext';
 
+/** Options for a still export. */
+export interface ImageExportOptions {
+  /** Pixel multiplier over the on-screen canvas (1..4). */
+  scale?: number;
+  /** Transparent background instead of the scene background. */
+  transparent?: boolean;
+  /** Composite the colour bar into the image (default: on). */
+  includeLegend?: boolean;
+}
+
 /** Imperative API the parent uses for snapshots and camera control. */
 export interface Structure3DHandle {
-  exportPNG: () => Promise<Blob | null>;
+  exportPNG: (options?: ImageExportOptions) => Promise<Blob | null>;
   /** Current camera pose, or null before the plugin is ready. */
   getCamera: () => CameraSpec | null;
   /** Apply a saved pose (best effort). */
@@ -46,6 +58,9 @@ interface Structure3DProps {
   settings: ViewerSettings;
   /** Representation and scene come from the ViewSpec. */
   viewSpec: ViewSpec;
+  /** Shown in the colour bar. */
+  metricLabel?: string;
+  metricUnit?: string;
   onResidueHover?: (residue: MappedResidue | null) => void;
   onResidueClick?: (residue: MappedResidue | null) => void;
   highlightedResidue?: MappedResidue | null;
@@ -141,6 +156,8 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   mappedResidues,
   settings,
   viewSpec,
+  metricLabel = '',
+  metricUnit = '',
   onResidueHover,
   onResidueClick,
   highlightedResidue,
@@ -198,16 +215,102 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     }
   };
 
-  /** Render the current camera view to a PNG blob for download/export. */
-  const exportPNG = async (): Promise<Blob | null> => {
+  /**
+   * Render the current view to a PNG.
+   *
+   * Mol*'s viewport screenshot helper renders off-screen at an arbitrary size
+   * and with a transparent background, which is what makes a real 2x/4x export
+   * possible. The colour bar is composited into the same image so a figure
+   * carries its key.
+   */
+  const exportPNG = async (options: ImageExportOptions = {}): Promise<Blob | null> => {
     const plugin = pluginRef.current;
     if (!plugin || !plugin.canvas3d) return null;
+
+    const scale = Math.min(4, Math.max(1, options.scale ?? 2));
+    const canvas = plugin.canvas3d.webgl.gl.canvas as HTMLCanvasElement;
+    const width = Math.max(1, Math.round((canvas?.width || 1200) * scale));
+    const height = Math.max(1, Math.round((canvas?.height || 900) * scale));
+
+    const loadImage = (uri: string) =>
+      new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = uri;
+      });
+
+    let source: CanvasImageSource | null = null;
+    let sourceWidth = width;
+    let sourceHeight = height;
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const helper = (plugin.helpers as any)?.viewportScreenshot;
+    if (helper) {
+      try {
+        helper.behaviors.values.next({
+          ...helper.values,
+          resolution: { name: 'custom', params: { width, height } },
+          transparent: options.transparent === true,
+        });
+        const uri: string = await helper.getImageDataUri();
+        const image = await loadImage(uri);
+        source = image;
+        sourceWidth = image.width;
+        sourceHeight = image.height;
+      } catch (err) {
+        console.warn('[Structure3D] offscreen render failed, falling back', err);
+      }
+    }
+
+    if (!source) {
+      // Fallback: the on-screen canvas at its own resolution.
+      try {
+        plugin.canvas3d.requestDraw();
+        source = canvas;
+        sourceWidth = canvas.width;
+        sourceHeight = canvas.height;
+      } catch (err) {
+        console.warn('[Structure3D] PNG snapshot failed', err);
+        return null;
+      }
+    }
+
     try {
-      // Make sure the pixels we read are the current frame.
+      const output = document.createElement('canvas');
+      output.width = sourceWidth;
+      output.height = sourceHeight;
+      const ctx = output.getContext('2d');
+      if (!ctx) return null;
+      ctx.drawImage(source, 0, 0, sourceWidth, sourceHeight);
+
+      const includeLegend =
+        options.includeLegend !== false && latestRef.current.viewSpec.scene.legend !== false;
+      if (includeLegend) {
+        const { mappedResidues, settings, viewSpec } = latestRef.current;
+        const spec = resolveColorSpec(mappedResidues, settings);
+        drawLegend(
+          ctx,
+          {
+            min: spec.range.min,
+            max: spec.range.max,
+            signed: spec.range.diverging,
+            palette: spec.palette,
+            reverse: settings.reverse,
+            label: metricLabel || viewSpec.metric.name || 'metric',
+            unit: metricUnit,
+          },
+          sourceWidth,
+          sourceHeight
+        );
+      }
+
+      // Mol*'s screenshot stops the animation loop; ask for a redraw so the
+      // viewer keeps responding after an export.
       plugin.canvas3d.requestDraw();
-      const canvas = plugin.canvas3d.webgl.gl.canvas as HTMLCanvasElement;
+
       return await new Promise<Blob | null>((resolve) => {
-        canvas.toBlob((blob) => resolve(blob), 'image/png');
+        output.toBlob((blob) => resolve(blob), 'image/png');
       });
     } catch (err) {
       console.warn('[Structure3D] PNG snapshot failed', err);
@@ -793,6 +896,16 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden"
     >
       <div ref={containerRef} style={{ position: 'absolute', inset: 0 }} />
+      {viewSpec.scene.legend && (
+        <div className="absolute bottom-3 left-3 z-10 pointer-events-none">
+          <ColorBarLegend
+            residues={mappedResidues}
+            settings={settings}
+            metricLabel={metricLabel}
+            metricUnit={metricUnit}
+          />
+        </div>
+      )}
       {isLoading && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none bg-white/70">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />

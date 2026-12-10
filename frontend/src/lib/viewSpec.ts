@@ -85,6 +85,8 @@ export interface ViewSpecScene {
   background: BackgroundMode;
   ortho: boolean;
   outline: boolean;
+  /** Show the colour bar, on screen and in image exports. */
+  legend: boolean;
   camera: CameraSpec | null;
 }
 
@@ -138,7 +140,13 @@ export const DEFAULT_VIEW_SPEC: ViewSpec = {
     show_sidechains: false,
   },
   highlight: { threshold: null, label_residues: false },
-  scene: { background: 'theme', ortho: false, outline: false, camera: null },
+  scene: {
+    background: 'theme',
+    ortho: false,
+    outline: false,
+    legend: true,
+    camera: null,
+  },
 };
 
 /**
@@ -339,6 +347,8 @@ export function normalizeViewSpec(raw: unknown): ViewSpec {
       background: oneOf(scene.background, BACKGROUNDS, 'theme'),
       ortho: scene.ortho === true,
       outline: scene.outline === true,
+      // Absent means "on": the legend is the default.
+      legend: scene.legend !== false,
       camera: cameraSpec(scene.camera),
     },
   };

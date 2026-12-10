@@ -98,6 +98,8 @@ class SceneSpec(BaseModel):
     background: Literal["theme", "white", "black"] = "theme"
     ortho: bool = False
     outline: bool = False
+    #: Show the colour bar, on screen and in image exports.
+    legend: bool = True
     camera: Optional[CameraSpec] = None
 
 

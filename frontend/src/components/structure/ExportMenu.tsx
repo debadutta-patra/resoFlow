@@ -21,7 +21,13 @@ interface ExportMenuProps {
   viewSpec: ViewSpec;
   projectUuid: string;
   /** Live Mol* handle for a client-side PNG snapshot, if the viewer is mounted. */
-  pngExporter?: React.RefObject<{ exportPNG: () => Promise<Blob | null> } | null>;
+  pngExporter?: React.RefObject<{
+    exportPNG: (options?: {
+      scale?: number;
+      transparent?: boolean;
+      includeLegend?: boolean;
+    }) => Promise<Blob | null>;
+  } | null>;
   onExportStart?: () => void;
   onExportComplete?: () => void;
 }
@@ -36,6 +42,8 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
   const [isExporting, setIsExporting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [pngScale, setPngScale] = useState(2);
+  const [pngTransparent, setPngTransparent] = useState(false);
 
   const hasSelection = Boolean(
     viewSpec.metric.analysis_uuid && viewSpec.metric.step && viewSpec.metric.name
@@ -68,7 +76,9 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
         case 'png': {
           // Preferred: snapshot the live Mol* canvas in the browser.
           const handle = pngExporter?.current;
-          const blob = handle ? await handle.exportPNG() : null;
+          const blob = handle
+            ? await handle.exportPNG({ scale: pngScale, transparent: pngTransparent })
+            : null;
           if (blob) {
             const analysis = viewSpec.metric.analysis_uuid?.slice(0, 8) ?? 'analysis';
             const step = viewSpec.metric.step ?? 'step';
@@ -220,6 +230,30 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
             </div>
           </button>
         ))}
+      </div>
+
+      {/* Image options for the PNG export */}
+      <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+        <label htmlFor="png-scale" className="shrink-0">PNG size</label>
+        <select
+          id="png-scale"
+          value={pngScale}
+          onChange={e => setPngScale(Number(e.target.value))}
+          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded"
+        >
+          <option value={1}>1×</option>
+          <option value={2}>2×</option>
+          <option value={4}>4×</option>
+        </select>
+        <label className="flex items-center gap-1 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={pngTransparent}
+            onChange={e => setPngTransparent(e.target.checked)}
+            className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          />
+          Transparent
+        </label>
       </div>
 
       <div className="pt-3 border-t border-slate-200 dark:border-slate-700">
