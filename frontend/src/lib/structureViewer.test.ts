@@ -272,16 +272,18 @@ describe('buildBarSeries', () => {
     expect(bars.map(b => b.value)).toEqual([1.0, -2.0]);
   });
 
-  it('picks the largest-magnitude probe but keeps its sign', () => {
+  it('picks the largest-magnitude probe but keeps its sign and its error', () => {
     const residues = [
-      residue({ nmr_key: '14N', struct_res_num: 17, value: 1.0, has_data: true }),
-      residue({ nmr_key: '14HN', struct_res_num: 17, value: -3.5, has_data: true }),
+      residue({ nmr_key: '14N', struct_res_num: 17, value: 1.0, error: 0.05, has_data: true, status: 'ok' }),
+      residue({ nmr_key: '14HN', struct_res_num: 17, value: -3.5, error: 0.2, has_data: true, status: 'ok' }),
     ];
     const bars = buildBarSeries(residues);
 
     expect(bars).toHaveLength(1);
     expect(bars[0].value).toBe(-3.5);
     expect(bars[0].residue.nmr_key).toBe('14HN');
+    // The bar's error must belong to the same probe as its value.
+    expect(bars[0].residue.error).toBe(0.2);
   });
 
   it('emits a bar with no value for a residue without data', () => {

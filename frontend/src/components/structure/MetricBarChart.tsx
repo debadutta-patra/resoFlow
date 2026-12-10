@@ -98,6 +98,14 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
       : b.residue.nmr_key + ' - ' + STATUS_LABELS[b.residue.status]
   );
 
+  // Error bars only when the metric actually carries uncertainties.
+  const errors = barsWithColors.map(b =>
+    b.value !== null && b.residue.error !== null && Number.isFinite(b.residue.error)
+      ? (b.residue.error as number)
+      : null
+  );
+  const hasErrors = errors.some(e => e !== null);
+
   // Build trace object step by step to avoid TypeScript issues
   const traceMarker = {
     color: colors,
@@ -116,17 +124,33 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
     y: yValues,
     type: 'bar' as const,
     marker: traceMarker,
+    ...(hasErrors
+      ? {
+          error_y: {
+            type: 'data' as const,
+            array: errors,
+            visible: true,
+            color: '#64748b',
+            thickness: 1,
+            width: 2,
+          },
+        }
+      : {}),
   };
   
   const titleText = metricUnit ? metricLabel + ' (' + metricUnit + ')' : metricLabel;
   
   const layout = {
     title: titleText,
+    bargap: 0.35,
     xaxis: {
       title: 'Residue Position',
       type: 'category' as const,
       tickangle: -45,
       automargin: true,
+      // With many residues Plotly thins the labels itself; the hover text
+      // always carries the full identity.
+      tickmode: 'auto' as const,
     },
     yaxis: {
       title: metricUnit ? metricUnit : 'Value',
@@ -148,9 +172,10 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
   const handleHover = (event: any) => {
     if (event.points && event.points.length > 0) {
       const point = event.points[0];
-      const nmrKey = point.customdata;
-      const residue = residues.find(r => r.nmr_key === nmrKey);
-      onHover?.(residue || null);
+      // Index into barsWithColors, not a lookup by nmr_key: with map-all-chains
+      // the same key exists once per chain and find() would always return A.
+      const bar = barsWithColors[point.pointNumber as number];
+      onHover?.(bar?.residue ?? null);
     } else {
       onHover?.(null);
     }
@@ -159,9 +184,8 @@ export const MetricBarChart: React.FC<MetricBarChartProps> = ({
   const handleClick = (event: any) => {
     if (event.points && event.points.length > 0) {
       const point = event.points[0];
-      const nmrKey = point.customdata;
-      const residue = residues.find(r => r.nmr_key === nmrKey);
-      onClick?.(residue || null);
+      const bar = barsWithColors[point.pointNumber as number];
+      onClick?.(bar?.residue ?? null);
     }
   };
   
