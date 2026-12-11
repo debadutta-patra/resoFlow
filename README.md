@@ -258,6 +258,8 @@ For scripted/unattended installs on any platform, pass CLI flags:
 | `--use-bundled-podman` | Extract and use the bundled static Podman archive from the offline distribution bundle. |
 | `--podman-extract-dir DIR` | Extraction directory for static Podman archive (default: `~/.local/podman-static`). |
 | `--mode MODE` | Service supervisor mode: `systemd`, `quadlet`, or `launchd` (default: auto-detected). |
+| `--keep-images N` | Superseded images kept per component as rollback points (default `1`). |
+| `--no-image-cleanup` | Leave superseded images on disk instead of removing them. |
 | `--admin-email EMAIL` | Initial administrator account email. |
 | `--admin-password PWD` | Initial administrator account password. |
 | `--admin-name NAME` | Initial administrator full name (default `Administrator`). |

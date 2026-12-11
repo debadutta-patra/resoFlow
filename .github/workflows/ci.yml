@@ -117,16 +117,29 @@ jobs:
           enable-cache: true
           cache-dependency-glob: scripts/docs/uv.lock
 
-      # A separate environment from backend/: the site needs neither ChemEx,
-      # WeasyPrint nor Postgres. mkdocstrings reads resoflow/ source statically.
+      # A separate environment from backend/: the site itself needs neither
+      # ChemEx, WeasyPrint nor Postgres. mkdocstrings reads resoflow/ source
+      # statically.
       - name: Sync docs environment
         run: uv sync --frozen --project scripts/docs
+
+      # The backend environment is needed to export the OpenAPI schema and to
+      # run the tests that keep the docs honest (method examples are read by
+      # ChemEx, so they need the real dependency).
+      - name: Sync backend environment
+        working-directory: backend
+        run: uv sync --frozen
 
       - name: Regenerate experiment pages
         run: python3 scripts/docs/generate_experiment_pages.py backend/app/services/fitting/chemex_registry.py docs/experiments
 
-      - name: Generated pages are committed
-        run: git diff --exit-code -- docs/experiments
+      - name: Regenerate REST reference
+        run: |
+          PYTHONPATH=backend uv run --project backend python scripts/docs/export_openapi.py
+          python3 scripts/docs/generate_rest_api_page.py
+
+      - name: Generated files are committed
+        run: git diff --exit-code -- docs/experiments docs/includes/rest-endpoints.md docs/assets/openapi.json
 
       # Fixture data is not cleared for distribution: no page may copy, include
       # or reference it, and no screenshot may be made from it.
@@ -142,16 +155,13 @@ jobs:
       - name: Build site
         run: uv run --project scripts/docs zensical build --strict
 
-      # Keeps the environment reference complete: every variable the backend
-      # reads must have a row in docs/reference/environment-variables.md.
-      # The second test keeps the published method examples honest: each one
-      # must re-emit to its own bytes, be read by ChemEx, and be included by
-      # the reference page.
+      # Keeps the docs honest against the code: every configuration variable
+      # and installer flag is documented, and every published TOML example and
+      # REST route is what the code produces.
       - name: Documentation is in step with the code
         working-directory: backend
         run: |
-          uv sync --frozen
-          uv run pytest tests/test_docs_environment_variables.py tests/test_docs_method_examples.py tests/test_docs_parameter_examples.py -q
+          uv run pytest tests/test_docs_environment_variables.py tests/test_docs_method_examples.py tests/test_docs_parameter_examples.py tests/test_docs_rest_api.py tests/test_docs_installer_flags.py -q
 
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
