@@ -736,21 +736,27 @@ def build_report_model(
     ):
         try:
             cached_data = json.loads(cached_model_file.read_text(encoding="utf-8"))
-            if cached_data.get("model_schema") != REPORT_MODEL_SCHEMA_VERSION:
-                raise ValueError(
-                    "cached report_model.json predates schema "
-                    f"{REPORT_MODEL_SCHEMA_VERSION}; rebuilding from results.json"
+            cached_schema = cached_data.get("model_schema")
+            if cached_schema != REPORT_MODEL_SCHEMA_VERSION:
+                # Expected after an upgrade: the bundle is rebuilt from results.json,
+                # and ingest replaces this file with the current schema.
+                logger.info(
+                    "Rebuilding report model for %s: cached schema %s, current %s",
+                    a_dir.name,
+                    cached_schema,
+                    REPORT_MODEL_SCHEMA_VERSION,
                 )
-            cached_model = ReportModel.from_dict(cached_data, analysis_dir=a_dir)
-            if excluded_residues is not None and set(excluded_residues) != set(cached_model.excluded_residues or []):
-                cached_model.excluded_residues = list(excluded_residues)
-                for r in cached_model.residues:
-                    is_ex = is_residue_excluded(r.raw_key, excluded_residues, r.res_num)
-                    if is_ex and "EXCLUDED" not in r.flags:
-                        r.flags.append("EXCLUDED")
-                    elif not is_ex and "EXCLUDED" in r.flags:
-                        r.flags.remove("EXCLUDED")
-            return cached_model
+            else:
+                cached_model = ReportModel.from_dict(cached_data, analysis_dir=a_dir)
+                if excluded_residues is not None and set(excluded_residues) != set(cached_model.excluded_residues or []):
+                    cached_model.excluded_residues = list(excluded_residues)
+                    for r in cached_model.residues:
+                        is_ex = is_residue_excluded(r.raw_key, excluded_residues, r.res_num)
+                        if is_ex and "EXCLUDED" not in r.flags:
+                            r.flags.append("EXCLUDED")
+                        elif not is_ex and "EXCLUDED" in r.flags:
+                            r.flags.remove("EXCLUDED")
+                return cached_model
         except Exception as exc:
             logger.warning("Could not deserialize cached report_model.json: %s", exc)
 
