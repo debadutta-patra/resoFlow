@@ -6,6 +6,7 @@ First release with a version number, in the calendar scheme resoFlow now shares 
 
 ### Fixed
 
+- Container health checks now survive the build. `podman build` defaults to OCI, whose image config cannot carry `HEALTHCHECK`, so every probe in the Containerfiles was silently dropped. Image builds use Docker format: the API probes `/api/docs`, the web container probes the interface on its configured port, and existing installs gain both at their next rebuild.
 - Interactive reports drew residue profiles with axes and A/B markers but no curve for analyses whose results bundle was written by an earlier build. The cached `report_model.json` was reused without checking its schema, and ingest copied that stale model into every rebuild. Cached models now carry `model_schema` and are rebuilt when it differs, ingest derives the new bundle from `results.json` instead of the bundle it replaces, and bundles from the previous parser re-ingest on first view.
 
 ### Documentation site

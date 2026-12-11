@@ -16,6 +16,27 @@ resoflow prune             # reclaim disk from images an update replaced
 
 Start and stop walk the services in dependency order — Postgres and Redis come up first and go down last, so the database outlives its clients. Services absent from a partial install are skipped rather than reported as errors.
 
+## Health
+
+Four containers carry a liveness check, which `resoflow status` shows as `(healthy)`:
+
+| Container | Check |
+| --- | --- |
+| `resoflow-api` | requests `/api/docs` on port 8000 |
+| `resoflow-web` | requests the web interface on the installed `WEB_PORT` |
+| `resoflow-postgres` | `pg_isready` |
+| `resoflow-redis` | `redis-cli ping` |
+
+`resoflow-worker` has none: it has no endpoint to probe, and a ChemEx fit can legitimately run for a long time. A worker that has died shows in the logs and in `resoflow status`, not in a health flag.
+
+Ask one container directly:
+
+```bash
+podman inspect resoflow-api --format '{{.State.Health.Status}}'
+```
+
+The api and web checks come from the images, so they exist only after an image built with `./containers/build.sh` from this release; an install upgraded from an older build gains them at the next rebuild.
+
 Both `resoflow` and `resoflow-browse-roots` are symlinked into `~/.local/bin`, so **that directory needs to be on your `PATH`**. Most distributions add it automatically when it exists, but if `resoflow: command not found` comes back, add it:
 
 ```bash

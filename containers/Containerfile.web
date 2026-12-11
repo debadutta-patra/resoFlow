@@ -35,3 +35,8 @@ COPY --from=builder /app/dist /srv/dist
 COPY --from=docs /src/site /srv/docs
 
 EXPOSE 8080
+
+# Caddy answers on WEB_PORT, which an install may change, so expand it here.
+# The check is a liveness probe: the SPA shell is served from disk.
+HEALTHCHECK --interval=10s --timeout=3s --retries=3 --start-period=10s \
+    CMD wget -q -O /dev/null "http://127.0.0.1:${WEB_PORT:-8080}/" || exit 1
