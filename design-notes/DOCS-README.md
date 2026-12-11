@@ -21,9 +21,11 @@ From the repository root, on a branch:
 
 ## Still to do
 
+Status after phase 1: the four `TODO(docs)` comments are resolved, `site_url` is set, and the
+method and parameter examples are docs-owned files pinned by tests.
+
 - **36 screenshot placeholders.** Find them with `grep -rn "Screenshot placeholder" docs/`. Each says what to show and the file names to use. Do not use the current `dev/screenshots/seed_demo.py` as is: it seeds from the `cest_15n` test fixture.
-- **4 `TODO(docs)` comments**: the resoFlow citation, the docs licence, the roadmap's source, and a static REST API page.
 - **Science review** of the Concepts pages by an NMR colleague before publishing.
-- **`site_url`** in `zensical.toml`, once the address is decided.
+- **Publishing**: push the branch and enable GitHub Pages (Settings → Pages → GitHub Actions).
 
 See `docs/developer/writing-docs.md` for the conventions these pages follow.

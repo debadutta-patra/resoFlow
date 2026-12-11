@@ -166,7 +166,7 @@ jobs:
       - name: Documentation is in step with the code
         working-directory: backend
         run: |
-          uv run pytest tests/test_docs_environment_variables.py tests/test_docs_method_examples.py tests/test_docs_parameter_examples.py tests/test_docs_rest_api.py tests/test_docs_installer_flags.py tests/test_docs_citation.py -q
+          uv run pytest tests/test_docs_environment_variables.py tests/test_docs_method_examples.py tests/test_docs_parameter_examples.py tests/test_docs_rest_api.py tests/test_docs_installer_flags.py tests/test_docs_citation.py tests/test_docs_roadmap.py -q
 
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

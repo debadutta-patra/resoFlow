@@ -124,6 +124,8 @@ podman play kube --dry-run deploy/quadlet/resoflow.pod
 - The site pages for every user-visible change (see the `docs-page` skill's
   "which page to update" table); design notes go in `design-notes/`
 - Check screenshots are current (use `ui-change-review` screenshot procedure)
+- Move every roadmap item this release ships out of `docs/reference/roadmap.md`
+  and into the changelog entry (its test catches the code-checkable half)
 - The version the site shows and the changelog page must match the tag:
   `docs/reference/changelog.md` includes `CHANGELOG.md`, so a strict site build
   picks the new entry up. Confirm it does:
