@@ -73,6 +73,10 @@ class Spectrum(Base):
     # Residues the user left out of the peak fit on this spectrum, as tokens the
     # fit and downstream analyses match by residue number ("23" == "23N" == "G23").
     excluded_residues = Column(JSON, nullable=True)
+    # Referencing correction added to a peaklist's chemical shifts when the file
+    # is read: X (F2) and Y (F1) in ppm. Stored per spectrum, applied once.
+    x_shift_offset = Column(Float, nullable=True)
+    y_shift_offset = Column(Float, nullable=True)
 
     @property
     def has_backup(self):

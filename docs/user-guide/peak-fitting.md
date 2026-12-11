@@ -44,6 +44,16 @@ Open a spectrum from the project's **Spectra** tab. Its pages are **General Info
 
 Follow the job on **Job Logs & Monitor** or on the dashboard.
 
+## Correcting referencing
+
+Peaklists are referenced independently of the spectrum, so the shifts they hold are often a few hundredths of a ppm away from where the peak actually sits. Rather than edit every row, set a **referencing offset** for each axis.
+
+**Referencing Offsets** in the fitting panel takes an **X offset** and a **Y offset** in ppm. They are added to the peaklist's chemical shifts when the file is read; **Apply offsets & reload peaks** saves them on the spectrum and reloads the peaks at their corrected positions.
+
+- The spectrum's own axis is not changed; only the peak positions, and with them the masks, clusters, fitted centres and reported shifts.
+- An offset is applied once per load. The saved peaktable holds corrected positions, so loading it again does not shift it twice.
+- Offsets are saved with the spectrum and travel with the analysis in `project.json`.
+
 ## Excluding residues
 
 The **Loaded Peaks** table has a **Fit** checkbox on every row. Clearing it excludes that residue from the fit and from every analysis that inherits this spectrum's peak results: no amplitude, height or profile is written for it.

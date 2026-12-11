@@ -83,6 +83,8 @@ class SpectrumBase(BaseModel):
     b1: Optional[float] = None
     hetnoe_mode: Optional[str] = None
     excluded_residues: Optional[List[str]] = None
+    x_shift_offset: Optional[float] = None
+    y_shift_offset: Optional[float] = None
 
 class SpectrumCreate(SpectrumBase):
     pass
@@ -101,6 +103,8 @@ class SpectrumUpdate(BaseModel):
     b1: Optional[float] = None
     b0: Optional[float] = None
     excluded_residues: Optional[List[str]] = None
+    x_shift_offset: Optional[float] = None
+    y_shift_offset: Optional[float] = None
     temperature: Optional[float] = None
     carrier: Optional[float] = None
     hetnoe_mode: Optional[str] = None

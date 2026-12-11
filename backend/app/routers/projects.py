@@ -482,6 +482,9 @@ def import_project(
             existing_spectrum.b0 = s_data.get("b0")
             existing_spectrum.temperature = s_data.get("temperature")
             existing_spectrum.carrier = s_data.get("carrier")
+            existing_spectrum.excluded_residues = s_data.get("excluded_residues") or []
+            existing_spectrum.x_shift_offset = s_data.get("x_shift_offset") or 0.0
+            existing_spectrum.y_shift_offset = s_data.get("y_shift_offset") or 0.0
             if s_uuid and not existing_spectrum.spectrum_uuid:
                 existing_spectrum.spectrum_uuid = s_uuid
         else:
@@ -507,6 +510,8 @@ def import_project(
                 temperature=s_data.get("temperature"),
                 carrier=s_data.get("carrier"),
                 excluded_residues=s_data.get("excluded_residues") or [],
+                x_shift_offset=s_data.get("x_shift_offset") or 0.0,
+                y_shift_offset=s_data.get("y_shift_offset") or 0.0,
             )
             db.add(db_spectrum)
 

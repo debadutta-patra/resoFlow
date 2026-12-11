@@ -92,6 +92,8 @@ const SpectraAnalysis: React.FC = () => {
   
   const [spectrum, setSpectrum] = useState<any>(null);
   const [excludedResidues, setExcludedResidues] = useState<string[]>([]);
+  const [xShiftOffset, setXShiftOffset] = useState<number>(0);
+  const [yShiftOffset, setYShiftOffset] = useState<number>(0);
   const [spectrumData, setSpectrumData] = useState<SpectrumData | null>(null);
   
   const [isLoading, setIsLoading] = useState(true);
@@ -474,6 +476,8 @@ const SpectraAnalysis: React.FC = () => {
       }
       setSpectrum(spec);
       setExcludedResidues(spec.excluded_residues || []);
+      setXShiftOffset(Number(spec.x_shift_offset || 0));
+      setYShiftOffset(Number(spec.y_shift_offset || 0));
       setFormData({
         file_path: spec.file_path || '',
         results_json_path: spec.results_json_path || '',
@@ -670,6 +674,24 @@ const SpectraAnalysis: React.FC = () => {
       setFormData(prev => ({ ...prev, f3list_path: path }));
     }
     setIsFileBrowserOpen(false);
+  };
+
+  const applyShiftOffsets = async () => {
+    try {
+      setFitError('');
+      const response = await api.put(`/api/projects/${projectUuid}/spectra/${spectrumUuid}`, {
+        x_shift_offset: xShiftOffset,
+        y_shift_offset: yShiftOffset,
+      });
+      setSpectrum(response.data);
+      await loadPeaks();
+      setSuccessMsg(
+        `Referencing offsets applied (X ${xShiftOffset >= 0 ? '+' : ''}${xShiftOffset}, Y ${yShiftOffset >= 0 ? '+' : ''}${yShiftOffset} ppm).`
+      );
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (err: any) {
+      setFitError(err.response?.data?.detail || 'Could not save the referencing offsets.');
+    }
   };
 
   const loadPeaks = async () => {
@@ -929,6 +951,42 @@ const SpectraAnalysis: React.FC = () => {
                       className={inputClass} /></div>
                 </div>
               )}
+            </div>
+
+            {/* Referencing correction */}
+            <div className={sectionClass}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">Referencing Offsets</span>
+                {(xShiftOffset !== 0 || yShiftOffset !== 0) && (
+                  <button
+                    onClick={() => { setXShiftOffset(0); setYShiftOffset(0); }}
+                    className="text-[10px] text-blue-700 dark:text-blue-400 hover:underline"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelClass}>X offset (ppm)</label>
+                  <input type="number" step="0.001" value={xShiftOffset}
+                    onChange={e => setXShiftOffset(parseFloat(e.target.value) || 0)}
+                    className={inputClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Y offset (ppm)</label>
+                  <input type="number" step="0.001" value={yShiftOffset}
+                    onChange={e => setYShiftOffset(parseFloat(e.target.value) || 0)}
+                    className={inputClass} />
+                </div>
+              </div>
+              <p className="text-[10px] text-slate-900 dark:text-slate-200 italic mt-2 leading-relaxed">
+                Added to the peaklist's chemical shifts when the file is read. Corrects referencing; the spectrum's own axis is not changed. Offsets are saved with the spectrum (one application per load).
+              </p>
+              <button onClick={applyShiftOffsets}
+                className="mt-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2 px-2 rounded-md transition-colors">
+                Apply offsets &amp; reload peaks
+              </button>
             </div>
 
             {/* Action Buttons */}
