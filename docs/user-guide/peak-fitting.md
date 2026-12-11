@@ -8,7 +8,7 @@ Open a spectrum from the project's **Spectra** tab. Its pages are **General Info
 
 | Control | Effect |
 | --- | --- |
-| **Base Level Threshold** | Lowest contour level. **Auto (6σ)** sets it from the spectrum's estimated noise. |
+| **Base Level Threshold** | Lowest contour level. **Auto (8σ)** sets it from the spectrum's estimated noise. |
 | **Multiplier** and **Contours** | Spacing and number of contour levels. |
 | **Update Plot** | Redraws with the current settings. |
 

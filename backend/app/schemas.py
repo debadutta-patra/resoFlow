@@ -1,6 +1,6 @@
 from datetime import datetime
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
-from typing import List, Optional
+from typing import Dict, List, Optional
 from .services.fitting.method_emitter import U64Seed
 from .services.structure.view_spec import SavedView, ViewSpec
 
@@ -143,6 +143,7 @@ class SpectrumDataResponse(BaseModel):
     ylabel: str
     estimated_noise: float
     base_level: float
+    auto_base_level_sigma: Optional[float] = None
 
 # Peak Fitting
 class PeakFittingRequest(BaseModel):
@@ -398,6 +399,10 @@ class AnalysisRunRequest(BaseModel):
     uncertainty_method: Optional[str] = "covariance"
     n_samples: Optional[int] = 500
     seed: Optional[int] = None
+    # Relaxation analyses: planes to leave out of a decay, keyed by spectrum id,
+    # and residues the user does not want fitted.
+    excluded_planes: Optional[Dict[str, List[int]]] = None
+    excluded_residues: Optional[List[str]] = None
 
 # Method & Statistics Schemas
 class McmcSettingsSchema(BaseModel):

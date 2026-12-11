@@ -40,7 +40,7 @@ For the reasoning behind each choice, see [CPMG relaxation dispersion](../concep
 ## 3. Fit the peaks
 
 1. Open the spectrum's **Peak Fitting** view and choose **Load Peaks**.
-2. Choose **Auto (6σ)** for the contour threshold, then **Update Plot**.
+2. Choose **Auto (8σ)** for the contour threshold, then **Update Plot**.
 3. Check that each peak marker sits on its peak. Drag any that do not. Adjust **X Radius** and **Y Radius** so each fitting window covers its peak but not its neighbours.
 4. Choose **Save Peaks to JSON Sidecar** so your edits survive, then **Fit All Clusters**.
 5. When the job finishes, check the summary strip: the reduced χ² should be similar across clusters. Repeat for the second spectrum.

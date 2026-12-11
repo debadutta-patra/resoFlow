@@ -5,6 +5,17 @@ import matplotlib.pyplot as plt
 from matplotlib.path import Path
 from typing import Tuple, List
 
+#: Multiplier on the estimated noise for an automatic contour base level.
+#: One place, so the plot button and the backend agree; raising it hides noise
+#: ridges while a real weak peak still clears the lowest contour.
+AUTO_BASE_LEVEL_SIGMA = 8.0
+
+
+def auto_base_level(estimated_noise: float) -> float:
+    """Contour base level used when the caller leaves it on auto."""
+    return float(estimated_noise) * AUTO_BASE_LEVEL_SIGMA
+
+
 def estimate_noise_mad(data: np.ndarray) -> float:
     """Estimate noise level using Median Absolute Deviation."""
     return 1.4826 * np.median(np.abs(data - np.median(data)))

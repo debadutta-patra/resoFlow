@@ -262,6 +262,10 @@ def run_analysis(
         params['n_samples'] = request.n_samples
     if getattr(request, 'seed', None) is not None:
         params['seed'] = request.seed
+    if getattr(request, 'excluded_planes', None):
+        params['excluded_planes'] = request.excluded_planes
+    if getattr(request, 'excluded_residues', None):
+        params['excludedResidues'] = request.excluded_residues
     analysis.parameters = json.dumps(params)
     
     analysis.status = "RUNNING"

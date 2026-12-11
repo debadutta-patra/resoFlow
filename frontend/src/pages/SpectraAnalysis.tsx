@@ -37,6 +37,7 @@ interface SpectrumData {
   xlabel: string;
   ylabel: string;
   estimated_noise: number;
+  auto_base_level_sigma?: number;
 }
 
 interface FitResultRow {
@@ -753,11 +754,15 @@ const SpectraAnalysis: React.FC = () => {
                   <div className="flex justify-between items-center mb-1">
                     <label className={labelClass}>Base Level Threshold</label>
                     {spectrumData?.estimated_noise && (
-                      <button 
-                        onClick={() => setBaseLevel(spectrumData.estimated_noise * 6.0)}
+                      <button
+                        onClick={() =>
+                          setBaseLevel(
+                            spectrumData.estimated_noise * (spectrumData.auto_base_level_sigma ?? 8)
+                          )
+                        }
                         className="text-[10px] text-blue-700 hover:underline"
                       >
-                        Auto (6σ)
+                        Auto ({spectrumData.auto_base_level_sigma ?? 8}σ)
                       </button>
                     )}
                   </div>
