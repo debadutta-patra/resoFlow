@@ -262,9 +262,11 @@ def run_analysis(
         params['n_samples'] = request.n_samples
     if getattr(request, 'seed', None) is not None:
         params['seed'] = request.seed
-    if getattr(request, 'excluded_planes', None):
+    # Store even when empty: clearing every exclusion must clear the stored
+    # list, which a truthiness check would keep alive from the previous run.
+    if getattr(request, 'excluded_planes', None) is not None:
         params['excluded_planes'] = request.excluded_planes
-    if getattr(request, 'excluded_residues', None):
+    if getattr(request, 'excluded_residues', None) is not None:
         params['excludedResidues'] = request.excluded_residues
     analysis.parameters = json.dumps(params)
     
