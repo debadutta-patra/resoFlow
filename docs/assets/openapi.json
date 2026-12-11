@@ -282,6 +282,37 @@
       },
       "AnalysisRunRequest": {
         "properties": {
+          "excluded_planes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Planes"
+          },
+          "excluded_residues": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Residues"
+          },
           "n_samples": {
             "anyOf": [
               {
@@ -910,6 +941,11 @@
       },
       "ClusterPreviewResponse": {
         "properties": {
+          "out_of_range_dropped": {
+            "default": 0,
+            "title": "Out Of Range Dropped",
+            "type": "integer"
+          },
           "peaks": {
             "items": {},
             "title": "Peaks",
@@ -4144,6 +4180,20 @@
             ],
             "title": "Delay"
           },
+          "excluded_residues": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Residues"
+          },
           "experiment_type": {
             "anyOf": [
               {
@@ -4360,6 +4410,28 @@
               }
             ],
             "title": "Vdlist Path Exists"
+          },
+          "x_shift_offset": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Shift Offset"
+          },
+          "y_shift_offset": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y Shift Offset"
           }
         },
         "required": [
@@ -4395,6 +4467,20 @@
               }
             ],
             "title": "Delay"
+          },
+          "excluded_residues": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Residues"
           },
           "experiment_type": {
             "anyOf": [
@@ -4491,6 +4577,28 @@
               }
             ],
             "title": "Vdlist Path"
+          },
+          "x_shift_offset": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Shift Offset"
+          },
+          "y_shift_offset": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y Shift Offset"
           }
         },
         "required": [
@@ -4502,6 +4610,17 @@
       },
       "SpectrumDataResponse": {
         "properties": {
+          "auto_base_level_sigma": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Base Level Sigma"
+          },
           "base_level": {
             "title": "Base Level",
             "type": "number"
@@ -4633,6 +4752,20 @@
               }
             ],
             "title": "Delay"
+          },
+          "excluded_residues": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excluded Residues"
           },
           "experiment_type": {
             "anyOf": [
@@ -4787,6 +4920,28 @@
               }
             ],
             "title": "Vdlist Path"
+          },
+          "x_shift_offset": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X Shift Offset"
+          },
+          "y_shift_offset": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y Shift Offset"
           }
         },
         "title": "SpectrumUpdate",
@@ -15747,6 +15902,61 @@
         "summary": "Run Fitting",
         "tags": [
           "peak-fitting"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/spectra/{spectrum_uuid}/relaxation-times": {
+      "get": {
+        "description": "Delay times of a pseudo-3D spectrum, one per plane, for the relaxation UI.\n\nThe list comes from the spectrum's vd/vc list, the same source the fit uses,\nso plane ``i`` here is plane ``i`` in the decay.",
+        "operationId": "get_spectrum_relaxation_times_api_projects__project_uuid__spectra__spectrum_uuid__relaxation_times_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spectrum_uuid",
+            "required": true,
+            "schema": {
+              "title": "Spectrum Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Spectrum Relaxation Times",
+        "tags": [
+          "projects"
         ]
       }
     },

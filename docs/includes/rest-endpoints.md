@@ -1,7 +1,7 @@
 Every route the OpenAPI schema exports, grouped by tag. 🔒 marks a route that
 requires a bearer token.
 
-182 operations in 18 groups: admin 4, analysis 53, analysis-report 22, auth 4, capabilities 1, chemex 13, cpmg-analysis 11, dashboard-and-runs 3, exchange_fitting 11, experiments 2, filesystem 4, inspection 2, other 1, peak-fitting 11, projects 12, spectral-density 5, structure 21, users 2.
+183 operations in 18 groups: admin 4, analysis 53, analysis-report 22, auth 4, capabilities 1, chemex 13, cpmg-analysis 11, dashboard-and-runs 3, exchange_fitting 11, experiments 2, filesystem 4, inspection 2, other 1, peak-fitting 11, projects 13, spectral-density 5, structure 21, users 2.
 
 ## admin
 
@@ -231,6 +231,7 @@ requires a bearer token.
 | `DELETE` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}` | Remove Spectrum From Project | 🔒 |
 | `PUT` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}` | Update Spectrum In Project | 🔒 |
 | `GET` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/data` | Get Spectrum Data | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/relaxation-times` | Get Spectrum Relaxation Times | 🔒 |
 
 ## spectral-density
 
