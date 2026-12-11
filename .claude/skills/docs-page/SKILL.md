@@ -1,20 +1,23 @@
 ---
 name: docs-page
 description: |
-  Procedures for writing or updating user documentation for a feature.
-  Use when modifying: docs/user-guide.md, docs/plans/*, or adding new documentation pages.
+  Procedures for writing or updating the resoFlow documentation site.
+  Use when modifying: docs/**/*.md, design-notes/*, zensical.toml, the site nav,
+  screenshot placeholders, or scripts/docs/generate_experiment_pages.py.
 ---
 
 # When to use / when not to
 
 **Use for:**
-- Adding/updating user-facing documentation in `docs/user-guide.md`
-- Writing plan documents in `docs/plans/`
-- Documenting new features, workflows, or configuration options
+- Adding or editing a page under `docs/` (the Zensical site source)
+- Adding a page to the `nav` in `zensical.toml`
+- Documenting new features, workflows or configuration options for users
+- Keeping the generated experiment pages and the glossary in step with the code
+- Writing design notes under `design-notes/`
 
 **Do not use for:**
 - Code comments or docstrings (those stay in source)
-- API reference (generated from OpenAPI if needed)
+- API reference prose: the REST page renders an exported schema, the Python page renders `resoflow/` docstrings
 - CHANGELOG entries (use `release` skill)
 
 ---
@@ -22,10 +25,13 @@ description: |
 # Before you start
 
 Read:
-1. `docs/user-guide.md` — existing voice, structure, formatting
-2. `docs/plans/` — plan document style (if any)
-3. Check for docs site config: search for `zensical`, `mkdocs.yml`, `site/`, `docs/_config.yml`
-   - **Result:** No docs site config found. Documentation is Markdown only (`docs/user-guide.md`, `docs/plans/`).
+1. `docs/developer/writing-docs.md` — the published style guide for the site
+2. The page you are changing, and the sibling pages in its section
+3. `CLAUDE.md` — invariants the page must not contradict
+4. `design-notes/REPO_GRAPH.md` — where the module you are documenting lives
+
+The site exists: `zensical.toml` at the repository root, pages under `docs/`, built with
+Zensical. There is no `mkdocs.yml` and there will not be one.
 
 ---
 
@@ -33,92 +39,130 @@ Read:
 
 | Content | Location |
 |---------|----------|
-| User guide | `docs/user-guide.md` |
-| Feature plans | `docs/plans/<feature>.md` |
-| Reporting design | `docs/reporting/weasyprint-design.md` |
-| REPO graph | `docs/REPO_GRAPH.md` |
+| Site config, nav, theme, plugins | `zensical.toml` |
+| Site source | `docs/` (sections: `get-started/`, `user-guide/`, `concepts/`, `experiments/`, `administration/`, `developer/`, `reference/`) |
+| Shared snippets | `docs/includes/abbreviations.md` (appended to every page) |
+| Screenshots | `docs/assets/screens/` |
+| Generated experiment pages | `docs/experiments/` — edit the generator, not the pages |
+| Design notes and plans (not on the site) | `design-notes/` |
+| Repository graph for agents | `design-notes/REPO_GRAPH.md` |
+
+---
+
+# Build and preview
+
+The build runs in its own uv project, so it needs no ChemEx, WeasyPrint or database:
+
+```bash
+uv run --project scripts/docs zensical serve -a localhost:8081   # preview
+uv run --project scripts/docs zensical build --strict            # writes site/
+```
+
+- Run both from the repository root: snippet paths resolve from there.
+- `site/` is generated and git-ignored; never commit it.
+- Port 8081 avoids the backend API on 8000. A strict build must report no issues before a pull request.
+- Regenerate the experiment pages first when the registry changed:
+
+```bash
+python3 scripts/docs/generate_experiment_pages.py \
+  backend/app/services/fitting/chemex_registry.py docs/experiments
+```
 
 ---
 
 # Writing guidelines
 
 ## Voice and style
-- **Imperative, present tense**: "Configure the experiment" not "You can configure"
-- **Concrete over abstract**: "Set `time_t2 = 0.04`" not "Choose an appropriate delay"
-- **Code blocks for commands, paths, TOML**: Use fenced blocks with language hint
-- **Bold for UI elements**: "Click **Run Analysis**" not "Click Run Analysis"
-- **Paths relative to repo root**: `backend/app/...`, `frontend/src/...`
 
-## Structure
-1. **Prerequisites** — what must exist before starting
-2. **Steps** — numbered, each with expected outcome
-3. **Verification** — how to confirm it worked
-4. **Troubleshooting** — common errors and fixes (optional)
-5. **See also** — links to related docs or skills
+- **How-to and administration: imperative, present tense.** "Configure the experiment", not "You can configure".
+- **Concepts: plain second person.** "You measure R₂,eff at several ν_CPMG values" — explanation, not steps.
+- **Reference: terse, complete, scannable.** Tables over prose.
+- **Concrete over abstract**: "Set `time_t2 = 0.04`" not "Choose an appropriate delay".
+- **Bold for UI elements**: "Click **Run Analysis**" not "Click Run Analysis".
+- **Code fencing** for commands, paths and TOML, with a language hint.
+- **Paths relative to repo root**: `backend/app/...`, `frontend/src/...`, or relative links between pages.
+- **Add every new page to `nav` in `zensical.toml`.** The nav follows the reader's journey, not the file tree; page order in `nav` is the order in the sidebar.
 
-## Formatting conventions
-- TOML examples: ```toml
-- Bash commands: ```bash
-- Python: ```python
-- JSON: ```json
-- File paths: `backend/app/models.py`
-- CLI flags: `--with-run`, `-p`, `--port`
+## Page structure
+
+How-to pages: **Prerequisites** → **Steps** (numbered, each with its expected outcome) →
+**Verification** → **Troubleshooting** (optional) → **See also**.
+
+## Counting as tested
+
+Some facts are pinned by tests and must come from them, not from memory: the spectral
+density bias table, the method TOML examples, the environment-variable list, the installer
+flags. If a page states a number or a default, check the test or the code that owns it.
 
 ---
 
-# Screenshots for documentation
+# Screenshot placeholders
 
-Reuse the `ui-change-review` screenshot procedure:
+Every place a screenshot belongs carries an admonition in this exact form, so they are
+findable and fillable:
 
-1. **Seed demo data**:
-   ```bash
-   DATABASE_URL=sqlite:////tmp/shots/demo.db uv run --project backend python dev/screenshots/seed_demo.py /tmp/shots --with-run
-   ```
+```markdown
+!!! example "Screenshot placeholder · `cpmg-experiments`"
+    **Experiments** with two fields selected, the per-field settings, and the generated experiment preview open.
+    Save as `assets/screens/cpmg-experiments-light.png` and `-dark.png`.
+```
 
-2. **Write shots.json** with the specific views you need:
-   ```json
-   {
-     "base": "http://localhost:5173",
-     "page": "/projects/<p>/analysis/<a>",
-     "login": { "email": "demo@resoflow.local", "password": "demo-password" },
-     "shots": [
-       { "name": "methods-page", "tab": "Methods", "selector": "section[aria-label='Method checks']", "wait": 3000 },
-       { "name": "parameters-page", "tab": "Parameters", "selector": "section[aria-label='Parameter table']" }
-     ]
-   }
-   ```
+Find them all:
 
-3. **Capture**:
-   ```bash
-   NODE_PATH=frontend/node_modules node dev/screenshots/shoot.cjs /tmp/shots/shots.json /tmp/shots/out
-   ```
+```bash
+grep -rn "Screenshot placeholder" docs/
+```
 
-4. **Embed** in Markdown (save PNGs to `docs/assets/` or similar):
-   ```markdown
-   ![Methods tab](assets/methods-page-light.png){: .light-only }
-   ![Methods tab (dark)](assets/methods-page-dark.png){: .dark-only }
-   ```
+Screenshots are phase 1 work, not phase 0: leave the placeholders in place until the images
+exist. Do not delete one, and do not drop a comment that says the same thing.
+
+## Capturing
+
+Reuse the `ui-change-review` screenshot procedure: `dev/screenshots/seed_demo.py --with-run`
+for demo data, then `dev/screenshots/shoot.cjs` for the views named in a shots file, at a
+fixed 1440-pixel-wide viewport.
+
+!!! danger "No test fixture data in the docs"
+    Nothing under `backend/tests/fixtures/` is cleared for distribution. Never copy, include
+    or reference it from `docs/`, a screenshot or a figure. `seed_demo.py` currently seeds
+    from the `cest_15n` fixture, so do not publish screenshots made with it as it stands:
+    seed from profiles simulated with ChemEx (`resoflow.chemex_api.simulate`) instead. The
+    docs CI job fails if a page mentions that directory.
+
+## Embedding
+
+Save the light and dark images under `docs/assets/screens/`, then replace the admonition with:
+
+```markdown
+![Experiments with two fields selected](../assets/screens/cpmg-experiments-light.png#only-light)
+![Experiments with two fields selected](../assets/screens/cpmg-experiments-dark.png#only-dark)
+```
+
+`#only-light` and `#only-dark` are the theme's own suffixes, driven by the palette toggle.
+Do not use the older `{: .light-only }` attribute form: it is not a class the theme defines,
+so both images show at once.
 
 ---
 
 # Keeping examples honest
 
-Documentation examples are validated by contract tests:
+Method and parameter TOML in the reference pages is contract-tested: one test per codec
+parses each example, emits it and compares bytes. The examples are docs-owned files kept
+outside the test fixtures, and the CI docs job fails if a page reaches into
+`backend/tests/fixtures/`. When adding one:
 
-| Example type | Backend test | Frontend test |
-|--------------|--------------|---------------|
-| Method TOML docs examples | `test_method_docs_examples.py` | `docsExamples.contract.test.ts` |
-| Parameter TOML | `test_parameter_contract.py` | `parameterToml.contract.test.ts` |
-| Emitter contract | `test_method_emit_contract.py` | `methodToml.contract.test.ts` |
+1. Add the example as a docs-owned file outside `backend/tests/fixtures/` (phase 1 creates
+   `docs/examples/`), and pin it from the contract test that owns the codec
+   (`test_method_docs_examples.py` or the parameter equivalent).
+2. Reference it with a snippet line, never a pasted copy:
 
-**When adding a TOML example to docs:**
-1. Add the source TOML to `backend/tests/fixtures/method_contract/docs_examples/<name>.toml`
-2. Run backend test to generate emitted version:
-   ```bash
-   uv run pytest backend/tests/test_method_docs_examples.py::test_backend_emits_the_shared_golden_bytes_and_round_trips -v
-   ```
-3. The emitted version lands in `docs_examples/emitted/<name>.toml` — this is what users see
-4. Both tests verify parse → emit round-trips and ChemEx validation
+    ```markdown
+    --8<-- "docs/examples/method/07_grid.toml"
+    ```
+
+3. Run the backend and frontend contract tests, then a strict site build.
+
+The table of contracts and test names is in `docs/developer/toml-contract.md`.
 
 ---
 
@@ -126,30 +170,34 @@ Documentation examples are validated by contract tests:
 
 | Trap | Why it bites |
 |------|--------------|
-| **Example TOML not in contract tests** | Becomes stale; ChemEx may reject it |
+| **Example TOML pasted into a page** | Drifts silently; nothing parses it |
+| **Page not in `nav`** | Exists in the build but is unreachable; strict builds warn about orphans |
+| **Fixture path in prose** | Leaks undistributed data; the CI docs job fails |
 | **Screenshot shows dev-only UI** | `--with-run` needed for committed results |
-| **Paths absolute instead of relative** | Breaks when repo cloned elsewhere |
-| **Dark mode screenshots missing** | Users in dark mode see broken images |
-| **No verification step** | Reader can't confirm success |
+| **Placeholder deleted before the image exists** | The page silently ships without its screenshot |
+| **`{: .light-only }` instead of `#only-light`** | Both images render; dark readers get the light shot |
+| **Paths absolute instead of relative** | Breaks when the repo is cloned elsewhere |
+| **Voice drift** | Steps written as prose stop being scannable; Concepts written as steps over-instruct |
 
 ---
 
 # Done when
 
-- [ ] Markdown written in `docs/user-guide.md` or `docs/plans/`
-- [ ] Any TOML examples added to `docs_examples/` and contract tests pass
-- [ ] Light + dark screenshots captured for new UI (if applicable)
-- [ ] Screenshots saved to `docs/assets/` and referenced in Markdown
-- [ ] `npm run build` passes (no broken links if using relative paths)
-- [ ] Cross-references to skills use skill name: "see `api-endpoint` skill"
+- [ ] Page written under `docs/` and listed in `nav` in `zensical.toml`
+- [ ] Contract-tested examples referenced by snippet, not pasted
+- [ ] Screenshot placeholders left in place (or light and dark images added)
+- [ ] No reference to `backend/tests/fixtures/` anywhere in `docs/`
+- [ ] `uv run --project scripts/docs zensical build --strict` reports no issues
+- [ ] Cross-references to skills use the skill name: "see `api-endpoint` skill"
 
 ---
 
 # References
 
-- `docs/user-guide.md` — current documentation
-- `backend/tests/test_method_docs_examples.py` — docs example validation
-- `frontend/src/lib/docsExamples.contract.test.ts` — frontend docs example tests
-- `dev/screenshots/seed_demo.py` — demo data seeding
-- `dev/screenshots/shoot.cjs` — screenshot capture
+- `docs/developer/writing-docs.md` — published style guide
+- `zensical.toml` — nav, theme, extensions, plugins
+- `scripts/docs/pyproject.toml` — the pinned docs environment
+- `scripts/docs/generate_experiment_pages.py` — experiment page generator
+- `dev/screenshots/seed_demo.py`, `dev/screenshots/shoot.cjs` — screenshot pipeline
+- `design-notes/REPO_GRAPH.md` — repository structure
 - `ui-change-review` skill — contrast audit and screenshot procedure

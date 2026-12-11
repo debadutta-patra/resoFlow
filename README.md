@@ -2,9 +2,9 @@
 
 resoFlow is a self-hosted web platform for NMR relaxation and exchange data analysis. It takes raw spectrometer output (Bruker / NMRPipe) through peak fitting, and drives [ChemEx](https://github.com/gbouvignies/chemex) fits for relaxation dispersion (CPMG), chemical exchange saturation transfer (CEST), and simple relaxation experiments (R1, R2, hetNOE), then presents fitted parameters, uncertainty analysis, and publication-ready reports through a React UI.
 
-It's built for a single research group or lab to run on their own workstation or server — projects and their underlying data live on the host filesystem, ChemEx fits execute in isolated, ephemeral Podman containers, and results are tracked in a Postgres database.
+It's built for a single research group or lab to run on their own workstation or server — projects and their underlying data live on the host filesystem, ChemEx fits run as a library in an isolated process started by a launcher (a local child process, or an ephemeral Podman container), and results are tracked in a Postgres database.
 
-For a walkthrough of using the app itself (projects, peak fitting, CPMG/CEST/relaxation analyses), see the [User Guide](docs/user-guide.md).
+For a walkthrough of using the app itself (projects, peak fitting, CPMG/CEST/relaxation analyses), see the [User Guide](docs/user-guide/index.md).
 
 ## Contents
 
@@ -36,17 +36,17 @@ For a walkthrough of using the app itself (projects, peak fitting, CPMG/CEST/rel
                                                               │ spawns
                                                               ▼
                                                   ┌────────────────────────┐
-                                                  │ Ephemeral Podman        │
-                                                  │ containers running      │
-                                                  │ ChemEx fits              │
+                                                  │ ChemEx engine in an    │
+                                                  │ isolated process       │
+                                                  │ (local or container)   │
                                                   └────────────────────────┘
 ```
 
 - **Backend** — FastAPI app exposing a REST API, backed by SQLAlchemy models and Alembic migrations.
 - **Workers** — Celery workers pick up long-running fitting jobs from Redis-backed queues (`chemex`, `peakfit`, `stats`) and stream progress/logs back to the database.
-- **ChemEx execution** — CPMG and CEST fits run inside deterministically-named, per-job Podman containers, with host/container path translation, atomic output staging, and orphan-container reaping on worker startup — so a fit is fully isolated from the worker process and safely cancellable.
+- **ChemEx execution** — ChemEx runs as a library in a separate process outside the worker, started by a *launcher*: `local` starts a child process, and `podman` runs a deterministically-named, ephemeral container. `RESOFLOW_LAUNCHER` picks one; with it unset, `RESOFLOW_USE_CONTAINER` or `RESOFLOW_SELINUX_MOUNT` selects `podman`, else `local`. The installer configures `podman` (it sets `RESOFLOW_SELINUX_MOUNT` on every platform), so installed deployments run in containers; the container path adds host/container path translation, atomic output staging, and orphan-container reaping on worker startup, so a fit is fully isolated and safely cancellable. A `slurm` launcher for HPC is planned, not implemented.
 - **Frontend** — React 19 + TypeScript SPA (Vite, Tailwind, Plotly) that talks to the API under `/api` and `/auth`.
-- **Data on disk** — Each project owns a directory on the host (or a mounted volume in the containerized deployment) holding spectra, ChemEx output trees, and a `resoFlow.json` project index kept in sync with the database.
+- **Data on disk** — Each project owns a directory on the host (or a mounted volume in the containerized deployment) holding spectra, ChemEx output trees, and a `project.json` project index kept in sync with the database.
 
 ## Core features
 
@@ -545,7 +545,7 @@ The Windows uninstaller delegates to `uninstall.sh` inside WSL and removes the D
 | Symptom | Cause and fix |
 |---|---|
 | `Error: 'podman' is not installed` | Install Podman — on Windows this means **inside the WSL distro**, not on Windows itself. On macOS, `brew install podman`. |
-| `Error: Podman 4.0 or higher is required` | Ubuntu 22.04 ships 3.4. Use Ubuntu 24.04 or a backport. |
+| `Error: Podman 3.4 or higher is required` | The installer needs Podman 3.4 or later. Upgrade it (4.x or 5.x recommended), or point the installer at a static binary with `--podman PATH`. Ubuntu 22.04, which ships 3.4, is supported. |
 | `Error: 'systemctl' is not available` | systemd isn't enabled. On WSL, add `[boot]` / `systemd=true` to `/etc/wsl.conf`, then `wsl --shutdown` from Windows and reopen the distro. |
 | `Warning: User '<user>' does not have a subuid mapping` | `sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$USER" && podman system migrate` |
 | `Error: Cannot start resoFlow without required container images` | Run `./containers/build.sh`, or install from an offline bundle whose `images/` directory contains the tarballs. |
@@ -622,12 +622,21 @@ The backend reads configuration entirely from environment variables (see `deploy
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` / `DB_POOL_RECYCLE` | `5` / `10` / `1800` | Postgres connection pool sizing. |
 | `REDIS_URL` | `redis://localhost:6380/0` | Celery broker/result backend. |
 | `CORS_ORIGINS` | localhost dev ports | Comma-separated list of allowed CORS origins. Only relevant when the frontend isn't served from the same origin as the API (in production, Caddy reverse-proxies both, so this is dev-only in practice). |
+| `PROJECTS_STORAGE_PATH` | `/data/projects` (installer) | Data directory inside the containers, and the default start of the file browser. In a containerized deployment set it alongside `RESOFLOW_HOST_DATA_ROOT` and `RESOFLOW_CONTAINER_DATA_ROOT`. |
+| `RESOFLOW_ENABLE_STRUCTURE_VIEWER` | `false` (installer sets `true`) | Shows the **Structure** tab; when false every structure endpoint returns 404. |
+| `RESOFLOW_LAUNCHER` | unset | Which launcher starts ChemEx fits: `local` or `podman` (`slurm` is planned and not implemented). See [ChemEx execution](#architecture). |
+| `RESOFLOW_USE_CONTAINER` | unset | When true, and no launcher is set, use `podman`. |
+| `RESOFLOW_SELINUX_MOUNT` | installer: `true` (Linux, WSL), `false` (macOS) | SELinux relabelling of job bind mounts. Set by the installer on every platform, which is what selects the `podman` launcher when none is named. Set it to `false` on a host without SELinux if relabelling causes permission errors. |
+| `RESOFLOW_CHEMEX_WORKERS` | `auto` | Worker processes ChemEx uses for one fit (`chemex fit --workers`). |
+| `RESOFLOW_CHEMEX_NATIVE_THREADS` | `auto` | Threads per process for numerical libraries; keep low when the worker count is high. |
 | `RESOFLOW_CHEMEX_IMAGE` | `localhost/resoflow-chemex:latest` | Podman image used to run ChemEx fits. |
 | `RESOFLOW_HOST_DATA_ROOT` / `RESOFLOW_CONTAINER_DATA_ROOT` | unset | Path translation between the worker's view of project data and the Podman host's view, needed when the worker itself runs in a container. |
 | `CONTAINER_HOST` | unset | Podman API socket URL, for containerized workers talking to the host's rootless Podman. |
 | `RESOFLOW_EXTRA_BROWSE_ROOTS` / `RESOFLOW_EXTRA_MOUNTS` | unset | Extra directories the file explorer may browse, beyond the project data root. **Managed for you** — set them with `--extra-browse-root` at install time or `resoflow-browse-roots` afterwards (see [Extra browsable directories](#extra-browsable-directories)) rather than by hand, since each root also needs a matching bind mount in the api and worker containers. Paths outside the data root and these extras are refused with a 403; with none set, the explorer is confined to the data root. |
 | `RESOFLOW_ENABLE_EXPERIMENTAL_SDM_REX` | `false` | Enables the **experimental** chemical-exchange (R_ex) correction in spectral density mapping. When false, the API rejects any request asking for a correction and the UI hides the controls. When true, every result derived from a corrected analysis is marked **Experimental** in the API response, the CSV export header and the PDF report footer. Off by default: these numbers are not validated and must not circulate looking as though they are. |
 | `WEB_PORT` / `API_PORT` | `8080` / `8000` | Ports the `resoflow-web` (Caddy) and `resoflow-api` containers listen on; set by the installer. |
+| `RESOFLOW_IMAGE_CLEANUP` | `1` | Set to `0` to stop the automatic removal of superseded images after a build, restart or install. |
+| `RESOFLOW_KEEP_IMAGES` | `1` | Superseded builds kept per component as rollback points; raise it to keep more history. |
 
 ## Testing
 
