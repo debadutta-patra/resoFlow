@@ -34,10 +34,10 @@ Each contract is pinned by a shared fixture set that both suites read: the backe
 
 ## Documentation examples are tested
 
-Every method example in [Method TOML](../reference/method-toml.md) is parsed, emitted and round-tripped by both codecs, exactly like the examples in the contract suite. The published files are docs-owned and live under `docs/examples/`, never in the test fixtures, because nothing in the fixtures is cleared for distribution. The pages carry marked placeholders until phase 1 adds the files. To add one:
+Every method example in [Method TOML](../reference/method-toml.md) is parsed, emitted and round-tripped, exactly like the examples in the contract suite. The published files are docs-owned and live under `docs/examples/method/`, never in the test fixtures, because nothing in the fixtures is cleared for distribution. `tests/test_docs_method_examples.py` pins them: it fails if an example cannot be re-emitted to its own bytes, if ChemEx will not read it, or if the reference page includes a different set of files. To add one:
 
-1. Add the example under `docs/examples/`.
-2. Run `uv run pytest tests/test_method_docs_examples.py` to write and compare the emitted version.
+1. Add the example under `docs/examples/method/`, in the canonical form the emitters produce.
+2. Run `uv run pytest tests/test_docs_method_examples.py`: it parses, re-emits and compares, and reads the file with ChemEx.
 3. Include the file in the reference page with a snippet line.
 
 Never paste TOML into the docs by hand: a pasted example drifts, and nothing tests it.

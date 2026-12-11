@@ -1,0 +1,7 @@
+FORMAT_VERSION = 2
+
+[STEP1]
+ROLES = [
+  { FIT = ["PB"] },
+]
+STATISTICS = { MC = 50, BS = 50, BSN = 50, MCMC = 2000 }

@@ -144,11 +144,14 @@ jobs:
 
       # Keeps the environment reference complete: every variable the backend
       # reads must have a row in docs/reference/environment-variables.md.
-      - name: Environment reference is complete
+      # The second test keeps the published method examples honest: each one
+      # must re-emit to its own bytes, be read by ChemEx, and be included by
+      # the reference page.
+      - name: Documentation is in step with the code
         working-directory: backend
         run: |
           uv sync --frozen
-          uv run pytest tests/test_docs_environment_variables.py -q
+          uv run pytest tests/test_docs_environment_variables.py tests/test_docs_method_examples.py -q
 
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

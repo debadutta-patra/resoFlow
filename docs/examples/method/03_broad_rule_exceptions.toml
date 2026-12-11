@@ -1,0 +1,8 @@
+FORMAT_VERSION = 2
+
+[STEP1]
+ROLES = [
+  { FIX = ["DW_AB"] },
+  { FIT = ["DW_AB, NUC->10N"] },
+  { CONSTRAIN = ["[DW_AB, NUC->11N] = [DW_AB, NUC->10N]"] },
+]

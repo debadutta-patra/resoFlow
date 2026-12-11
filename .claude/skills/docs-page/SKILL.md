@@ -151,16 +151,15 @@ parses each example, emits it and compares bytes. The examples are docs-owned fi
 outside the test fixtures, and the CI docs job fails if a page reaches into
 `backend/tests/fixtures/`. When adding one:
 
-1. Add the example as a docs-owned file outside `backend/tests/fixtures/` (phase 1 creates
-   `docs/examples/`), and pin it from the contract test that owns the codec
-   (`test_method_docs_examples.py` or the parameter equivalent).
+1. Add the example as a docs-owned file under `docs/examples/method/`, and pin it with
+   `test_docs_method_examples.py`, which re-emits it to its own bytes and has ChemEx read it.
 2. Reference it with a snippet line, never a pasted copy:
 
     ```markdown
     --8<-- "docs/examples/method/07_grid.toml"
     ```
 
-3. Run the backend and frontend contract tests, then a strict site build.
+3. Run `uv run pytest tests/test_docs_method_examples.py`, then a strict site build.
 
 The table of contracts and test names is in `docs/developer/toml-contract.md`.
 
