@@ -11,7 +11,7 @@ R1 and R2 analyses fit a mono-exponential decay to each residue's intensities ac
 
 | Page | Contents |
 | --- | --- |
-| **General Information** | Analysis metadata and its source spectra |
+| **General Information** | Analysis metadata, source spectra, the plane filter |
 | **Fit Parameters** | Source spectra, delay values, noise model and uncertainty method |
 | **Results** | Fitted rates or ratios per residue, with fit and observed-intensity plots |
 | **Analysis Log** | The backend log of the run |
@@ -49,9 +49,19 @@ See [Uncertainty](../concepts/uncertainty.md) for when each is appropriate.
     An R2 analysis **Results** page: rates against residue number, and the decay fit for one selected residue.
     Save as `assets/screens/relaxation-results-light.png` and `-dark.png`.
 
+## Filtering planes
+
+A pseudo-3D relaxation spectrum holds one plane per delay, and the fit reads one intensity per plane from the peak fitting. A corrupted plane — a half-acquired point, a spectrum where the peak moved off the box — otherwise drags the whole decay.
+
+**General Information** lists each selected spectrum's planes with their delay times. Click a plane to exclude it; it leaves both the delay list and the intensity list, so the remaining points stay paired. Excluding every plane of a spectrum leaves that spectrum contributing nothing to the decay, and the log says so.
+
+The plane index here is the plane index of the peak fit and of the vd/vc list, so a plane means the same thing in all three places. Exclusions are saved with the analysis and copied into `results.json` as `excluded_planes`, alongside the assignments that were skipped.
+
 ## Excluding residues
 
-Each results row has an eye toggle. An excluded residue is left out of summaries and marked in exports, and keeps its fitted values.
+Each results row has an eye toggle. The exclusion is saved with the analysis, and on the next run the residue is **left out of the fit entirely**: it is not given a rate, and the log names it. Until you rerun, existing results keep their fitted values and the excluded residue is hidden from summaries and marked in exports.
+
+Residues are matched by number, never by text: `23`, `23N` and `G23` name the same residue, and `A23` is a different one. A residue left with fewer than three delay points after filtering has nothing to fit, so it is skipped with a log line instead of failing the run.
 
 ## What uses these results
 

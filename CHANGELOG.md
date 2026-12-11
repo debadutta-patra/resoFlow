@@ -4,6 +4,12 @@
 
 First release with a version number, in the calendar scheme resoFlow now shares with ChemEx.
 
+### Added
+
+- R1 and R2 analyses can exclude a spectrum's planes before fitting: a corrupted or empty delay point is dropped from the decay instead of dragging it, and the exclusions are recorded in `results.json`.
+- Residues excluded from a relaxation analysis are now skipped by the fit, not only hidden in the results view. They are matched by residue number.
+- The automatic contour base level is 8σ instead of 6σ, so noise ridges stay hidden without raising the threshold by hand.
+
 ### Fixed
 
 - Container health checks now survive the build. `podman build` defaults to OCI, whose image config cannot carry `HEALTHCHECK`, so every probe in the Containerfiles was silently dropped. Image builds use Docker format: the API probes `/api/docs`, the web container probes the interface on its configured port, and existing installs gain both at their next rebuild.
