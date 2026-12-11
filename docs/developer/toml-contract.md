@@ -21,7 +21,8 @@ Each contract is pinned by a shared fixture set that both suites read: the backe
 | Method emission | Shared emit cases | `test_method_emit_contract.py` | `methodToml.contract.test.ts` |
 | Method grammar | Method grammar cases | `test_method_grammar_contract.py` | `methodGrammar.contract.test.ts` |
 | Method templates | Method template cases | `test_method_templates.py` | `methodTemplates.contract.test.ts` |
-| Documentation examples | Docs example files and their emitted form | `test_method_docs_examples.py` | `docsExamples.contract.test.ts` |
+| Published examples (the ones on the reference page) | `docs/examples/method/` | `test_docs_method_examples.py` | `docsExamples.contract.test.ts` |
+| Internal example corpus | Fixture pool, richer than the page | `test_method_docs_examples.py` | — |
 | Parameter files | Parameter file cases | `test_parameter_contract.py` | `parameterToml.contract.test.ts` |
 
 ## Changing the grammar
