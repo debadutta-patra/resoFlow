@@ -1,0 +1,63 @@
+# Testing
+
+## Backend
+
+```bash
+cd backend
+uv run pytest                        # everything
+uv run pytest -m "not slow"          # skip slow tests
+uv run pytest tests/test_structure_*.py
+```
+
+The suite covers ChemEx method emission and parsing, the output-tree parser against recorded fixtures, statistics and uncertainty resolution, file-system path-traversal protection, dashboard scoping between users, export and report generation, spectral density mapping, and the structure viewer.
+
+## Frontend
+
+```bash
+cd frontend
+npm run lint
+npm run test        # Vitest
+npm run build       # tsc -b && vite build
+```
+
+Most tests run on plain modules. Component tests that need a DOM opt in per file with a `@vitest-environment jsdom` docblock (see `src/components/FileBrowserModal.test.tsx`), which keeps the pure-logic suites fast.
+
+## Contract and golden tests
+
+| Kind | What it pins | Update with |
+| --- | --- | --- |
+| TOML contract | Byte-identical method and parameter TOML from backend and frontend | See [TOML contract](toml-contract.md) |
+| Docs examples | Every method example shown in these docs | `uv run pytest tests/test_method_docs_examples.py` |
+| Structure export goldens | PyMOL and ChimeraX scripts | `RESOFLOW_UPDATE_GOLDENS=1 uv run pytest tests/test_structure_export_golden.py` |
+| Golden reports | Report output | Regenerate with the reporting suite, `test_weasyprint_reporting.py` and `test_report_model.py` |
+| ChemEx baselines | Parity with plain ChemEx for shipped experiments | The parity suite, `test_chemex_parity_*.py` groups |
+| SDM bias table | The approximation-cost table in the docs | `test_round_trip_bias_table` in `test_sdm_mapping.py` |
+
+!!! warning "Test fixtures are not for distribution"
+    The spectra-derived data in the repository's test fixtures is for tests only. Do not copy, include or reference it in the documentation, screenshots or example downloads; the CI docs job fails if a docs page so much as names the fixtures directory.
+
+## Accessibility
+
+```bash
+python3 dev/contrast_audit.py          # WCAG AA check of text colours in both themes
+python3 dev/contrast_audit.py --fix    # write text-… dark:text-… pairs
+```
+
+Keep it at zero failures.
+
+## Export smoke tests
+
+```bash
+pymol -cq view.pml
+chimerax --nogui --exit --script view.cxc
+```
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on pushes to `main` and `feat/**` and on pull requests:
+
+| Job | Runs | Blocking |
+| --- | --- | --- |
+| Backend tests | The structure-viewer suite, then the full suite | The structure suite blocks; the full suite is informational for now |
+| Frontend checks | Lint, Vitest, build | Yes |
+| Export scripts | Exported scripts in PyMOL | Yes |

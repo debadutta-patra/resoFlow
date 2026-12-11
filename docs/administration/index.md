@@ -1,0 +1,34 @@
+# Administration
+
+These pages are for the person who installs and maintains resoFlow for a lab. resoFlow runs on one host as a rootless Podman pod of five containers: the API, a Celery worker, Postgres, Redis and a Caddy-served web interface. No Kubernetes and no root access are needed.
+
+## Platforms
+
+| Platform | Container runtime | Service supervisor | Units installed to |
+|---|---|---|---|
+| Linux, Podman 5.x | rootless Podman | systemd user units via [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html) | `~/.config/containers/systemd/` |
+| Linux, Podman 3.4+ / 4.x | rootless Podman | systemd user units | `~/.config/systemd/user/` |
+| Windows 10/11 | rootless Podman **inside WSL 2** | systemd user units inside the distro | `~/.config/...` inside WSL |
+| macOS 12+ | Podman machine (Linux VM) | `launchd` LaunchAgents | `~/Library/LaunchAgents/` |
+
+Linux is the recommended platform for a shared lab server. macOS installs are local-only.
+
+## Install
+
+1. [Requirements](requirements.md)
+2. Install on [Linux](install-linux.md), [macOS](install-macos.md) or [Windows (WSL 2)](install-windows.md), or from an [offline bundle](offline-install.md)
+3. [Installer options and first admin](installer-options.md)
+
+## Run
+
+- [Managing the service](managing-the-service.md)
+- [Extra browsable directories](browse-roots.md)
+- [Users and approvals](users-and-approvals.md)
+- [Configuration and feature flags](configuration.md)
+- [Execution backends](execution-backends.md)
+
+## Maintain
+
+- [Updating resoFlow](updating.md)
+- [Backup, restore and uninstall](backup-and-restore.md)
+- [Troubleshooting](troubleshooting.md)

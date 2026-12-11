@@ -1,0 +1,59 @@
+# Peak fitting
+
+Peak fitting turns a pseudo-3D spectrum into per-residue intensities in every plane. Every relaxation and exchange analysis reads these intensities, so check the fits before you go further.
+
+Open a spectrum from the project's **Spectra** tab. Its pages are **General Information** (see [Describing a spectrum](projects-and-spectra.md#describing-a-spectrum)), **Spectra Viewer**, **Peak Fitting** and **Job Logs & Monitor**.
+
+## Plot controls
+
+| Control | Effect |
+| --- | --- |
+| **Base Level Threshold** | Lowest contour level. **Auto (6σ)** sets it from the spectrum's estimated noise. |
+| **Multiplier** and **Contours** | Spacing and number of contour levels. |
+| **Update Plot** | Redraws with the current settings. |
+
+## Loading and adjusting peaks
+
+1. Choose **Load Peaks**. resoFlow reads the peak list, or the JSON sidecar if you enabled **Use persistent peaktable**, and draws a marker on each peak.
+2. Click a marker to select it; shift-click to select several. Drag a marker to move it.
+3. **X Radius** and **Y Radius** (ppm) set the fitting window around a peak: for the selected peaks, or for all peaks when none is selected. **Apply to All Peaks** copies the current radius to every peak.
+4. Choose **Save Peaks to JSON Sidecar** after editing. The sidecar sits next to the spectrum and keeps your positions and radii, independent of the original peak list.
+
+!!! example "Screenshot placeholder · `peak-fitting-viewer`"
+    The contour plot with peak markers, one cluster selected and its fitting window shown, and the peak-fitting controls beside it.
+    Save as `assets/screens/peak-fitting-viewer-light.png` and `-dark.png`.
+
+## Fitting options
+
+| Option | Choices |
+| --- | --- |
+| **Peaklist Format** | NMRPipe, Sparky, Analysis v2, Analysis v3, CSV |
+| **Lineshape** | Pseudo-Voigt (default), Gaussian, Lorentzian, Voigt, PV × PV (an independent pseudo-Voigt along each axis) |
+| **Algorithm** | Levenberg–Marquardt (default), Trust Region Reflective, Nelder–Mead, Powell |
+| **Clustering** | **Auto** groups overlapping peaks for joint fitting, using a Disk, Square or Rectangle structuring element. **Mask** clusters strictly by contour connectivity. |
+| **Advanced** | Manual noise level, maximum cluster size, parameters held fixed (fraction, sigma, centre), and the number of worker processes |
+
+## Running a fit
+
+| Action | Effect |
+| --- | --- |
+| **Re-cluster** | Recomputes clusters from the current peak positions without fitting |
+| **Fit All Clusters** (or **Rerun Fitting**) | Fits every cluster in every plane as a background job |
+| **Fit Cluster `<id>`** | Appears when one peak is selected; refits only that cluster, which is much faster when you are working on one region |
+| **Restore Backup Fitting** | Returns to the previous fit |
+
+Follow the job on **Job Logs & Monitor** or on the dashboard.
+
+## Reading the results
+
+When fitting finishes, a summary strip shows the number of peaks, clusters and planes, the average χ² and reduced χ², the lineshape and the algorithm. Below it, a sortable table lists amplitude, position, FWHM, height and fit statistics, one row per peak per plane.
+
+- **Export CSV** downloads the raw table.
+- **Export PDF Report** creates a formatted report.
+
+!!! example "Screenshot placeholder · `peak-fitting-results`"
+    The results summary strip and the per-peak results table after a completed fit.
+    Save as `assets/screens/peak-fitting-results-light.png` and `-dark.png`.
+
+!!! tip "Height or amplitude"
+    Exchange analyses let you choose peak **Height** or fitted **Amplitude** (volume) as the intensity. Height is less sensitive to lineshape errors in crowded regions; amplitude uses more of the peak. Use the same choice for every spectrum in one analysis.

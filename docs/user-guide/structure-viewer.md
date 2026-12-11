@@ -1,0 +1,166 @@
+# Structure viewer
+
+The **Structure** tab of a project maps fitted NMR metrics onto a protein structure and exports publication-ready figures. It is controlled by the server setting `RESOFLOW_ENABLE_STRUCTURE_VIEWER`. The installer turns it on; in a development setup it is off unless you set it to `true`. When it is off, the tab is hidden and the API returns 404. See [Configuration](../administration/configuration.md).
+
+## Uploading a structure
+
+1. Open the project and choose the **Structure** tab.
+2. **Upload** a `.pdb`, `.ent`, `.cif`, `.mmcif`, or `.bcif` file (up to 100 MB), or **Fetch** one by id — an RCSB PDB entry (`9jmt`) or a UniProt accession from AlphaFold DB (`P12345`). Files are stored in the project's `structures/` folder, so they travel with the project.
+3. Pick the structure from the **Structure** dropdown.
+
+A structure file named after its entry (`9JMT.cif`) keeps its PDB id: the file list shows it and the **Fetch** dialog pre-fills it, so a structure can be re-fetched or refreshed without retyping the id. Use the bin icon next to the dropdown to delete a structure from the project.
+
+Structures are often numbered differently from the NMR assignment (for example 1–N versus 100–N). Two things handle this:
+
+- **Residue numbering** — `auth_seq_id` (the author numbering most PDB files use) or `label_seq_id` (the mmCIF label numbering). PDB files carry no label ids, so the label option is disabled for them and auth numbering is used instead; the match report says so.
+- **Residue Number Offset** — applied in the selected numbering: `structure residue = NMR residue + offset`.
+- **Auto-detect Offset** — searches every plausible shift for the one that fits best. The score prefers residue-type matches when the project has a protein sequence (read with the project's sequence offset), then the number of residues that actually land on the structure, then the shift closest to aligning the first residues. The search window is derived from the structure's numbering, so structures numbered in the thousands are handled. It runs the numbering you selected and also runs automatically the first time a selection matches no residues.
+
+If the numbers line up but the chemistry does not, the mapping panel warns that a number of residues have a different type in the structure — usually the sign that the offset is wrong.
+
+!!! example "Screenshot placeholder · `structure-upload`"
+    The **Structure** tab with the Upload and Fetch controls, a structure selected, and the Residue Mapping panel showing the offset and match report.
+    Save as `assets/screens/structure-upload-light.png` and `-dark.png`.
+
+## Choosing what to display
+
+Pick an **Analysis**, **Step**, and **Metric**. The metric list adapts to the analysis type:
+
+| Analysis | Example metrics |
+|---|---|
+| CEST / CPMG / Exchange | Δω_AB, kex, pB, R₂ᴬ/R₁ᴬ per field, CS_A/CS_B, red-χ² |
+| R1 / R2 / hetNOE | fitted rate (hetNOE: ratio) |
+| Spectral density mapping | J(0), J(ω_N), J(0.87ω_H), τ_c, R₁, R₂, hetNOE, σ_NH, R_ex |
+
+Parameters that are the same for every residue (global kex/pB in a global fit) or held fixed in a step are shown dimmed with an explanation, rather than hidden.
+
+## Signed versus magnitude
+
+Chemical-shift differences (Δω) are negative for downfield-shifted nuclei, so their sign is information. For a signed metric the viewer shows a **Signed / |abs|** toggle next to the metric picker:
+
+- **Signed** — values keep their sign. The colour scale is centred on zero and symmetric (`-|Δω|ₘₐₓ … +|Δω|ₘₐₓ`) with a diverging palette, so negative and positive shifts are distinguishable at a glance. The bar chart draws bars on both sides of a zero line and the legend reports the signed minimum and maximum.
+- **|abs|** — values are plotted as magnitudes on a sequential palette, which is useful for spotting the largest shift regardless of direction.
+
+The starting choice follows the metric: CEST Δω is signed because the experiment determines the sign, CPMG Δω starts as **|abs|** because ChemEx cannot determine its sign (the toggle then warns *sign undefined*). Metrics that cannot be negative (kex, pB, rates) have no toggle. Tube width always encodes the magnitude, since a width has no sign.
+
+## Which residues have data
+
+Every mapped residue is in exactly one of four states, shown with the same colour in the 3D view, the bar chart and the table:
+
+| State | 3D view | Meaning |
+|---|---|---|
+| **Fitted** | coloured, clearly thicker tube | mapped, and the metric has a value |
+| **Fit failed** | amber, thin | the metric was fitted for this residue but produced no value |
+| **No data** | grey, thin | the metric was never computed for this residue |
+| **Missing from structure** | not drawn | the NMR residue has no counterpart in the structure (red in the chart and table) |
+
+Residues with values are always at least several times thicker than the grey trace, so their colour and width are readable against the rest of the chain. The table's **status filter** isolates, for example, every residue whose fit failed.
+
+## The linked views
+
+- **3D Viewer** — the structure as a putty tube. Tube width and colour follow the selected metric; residues without data are thin grey. The view follows the app's light/dark theme.
+- **Table** — one row per mapped residue with value, error, and mapping scope. Sortable and filterable; a **probe** filter separates backbone and side-chain probes.
+- **Sequence track** — a strip under the 3D view with one cell per residue position in the selected chain, coloured like the structure. Positions that exist in the structure but are not in the NMR assignment are shown pale, so coverage gaps are visible at a glance.
+- **Bar chart** — the metric along the sequence.
+- **Compare with** (next to the metric picker) opens a second 3D pane showing a different metric over the same mapping. The two panes share one camera: orbiting either moves both. Exports use the main pane's metric.
+- The three views are linked both ways: hovering a row or a bar highlights the residue in 3D, clicking a row or a bar selects it **and moves the camera to it**, and clicking a residue in the 3D view selects it in the table and chart. Clicking empty space clears the selection.
+- Hovering (or selecting) a residue shows a card in the 3D view with its value ± error, fit status and probe, and a link to the analysis that produced it.
+
+Display options in **Colour**:
+
+- **Palette** — five sequential ramps (viridis, plasma, cividis, inferno, magma) and two diverging pairs (blue–white–red, red–white–blue), with a live preview. The palette you pick is always the one drawn. On a signed metric the range stays centred on zero either way, but only a diverging palette gives zero a neutral colour; the panel points this out if you have chosen a sequential ramp.
+- **Reverse palette direction** — flips the low and high ends.
+- **Value range** — automatic from the data, symmetric about zero, or manual min/max.
+- **Scale** — linear (default) or logarithmic for metrics that span orders of magnitude; a log scale plots magnitudes, so a signed metric loses its sign there.
+- **Show residues without data** — thin grey trace (default) or hidden.
+
+Display options in **Representation**:
+
+- **Base** — putty (tube width follows the metric), cartoon, ribbon (a slimmer cartoon), or surface.
+- **Encode the metric by** — colour and width, or colour only. A surface has no thickness to vary, so it always uses colour.
+- **Show sidechains as sticks**.
+- **Sphere on the probe atom** — a sphere on the backbone N of every residue with a value, so a sparsely covered stretch is still findable in a cartoon view.
+
+The status colours (**fit failed**, **no data**, **missing from structure**) are part of the saved view: they are used by the 3D view, the bar chart, the sequence track and both script exports.
+
+Display options in **Scene**:
+
+- **Background** — match the app theme (default), white, or black; a fixed background is what you want for a figure.
+- **Orthographic projection** — removes perspective foreshortening.
+- **Outline silhouette** — draws a dark outline around the model.
+- **Colour bar** — shows the metric's colour scale in the corner of the view, and includes it in image exports.
+- **Highlight** — enter a threshold to mark every residue above it (a signed metric compares `|value|`, so both directions are caught) and optionally label those residues in 3D.
+
+Display options in **Residue Mapping**:
+
+- **Residue numbering**, **Chain** and **Map to all chains** (homo-oligomers).
+- **Model** — only for a multi-model file (an NMR ensemble). The mapping and the 3D view both use the model you pick; a single-model file hides the control.
+
+!!! example "Screenshot placeholder · `structure-linked-views`"
+    The 3D putty view coloured by signed Δω with the colour bar, the sequence track, the bar chart and the residue table, with one residue selected in all views.
+    Save as `assets/screens/structure-linked-views-light.png` and `-dark.png`.
+
+## Saving and reusing a view
+
+Everything above — structure, metric, colours, representation, scene and camera — is the project's *view*, and it is remembered per project.
+
+- **Remember camera** stores the current camera in the view; **Forget camera** returns to automatic framing.
+- **Saved views** keeps named copies. Type a name and press **Save**, then **Apply** any entry to restore that whole view, including the camera. A saved view is a full snapshot, so it is safe to experiment.
+- **Reset view** restores every setting to its default without touching the project's analyses.
+
+## Exporting
+
+| Export | What you get |
+|---|---|
+| **Everything (.zip)** | The structure file, both scripts, the `.defattr`, the values CSV, the colour-bar legend and a README — everything needed to reproduce the figure elsewhere |
+| **PyMOL (.pml)** | Loads the structure, writes the metric into the B-factor column, and shows a putty cartoon coloured by it |
+| **ChimeraX (.zip)** | `.defattr` attribute file plus a `.cxc` script; the structure file is shipped inside the zip |
+| **Structure with values** | The structure file with the metric written into the B-factor column; occupancy 0 marks a residue with no value. Opens colour-by-B in any viewer. mmCIF keeps full precision, PDB rounds to two decimals |
+| **CSV** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
+| **PNG** | A snapshot of the current 3D view, rendered off-screen in the browser at 1×, 2× or 4× the on-screen size, optionally with a transparent background, and with the colour bar composited in |
+| **Copy script** | The same PyMOL script, on the clipboard, for pasting into a running PyMOL session |
+
+Exports are generated from the saved view, not from loose query parameters, so a downloaded script reproduces the screen exactly — same scale, range, palette direction, representation and no-data styling.
+
+The scripts are literal: every residue's value is written into its own line, so PyMOL and ChimeraX need no Python and cannot recompute anything. Open them in the usual way:
+
+```bash
+pymol view.pml              # PyMOL
+chimerax view.cxc           # ChimeraX (.defattr sits next to it)
+```
+
+Image exports render off-screen, so **2×/4×** really is that many pixels (not an upscale), and a transparent background is available for slides.
+
+Both are exercised by the test suite against the real programs, so a release cannot ship a script that fails to load.
+
+**Camera.** If you pressed **Remember camera**, the pose you captured is written into both scripts: PyMOL gets a `set_view` matrix (column-major model→camera rotation, rotation origin, clip planes, signed field of view) and ChimeraX a `view matrix camera` (row-major rotation plus translation). Without a stored camera the scripts frame the structure themselves (`orient`). The conversion is **best effort** — the two programs handle projection and aspect ratio slightly differently, so the framing matches but is not pixel-identical. Both paths are tested against the installed binaries, including a round trip through PyMOL's `get_position`.
+
+Two limits worth knowing:
+
+- **PyMOL width** uses the putty radius settings. Some PyMOL builds draw putty, others keep the cartoon uniform; the colour always works either way.
+- **ChimeraX insertion codes** cannot be expressed in an atom spec, so those residues are matched by number only and the `.defattr` lists them in a comment.
+
+!!! example "Screenshot placeholder · `structure-export-menu`"
+    The export menu open, listing Everything (.zip), PyMOL, ChimeraX, Structure with values, CSV, PNG and Copy script.
+    Save as `assets/screens/structure-export-menu-light.png` and `-dark.png`.
+
+## Verifying a mapping
+
+After choosing an analysis, step, and metric, check the **residues** counter next to the table and the **Match report** under **Residue Mapping**:
+
+- A matched count equal to the number of NMR residues means every residue was placed. If it reads 0, press **Auto-detect Offset** or set the offset by hand until residues line up.
+- A row showing `-` in **Value** is not fitted: check the **Status** column — *Fit failed* means the fit produced no value, *No data* means the metric was never computed for that residue, and *Missing from structure* means the residue has no counterpart in the file (usually a wrong offset).
+- Residue numbers in **Struct Pos** should increase in step with the NMR keys; a constant difference is the offset.
+
+Then hover a table row: the same residue should highlight in the 3D view. Download a **CSV** and confirm the `struct_res_num` column equals `nmr_res_num` plus the shown offset.
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| The **Structure** tab is missing | Feature flag off. Set `RESOFLOW_ENABLE_STRUCTURE_VIEWER=true` and restart the API. |
+| 3D view says "Failed to load 3D viewer" | The structure file could not be read. Check that the file is intact PDB/mmCIF and under the size limit. |
+| Table shows 0 / 0 residues | No analysis, step, or metric selected, or the analysis has no completed results bundle. |
+| Every row shows `-` | The offset is wrong (residues did not match) or the metric has no per-residue values in this step. |
+| **PNG Snapshot** falls back to an error | The 3D view is not mounted (no structure or residues selected). Select both, then export again. |
+
