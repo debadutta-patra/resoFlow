@@ -18,7 +18,7 @@
 | Service | Address |
 | --- | --- |
 | Web app | http://localhost:5173 (proxies `/api` and `/auth` to the API) |
-| API and Swagger UI | http://localhost:8000, http://localhost:8000/docs |
+| API and Swagger UI | http://localhost:8000, http://localhost:8000/api/docs |
 | Postgres | `localhost:5433`, user and password `resoflow` |
 | Redis | `localhost:6380` |
 

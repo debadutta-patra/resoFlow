@@ -9,6 +9,8 @@ resoFlow is a self-hosted web application for analysing NMR relaxation and chemi
 
 Current release: **2026.12.0**. See the [changelog](reference/changelog.md) for what changed and what a version means for reproducibility.
 
+In an installed deployment these pages ship inside the web interface at `/docs`, so they are readable on a machine with no internet access.
+
 !!! example "Screenshot placeholder · `home-hero`"
     A completed CEST analysis: the **Results** tab with the residue thumbnails grid and the derived kinetics cards.
     Save as `assets/screens/home-hero-light.png` and `home-hero-dark.png`.

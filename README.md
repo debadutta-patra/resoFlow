@@ -49,7 +49,7 @@ Requirements: Python 3.13 with [uv](https://docs.astral.sh/uv/), Node 24 with np
 ./stop_apps.sh      # add --all to also stop the database and cache
 ```
 
-Web on <http://localhost:5173>, API docs on <http://localhost:8000/docs>. By hand:
+Web on <http://localhost:5173>, API reference on <http://localhost:8000/api/docs>. By hand:
 
 ```bash
 cd backend && uv sync && uv run uvicorn app.main:app --reload

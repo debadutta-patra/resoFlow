@@ -56,4 +56,6 @@ Database and `project.json` are written together (`services/json_sync.py`), so a
 
 ## Deployment shape
 
+The web container serves the built React app at `/`, the documentation site at `/docs`, and reverse-proxies `/api`, `/auth` and `/openapi.json` to the API container. The API's interactive reference is at `/api/docs`.
+
 The installed stack is one Podman pod with five containers: `resoflow-api`, `resoflow-worker`, `resoflow-web`, `resoflow-postgres` and `resoflow-redis`, plus one ephemeral `resoflow-chemex` container per running fit. Images are built locally from `containers/` and never pulled from a registry. See [Administration](../administration/index.md).

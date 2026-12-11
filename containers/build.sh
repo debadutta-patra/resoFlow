@@ -122,6 +122,7 @@ echo -e "\n--> [5/5] Building resoflow-web..."
 "${PODMAN}" build \
     --build-arg NODE_IMAGE="${NODE_IMAGE}" \
     --build-arg CADDY_IMAGE="${CADDY_IMAGE}" \
+    --build-arg UV_IMAGE="${UV_IMAGE}" \
     -f containers/Containerfile.web \
     -t "localhost/resoflow-web:${GIT_TAG}" \
     -t "localhost/resoflow-web:latest" \

@@ -8,10 +8,12 @@ A running server serves interactive documentation:
 
 | Page | Address on a development server |
 | --- | --- |
-| Swagger UI | http://localhost:8000/docs |
+| Swagger UI | http://localhost:8000/api/docs |
 | OpenAPI schema | http://localhost:8000/openapi.json |
 
 The exported schema behind the reference below is also served with this site: [openapi.json](../assets/openapi.json). Load it into Postman, Insomnia or [Redoc](https://redocly.com/redoc) to get an interactive view without a running server.
+
+In an installed deployment the same pages are built into the web image and served at `/docs` — `/api/docs` is the API reference, `/docs` is this documentation.
 
 ## Authentication
 

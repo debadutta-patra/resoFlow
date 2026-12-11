@@ -19,6 +19,13 @@ Linux is the recommended platform for a shared lab server. macOS installs are lo
 2. Install on [Linux](install-linux.md), [macOS](install-macos.md) or [Windows (WSL 2)](install-windows.md), or from an [offline bundle](offline-install.md)
 3. [Installer options and first admin](installer-options.md)
 
+## Documentation in the app
+
+In an installed deployment these pages ship with the web interface at
+`http://<host>:<port>/docs`, served from the web container with no network and
+no API. The API's own reference is at `/api/docs`, and the exported schema at
+`/openapi.json`.
+
 ## Run
 
 - [Managing the service](managing-the-service.md)
