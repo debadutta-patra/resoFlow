@@ -5,6 +5,7 @@ or slices, not tuple": the cached report_model.json stores resampling replicates
 JSON lists, and report code slices them column-wise.
 """
 
+import json
 import multiprocessing
 import shutil
 from concurrent.futures import ProcessPoolExecutor
@@ -12,10 +13,16 @@ from pathlib import Path
 
 import numpy as np
 
-from app.services.reporting.model import ReportModel, build_report_model, resampled_from_dict
+from app.services.reporting.model import (
+    REPORT_MODEL_SCHEMA_VERSION,
+    ReportModel,
+    build_report_model,
+    resampled_from_dict,
+)
 from app.services.reporting.render import build_kinetic_data, render_html
 from app.services.results_bundle.ingest import ingest_results
-from app.services.results_bundle.store import is_bundle_valid
+from app.services.results_bundle.fingerprint import compute_bundle_fingerprint
+from app.services.results_bundle.store import get_etag, is_bundle_valid
 
 FIXTURE = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "cest_step_grid"
 
@@ -92,3 +99,52 @@ def test_damaged_bundle_is_invalid_and_rebuilt(tmp_path):
     meta = ingest_results(run, analysis_uuid="u", skip_if_current=True)
     assert "reused" not in meta
     assert is_bundle_valid(run)
+
+
+def test_cached_model_from_before_the_schema_version_is_ignored(tmp_path):
+    """A report_model.json written before the schema carried experiments must not
+    satisfy the cache. The interactive report otherwise draws a profile with axes
+    and anchors but no curve, and ingest kept re-storing it."""
+    run = _ingested_copy(tmp_path)
+    cached = json.loads((run / "results" / "report_model.json").read_text())
+    stale = {"analysis_name": cached["analysis_name"], "analysis_type": "CEST", "residues": []}
+    (run / "results" / "report_model.json").write_text(json.dumps(stale))
+
+    model = build_report_model(analysis_dir=run, analysis_name="cached", analysis_type="CEST")
+    assert len(model.residues) == 3  # rebuilt, not the empty cache
+
+
+def test_current_cached_model_is_still_used(tmp_path):
+    run = _ingested_copy(tmp_path)
+    cached = json.loads((run / "results" / "report_model.json").read_text())
+    assert cached["model_schema"] == REPORT_MODEL_SCHEMA_VERSION
+    model = build_report_model(analysis_dir=run, analysis_name="cached", analysis_type="CEST")
+    assert len(model.residues) == len(cached["residues"])
+
+
+def test_ingest_replaces_a_stale_report_model(tmp_path):
+    """Ingest runs while the bundle it replaces is still on disk."""
+    run = _ingested_copy(tmp_path)
+    (run / "results" / "report_model.json").write_text(
+        json.dumps({"analysis_name": "stale", "analysis_type": "CEST", "residues": []})
+    )
+    ingest_results(run, analysis_uuid="u", analysis_type="CEST")
+
+    stored = json.loads((run / "results" / "report_model.json").read_text())
+    assert stored["model_schema"] == REPORT_MODEL_SCHEMA_VERSION
+    assert len(stored["residues"]) == 3
+
+
+def test_etag_ignores_a_manifest_from_an_older_parser(tmp_path):
+    run = _ingested_copy(tmp_path)
+    manifest_path = run / "results" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    # A manifest from the old parser carries a fingerprint computed with it;
+    # serving that ETag lets a browser answer 304 with the stale report.
+    manifest["parser_version"] = "2026.9.2-p2"
+    manifest["fingerprint"] = "fingerprint-from-the-old-parser"
+    manifest_path.write_text(json.dumps(manifest))
+
+    etag = get_etag(run)
+    assert etag != '"fingerprint-from-the-old-parser"'
+    assert etag == f'"{compute_bundle_fingerprint(run, use_cache=False)}"'

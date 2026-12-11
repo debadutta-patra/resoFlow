@@ -454,6 +454,10 @@ def _ingest_results_locked(
                 analysis_dir=r_dir,
                 analysis_name=analysis_name or analysis_uuid or r_dir.name,
                 analysis_type=analysis_type,
+                # The bundle being replaced is still on disk during ingest. Reading
+                # its report_model.json would copy a stale model into the new bundle,
+                # so build from results.json and the output tree instead.
+                use_cache=False,
             )
             report_model_dict = report_model.to_dict()
             (tmp_dir / "report_model.json").write_text(
