@@ -96,3 +96,73 @@ jobs:
       - name: PyMOL / ChimeraX smoke tests
         working-directory: backend
         run: uv run pytest tests/test_structure_export_golden.py tests/test_structure_camera_export.py -q -k "runs_without_errors or accepts_the_view"
+
+  docs:
+    name: Documentation site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the page dates come from each file's Git history.
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: scripts/docs/uv.lock
+
+      # A separate environment from backend/: the site needs neither ChemEx,
+      # WeasyPrint nor Postgres. mkdocstrings reads resoflow/ source statically.
+      - name: Sync docs environment
+        run: uv sync --frozen --project scripts/docs
+
+      - name: Regenerate experiment pages
+        run: python3 scripts/docs/generate_experiment_pages.py backend/app/services/fitting/chemex_registry.py docs/experiments
+
+      - name: Generated pages are committed
+        run: git diff --exit-code -- docs/experiments
+
+      # Fixture data is not cleared for distribution: no page may copy, include
+      # or reference it, and no screenshot may be made from it.
+      - name: No test fixture data in the docs
+        run: |
+          if grep -rn "backend/tests/fixtures" docs/; then
+            echo "::error::docs/ must not reference backend/tests/fixtures"
+            exit 1
+          fi
+
+      # Warnings fail the job: a broken link, a missing snippet or a bad anchor
+      # must not reach the published site.
+      - name: Build site
+        run: uv run --project scripts/docs zensical build --strict
+
+      - name: Upload Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy-docs:
+    name: Deploy documentation to Pages
+    needs: docs
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
