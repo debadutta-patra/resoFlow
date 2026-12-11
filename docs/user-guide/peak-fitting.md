@@ -54,6 +54,8 @@ Peaklists are referenced independently of the spectrum, so the shifts they hold 
 - An offset is applied once per load. The saved peaktable holds corrected positions, so loading it again does not shift it twice.
 - Offsets are saved with the spectrum and travel with the analysis in `project.json`.
 
+CCPN-style assignments are handled too: a row labelled `A.3.LYS.H` reads as residue 3, LYS, and spins named `138.83.E.H` (a spin-system label, not a residue number) are left unlabelled rather than guessed.
+
 ## Excluding residues
 
 The **Loaded Peaks** table has a **Fit** checkbox on every row. Clearing it excludes that residue from the fit and from every analysis that inherits this spectrum's peak results: no amplitude, height or profile is written for it.

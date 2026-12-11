@@ -864,6 +864,42 @@ const SpectraAnalysis: React.FC = () => {
                   </button>
                 )}
 
+            {/* Referencing correction */}
+            <div className={sectionClass}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">Referencing Offsets</span>
+                {(xShiftOffset !== 0 || yShiftOffset !== 0) && (
+                  <button
+                    onClick={() => { setXShiftOffset(0); setYShiftOffset(0); }}
+                    className="text-[10px] text-blue-700 dark:text-blue-400 hover:underline"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelClass}>X offset (ppm)</label>
+                  <input type="number" step="0.001" value={xShiftOffset}
+                    onChange={e => setXShiftOffset(parseFloat(e.target.value) || 0)}
+                    className={inputClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Y offset (ppm)</label>
+                  <input type="number" step="0.001" value={yShiftOffset}
+                    onChange={e => setYShiftOffset(parseFloat(e.target.value) || 0)}
+                    className={inputClass} />
+                </div>
+              </div>
+              <p className="text-[10px] text-slate-900 dark:text-slate-200 italic mt-2 leading-relaxed">
+                Added to the peaklist's chemical shifts when the file is read. Corrects referencing; the spectrum's own axis is not changed. Offsets are saved with the spectrum (one application per load).
+              </p>
+              <button onClick={applyShiftOffsets}
+                className="mt-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2 px-2 rounded-md transition-colors">
+                Apply offsets &amp; reload peaks
+              </button>
+            </div>
+
                 <div className="pt-2 pb-2 border-b border-slate-200 dark:border-slate-700">
                   <label className="flex items-center gap-2 text-xs cursor-pointer text-slate-900 dark:text-slate-200 font-bold">
                     <input 
@@ -951,42 +987,6 @@ const SpectraAnalysis: React.FC = () => {
                       className={inputClass} /></div>
                 </div>
               )}
-            </div>
-
-            {/* Referencing correction */}
-            <div className={sectionClass}>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">Referencing Offsets</span>
-                {(xShiftOffset !== 0 || yShiftOffset !== 0) && (
-                  <button
-                    onClick={() => { setXShiftOffset(0); setYShiftOffset(0); }}
-                    className="text-[10px] text-blue-700 dark:text-blue-400 hover:underline"
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className={labelClass}>X offset (ppm)</label>
-                  <input type="number" step="0.001" value={xShiftOffset}
-                    onChange={e => setXShiftOffset(parseFloat(e.target.value) || 0)}
-                    className={inputClass} />
-                </div>
-                <div>
-                  <label className={labelClass}>Y offset (ppm)</label>
-                  <input type="number" step="0.001" value={yShiftOffset}
-                    onChange={e => setYShiftOffset(parseFloat(e.target.value) || 0)}
-                    className={inputClass} />
-                </div>
-              </div>
-              <p className="text-[10px] text-slate-900 dark:text-slate-200 italic mt-2 leading-relaxed">
-                Added to the peaklist's chemical shifts when the file is read. Corrects referencing; the spectrum's own axis is not changed. Offsets are saved with the spectrum (one application per load).
-              </p>
-              <button onClick={applyShiftOffsets}
-                className="mt-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2 px-2 rounded-md transition-colors">
-                Apply offsets &amp; reload peaks
-              </button>
             </div>
 
             {/* Action Buttons */}
