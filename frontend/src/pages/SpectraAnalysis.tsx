@@ -881,18 +881,18 @@ const SpectraAnalysis: React.FC = () => {
                 <div>
                   <label className={labelClass}>X offset (ppm)</label>
                   <input type="number" step="0.001" value={xShiftOffset}
-                    onChange={e => setXShiftOffset(parseFloat(e.target.value) || 0)}
+                    onChange={e => setXShiftOffset(e.target.value === '' || e.target.value === '-' ? 0 : parseFloat(e.target.value) || 0)}
                     className={inputClass} />
                 </div>
                 <div>
                   <label className={labelClass}>Y offset (ppm)</label>
                   <input type="number" step="0.001" value={yShiftOffset}
-                    onChange={e => setYShiftOffset(parseFloat(e.target.value) || 0)}
+                    onChange={e => setYShiftOffset(e.target.value === '' || e.target.value === '-' ? 0 : parseFloat(e.target.value) || 0)}
                     className={inputClass} />
                 </div>
               </div>
               <p className="text-[10px] text-slate-900 dark:text-slate-200 italic mt-2 leading-relaxed">
-                Added to the peaklist's chemical shifts when the file is read. Corrects referencing; the spectrum's own axis is not changed. Offsets are saved with the spectrum (one application per load).
+                Added to the peaklist's chemical shifts when the file is read; negative values shift the other way. The spectrum's own axis is not changed. Offsets are saved with the spectrum (one application per load).
               </p>
               <button onClick={applyShiftOffsets}
                 className="mt-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2 px-2 rounded-md transition-colors">

@@ -51,3 +51,9 @@ class TestCcpnAssignmentParsing:
         assert _parse_assignment("G4N-H", "sparky") == (4, "GLY", "4GLY")
         # a2/a3 treat the second dotted token as the residue number
         assert _parse_assignment("138.83.E.H", "a3") == (83, "GLU", "83GLU")
+
+
+def test_negative_offset_shifts_down():
+    out = _apply_shift_offsets(_df(), -0.15, -0.2)
+    assert list(out["X_PPM"]) == [8.35, 8.85]
+    assert list(out["Y_PPM"]) == [119.8, 121.3]

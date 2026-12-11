@@ -46,7 +46,7 @@ Follow the job on **Job Logs & Monitor** or on the dashboard.
 
 ## Correcting referencing
 
-Peaklists are referenced independently of the spectrum, so the shifts they hold are often a few hundredths of a ppm away from where the peak actually sits. Rather than edit every row, set a **referencing offset** for each axis.
+Peaklists are referenced independently of the spectrum, so the shifts they hold are often a few hundredths of a ppm away from where the peak actually sits. Rather than edit every row, set a **referencing offset** for each axis. Offsets may be negative: a −0.02 ppm X offset moves every X position down by 0.02 ppm.
 
 **Referencing Offsets** in the fitting panel takes an **X offset** and a **Y offset** in ppm. They are added to the peaklist's chemical shifts when the file is read; **Apply offsets & reload peaks** saves them on the spectrum and reloads the peaks at their corrected positions.
 
