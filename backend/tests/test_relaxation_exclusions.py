@@ -7,6 +7,7 @@ import pytest
 
 from app.services.fitting.relaxation_tasks import apply_plane_exclusions
 from app.services.fitting.residue_exclusion import (
+    filter_excluded_peaks,
     is_residue_excluded,
     normalize_excluded_residues,
 )
@@ -72,3 +73,30 @@ class TestAutoBaseLevel:
 
     def test_auto_base_level_scales_the_noise(self):
         assert auto_base_level(2.5e-4) == pytest.approx(2.0e-3)
+
+
+class TestPeakFiltering:
+    PEAKS = [
+        {"RES_NUM": 23, "RES_NAME": "ILE", "ASS": "23ILE"},
+        {"RES_NUM": 40, "RES_NAME": "ASN", "ASS": "40ASN"},
+        {"RES_NUM": 23, "ASS": "23ILE"},
+        {"res_num": 41, "assignment": "G41N"},
+    ]
+
+    def test_no_exclusions_keeps_every_peak(self):
+        kept, dropped = filter_excluded_peaks(self.PEAKS, [])
+        assert kept == self.PEAKS and dropped == []
+
+    def test_number_excludes_every_peak_of_that_residue(self):
+        kept, dropped = filter_excluded_peaks(self.PEAKS, ["23"])
+        assert {p.get("RES_NUM", p.get("res_num")) for p in kept} == {40, 41}
+        assert len(dropped) == 2
+
+    def test_bare_name_matches_the_residue_name(self):
+        kept, dropped = filter_excluded_peaks(self.PEAKS, ["ASN"])
+        assert [p.get("RES_NUM") for p in dropped] == [40]
+        assert len(kept) == 3
+
+    def test_lowercase_keys_are_understood(self):
+        _, dropped = filter_excluded_peaks(self.PEAKS, ["G41"])
+        assert dropped and dropped[0]["res_num"] == 41

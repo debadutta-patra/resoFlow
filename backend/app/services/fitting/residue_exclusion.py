@@ -95,3 +95,22 @@ def is_residue_excluded(
                 return True
 
     return False
+
+
+def filter_excluded_peaks(peaks, excluded_residues):
+    """Split a peak list into (kept, dropped) using the residue exclusion rule."""
+    excluded = normalize_excluded_residues(excluded_residues)
+    if not excluded or not peaks:
+        return list(peaks or []), []
+
+    kept, dropped = [], []
+    for peak in peaks:
+        # Peak dicts use upper-case keys from the frontend and the peaklist formats.
+        res_num = peak.get("RES_NUM", peak.get("res_num"))
+        res_name = peak.get("RES_NAME", peak.get("res_name"))
+        assignment = peak.get("ASS", peak.get("assignment"))
+        if is_residue_excluded(excluded, res_num=res_num, res_name=res_name, assignment=assignment):
+            dropped.append(peak)
+        else:
+            kept.append(peak)
+    return kept, dropped

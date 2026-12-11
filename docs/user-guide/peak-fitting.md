@@ -44,6 +44,15 @@ Open a spectrum from the project's **Spectra** tab. Its pages are **General Info
 
 Follow the job on **Job Logs & Monitor** or on the dashboard.
 
+## Excluding residues
+
+The **Loaded Peaks** table has a **Fit** checkbox on every row. Clearing it excludes that residue from the fit and from every analysis that inherits this spectrum's peak results: no amplitude, height or profile is written for it.
+
+- Exclusion is saved on the spectrum, so it survives a reload and applies to the next fit without being set again.
+- It matches by residue number: unchecking `23` also removes `23N` and `G23`; tell residues apart by their number, not their name.
+- **Include all** next to the table clears the list.
+- Peaks already fitted keep their rows in an existing results table until you refit; a relaxation or exchange analysis started before the refit still sees them.
+
 ## Reading the results
 
 When fitting finishes, a summary strip shows the number of peaks, clusters and planes, the average χ² and reduced χ², the lineshape and the algorithm. Below it, a sortable table lists amplitude, position, FWHM, height and fit statistics, one row per peak per plane.

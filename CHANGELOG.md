@@ -6,6 +6,7 @@ First release with a version number, in the calendar scheme resoFlow now shares 
 
 ### Added
 
+- Peak fitting can exclude residues: each row of **Loaded Peaks** has a **Fit** checkbox, the exclusion is saved on the spectrum and applies to every later fit. Matched by residue number, so `23`, `23N` and `G23` are the same residue.
 - R1 and R2 analyses can exclude a spectrum's planes before fitting: a corrupted or empty delay point is dropped from the decay instead of dragging it, and the exclusions are recorded in `results.json`.
 - Residues excluded from a relaxation analysis are now skipped by the fit, not only hidden in the results view. They are matched by residue number.
 - The automatic contour base level is 8σ instead of 6σ, so noise ridges stay hidden without raising the threshold by hand.

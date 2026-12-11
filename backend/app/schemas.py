@@ -82,6 +82,7 @@ class SpectrumBase(BaseModel):
     t_relax: Optional[float] = None
     b1: Optional[float] = None
     hetnoe_mode: Optional[str] = None
+    excluded_residues: Optional[List[str]] = None
 
 class SpectrumCreate(SpectrumBase):
     pass
@@ -99,6 +100,7 @@ class SpectrumUpdate(BaseModel):
     t_relax: Optional[float] = None
     b1: Optional[float] = None
     b0: Optional[float] = None
+    excluded_residues: Optional[List[str]] = None
     temperature: Optional[float] = None
     carrier: Optional[float] = None
     hetnoe_mode: Optional[str] = None

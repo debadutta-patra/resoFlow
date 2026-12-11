@@ -505,7 +505,8 @@ def import_project(
                 peaktable_json_path=s_data.get("peaktable_json_path"),
                 b0=s_data.get("b0"),
                 temperature=s_data.get("temperature"),
-                carrier=s_data.get("carrier")
+                carrier=s_data.get("carrier"),
+                excluded_residues=s_data.get("excluded_residues") or [],
             )
             db.add(db_spectrum)
 

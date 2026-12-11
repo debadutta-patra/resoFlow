@@ -70,6 +70,9 @@ class Spectrum(Base):
     b0 = Column(Float, nullable=True)
     temperature = Column(Float, nullable=True)
     carrier = Column(Float, nullable=True)  # CEST carrier frequency in ppm
+    # Residues the user left out of the peak fit on this spectrum, as tokens the
+    # fit and downstream analyses match by residue number ("23" == "23N" == "G23").
+    excluded_residues = Column(JSON, nullable=True)
 
     @property
     def has_backup(self):
