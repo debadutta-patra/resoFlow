@@ -151,7 +151,7 @@ jobs:
         working-directory: backend
         run: |
           uv sync --frozen
-          uv run pytest tests/test_docs_environment_variables.py tests/test_docs_method_examples.py -q
+          uv run pytest tests/test_docs_environment_variables.py tests/test_docs_method_examples.py tests/test_docs_parameter_examples.py -q
 
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

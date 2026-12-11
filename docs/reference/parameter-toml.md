@@ -4,25 +4,10 @@ A ChemEx parameter file sets starting values and, optionally, bounds. resoFlow's
 
 ## Example
 
-The values below are illustrative, not from a real dataset.
+The values below are illustrative, not from a real dataset. The file itself is included from `docs/examples/parameters/`, and the test suite reads it with ChemEx so the syntax cannot rot.
 
 ```toml
-# Auto-generated ChemEx parameter file
-
-[GLOBAL]
-PB = [0.03, 0, 0.5]
-KEX_AB = [150, 1, 2000]
-TAUC_A = 8
-
-[CS_A]
-10N = 118.250
-11N = 121.400
-12N = 109.880
-
-[DW_AB]
-10N = 3.500
-11N = -2.000
-12N = 5.250
+--8<-- "docs/examples/parameters/example.toml"
 ```
 
 ## Sections
