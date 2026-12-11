@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use resoFlow in published work, cite it using this metadata, and cite ChemEx for the fits."
+title: "resoFlow: a self-hosted platform for NMR relaxation and chemical exchange analysis"
+abstract: >-
+  resoFlow is a self-hosted web platform for NMR relaxation and chemical exchange
+  analysis. It takes Bruker pdata or NMRPipe spectra through interactive peak
+  fitting, drives ChemEx fits for CPMG relaxation dispersion, CEST and D-CEST, and
+  simple relaxation experiments, and presents fitted parameters with a fixed
+  uncertainty precedence, structure mapping, and publication-ready reports with a
+  reproducible archive.
+authors:
+  - family-names: Patra
+    given-names: Debadutta
+version: 2026.12.0
+date-released: 2026-12-11
+license: GPL-3.0-or-later
+repository-code: "https://github.com/debadutta-patra/resoFlow"
+url: "https://debadutta-patra.github.io/resoFlow/"
+type: software
+keywords:
+  - NMR
+  - relaxation dispersion
+  - CPMG
+  - CEST
+  - chemical exchange
+  - ChemEx

@@ -66,7 +66,7 @@ needs no page; a change to a documented default always does.
 | The structure viewer | `user-guide/structure-viewer.md`, `developer/structure-viewer-internals.md` |
 | Report templates or figures | `developer/reporting.md` and `user-guide/reports-and-export.md` |
 | A user-visible screen | its `user-guide/` page, plus a screenshot placeholder if none exists |
-| A release | `reference/changelog.md` renders `CHANGELOG.md`; the `release` skill lists the steps |
+| A release or a version bump | `reference/changelog.md` renders `CHANGELOG.md`; `reference/citing.md` and `CITATION.cff` state the version; the `release` skill lists the steps |
 
 ---
 

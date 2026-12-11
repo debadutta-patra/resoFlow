@@ -179,10 +179,19 @@ cd frontend && npm run test && npm run build && npm run lint
 
 # Version locations checklist
 
-- [ ] `backend/pyproject.toml` — `version = "X.Y.Z"`
-- [ ] `frontend/package.json` — `"version": "X.Y.Z"`
+`backend/tests/test_docs_citation.py` fails if any of these disagree; run it
+first and let it tell you what you missed.
+
+- [ ] `backend/pyproject.toml` — `version = "YYYY.M.PATCH"`
+- [ ] `frontend/package.json` — `"version": "YYYY.M.PATCH"`
+- [ ] `backend/app/services/reporting/provenance.py` — `RESOFLOW_VERSION`, which
+      is what a run records and a report prints
+- [ ] `backend/tests/fixtures/golden_reports/*.json` — `resoflow_version` (they
+      compare full dicts against the constant)
+- [ ] `CITATION.cff` — `version` and `date-released`
+- [ ] `docs/reference/citing.md` — the current release and the BibTeX entry
+- [ ] `CHANGELOG.md` — dated section at top
 - [ ] `containers/images.env` — base image digests current?
-- [ ] `CHANGELOG.md` — new section at top
 - [ ] `deploy/bundle.sh` — uses `git describe --tags` for version
 
 ---
