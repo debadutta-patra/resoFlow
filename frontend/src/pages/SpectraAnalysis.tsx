@@ -92,8 +92,10 @@ const SpectraAnalysis: React.FC = () => {
   
   const [spectrum, setSpectrum] = useState<any>(null);
   const [excludedResidues, setExcludedResidues] = useState<string[]>([]);
-  const [xShiftOffset, setXShiftOffset] = useState<number>(0);
-  const [yShiftOffset, setYShiftOffset] = useState<number>(0);
+  // Raw text, not numbers: a controlled <input type="number"> reports an empty
+  // value while the user is still typing "-", which would wipe the minus sign.
+  const [xShiftText, setXShiftText] = useState<string>('0');
+  const [yShiftText, setYShiftText] = useState<string>('0');
   const [spectrumData, setSpectrumData] = useState<SpectrumData | null>(null);
   
   const [isLoading, setIsLoading] = useState(true);
@@ -476,8 +478,8 @@ const SpectraAnalysis: React.FC = () => {
       }
       setSpectrum(spec);
       setExcludedResidues(spec.excluded_residues || []);
-      setXShiftOffset(Number(spec.x_shift_offset || 0));
-      setYShiftOffset(Number(spec.y_shift_offset || 0));
+      setXShiftText(String(spec.x_shift_offset ?? 0));
+      setYShiftText(String(spec.y_shift_offset ?? 0));
       setFormData({
         file_path: spec.file_path || '',
         results_json_path: spec.results_json_path || '',
@@ -679,14 +681,18 @@ const SpectraAnalysis: React.FC = () => {
   const applyShiftOffsets = async () => {
     try {
       setFitError('');
+      const xVal = parseFloat(xShiftText) || 0;
+      const yVal = parseFloat(yShiftText) || 0;
       const response = await api.put(`/api/projects/${projectUuid}/spectra/${spectrumUuid}`, {
-        x_shift_offset: xShiftOffset,
-        y_shift_offset: yShiftOffset,
+        x_shift_offset: xVal,
+        y_shift_offset: yVal,
       });
       setSpectrum(response.data);
+      setXShiftText(String(xVal));
+      setYShiftText(String(yVal));
       await loadPeaks();
       setSuccessMsg(
-        `Referencing offsets applied (X ${xShiftOffset >= 0 ? '+' : ''}${xShiftOffset}, Y ${yShiftOffset >= 0 ? '+' : ''}${yShiftOffset} ppm).`
+        `Referencing offsets applied (X ${xVal >= 0 ? '+' : ''}${xVal}, Y ${yVal >= 0 ? '+' : ''}${yVal} ppm).`
       );
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err: any) {
@@ -868,9 +874,9 @@ const SpectraAnalysis: React.FC = () => {
             <div className={sectionClass}>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">Referencing Offsets</span>
-                {(xShiftOffset !== 0 || yShiftOffset !== 0) && (
+                {((parseFloat(xShiftText) || 0) !== 0 || (parseFloat(yShiftText) || 0) !== 0) && (
                   <button
-                    onClick={() => { setXShiftOffset(0); setYShiftOffset(0); }}
+                    onClick={() => { setXShiftText('0'); setYShiftText('0'); }}
                     className="text-[10px] text-blue-700 dark:text-blue-400 hover:underline"
                   >
                     Reset
@@ -880,14 +886,16 @@ const SpectraAnalysis: React.FC = () => {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className={labelClass}>X offset (ppm)</label>
-                  <input type="number" step="0.001" value={xShiftOffset}
-                    onChange={e => setXShiftOffset(e.target.value === '' || e.target.value === '-' ? 0 : parseFloat(e.target.value) || 0)}
+                  <input type="text" inputMode="decimal" value={xShiftText}
+                    onChange={e => setXShiftText(e.target.value)}
+                    placeholder="0"
                     className={inputClass} />
                 </div>
                 <div>
                   <label className={labelClass}>Y offset (ppm)</label>
-                  <input type="number" step="0.001" value={yShiftOffset}
-                    onChange={e => setYShiftOffset(e.target.value === '' || e.target.value === '-' ? 0 : parseFloat(e.target.value) || 0)}
+                  <input type="text" inputMode="decimal" value={yShiftText}
+                    onChange={e => setYShiftText(e.target.value)}
+                    placeholder="0"
                     className={inputClass} />
                 </div>
               </div>
