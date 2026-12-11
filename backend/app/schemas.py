@@ -199,6 +199,8 @@ class ClusterPreviewResponse(BaseModel):
     peaks: list
     total_peaks: int
     total_clusters: int
+    # Peaks removed because the referencing correction moved them off the spectrum.
+    out_of_range_dropped: int = 0
 
 class SingleClusterFitRequest(BaseModel):
     cluster_id: int

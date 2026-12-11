@@ -57,3 +57,54 @@ def test_negative_offset_shifts_down():
     out = _apply_shift_offsets(_df(), -0.15, -0.2)
     assert list(out["X_PPM"]) == [8.35, 8.85]
     assert list(out["Y_PPM"]) == [119.8, 121.3]
+
+
+def test_drop_out_of_range_positions_uses_axis_limits():
+    class FakeUC:
+        def __init__(self, lo, hi):
+            self.lo, self.hi = lo, hi
+        def ppm_limits(self):
+            return (self.lo, self.hi)
+
+    rows = pd.DataFrame({
+        "X_PPM": [8.5, 5.0, 9.0],
+        "Y_PPM": [120.0, 121.0, 103.0],
+    })
+
+    class FakePeaklist:
+        uc_f2 = FakeUC(6.0, 10.0)
+        uc_f1 = FakeUC(105.0, 130.0)
+
+        @property
+        def df(self):
+            return self._df
+
+    pl = FakePeaklist()
+    pl._df = rows
+    from app.services.fitting.service import _drop_out_of_range_positions
+    dropped = _drop_out_of_range_positions(pl, "test")
+    assert dropped == 2
+    assert list(pl.df["X_PPM"]) == [8.5]
+    assert list(pl.df["Y_PPM"]) == [120.0]
+
+
+def test_drop_out_of_range_positions_handles_inverted_limits():
+    class FakeUC:
+        def __init__(self, lo, hi):
+            self.lo, self.hi = lo, hi
+        def ppm_limits(self):
+            return (self.hi, self.lo)  # Bruker axes can be descending
+
+    class FakePeaklist:
+        uc_f2 = FakeUC(6.0, 10.0)
+        uc_f1 = FakeUC(105.0, 130.0)
+
+        @property
+        def df(self):
+            return self._df
+
+    pl = FakePeaklist()
+    pl._df = pd.DataFrame({"X_PPM": [9.5], "Y_PPM": [104.0]})
+    from app.services.fitting.service import _drop_out_of_range_positions
+    assert _drop_out_of_range_positions(pl, "test") == 1
+    assert list(pl.df["Y_PPM"]) == []

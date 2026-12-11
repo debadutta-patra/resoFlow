@@ -690,9 +690,10 @@ const SpectraAnalysis: React.FC = () => {
       setSpectrum(response.data);
       setXShiftText(String(xVal));
       setYShiftText(String(yVal));
-      await loadPeaks();
+      const dropped = await loadPeaks();
       setSuccessMsg(
-        `Referencing offsets applied (X ${xVal >= 0 ? '+' : ''}${xVal}, Y ${yVal >= 0 ? '+' : ''}${yVal} ppm).`
+        `Referencing offsets applied (X ${xVal >= 0 ? '+' : ''}${xVal}, Y ${yVal >= 0 ? '+' : ''}${yVal} ppm).` +
+        (dropped > 0 ? ` ${dropped} peak(s) fall outside the spectrum at this correction and were dropped.` : '')
       );
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err: any) {
@@ -700,7 +701,7 @@ const SpectraAnalysis: React.FC = () => {
     }
   };
 
-  const loadPeaks = async () => {
+  const loadPeaks = async (): Promise<number> => {
     try {
       const payload = {
         peaklist_format: fitConfig.peaklist_format,
@@ -718,9 +719,11 @@ const SpectraAnalysis: React.FC = () => {
       setPeakPositions(response.data.peaks || []);
       setSelectedPeakIndices([]);
       setFitError('');
+      return response.data.out_of_range_dropped || 0;
     } catch (err: any) {
       console.warn('Could not load peaks:', err.response?.data?.detail || err.message);
       setFitError(err.response?.data?.detail || 'Could not load peaks from file. Make sure the peaklist path is correct.');
+      return 0;
     }
   };
 
