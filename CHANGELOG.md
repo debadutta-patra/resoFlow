@@ -4,6 +4,10 @@
 
 First release with a version number, in the calendar scheme resoFlow now shares with ChemEx.
 
+### Fixed
+
+- Interactive reports drew residue profiles with axes and A/B markers but no curve for analyses whose results bundle was written by an earlier build. The cached `report_model.json` was reused without checking its schema, and ingest copied that stale model into every rebuild. Cached models now carry `model_schema` and are rebuilt when it differs, ingest derives the new bundle from `results.json` instead of the bundle it replaces, and bundles from the previous parser re-ingest on first view.
+
 ### Documentation site
 
 - A Zensical site built from `docs/` in seven sections — Get started, User guide, Concepts, Experiments, Administration, Developer, Reference — published to GitHub Pages, with 29 experiment pages generated from `MODULE_METADATA`.
