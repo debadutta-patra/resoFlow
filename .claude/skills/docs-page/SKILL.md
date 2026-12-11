@@ -208,6 +208,7 @@ The table of contracts and test names is in `docs/developer/toml-contract.md`.
 - [ ] Screenshot placeholders left in place (or light and dark images added)
 - [ ] No reference to `backend/tests/fixtures/` anywhere in `docs/`
 - [ ] `uv run --project scripts/docs zensical build --strict` reports no issues
+- [ ] `python3 scripts/docs/check_links.py` reports no broken links or anchors
 - [ ] Cross-references to skills use the skill name: "see `api-endpoint` skill"
 
 ---

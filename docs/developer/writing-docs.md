@@ -9,6 +9,7 @@ The site builds in its own uv project under `scripts/docs/`, so it needs no Chem
 ```bash
 uv run --project scripts/docs zensical serve -a localhost:8081   # preview with live reload
 uv run --project scripts/docs zensical build --strict            # writes site/
+python3 scripts/docs/check_links.py                              # broken links and anchors
 ```
 
 Run both from the repository root, because snippet includes resolve from there. `site/` is generated and git-ignored. A strict build must report no issues before a pull request. Port 8081 avoids the backend API on 8000.

@@ -155,6 +155,11 @@ jobs:
       - name: Build site
         run: uv run --project scripts/docs zensical build --strict
 
+      # Strict builds catch missing pages and snippets but not a dead anchor or
+      # an image that was never added; this resolves every relative link.
+      - name: Links and anchors resolve
+        run: python3 scripts/docs/check_links.py
+
       # Keeps the docs honest against the code: every configuration variable
       # and installer flag is documented, and every published TOML example and
       # REST route is what the code produces.
