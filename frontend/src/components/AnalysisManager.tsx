@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
+import { togglePlaneExclusion } from '../lib/relaxationExclusions';
 import { jsPDF } from 'jspdf';
 import Plotly from 'plotly.js';
 import { useTheme } from '../context/ThemeContext';
@@ -135,6 +136,9 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
   const [uncertaintyMethod, setUncertaintyMethod] = useState<string>('covariance');
   const [nSamples, setNSamples] = useState<number>(500);
   const [seed, setSeed] = useState<number | undefined>(undefined);
+  const [excludedPlanes, setExcludedPlanes] = useState<Record<number, number[]>>({});
+  const [planeTimes, setPlaneTimes] = useState<Record<number, number[]>>({});
+  const [planeTimesError, setPlaneTimesError] = useState<string>('');
   const [plotColor, setPlotColor] = useState('#f43f5e'); // Fit color (rose-500)
   const [observedColor, setObservedColor] = useState('#6366f1'); // Observed color (indigo-500)
   const [ratesColor, setRatesColor] = useState('#6366f1'); // Rates plot color (indigo-500)
@@ -290,11 +294,50 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
         if (parsed.uncertainty_method) setUncertaintyMethod(parsed.uncertainty_method);
         if (parsed.n_samples) setNSamples(parsed.n_samples);
         if (parsed.seed !== undefined && parsed.seed !== null) setSeed(parsed.seed);
+        const planes = parsed.excluded_planes || {};
+        setExcludedPlanes(
+          Object.fromEntries(Object.entries(planes).map(([k, v]) => [Number(k), v as number[]]))
+        );
       } catch (e) {
         console.error("Failed to parse analysis parameters", e);
       }
     }
   }, [analysis]);
+
+  const relaxationType = (currentAnalysis.analysis_type || '').toUpperCase();
+  const isRelaxation = ['R1', 'R2', 'T1', 'T2'].includes(relaxationType);
+  const selectedSpectrumIds = currentAnalysis.spectra.map(s => s.id).join(',');
+
+  // Delay times, one per plane, for the plane filter. Same source as the fit.
+  useEffect(() => {
+    if (!isRelaxation) return;
+    let cancelled = false;
+    (async () => {
+      const failed: string[] = [];
+      const entries = await Promise.all(
+        currentAnalysis.spectra.map(async s => {
+          try {
+            // The route addresses spectra by UUID, not by database id.
+            const res = await api.get(`/api/projects/${projectUuid}/spectra/${s.spectrum_uuid}/relaxation-times`);
+            return [s.id, (res.data.times || []) as number[]] as const;
+          } catch (err: any) {
+            failed.push(`${s.name}: ${err?.response?.data?.detail || 'request failed'}`);
+            return [s.id, [] as number[]] as const;
+          }
+        })
+      );
+      if (!cancelled) {
+        setPlaneTimes(Object.fromEntries(entries));
+        setPlaneTimesError(failed.join(' — '));
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isRelaxation, projectUuid, selectedSpectrumIds]);
+
+  const togglePlane = (spectrumId: number, planeIndex: number) => {
+    setExcludedPlanes(prev => togglePlaneExclusion(prev, spectrumId, planeIndex));
+  };
 
   const handleRunAnalysis = async () => {
     try {
@@ -308,6 +351,8 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
         uncertainty_method: uncertaintyMethod,
         n_samples: nSamples,
         seed: seed !== undefined ? seed : null,
+        excluded_planes: isRelaxation ? excludedPlanes : undefined,
+        excluded_residues: excludedResidues,
       });
       setCurrentAnalysis({ ...currentAnalysis, status: 'RUNNING', error_message: undefined });
       setShowRerunWarning(false);
@@ -821,6 +866,62 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
                             })}
                         </div>
                     </section>
+
+                    {isRelaxation && (
+                        <section>
+                            <div className="flex items-center space-x-2 mb-2">
+                                <h4 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-widest">Planes Excluded From Fitting</h4>
+                            </div>
+                            <p className="text-xs text-slate-700 dark:text-slate-300 mb-4">
+                                A plane is one delay point of a pseudo-3D spectrum. Exclude a corrupted or empty plane and the decay is fitted from the rest; plane 0 stays a point unless you exclude it.
+                            </p>
+                            {currentAnalysis.spectra.map(s => {
+                                const times = planeTimes[s.id] || [];
+                                if (!times.length) return null;
+                                const excluded = excludedPlanes[s.id] || [];
+                                return (
+                                    <div key={s.id} className="mb-4 p-4 rounded-2xl border border-slate-100 dark:border-slate-800">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <p className="text-sm font-bold dark:text-white">{s.name}</p>
+                                            <span className="text-[10px] font-bold uppercase text-slate-900 dark:text-slate-200">
+                                                {excluded.length} of {times.length} excluded
+                                            </span>
+                                        </div>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {times.map((delay, idx) => {
+                                                const isExcluded = excluded.includes(idx);
+                                                return (
+                                                    <button
+                                                        key={idx}
+                                                        onClick={() => togglePlane(s.id, idx)}
+                                                        title={isExcluded ? 'Include this plane in the fit' : 'Leave this plane out of the fit'}
+                                                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
+                                                            isExcluded
+                                                                ? 'bg-rose-100 border-rose-200 text-rose-700 line-through dark:bg-rose-900/30 dark:border-rose-800 dark:text-rose-400'
+                                                                : 'bg-slate-50 border-slate-200 text-slate-900 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200'
+                                                        }`}
+                                                    >
+                                                        {idx} · {Number(delay).toPrecision(3)}s
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            {planeTimesError && (
+                                <p className="text-xs text-rose-600 dark:text-rose-400 mb-2">
+                                    Could not read the delay list: {planeTimesError}
+                                </p>
+                            )}
+                            {!planeTimesError && Object.values(planeTimes).every(v => v.length === 0) && (
+                                <p className="text-xs italic text-slate-700 dark:text-slate-300">
+                                    No delay list found for the selected spectra, so there are no planes to filter.
+                                </p>
+                            )}
+                        </section>
+                    )}
+
                 </div>
             )}
 

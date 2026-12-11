@@ -1,0 +1,17 @@
+FORMAT_VERSION = 2
+
+[THREE_STATE]
+INCLUDE = "ALL"
+ROLES = [
+  { FIX = ["PA"] },
+  { FIT = ["PB", "PC"] },
+]
+
+[THREE_STATE.SEARCH.DE]
+SEED = 42
+COORDINATES = [
+  "[KAB] = log(100, 2000)",
+  "[KBC] = log(100, 2000)",
+  "[PB] = lin(0.001, 0.2)",
+  "[PC] = lin(0.001, 0.2)",
+]

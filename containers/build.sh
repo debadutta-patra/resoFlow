@@ -82,7 +82,7 @@ cd "${ROOT_DIR}"
 
 # 1. Base scientific image
 echo -e "\n--> [1/5] Building resoflow-base..."
-"${PODMAN}" build \
+"${PODMAN}" build --format docker \
     --build-arg UV_IMAGE="${UV_IMAGE}" \
     --build-arg PYTHON_IMAGE="${PYTHON_IMAGE}" \
     -f containers/Containerfile.base \
@@ -92,7 +92,7 @@ echo -e "\n--> [1/5] Building resoflow-base..."
 
 # 2. API image
 echo -e "\n--> [2/5] Building resoflow-api..."
-"${PODMAN}" build \
+"${PODMAN}" build --format docker \
     -f containers/Containerfile.api \
     -t "localhost/resoflow-api:${GIT_TAG}" \
     -t "localhost/resoflow-api:latest" \
@@ -100,7 +100,7 @@ echo -e "\n--> [2/5] Building resoflow-api..."
 
 # 3. Celery Worker image
 echo -e "\n--> [3/5] Building resoflow-worker..."
-"${PODMAN}" build \
+"${PODMAN}" build --format docker \
     -f containers/Containerfile.worker \
     -t "localhost/resoflow-worker:${GIT_TAG}" \
     -t "localhost/resoflow-worker:latest" \
@@ -108,7 +108,7 @@ echo -e "\n--> [3/5] Building resoflow-worker..."
 
 # 4. ChemEx per-job image
 echo -e "\n--> [4/5] Building resoflow-chemex..."
-"${PODMAN}" build \
+"${PODMAN}" build --format docker \
     --build-arg UV_IMAGE="${UV_IMAGE}" \
     --build-arg PYTHON_IMAGE="${PYTHON_IMAGE}" \
     --label "io.resoflow.chemex_version=2026.9.2" \
@@ -119,9 +119,10 @@ echo -e "\n--> [4/5] Building resoflow-chemex..."
 
 # 5. Web Frontend image
 echo -e "\n--> [5/5] Building resoflow-web..."
-"${PODMAN}" build \
+"${PODMAN}" build --format docker \
     --build-arg NODE_IMAGE="${NODE_IMAGE}" \
     --build-arg CADDY_IMAGE="${CADDY_IMAGE}" \
+    --build-arg UV_IMAGE="${UV_IMAGE}" \
     -f containers/Containerfile.web \
     -t "localhost/resoflow-web:${GIT_TAG}" \
     -t "localhost/resoflow-web:latest" \

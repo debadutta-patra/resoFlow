@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Query, Body
 from sqlalchemy.orm import Session
+import json
 import os
 import uuid
 import re
@@ -16,7 +17,7 @@ from ..services.project_settings import (
     merge_project_settings,
     merge_user_preferences,
 )
-from ..services.path_utils import to_container_path
+from ..services.path_utils import to_container_path, resolve_existing_path
 from ..services.cleanup import delete_directory_safely, cleanup_spectrum_files
 from .deps import get_project, get_spectrum
 from ..services.spectrum import plotting
@@ -244,6 +245,27 @@ def update_spectrum_in_project(spectrum_update: schemas.SpectrumUpdate, spectrum
     
     return spectrum
 
+@router.get("/{project_uuid}/spectra/{spectrum_uuid}/relaxation-times")
+def get_spectrum_relaxation_times(
+    spectrum: models.Spectrum = Depends(get_spectrum),
+):
+    """Delay times of a pseudo-3D spectrum, one per plane, for the relaxation UI.
+
+    The list comes from the spectrum's vd/vc list, the same source the fit uses,
+    so plane ``i`` here is plane ``i`` in the decay.
+    """
+    from ..services.fitting.relaxation import get_relaxation_times
+
+
+    times = get_relaxation_times(spectrum)
+    if times is None:
+        raise HTTPException(
+            status_code=400,
+            detail="This spectrum has no relaxation delay list (VD/VC), so it has no planes to filter.",
+        )
+    return {"times": [float(t) for t in times], "count": int(len(times))}
+
+
 @router.get("/{project_uuid}/spectra/{spectrum_uuid}/data", response_model=schemas.SpectrumDataResponse)
 def get_spectrum_data(
     base_level: float = Query(0.0),
@@ -319,7 +341,7 @@ def get_spectrum_data(
         
         # If base_level is 0 or too low, use auto-threshold
         if base_level <= 0:
-            base_level = estimated_noise * 6.0
+            base_level = plotting.auto_base_level(estimated_noise)
 
         # Build coordinate arrays
         rows, cols = plane.shape
@@ -339,7 +361,8 @@ def get_spectrum_data(
             "xlabel": "F1 (ppm)",
             "ylabel": "F2 (ppm)",
             "estimated_noise": estimated_noise,
-            "base_level": base_level
+            "base_level": base_level,
+            "auto_base_level_sigma": plotting.AUTO_BASE_LEVEL_SIGMA,
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to process spectrum contours: {str(e)}")
@@ -459,6 +482,9 @@ def import_project(
             existing_spectrum.b0 = s_data.get("b0")
             existing_spectrum.temperature = s_data.get("temperature")
             existing_spectrum.carrier = s_data.get("carrier")
+            existing_spectrum.excluded_residues = s_data.get("excluded_residues") or []
+            existing_spectrum.x_shift_offset = s_data.get("x_shift_offset") or 0.0
+            existing_spectrum.y_shift_offset = s_data.get("y_shift_offset") or 0.0
             if s_uuid and not existing_spectrum.spectrum_uuid:
                 existing_spectrum.spectrum_uuid = s_uuid
         else:
@@ -482,7 +508,10 @@ def import_project(
                 peaktable_json_path=s_data.get("peaktable_json_path"),
                 b0=s_data.get("b0"),
                 temperature=s_data.get("temperature"),
-                carrier=s_data.get("carrier")
+                carrier=s_data.get("carrier"),
+                excluded_residues=s_data.get("excluded_residues") or [],
+                x_shift_offset=s_data.get("x_shift_offset") or 0.0,
+                y_shift_offset=s_data.get("y_shift_offset") or 0.0,
             )
             db.add(db_spectrum)
 

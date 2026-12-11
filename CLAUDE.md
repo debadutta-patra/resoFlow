@@ -1,5 +1,5 @@
 # resoFlow
-NMR relaxation/exchange analysis. React SPA → FastAPI → Celery → ephemeral Podman ChemEx containers. Detail: `docs/REPO_GRAPH.md`.
+NMR relaxation/exchange analysis. React SPA → FastAPI → Celery → ChemEx engine (a `local` child process or an ephemeral Podman container, chosen by a launcher). Detail: `design-notes/REPO_GRAPH.md`.
 
 ## Map
 `backend/app/`: `main.py` API · `celery_app.py` worker (queues chemex/peakfit/stats) · `models.py` User/Project/Spectrum/Job/Analysis · `security.py` JWT

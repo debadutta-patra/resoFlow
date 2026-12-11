@@ -1,0 +1,239 @@
+# resoFlow documentation site. Build from the repository root:
+#   zensical serve    (preview)
+#   zensical build    (writes site/)
+
+[project]
+site_name = "resoFlow"
+site_description = "Self-hosted web platform for NMR relaxation and chemical exchange analysis with ChemEx."
+site_author = "Debadutta Patra"
+site_url = "https://debadutta-patra.github.io/resoFlow/"
+repo_url = "https://github.com/debadutta-patra/resoFlow"
+repo_name = "debadutta-patra/resoFlow"
+edit_uri = "edit/main/docs/"
+docs_dir = "docs"
+site_dir = "site"
+copyright = 'Copyright &copy; 2026 resoFlow Authors · Documentation licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'
+
+extra_javascript = [
+  "javascripts/mathjax.js",
+  "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js",
+]
+
+nav = [
+  { "Home" = "index.md" },
+  { "Get started" = [
+    "get-started/index.md",
+    { "Quick install" = "get-started/quick-install.md" },
+    { "Walkthrough: first CPMG fit" = "get-started/cpmg-walkthrough.md" },
+    { "Walkthrough: first CEST fit" = "get-started/cest-walkthrough.md" },
+  ] },
+  { "User guide" = [
+    "user-guide/index.md",
+    { "Accounts and signing in" = "user-guide/accounts.md" },
+    { "Dashboard" = "user-guide/dashboard.md" },
+    { "Projects and spectra" = "user-guide/projects-and-spectra.md" },
+    { "Peak fitting" = "user-guide/peak-fitting.md" },
+    { "Relaxation (R1, R2, hetNOE)" = "user-guide/relaxation.md" },
+    { "Spectral density mapping" = "user-guide/spectral-density-mapping.md" },
+    { "CPMG analysis" = "user-guide/cpmg-analysis.md" },
+    { "CEST analysis" = "user-guide/cest-analysis.md" },
+    { "Combined exchange analysis" = "user-guide/exchange-analysis.md" },
+    { "Parameters tab" = "user-guide/parameters.md" },
+    { "Methods tab" = "user-guide/methods.md" },
+    { "Running and monitoring fits" = "user-guide/running-fits.md" },
+    { "Results and statistics" = "user-guide/results-and-statistics.md" },
+    { "Structure viewer" = "user-guide/structure-viewer.md" },
+    { "Reports and export" = "user-guide/reports-and-export.md" },
+  ] },
+  { "Concepts" = [
+    "concepts/index.md",
+    { "Chemical exchange in NMR" = "concepts/chemical-exchange.md" },
+    { "CPMG relaxation dispersion" = "concepts/cpmg.md" },
+    { "CEST and D-CEST" = "concepts/cest.md" },
+    { "How ChemEx models the data" = "concepts/chemex-models.md" },
+    { "Choosing starting values and bounds" = "concepts/starting-values-and-bounds.md" },
+    { "Fitting strategy" = "concepts/fitting-strategy.md" },
+    { "Uncertainty" = "concepts/uncertainty.md" },
+    { "Relaxation and spectral density theory" = "concepts/spectral-density-theory.md" },
+    { "Reproducibility and provenance" = "concepts/reproducibility.md" },
+  ] },
+  { "Experiments" = [
+    "experiments/index.md",
+    { "CEST and D-CEST" = [
+      "experiments/cest_15n.md",
+      "experiments/cest_15n_cw.md",
+      "experiments/cest_15n_tr.md",
+      "experiments/cest_13c.md",
+      "experiments/cest_1hn_ap.md",
+      "experiments/cest_1hn_ip_ap.md",
+      "experiments/cest_ch3_1h_ip_ap.md",
+      "experiments/dcest_15n.md",
+      "experiments/dcest_13c.md",
+    ] },
+    { "CPMG" = [
+      "experiments/cpmg_15n_rc.md",
+      "experiments/cpmg_15n_ip.md",
+      "experiments/cpmg_15n_ip_0013.md",
+      "experiments/cpmg_15n_tr.md",
+      "experiments/cpmg_15n_tr_0013.md",
+      "experiments/cpmg_1hn_ap.md",
+      "experiments/cpmg_1hn_ap_0013.md",
+      "experiments/cpmg_hn_dq_zq.md",
+      "experiments/cpmg_13c_ip.md",
+      "experiments/cpmg_13co_ap.md",
+      "experiments/cpmg_ch3_mq.md",
+      "experiments/cpmg_ch3_13c_h2c.md",
+      "experiments/cpmg_ch3_13c_h2c_0013.md",
+      "experiments/cpmg_ch3_1h_sq.md",
+      "experiments/cpmg_ch3_1h_dq.md",
+      "experiments/cpmg_ch3_1h_tq.md",
+      "experiments/cpmg_ch3_1h_tq_diff.md",
+      "experiments/cpmg_chd2_1h_ap.md",
+    ] },
+    { "Relaxation" = [
+      "experiments/relaxation_nz.md",
+      "experiments/relaxation_hznz.md",
+    ] },
+  ] },
+  { "Administration" = [
+    "administration/index.md",
+    { "Requirements" = "administration/requirements.md" },
+    { "Install on Linux" = "administration/install-linux.md" },
+    { "Install on macOS" = "administration/install-macos.md" },
+    { "Install on Windows (WSL 2)" = "administration/install-windows.md" },
+    { "Offline and air-gapped install" = "administration/offline-install.md" },
+    { "Installer options and first admin" = "administration/installer-options.md" },
+    { "Managing the service" = "administration/managing-the-service.md" },
+    { "Extra browsable directories" = "administration/browse-roots.md" },
+    { "Users and approvals" = "administration/users-and-approvals.md" },
+    { "Configuration and feature flags" = "administration/configuration.md" },
+    { "Execution backends" = "administration/execution-backends.md" },
+    { "Updating resoFlow" = "administration/updating.md" },
+    { "Backup, restore and uninstall" = "administration/backup-and-restore.md" },
+    { "Troubleshooting" = "administration/troubleshooting.md" },
+  ] },
+  { "Developer" = [
+    "developer/index.md",
+    { "Architecture" = "developer/architecture.md" },
+    { "Repository map" = "developer/repository-map.md" },
+    { "Development setup" = "developer/development-setup.md" },
+    { "Conventions and invariants" = "developer/conventions.md" },
+    { "Adding an experiment module" = "developer/adding-an-experiment.md" },
+    { "TOML contract" = "developer/toml-contract.md" },
+    { "ChemEx integration" = "developer/chemex-integration.md" },
+    { "Results bundle and output parsing" = "developer/results-bundle.md" },
+    { "Reporting pipeline" = "developer/reporting.md" },
+    { "Structure viewer internals" = "developer/structure-viewer-internals.md" },
+    { "Testing" = "developer/testing.md" },
+    { "Contributing and releases" = "developer/contributing.md" },
+    { "Writing documentation" = "developer/writing-docs.md" },
+    { "Python API reference" = "developer/python-api.md" },
+    { "REST API reference" = "developer/rest-api.md" },
+  ] },
+  { "Reference" = [
+    "reference/index.md",
+    { "Method TOML" = "reference/method-toml.md" },
+    { "Parameter TOML" = "reference/parameter-toml.md" },
+    { "Project layout and files" = "reference/project-layout.md" },
+    { "Environment variables" = "reference/environment-variables.md" },
+    { "Command-line reference" = "reference/cli.md" },
+    { "Glossary" = "reference/glossary.md" },
+    { "Changelog" = "reference/changelog.md" },
+    { "Citing resoFlow" = "reference/citing.md" },
+    { "Roadmap" = "reference/roadmap.md" },
+    { "Licence" = "reference/license.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+logo = "assets/logo.png"
+favicon = "assets/favicon.png"
+features = [
+  "content.action.edit",
+  "content.code.annotate",
+  "content.code.copy",
+  "content.tabs.link",
+  "content.tooltips",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.path",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+abbr = {}
+admonition = {}
+attr_list = {}
+def_list = {}
+footnotes = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.arithmatex.generic = true
+pymdownx.betterem = {}
+pymdownx.caret = {}
+pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.line_spans = "__span"
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.keys = {}
+pymdownx.magiclink = {}
+pymdownx.mark = {}
+pymdownx.smartsymbols = {}
+pymdownx.snippets.base_path = ["."]
+pymdownx.snippets.check_paths = true
+pymdownx.snippets.auto_append = ["docs/includes/abbreviations.md"]
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true
+pymdownx.tabbed.combine_header_slug = true
+pymdownx.tasklist.custom_checkbox = true
+pymdownx.tilde = {}
+
+# Keep shared snippets out of the built site; they are appended to pages instead.
+[project.plugins.exclude]
+glob = ["includes/*"]
+
+[project.plugins.git-revision-date-localized]
+type = "date"
+enable_creation_date = false
+# New, uncommitted pages have no Git history; show the build date for those
+# instead of failing the build. CI checks out full history so dates are real.
+fallback_to_build_date = true
+
+[project.plugins.mkdocstrings.handlers.python]
+paths = ["."]
+
+[project.plugins.mkdocstrings.handlers.python.options]
+docstring_style = "google"
+show_source = false
+show_signature_annotations = true
+separate_signature = true

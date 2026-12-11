@@ -36,6 +36,14 @@ from ..fitting.statistics_engine import clean_param_name
 
 logger = logging.getLogger(__name__)
 
+#: Bump when the serialized shape of ReportModel changes in a way a cached
+#: ``results/report_model.json`` must not satisfy. The cache is a derived
+#: artifact: a stale one silently renders a report from yesterday's fields
+#: (for example per-residue experiments written before they were serialized),
+#: and because ingest built the new bundle while the old model was still in
+#: place, the staleness could reproduce itself indefinitely.
+REPORT_MODEL_SCHEMA_VERSION = 2
+
 
 def natural_sort_key(s: str) -> list:
     """Sort residues numerically (e.g. 2N, 14N, 55N, 100N)."""
@@ -631,6 +639,7 @@ class ReportModel:
         d = {
             "analysis_name": self.analysis_name,
             "analysis_type": self.analysis_type,
+            "model_schema": REPORT_MODEL_SCHEMA_VERSION,
             "analysis_dir": self.analysis_dir.name,
             "results": to_json_serializable(self.results),
             "provenance": provenance_to_dict(self.provenance),
@@ -706,6 +715,7 @@ def build_report_model(
     fixed_timestamp: Optional[str] = None,
     excluded_residues: Optional[Sequence[str]] = None,
     noe_threshold: Any = NOE_THRESHOLD_UNSET,
+    use_cache: bool = True,
 ) -> ReportModel:
     """
     Build the canonical ReportModel from an analysis output directory.
@@ -719,19 +729,34 @@ def build_report_model(
 
     # Check for prebuilt report_model.json in results bundle
     cached_model_file = a_dir / "results" / "report_model.json"
-    if cached_model_file.is_file() and (noe_threshold is NOE_THRESHOLD_UNSET or noe_threshold is None):
+    if (
+        use_cache
+        and cached_model_file.is_file()
+        and (noe_threshold is NOE_THRESHOLD_UNSET or noe_threshold is None)
+    ):
         try:
             cached_data = json.loads(cached_model_file.read_text(encoding="utf-8"))
-            cached_model = ReportModel.from_dict(cached_data, analysis_dir=a_dir)
-            if excluded_residues is not None and set(excluded_residues) != set(cached_model.excluded_residues or []):
-                cached_model.excluded_residues = list(excluded_residues)
-                for r in cached_model.residues:
-                    is_ex = is_residue_excluded(r.raw_key, excluded_residues, r.res_num)
-                    if is_ex and "EXCLUDED" not in r.flags:
-                        r.flags.append("EXCLUDED")
-                    elif not is_ex and "EXCLUDED" in r.flags:
-                        r.flags.remove("EXCLUDED")
-            return cached_model
+            cached_schema = cached_data.get("model_schema")
+            if cached_schema != REPORT_MODEL_SCHEMA_VERSION:
+                # Expected after an upgrade: the bundle is rebuilt from results.json,
+                # and ingest replaces this file with the current schema.
+                logger.info(
+                    "Rebuilding report model for %s: cached schema %s, current %s",
+                    a_dir.name,
+                    cached_schema,
+                    REPORT_MODEL_SCHEMA_VERSION,
+                )
+            else:
+                cached_model = ReportModel.from_dict(cached_data, analysis_dir=a_dir)
+                if excluded_residues is not None and set(excluded_residues) != set(cached_model.excluded_residues or []):
+                    cached_model.excluded_residues = list(excluded_residues)
+                    for r in cached_model.residues:
+                        is_ex = is_residue_excluded(r.raw_key, excluded_residues, r.res_num)
+                        if is_ex and "EXCLUDED" not in r.flags:
+                            r.flags.append("EXCLUDED")
+                        elif not is_ex and "EXCLUDED" in r.flags:
+                            r.flags.remove("EXCLUDED")
+                return cached_model
         except Exception as exc:
             logger.warning("Could not deserialize cached report_model.json: %s", exc)
 

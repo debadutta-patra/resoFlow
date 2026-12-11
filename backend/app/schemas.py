@@ -1,6 +1,6 @@
 from datetime import datetime
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
-from typing import List, Optional
+from typing import Dict, List, Optional
 from .services.fitting.method_emitter import U64Seed
 from .services.structure.view_spec import SavedView, ViewSpec
 
@@ -82,6 +82,9 @@ class SpectrumBase(BaseModel):
     t_relax: Optional[float] = None
     b1: Optional[float] = None
     hetnoe_mode: Optional[str] = None
+    excluded_residues: Optional[List[str]] = None
+    x_shift_offset: Optional[float] = None
+    y_shift_offset: Optional[float] = None
 
 class SpectrumCreate(SpectrumBase):
     pass
@@ -99,6 +102,9 @@ class SpectrumUpdate(BaseModel):
     t_relax: Optional[float] = None
     b1: Optional[float] = None
     b0: Optional[float] = None
+    excluded_residues: Optional[List[str]] = None
+    x_shift_offset: Optional[float] = None
+    y_shift_offset: Optional[float] = None
     temperature: Optional[float] = None
     carrier: Optional[float] = None
     hetnoe_mode: Optional[str] = None
@@ -143,6 +149,7 @@ class SpectrumDataResponse(BaseModel):
     ylabel: str
     estimated_noise: float
     base_level: float
+    auto_base_level_sigma: Optional[float] = None
 
 # Peak Fitting
 class PeakFittingRequest(BaseModel):
@@ -192,6 +199,8 @@ class ClusterPreviewResponse(BaseModel):
     peaks: list
     total_peaks: int
     total_clusters: int
+    # Peaks removed because the referencing correction moved them off the spectrum.
+    out_of_range_dropped: int = 0
 
 class SingleClusterFitRequest(BaseModel):
     cluster_id: int
@@ -398,6 +407,10 @@ class AnalysisRunRequest(BaseModel):
     uncertainty_method: Optional[str] = "covariance"
     n_samples: Optional[int] = 500
     seed: Optional[int] = None
+    # Relaxation analyses: planes to leave out of a decay, keyed by spectrum id,
+    # and residues the user does not want fitted.
+    excluded_planes: Optional[Dict[str, List[int]]] = None
+    excluded_residues: Optional[List[str]] = None
 
 # Method & Statistics Schemas
 class McmcSettingsSchema(BaseModel):

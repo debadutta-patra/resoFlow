@@ -1,0 +1,12 @@
+FORMAT_VERSION = 2
+
+[GLOBAL]
+ROLES = [
+  { FIT = ["PB", "KEX_AB"] },
+]
+
+[RESIDUES]
+ROLES_FROM = "GLOBAL"
+ROLES = [
+  { FIX = ["KEX_AB"] },
+]

@@ -1,0 +1,10 @@
+FORMAT_VERSION = 2
+
+[GRID]
+
+[GRID.SEARCH.GRID]
+AXES = [
+  "[PB] = values(0.01, 0.02, 0.04)",
+  "[KEX_AB] = lin(100, 1200, 6)",
+  "[DW_AB, NUC->10N] = log(1, 10, 5)",
+]

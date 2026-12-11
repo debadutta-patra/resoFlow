@@ -86,6 +86,52 @@ def _ensure_derived_columns(df: pd.DataFrame, peaklist: Any) -> pd.DataFrame:
     return df
 
 
+def _drop_out_of_range_positions(peaklist, context: str) -> int:
+    """Remove peaks whose positions fall outside the spectrum, after a shift.
+
+    A referencing offset can push a listed position past the spectrum edge (a
+    peak listed near the F1 edge, shifted two ppm down, is no longer on the
+    spectrum). Such a row cannot be clustered or fitted and used to crash the
+    mask code with an out-of-bounds index; it is dropped and reported instead.
+    Returns the number of rows removed.
+    """
+    df = peaklist.df
+    if df.empty:
+        return 0
+    x_lo, x_hi = sorted(peaklist.uc_f2.ppm_limits())
+    y_lo, y_hi = sorted(peaklist.uc_f1.ppm_limits())
+    in_range = (
+        df["X_PPM"].between(x_lo, x_hi, inclusive="both")
+        & df["Y_PPM"].between(y_lo, y_hi, inclusive="both")
+    )
+    dropped = int((~in_range).sum())
+    if dropped:
+        peaklist._df = df[in_range].reset_index(drop=True)
+        logger.warning(
+            "Peak fit on %s: %d peak(s) fall outside the spectrum after the "
+            "referencing correction and were dropped (%s)",
+            context, dropped,
+            f"X range {x_lo:.3f}..{x_hi:.3f}, Y range {y_lo:.3f}..{y_hi:.3f} ppm",
+        )
+    return dropped
+
+
+def _apply_shift_offsets(df, x_offset=0.0, y_offset=0.0):
+    """Add a referencing correction to peak positions, in ppm.
+
+    Applied only when the peak list comes from the source file. A stored
+    peaktable already holds corrected positions, and a list sent by the UI has
+    been through this step, so applying it again would double the offset.
+    """
+    if not x_offset and not y_offset:
+        return df
+    if x_offset and "X_PPM" in df.columns:
+        df["X_PPM"] = df["X_PPM"].astype(float) + float(x_offset)
+    if y_offset and "Y_PPM" in df.columns:
+        df["Y_PPM"] = df["Y_PPM"].astype(float) + float(y_offset)
+    return df
+
+
 def run_peak_fitting(
     spectrum_path: str,
     peaklist_path: str,
@@ -467,8 +513,10 @@ def dispatch_fitting_job(
         radii=[x_radius_ppm, y_radius_ppm],
     )
     
+    peaks_from_file = True
     if request_params.get("peaks"):
         peaklist._df = pd.DataFrame(request_params["peaks"])
+        peaks_from_file = False
     elif request_params.get("use_persistent_peaktable"):
         if spectrum.peaktable_json_path and os.path.exists(spectrum.peaktable_json_path):
             with open(spectrum.peaktable_json_path, 'r') as f:
@@ -476,9 +524,16 @@ def dispatch_fitting_job(
                 peaks = p_data.get("peaks")
                 if peaks:
                     peaklist._df = pd.DataFrame(peaks)
+                    peaks_from_file = False
                     logger.info(f"Loaded {len(peaks)} peaks from persistent JSON for fitting dispatch")
-    
+
     peaklist.update_df()
+    if peaks_from_file:
+        x_off = request_params.get("x_shift_offset") or 0.0
+        y_off = request_params.get("y_shift_offset") or 0.0
+        _apply_shift_offsets(peaklist.df, x_off, y_off)
+        if x_off or y_off:
+            _drop_out_of_range_positions(peaklist, "fit dispatch")
     peaklist._df = _ensure_derived_columns(peaklist.df, peaklist)
         
     # Ensure CLUSTID is present. If missing or all null, run clustering.
@@ -565,6 +620,8 @@ def preview_clusters(
     struc_size: Optional[List[int]] = None,
     noise: Optional[float] = None,
     use_persistent_peaktable: bool = False,
+    x_shift_offset: float = 0.0,
+    y_shift_offset: float = 0.0,
 ) -> dict:
     """Read peaklist and run clustering only (no fitting)."""
     if dims is None:
@@ -583,6 +640,7 @@ def preview_clusters(
         radii=[x_radius_ppm, y_radius_ppm],
     )
     
+    peaks_from_file = True
     if use_persistent_peaktable:
         db = SessionLocal()
         try:
@@ -591,6 +649,7 @@ def preview_clusters(
                 with open(spectrum.peaktable_json_path, 'r') as f:
                     p_data = json.load(f)
                     peaklist._df = pd.DataFrame(p_data.get("peaks"))
+                    peaks_from_file = False
                     logger.info(f"Loaded {len(peaklist.df)} peaks from persistent JSON for preview")
         except Exception as e:
             logger.error(f"Failed to load persistent peaktable for preview: {e}")
@@ -598,6 +657,11 @@ def preview_clusters(
             db.close()
 
     peaklist.update_df()
+    out_of_range_dropped = 0
+    if peaks_from_file:
+        _apply_shift_offsets(peaklist.df, x_shift_offset, y_shift_offset)
+        if x_shift_offset or y_shift_offset:
+            out_of_range_dropped = _drop_out_of_range_positions(peaklist, "preview")
     peaklist._df = _ensure_derived_columns(peaklist.df, peaklist)
 
     if clustering_method == "mask":
@@ -625,6 +689,7 @@ def preview_clusters(
         "peaks": results_to_serializable(peaklist.df),
         "total_peaks": len(peaklist.df),
         "total_clusters": peaklist.df["CLUSTID"].nunique() if not peaklist.df.empty else 0,
+        "out_of_range_dropped": out_of_range_dropped,
     }
 
 

@@ -1,9 +1,18 @@
 :{$WEB_PORT:8080} {
     root * /srv/dist
 
-    @api path /api/* /auth/* /docs* /openapi.json /redoc*
+    @api path /api/* /auth/* /openapi.json /redoc*
     handle @api {
         reverse_proxy 127.0.0.1:{$API_PORT:8000}
+    }
+
+    # In-app documentation: the site built from docs/ (see Containerfile.web).
+    # Served from disk, so it works with no network and no API.
+    redir /docs /docs/ 301
+    handle_path /docs/* {
+        root * /srv/docs
+        try_files {path} {path}/ {path}/index.html
+        file_server
     }
 
     # Hashed filenames: a given name never changes content, so cache them hard.

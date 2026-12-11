@@ -1,0 +1,21 @@
+# Build environment for the resoFlow documentation site.
+#
+# Kept separate from backend/ on purpose: the site build needs neither ChemEx,
+# WeasyPrint nor a database. mkdocstrings reads `resoflow/` source statically.
+#
+#   uv run --project scripts/docs zensical build --strict
+#   uv run --project scripts/docs zensical serve -a localhost:8081
+#
+# Every pin is deliberate and bumped in its own pull request: Zensical is
+# pre-1.0 and can change configuration behaviour between releases.
+
+[project]
+name = "resoflow-docs"
+version = "0.0.0"
+description = "Documentation site build environment for resoFlow (Zensical)."
+requires-python = ">=3.11"
+dependencies = [
+    "zensical==0.1.6",
+    "mkdocstrings-python==2.0.11",
+    "mkdocs-git-revision-date-localized-plugin==1.8.0",
+]

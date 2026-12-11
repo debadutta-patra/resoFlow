@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-RESOFLOW_VERSION = "2026.2.0"
+RESOFLOW_VERSION = "2026.12.0"
 
 
 def get_git_commit_sha() -> Optional[str]:

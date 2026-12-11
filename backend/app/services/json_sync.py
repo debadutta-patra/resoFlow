@@ -65,6 +65,9 @@ def sync_project_to_json(db: Session, project: models.Project):
             "b0": spectrum.b0,
             "temperature": spectrum.temperature,
             "carrier": spectrum.carrier,
+            "excluded_residues": spectrum.excluded_residues or [],
+            "x_shift_offset": spectrum.x_shift_offset or 0.0,
+            "y_shift_offset": spectrum.y_shift_offset or 0.0,
             "fitting_file": fitting_file,
             "peaktable_json_path": spectrum.peaktable_json_path,
             "peaktable_file": peaktable_file

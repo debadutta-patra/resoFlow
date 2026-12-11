@@ -30,7 +30,7 @@ Read:
 6. `deploy/quadlet/`, `deploy/systemd/`, `deploy/macos/`, `deploy/windows/` — platform units
 7. `backend/pyproject.toml` — backend version
 8. `frontend/package.json` — frontend version
-9. `docs/user-guide.md` — user documentation
+9. `docs/` — the documentation site sources (see the `docs-page` skill)
 
 ---
 
@@ -121,9 +121,26 @@ podman play kube --dry-run deploy/quadlet/resoflow.pod
 
 ## 7. Update documentation
 
-- `docs/user-guide.md` — new features, changed workflows
-- `docs/plans/` — any new plan documents
-- Check screenshots in docs are current (use `ui-change-review` screenshot procedure)
+- The site pages for every user-visible change (see the `docs-page` skill's
+  "which page to update" table); design notes go in `design-notes/`
+- Check screenshots are current (use `ui-change-review` screenshot procedure)
+- Move every roadmap item this release ships out of `docs/reference/roadmap.md`
+  and into the changelog entry (its test catches the code-checkable half)
+- The version the site shows and the changelog page must match the tag:
+  `docs/reference/changelog.md` includes `CHANGELOG.md`, so a strict site build
+  picks the new entry up. Confirm it does:
+
+```bash
+uv run --project scripts/docs zensical build --strict
+```
+
+- Regenerate anything derived from code, and commit the result:
+
+```bash
+python3 scripts/docs/generate_experiment_pages.py backend/app/services/fitting/chemex_registry.py docs/experiments
+PYTHONPATH=backend uv run --project backend python scripts/docs/export_openapi.py
+python3 scripts/docs/generate_rest_api_page.py
+```
 
 ## 8. Run full test suite
 
@@ -164,10 +181,19 @@ cd frontend && npm run test && npm run build && npm run lint
 
 # Version locations checklist
 
-- [ ] `backend/pyproject.toml` — `version = "X.Y.Z"`
-- [ ] `frontend/package.json` — `"version": "X.Y.Z"`
+`backend/tests/test_docs_citation.py` fails if any of these disagree; run it
+first and let it tell you what you missed.
+
+- [ ] `backend/pyproject.toml` — `version = "YYYY.M.PATCH"`
+- [ ] `frontend/package.json` — `"version": "YYYY.M.PATCH"`
+- [ ] `backend/app/services/reporting/provenance.py` — `RESOFLOW_VERSION`, which
+      is what a run records and a report prints
+- [ ] `backend/tests/fixtures/golden_reports/*.json` — `resoflow_version` (they
+      compare full dicts against the constant)
+- [ ] `CITATION.cff` — `version` and `date-released`
+- [ ] `docs/reference/citing.md` — the current release and the BibTeX entry
+- [ ] `CHANGELOG.md` — dated section at top
 - [ ] `containers/images.env` — base image digests current?
-- [ ] `CHANGELOG.md` — new section at top
 - [ ] `deploy/bundle.sh` — uses `git describe --tags` for version
 
 ---

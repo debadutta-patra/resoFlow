@@ -1,0 +1,7 @@
+FORMAT_VERSION = 2
+
+[STEP1]
+ROLES = [
+  { FIT = ["PB, B0->800.13, T->298.0"] },
+  { CONSTRAIN = ["[R2_B] = [R2_A]"] },
+]

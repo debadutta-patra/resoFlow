@@ -7,7 +7,13 @@ from .routers import auth, dashboard, projects, admin, fs, peak_fitting, analysi
 
 database.init_db()
 
-app = FastAPI(title="NMR Relaxation Platform API")
+# The documentation site is served at /docs (see containers/Caddyfile), so the
+# interactive API reference lives under the API prefix instead.
+app = FastAPI(
+    title="NMR Relaxation Platform API",
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+)
 
 # In production the SPA and API are served from the same origin via the
 # Caddy reverse proxy, so CORS is dev-only in practice. CORS_ORIGINS lets a

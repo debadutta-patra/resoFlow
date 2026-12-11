@@ -59,6 +59,14 @@ AA_MAP = {
 }
 
 
+#: Three-letter residue codes, for recognising a residue name inside a dotted
+#: assignment token such as CCPN's "A.3.LYS.H".
+_THREE_LETTER_CODES = frozenset([
+    "ALA", "ARG", "ASN", "ASP", "CYS", "GLN", "GLU", "GLY", "HIS", "ILE",
+    "LEU", "LYS", "MET", "PHE", "PRO", "SER", "THR", "TRP", "TYR", "VAL",
+])
+
+
 def _standardize_residue_name(name: str) -> str:
     if not name:
         return ""
@@ -107,6 +115,26 @@ def _parse_assignment(val: str, fmt: str) -> tuple[Optional[int], str, str]:
                 res_num_val = int(res_num_str)
     except Exception:
         pass
+
+    if res_num_val is None and not res_name and fmt == "csv":
+        # CCPN-style tables carry assignments as dotted tokens ("A.3.LYS.H") or
+        # concatenated F1/F2 pairs ("A.3.LYS.H_A.3.LYS.N"). A three-letter code
+        # names the residue; the integer in the same dotted group is its number.
+        # A label of the form "138.83.E.H" is a spin system, not a residue, and
+        # is left unparsed rather than guessed.
+        for part in val.split("_"):
+            tokens = [tok for tok in part.split(".") if tok]
+            name_idx = next(
+                (i for i, tok in enumerate(tokens)
+                 if len(tok) == 3 and tok.isalpha() and tok.upper() in _THREE_LETTER_CODES),
+                None,
+            )
+            if name_idx is None:
+                continue
+            res_name = _standardize_residue_name(tokens[name_idx])
+            if name_idx > 0 and tokens[name_idx - 1].isdigit():
+                res_num_val = int(tokens[name_idx - 1])
+            break
 
     if res_num_val is not None or res_name:
         res_num_str = str(res_num_val) if res_num_val is not None else ""
@@ -766,6 +794,10 @@ class Peaklist(Pseudo3D):
         if "ASS" not in self.df.columns or self.df["ASS"].isnull().all():
             if "assignment" in col_map:
                 self.df["ASS"] = self.df[col_map["assignment"]]
+            elif "annotation" in col_map and self.df[col_map["annotation"]].notna().any():
+                # CCPN exports name peaks in Annotation ("23ILE") when the
+                # spin-system label in Assign F1/F2 is not a residue number.
+                self.df["ASS"] = self.df[col_map["annotation"]]
             elif "assign f1" in col_map and "assign f2" in col_map:
                 self.df["ASS"] = self.df.apply(lambda i: f"{i[col_map['assign f1']]}_{i[col_map['assign f2']]}", axis=1)
             elif "[assign f1]" in col_map and "[assign f2]" in col_map:

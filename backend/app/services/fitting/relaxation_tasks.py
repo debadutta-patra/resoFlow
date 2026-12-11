@@ -17,6 +17,7 @@ from .relaxation_uncertainty import (
     build_covariance_uncertainty_result,
     uncertainty_result_to_statistics_payload,
 )
+from .residue_exclusion import is_residue_excluded, normalize_excluded_residues
 from .relaxation_sampling import (
     run_relaxation_resampling_analysis,
     save_relaxation_statistics_files,
@@ -35,6 +36,29 @@ def _json_serializable(obj):
     if isinstance(obj, np.ndarray):
         return obj.tolist()
     raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
+
+def apply_plane_exclusions(times, intensities, intensities_err=None, excluded=()):
+    """Drop excluded plane indices from one spectrum's decay points.
+
+    Returns ``(times, intensities, intensities_err, skipped_indices)``. The
+    plane order matches the vd/vc list order, which is also the array order the
+    peak fitting records, so an index means the same plane in both.
+    """
+    times_arr = np.asarray(times, dtype=float)
+    ints_arr = np.asarray(intensities, dtype=float)
+    errs_arr = np.asarray(intensities_err, dtype=float) if intensities_err is not None else None
+
+    skip = sorted({int(i) for i in excluded if 0 <= int(i) < len(ints_arr)})
+    if not skip:
+        return times_arr, ints_arr, errs_arr, []
+
+    keep = [i for i in range(len(ints_arr)) if i not in skip]
+    if not keep:
+        return times_arr[:0], ints_arr[:0], (errs_arr[:0] if errs_arr is not None else None), skip
+
+    kept_errs = errs_arr[keep] if errs_arr is not None else None
+    return times_arr[keep], ints_arr[keep], kept_errs, skip
+
 
 def fit_single_peak(args):
     """Worker function for multiprocessing."""
@@ -201,6 +225,22 @@ def run_relaxation_analysis_task(self, analysis_uuid: str, spectrum_ids: list, w
         except (ValueError, TypeError):
             seed = None
 
+    # Residues and planes the user asked to leave out of the fit.
+    excluded_residues = normalize_excluded_residues(
+        params.get("excludedResidues") or params.get("excluded_residues") or []
+    )
+    raw_excluded_planes = params.get("excluded_planes") or {}
+    excluded_planes = {
+        str(spectrum_id): sorted({int(idx) for idx in indices or []})
+        for spectrum_id, indices in raw_excluded_planes.items()
+        if indices
+    }
+    if excluded_residues:
+        _log(f"Excluding residues from fitting: {', '.join(excluded_residues)}")
+    if excluded_planes:
+        detail = "; ".join(f"spectrum {sid}: planes {ids}" for sid, ids in excluded_planes.items())
+        _log(f"Excluding planes from fitting: {detail}")
+
     _log(f"Configured noise model: {noise_source}")
     _log(f"Configured uncertainty method: {uncertainty_method} (samples={n_samples}, seed={seed})")
 
@@ -261,6 +301,7 @@ def run_relaxation_analysis_task(self, analysis_uuid: str, spectrum_ids: list, w
             
         fit_args = []
         processed_assignments = set()
+        excluded_assignments = []
         
         for peak in peak_fit_data.get('results', []):
             assignment = peak.get('assignment')
@@ -269,6 +310,22 @@ def run_relaxation_analysis_task(self, analysis_uuid: str, spectrum_ids: list, w
                 
             processed_assignments.add(assignment)
                 
+            # Extract metadata with case-insensitive fallback
+            res_num = peak.get('res_num')
+            if res_num is None:
+                res_num = peak.get('RES_NUM')
+
+            res_name = peak.get('res_name')
+            if res_name is None:
+                res_name = peak.get('RES_NAME')
+
+            if is_residue_excluded(
+                excluded_residues, res_num=res_num, res_name=res_name, assignment=assignment
+            ):
+                _log(f"Residue {assignment} excluded by the user; it is not fitted.")
+                excluded_assignments.append(assignment)
+                continue
+
             # Collect intensities across all selected spectra for this residue
             times_all = []
             intensities_all = []
@@ -299,27 +356,48 @@ def run_relaxation_analysis_task(self, analysis_uuid: str, spectrum_ids: list, w
                             ints_err = np.array([p.get(err_field, 0.0) for p in p_entries])
 
                     if ints is not None:
-                        if len(ints) == len(times):
-                            times_all.extend(times.tolist())
+                        original_times = np.asarray(times, dtype=float)
+                        times_used = original_times
+                        if len(ints) == len(times_used):
+                            times_used, ints, ints_err, skipped = apply_plane_exclusions(
+                                times_used,
+                                ints,
+                                ints_err,
+                                excluded_planes.get(str(s.id), []),
+                            )
+                            for i in skipped:
+                                _log(
+                                    f"Peak {assignment}, spectrum '{s.name}': "
+                                    f"excluded plane {i} (t={float(original_times[i]):g})"
+                                )
+                            if skipped and len(ints) == 0:
+                                logger.warning(
+                                    f"All planes excluded for spectrum {s.name}, peak {assignment}; "
+                                    "the spectrum contributes nothing to this decay."
+                                )
+                                ints = None
+
+                        if ints is not None and len(ints) == len(times_used):
+                            times_all.extend(times_used.tolist())
                             intensities_all.extend(ints.tolist())
                             if ints_err is not None:
                                 intensities_err_all.extend(ints_err.tolist())
                             else:
                                 intensities_err_all.extend([0.0] * len(ints))
-                        else:
-                            logger.warning(f"Intensity count ({len(ints)}) does not match time count ({len(times)}) for spectrum {s.name} for peak {assignment}")
+                        elif ints is not None:
+                            logger.warning(f"Intensity count ({len(ints)}) does not match time count ({len(times_used)}) for spectrum {s.name} for peak {assignment}")
 
             if not intensities_all:
                 continue
-            
-            # Extract metadata with case-insensitive fallback
-            res_num = peak.get('res_num')
-            if res_num is None:
-                res_num = peak.get('RES_NUM')
-            
-            res_name = peak.get('res_name')
-            if res_name is None:
-                res_name = peak.get('RES_NAME')
+
+            # A two-parameter decay needs at least three points; below that the
+            # fit is underdetermined, so skip the residue instead of failing it.
+            if not is_hetnoe and len(intensities_all) < 3:
+                _log(
+                    f"Only {len(intensities_all)} point(s) left for {assignment}; "
+                    "too few to fit, skipped."
+                )
+                continue
 
             if is_hetnoe:
                 mode = [0, 1]
@@ -627,6 +705,9 @@ def run_relaxation_analysis_task(self, analysis_uuid: str, spectrum_ids: list, w
                 "analysis_uuid": analysis_uuid,
                 "timestamp": datetime.now().isoformat(),
                 "noise_model": noise_source,
+                "excluded_residues": excluded_residues,
+                "excluded_planes": excluded_planes,
+                "excluded_assignments": excluded_assignments,
                 "uncertainty_method": uncertainty_method,
                 "peak_results": peak_results,
                 "uncertainty_statistics": uncertainty_stats,

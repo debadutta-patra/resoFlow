@@ -146,6 +146,6 @@ cd frontend && npm run dev &
 # References
 
 - `CLAUDE.md` → Invariants: dual-write DB + `project.json`, uncertainty precedence, residue keys via `SpinSystemKey`
-- `docs/REPO_GRAPH.md` — repository structure
+- `design-notes/REPO_GRAPH.md` — repository structure
 - `backend/app/services/fitting/chemex_output/` — parser modules
 - `backend/app/services/results_bundle/` — bundle modules

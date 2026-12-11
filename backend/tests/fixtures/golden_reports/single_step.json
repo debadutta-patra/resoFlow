@@ -1,4 +1,5 @@
 {
+  "model_schema": 2,
   "analysis_dir": "single_step",
   "analysis_name": "single_step",
   "analysis_type": "CPMG",
@@ -183,7 +184,7 @@
     ],
     "minimizer": "Levenberg-Marquardt (leastsq)",
     "model_name": "2st",
-    "resoflow_version": "2026.2.0",
+    "resoflow_version": "2026.12.0",
     "temperature_k": null,
     "timestamp_iso": "2026-01-01T00:00:00+00:00",
     "uncertainty_sources_used": [

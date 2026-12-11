@@ -1,7 +1,7 @@
 ---
 name: repo-map-update
 description: |
-  Procedures for keeping CLAUDE.md and docs/REPO_GRAPH.md true when the module layout changes.
+  Procedures for keeping CLAUDE.md and design-notes/REPO_GRAPH.md true when the module layout changes.
   Use when adding or renaming a router, a services/ subtree, a frontend page/component family,
   a Celery queue task module, a skill, or a CI/test area — and whenever a change makes the map
   stale (the map silently rot for 28 commits during the Structure Viewer work).
@@ -25,7 +25,7 @@ description: |
 # Before you start
 
 1. `CLAUDE.md` — the Map/Stack/Invariants blocks (it is loaded into every session, so keep it terse)
-2. `docs/REPO_GRAPH.md` — section headers, the two mermaid graphs, the tables
+2. `design-notes/REPO_GRAPH.md` — section headers, the two mermaid graphs, the tables
 3. Confirm the new module's **real exports** (`grep -nE "^(def|class) |^export (function|const|interface|type)"`) — never guess names
 
 ---
@@ -66,17 +66,17 @@ description: |
 # every path mentioned in the docs exists
 python3 - <<'PY'
 import re, pathlib
-for doc in ("CLAUDE.md", "docs/REPO_GRAPH.md"):
+for doc in ("CLAUDE.md", "design-notes/REPO_GRAPH.md"):
     text = pathlib.Path(doc).read_text()
     missing = [p for p in re.findall(r"`((?:backend|frontend|docs|containers|deploy|dev|\.claude)/[\w./*-]+)`", text)
                if "*" not in p and not pathlib.Path(p).exists()]
     print(doc, "missing:", missing or "none")
 PY
 # mermaid renders (no unquoted special chars in labels)
-grep -n "subgraph\|-->" docs/REPO_GRAPH.md | head -40
+grep -n "subgraph\|-->" design-notes/REPO_GRAPH.md | head -40
 ```
 
-Visual check: open `docs/REPO_GRAPH.md` in a Markdown preview and confirm both graphs render.
+Visual check: open `design-notes/REPO_GRAPH.md` in a Markdown preview and confirm both graphs render.
 
 ---
 

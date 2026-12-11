@@ -1,5 +1,45 @@
 # Changelog
 
+## 2026.12.0 — 2026-12-11
+
+First release with a version number, in the calendar scheme resoFlow now shares with ChemEx.
+
+### Added
+
+- Peak fitting takes referencing offsets: an X and a Y correction in ppm, added to the peaklist's chemical shifts when the file is read and saved per spectrum. Fixes peaklists referenced slightly off without editing every row.
+- Peak fitting can exclude residues: each row of **Loaded Peaks** has a **Fit** checkbox, the exclusion is saved on the spectrum and applies to every later fit. Matched by residue number, so `23`, `23N` and `G23` are the same residue.
+- R1 and R2 analyses can exclude a spectrum's planes before fitting: a corrupted or empty delay point is dropped from the decay instead of dragging it, and the exclusions are recorded in `results.json`.
+- Residues excluded from a relaxation analysis are now skipped by the fit, not only hidden in the results view. They are matched by residue number.
+- The automatic contour base level is 8σ instead of 6σ, so noise ridges stay hidden without raising the threshold by hand.
+
+### Fixed
+
+- Container health checks now survive the build. `podman build` defaults to OCI, whose image config cannot carry `HEALTHCHECK`, so every probe in the Containerfiles was silently dropped. Image builds use Docker format: the API probes `/api/docs`, the web container probes the interface on its configured port, and existing installs gain both at their next rebuild.
+- Interactive reports drew residue profiles with axes and A/B markers but no curve for analyses whose results bundle was written by an earlier build. The cached `report_model.json` was reused without checking its schema, and ingest copied that stale model into every rebuild. Cached models now carry `model_schema` and are rebuilt when it differs, ingest derives the new bundle from `results.json` instead of the bundle it replaces, and bundles from the previous parser re-ingest on first view.
+
+### Documentation site
+
+- A Zensical site built from `docs/` in seven sections — Get started, User guide, Concepts, Experiments, Administration, Developer, Reference — published to GitHub Pages, with 29 experiment pages generated from `MODULE_METADATA`.
+- The README shrinks to an overview that links the site; the 653-line administration prose moves to Administration pages.
+- The user guide splits into one page per screen; Concepts explains the science once and links back to each setting.
+- Documentation licensed CC BY 4.0, separate from the GPL-3.0 code.
+
+### Documentation that is checked by the build
+
+- The REST reference renders the exported OpenAPI schema: 182 operations in 18 tag groups, with `openapi.json` published for download.
+- Method and parameter TOML examples are docs-owned files; the suite re-emits each one to its own bytes and has ChemEx read it.
+- Tests fail if an environment variable or an installer flag the code reads is undocumented, or if the published schema or generated pages go stale.
+- The docs CI job builds with warnings as errors and fails if a page references test fixture data.
+
+### Fixed documentation errors
+
+- "ChemEx always runs in ephemeral Podman containers" → the launcher picks `local` or `podman`; installed deployments use `podman`.
+- Nine configuration variables added to the reference (`RESOFLOW_LAUNCHER`, `RESOFLOW_USE_CONTAINER`, `RESOFLOW_CHEMEX_WORKERS`, `RESOFLOW_CHEMEX_NATIVE_THREADS`, `RESOFLOW_ENABLE_STRUCTURE_VIEWER`, `RESOFLOW_SELINUX_MOUNT`, `RESOFLOW_KEEP_IMAGES`, `RESOFLOW_IMAGE_CLEANUP`, `PROJECTS_STORAGE_PATH`).
+- The stale "Podman 4.0 or higher is required" row now matches the installer: 3.4 or later, Ubuntu 22.04 supported.
+- The project index is `project.json`, not `resoFlow.json`.
+- `--keep-images` and `--no-image-cleanup` documented.
+
+
 ## ChemEx 2026.9.2 Upgrade & Library Integration
 
 resoFlow has migrated to `chemex==2026.9.2` using a dedicated library execution engine (`resoflow.chemex_api` + `resoflow.engine`).

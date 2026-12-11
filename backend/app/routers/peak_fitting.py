@@ -50,10 +50,29 @@ def run_fitting(
         )
 
     try:
+        params = request.model_dump()
+        # Referencing correction saved on the spectrum, so a fit started without a
+        # fresh preview still reads the peak list at the corrected positions.
+        params["x_shift_offset"] = spectrum.x_shift_offset or 0.0
+        params["y_shift_offset"] = spectrum.y_shift_offset or 0.0
+        # Exclusions saved on the spectrum apply to every fit, whichever client
+        # asked for it. Matched by residue number, so "23" drops "23N" and "G23".
+        from ..services.fitting.residue_exclusion import filter_excluded_peaks
+
+        if params.get("peaks"):
+            kept, dropped = filter_excluded_peaks(params["peaks"], spectrum.excluded_residues)
+            if dropped:
+                logging.info(
+                    "Peak fit on %s: %d peak(s) skipped as excluded residues",
+                    spectrum.name,
+                    len(dropped),
+                )
+            params["peaks"] = kept
+
         job = dispatch_fitting_job(
             spectrum_id=spectrum.id,
             project_id=spectrum.project_id,
-            request_params=request.model_dump(),
+            request_params=params,
             db=db
         )
         return job
@@ -147,6 +166,8 @@ def cluster_preview(
             struc_size=request.struc_size,
             noise=request.noise,
             use_persistent_peaktable=request.use_persistent_peaktable,
+            x_shift_offset=spectrum.x_shift_offset or 0.0,
+            y_shift_offset=spectrum.y_shift_offset or 0.0,
         )
         # Attempt to create the response manually to catch Pydantic validation errors inside our try block
         validated_response = schemas.ClusterPreviewResponse(**result)

@@ -1,0 +1,10 @@
+FORMAT_VERSION = 2
+
+[DE]
+
+[DE.SEARCH.DE]
+SEED = 123456789
+COORDINATES = [
+  "[KEX_AB] = log(100, 1200)",
+  "[PB] = lin(0.001, 0.1)",
+]

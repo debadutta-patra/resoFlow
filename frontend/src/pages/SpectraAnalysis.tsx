@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import FileBrowserModal from '../components/FileBrowserModal';
+import { isResidueExcluded } from '../lib/residueExclusion';
 import Plot, { PLOT_COLORS } from '../components/Plot';
 import { useTheme } from '../context/ThemeContext';
 import nmrSpectraDark from '../assets/nmr_spectra_dark.jpg';
@@ -37,6 +38,7 @@ interface SpectrumData {
   xlabel: string;
   ylabel: string;
   estimated_noise: number;
+  auto_base_level_sigma?: number;
 }
 
 interface FitResultRow {
@@ -89,6 +91,11 @@ const SpectraAnalysis: React.FC = () => {
   const terminalLogsIcon = isDarkTheme ? terminalLogsDark : terminalLogsLight;
   
   const [spectrum, setSpectrum] = useState<any>(null);
+  const [excludedResidues, setExcludedResidues] = useState<string[]>([]);
+  // Raw text, not numbers: a controlled <input type="number"> reports an empty
+  // value while the user is still typing "-", which would wipe the minus sign.
+  const [xShiftText, setXShiftText] = useState<string>('0');
+  const [yShiftText, setYShiftText] = useState<string>('0');
   const [spectrumData, setSpectrumData] = useState<SpectrumData | null>(null);
   
   const [isLoading, setIsLoading] = useState(true);
@@ -470,6 +477,9 @@ const SpectraAnalysis: React.FC = () => {
         throw new Error("Spectrum not found");
       }
       setSpectrum(spec);
+      setExcludedResidues(spec.excluded_residues || []);
+      setXShiftText(String(spec.x_shift_offset ?? 0));
+      setYShiftText(String(spec.y_shift_offset ?? 0));
       setFormData({
         file_path: spec.file_path || '',
         results_json_path: spec.results_json_path || '',
@@ -668,7 +678,30 @@ const SpectraAnalysis: React.FC = () => {
     setIsFileBrowserOpen(false);
   };
 
-  const loadPeaks = async () => {
+  const applyShiftOffsets = async () => {
+    try {
+      setFitError('');
+      const xVal = parseFloat(xShiftText) || 0;
+      const yVal = parseFloat(yShiftText) || 0;
+      const response = await api.put(`/api/projects/${projectUuid}/spectra/${spectrumUuid}`, {
+        x_shift_offset: xVal,
+        y_shift_offset: yVal,
+      });
+      setSpectrum(response.data);
+      setXShiftText(String(xVal));
+      setYShiftText(String(yVal));
+      const dropped = await loadPeaks();
+      setSuccessMsg(
+        `Referencing offsets applied (X ${xVal >= 0 ? '+' : ''}${xVal}, Y ${yVal >= 0 ? '+' : ''}${yVal} ppm).` +
+        (dropped > 0 ? ` ${dropped} peak(s) fall outside the spectrum at this correction and were dropped.` : '')
+      );
+      setTimeout(() => setSuccessMsg(''), 4000);
+    } catch (err: any) {
+      setFitError(err.response?.data?.detail || 'Could not save the referencing offsets.');
+    }
+  };
+
+  const loadPeaks = async (): Promise<number> => {
     try {
       const payload = {
         peaklist_format: fitConfig.peaklist_format,
@@ -686,9 +719,11 @@ const SpectraAnalysis: React.FC = () => {
       setPeakPositions(response.data.peaks || []);
       setSelectedPeakIndices([]);
       setFitError('');
+      return response.data.out_of_range_dropped || 0;
     } catch (err: any) {
       console.warn('Could not load peaks:', err.response?.data?.detail || err.message);
       setFitError(err.response?.data?.detail || 'Could not load peaks from file. Make sure the peaklist path is correct.');
+      return 0;
     }
   };
 
@@ -753,11 +788,15 @@ const SpectraAnalysis: React.FC = () => {
                   <div className="flex justify-between items-center mb-1">
                     <label className={labelClass}>Base Level Threshold</label>
                     {spectrumData?.estimated_noise && (
-                      <button 
-                        onClick={() => setBaseLevel(spectrumData.estimated_noise * 6.0)}
+                      <button
+                        onClick={() =>
+                          setBaseLevel(
+                            spectrumData.estimated_noise * (spectrumData.auto_base_level_sigma ?? 8)
+                          )
+                        }
                         className="text-[10px] text-blue-700 hover:underline"
                       >
-                        Auto (6σ)
+                        Auto ({spectrumData.auto_base_level_sigma ?? 8}σ)
                       </button>
                     )}
                   </div>
@@ -833,6 +872,44 @@ const SpectraAnalysis: React.FC = () => {
                     Apply to All Peaks
                   </button>
                 )}
+
+            {/* Referencing correction */}
+            <div className={sectionClass}>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">Referencing Offsets</span>
+                {((parseFloat(xShiftText) || 0) !== 0 || (parseFloat(yShiftText) || 0) !== 0) && (
+                  <button
+                    onClick={() => { setXShiftText('0'); setYShiftText('0'); }}
+                    className="text-[10px] text-blue-700 dark:text-blue-400 hover:underline"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className={labelClass}>X offset (ppm)</label>
+                  <input type="text" inputMode="decimal" value={xShiftText}
+                    onChange={e => setXShiftText(e.target.value)}
+                    placeholder="0"
+                    className={inputClass} />
+                </div>
+                <div>
+                  <label className={labelClass}>Y offset (ppm)</label>
+                  <input type="text" inputMode="decimal" value={yShiftText}
+                    onChange={e => setYShiftText(e.target.value)}
+                    placeholder="0"
+                    className={inputClass} />
+                </div>
+              </div>
+              <p className="text-[10px] text-slate-900 dark:text-slate-200 italic mt-2 leading-relaxed">
+                Added to the peaklist's chemical shifts when the file is read; negative values shift the other way. The spectrum's own axis is not changed. Offsets are saved with the spectrum (one application per load).
+              </p>
+              <button onClick={applyShiftOffsets}
+                className="mt-2 w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2 px-2 rounded-md transition-colors">
+                Apply offsets &amp; reload peaks
+              </button>
+            </div>
 
                 <div className="pt-2 pb-2 border-b border-slate-200 dark:border-slate-700">
                   <label className="flex items-center gap-2 text-xs cursor-pointer text-slate-900 dark:text-slate-200 font-bold">
@@ -1073,14 +1150,38 @@ const SpectraAnalysis: React.FC = () => {
         {peakPositions.length > 0 && (
           <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
             <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
-              <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">
-                Loaded Peaks ({peakPositions.length})
-              </span>
+              <div className="flex items-center justify-between w-full">
+                <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">
+                  Loaded Peaks ({peakPositions.length})
+                </span>
+                {excludedResidues.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase text-rose-600 dark:text-rose-400">
+                      {excludedResidues.length} residue{excludedResidues.length === 1 ? '' : 's'} excluded
+                    </span>
+                    <button
+                      onClick={async () => {
+                        setExcludedResidues([]);
+                        try {
+                          const response = await api.put(`/api/projects/${projectUuid}/spectra/${spectrumUuid}`, { excluded_residues: [] });
+                          setSpectrum(response.data);
+                        } catch (err: any) {
+                          setFitError(err.response?.data?.detail || 'Could not clear the residue exclusions.');
+                        }
+                      }}
+                      className="text-[10px] text-blue-700 dark:text-blue-400 hover:underline"
+                    >
+                      Include all
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
             <div className="overflow-auto max-h-[250px]">
               <table className="w-full text-xs">
                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
                   <tr>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Fit</th>
                     <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">#</th>
                     <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Res #</th>
                     <th className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200">Res Name</th>
@@ -1098,7 +1199,9 @@ const SpectraAnalysis: React.FC = () => {
                     <tr
                       key={i}
                       className={`cursor-pointer transition-colors ${
-                        selectedPeakIndicesSet.has(i)
+                        isPeakExcluded(p)
+                          ? 'opacity-40'
+                          : selectedPeakIndicesSet.has(i)
                           ? 'bg-amber-50 dark:bg-amber-900/20'
                           : 'hover:bg-blue-50/50 dark:hover:bg-blue-900/10'
                       }`}
@@ -1110,6 +1213,15 @@ const SpectraAnalysis: React.FC = () => {
                         setPlotYRange([p.Y_PPM + yr, p.Y_PPM - yr]);
                       }}
                     >
+                      <td className="px-3 py-1.5" onClick={e => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={!isPeakExcluded(p)}
+                          onChange={() => toggleResidueExclusion(residueToken(p))}
+                          title={isPeakExcluded(p) ? 'Include this residue in the fit again' : 'Exclude this residue from the fit'}
+                          className="w-3.5 h-3.5 accent-blue-600 cursor-pointer"
+                        />
+                      </td>
                       <td className="px-3 py-1.5 text-slate-900 dark:text-slate-200">{i + 1}</td>
                       <td className="px-3 py-1.5 text-slate-900 dark:text-slate-200">{p.RES_NUM ?? '—'}</td>
                       <td className="px-3 py-1.5 text-slate-900 dark:text-slate-200">{p.RES_NAME ?? '—'}</td>
@@ -1206,6 +1318,27 @@ const SpectraAnalysis: React.FC = () => {
   };
   // --- Peak Fitting handlers ---
 
+  const residueToken = (p: any) => String(p.RES_NUM ?? p.ASS ?? '').trim();
+  const isPeakExcluded = (p: any) => isResidueExcluded(p.RES_NUM ?? p.ASS, excludedResidues);
+
+  const toggleResidueExclusion = async (token: string) => {
+    if (!token) return;
+    const next = excludedResidues.includes(token)
+      ? excludedResidues.filter(r => r !== token)
+      : [...excludedResidues, token];
+    const previous = excludedResidues;
+    setExcludedResidues(next);
+    try {
+      const response = await api.put(`/api/projects/${projectUuid}/spectra/${spectrumUuid}`, {
+        excluded_residues: next,
+      });
+      setSpectrum(response.data);
+    } catch (err: any) {
+      setExcludedResidues(previous);
+      setFitError(err.response?.data?.detail || 'Could not save the residue exclusion.');
+    }
+  };
+
   const runFitting = async () => {
     try {
       setIsFitting(true);
@@ -1219,7 +1352,7 @@ const SpectraAnalysis: React.FC = () => {
         `/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting/run`,
         {
           ...fitConfig,
-          peaks: peakPositions.map(p => ({
+          peaks: peakPositions.filter(p => !isPeakExcluded(p)).map(p => ({
             ...p,
             X_RADIUS_PPM: p.X_RADIUS_PPM,
             Y_RADIUS_PPM: p.Y_RADIUS_PPM,

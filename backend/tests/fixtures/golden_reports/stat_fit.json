@@ -1,11 +1,12 @@
 {
+  "model_schema": 2,
   "analysis_name": "stat_fit",
   "analysis_type": "CPMG",
   "analysis_dir": "stat_fit",
   "results": {},
   "provenance": {
     "timestamp_iso": "2026-01-01T00:00:00+00:00",
-    "resoflow_version": "2026.2.0",
+    "resoflow_version": "2026.12.0",
     "git_sha": "PINNED",
     "chemex_version": "2026.6.1",
     "chemex_image_digest": "sha256:unavailable",

@@ -1,10 +1,11 @@
-"""Golden round trips for every TOML example on the ChemEx v2 method-files page.
+"""Golden round trips for the internal method-example corpus.
 
-Shared with frontend/src/lib/docsExamples.contract.test.ts (same pinned emitted bytes).
-Every example must also be read by ChemEx, and our emission must mean exactly what
-the original means (identical ChemEx canonical rendering). The v2 examples are also
-validated semantically by ChemEx against a docs-shaped dataset derived from the
-cest_15n fixture (spins renamed to the docs' residues, 800.13 MHz, 23 °C).
+These fixtures are the fixture-based pool the documentation *used* to publish.
+The published examples now live in docs/examples/method/ and are pinned by
+tests/test_docs_method_examples.py; this suite stays because it validates the
+emitter against a realistic, multi-step corpus that the docs examples do not
+cover (v1 conversion, ChemEx's own three-state file, semantic validation against
+a dataset). Fixture data is test-only and must not reach docs/.
 """
 
 from __future__ import annotations

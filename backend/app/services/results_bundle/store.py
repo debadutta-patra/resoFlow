@@ -71,9 +71,11 @@ def get_etag(run_dir: Union[str, Path]) -> str:
     """Generate ETag quoted string based on bundle fingerprint."""
     r_dir = Path(run_dir).resolve()
     manifest = get_manifest(r_dir)
-    if manifest and manifest.fingerprint:
+    if manifest and manifest.fingerprint and manifest.parser_version == PARSER_VERSION:
         return f'"{manifest.fingerprint}"'
-    fp = compute_bundle_fingerprint(r_dir, use_cache=True)
+    # A manifest from an older parser describes a bundle this code will replace,
+    # so its fingerprint would let a browser answer 304 with the stale body.
+    fp = compute_bundle_fingerprint(r_dir, use_cache=False)
     return f'"{fp}"'
 
 

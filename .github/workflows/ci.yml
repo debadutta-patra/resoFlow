@@ -96,3 +96,99 @@ jobs:
       - name: PyMOL / ChimeraX smoke tests
         working-directory: backend
         run: uv run pytest tests/test_structure_export_golden.py tests/test_structure_camera_export.py -q -k "runs_without_errors or accepts_the_view"
+
+  docs:
+    name: Documentation site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the page dates come from each file's Git history.
+          fetch-depth: 0
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: scripts/docs/uv.lock
+
+      # A separate environment from backend/: the site itself needs neither
+      # ChemEx, WeasyPrint nor Postgres. mkdocstrings reads resoflow/ source
+      # statically.
+      - name: Sync docs environment
+        run: uv sync --frozen --project scripts/docs
+
+      # The backend environment is needed to export the OpenAPI schema and to
+      # run the tests that keep the docs honest (method examples are read by
+      # ChemEx, so they need the real dependency).
+      - name: Sync backend environment
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Regenerate experiment pages
+        run: python3 scripts/docs/generate_experiment_pages.py backend/app/services/fitting/chemex_registry.py docs/experiments
+
+      - name: Regenerate REST reference
+        run: |
+          PYTHONPATH=backend uv run --project backend python scripts/docs/export_openapi.py
+          python3 scripts/docs/generate_rest_api_page.py
+
+      - name: Generated files are committed
+        run: git diff --exit-code -- docs/experiments docs/includes/rest-endpoints.md docs/assets/openapi.json
+
+      # Fixture data is not cleared for distribution: no page may copy, include
+      # or reference it, and no screenshot may be made from it.
+      - name: No test fixture data in the docs
+        run: |
+          if grep -rn "backend/tests/fixtures" docs/; then
+            echo "::error::docs/ must not reference backend/tests/fixtures"
+            exit 1
+          fi
+
+      # Warnings fail the job: a broken link, a missing snippet or a bad anchor
+      # must not reach the published site.
+      - name: Build site
+        run: uv run --project scripts/docs zensical build --strict
+
+      # Strict builds catch missing pages and snippets but not a dead anchor or
+      # an image that was never added; this resolves every relative link.
+      - name: Links and anchors resolve
+        run: python3 scripts/docs/check_links.py
+
+      # Keeps the docs honest against the code: every configuration variable
+      # and installer flag is documented, and every published TOML example and
+      # REST route is what the code produces.
+      - name: Documentation is in step with the code
+        working-directory: backend
+        run: |
+          uv run pytest tests/test_docs_environment_variables.py tests/test_docs_method_examples.py tests/test_docs_parameter_examples.py tests/test_docs_rest_api.py tests/test_docs_installer_flags.py tests/test_docs_citation.py tests/test_docs_roadmap.py -q
+
+      - name: Upload Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy-docs:
+    name: Deploy documentation to Pages
+    needs: docs
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
