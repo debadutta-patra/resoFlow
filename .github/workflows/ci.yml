@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feat/**"]
+    branches: [main, "feat/**", "docs/**"]
   pull_request:
 
 concurrency:
@@ -169,7 +169,7 @@ jobs:
           uv run pytest tests/test_docs_environment_variables.py tests/test_docs_method_examples.py tests/test_docs_parameter_examples.py tests/test_docs_rest_api.py tests/test_docs_installer_flags.py tests/test_docs_citation.py tests/test_docs_roadmap.py -q
 
       - name: Upload Pages artifact
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/docs/zensical-site')
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
@@ -177,7 +177,7 @@ jobs:
   deploy-docs:
     name: Deploy documentation to Pages
     needs: docs
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/docs/zensical-site')
     runs-on: ubuntu-latest
     permissions:
       pages: write
