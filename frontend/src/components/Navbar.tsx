@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUserRuns } from '../context/RunsContext';
 import { ThemeToggle } from './ThemeToggle';
+import HelpLink from './HelpLink';
 import { RunsPanel } from './dashboard/RunsPanel';
 import { 
   Atom, 
@@ -128,6 +129,7 @@ const Navbar: React.FC = () => {
               )}
             </div>
 
+            <HelpLink />
             <ThemeToggle />
             
             <div className="flex flex-col text-right hidden sm:flex">

@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import nmrSpectraDark from '../assets/nmr_spectra_dark.jpg';
 import nmrSpectraLight from '../assets/nmr_spectra_light.jpg';
 import { ChevronDown, Activity, Folder } from 'lucide-react';
+import HelpLink from './HelpLink';
 
 const ProjectNavbar: React.FC = () => {
   const location = useLocation();
@@ -154,6 +155,9 @@ const ProjectNavbar: React.FC = () => {
               )}
             </div>
 
+            <div className="ml-auto pl-2">
+              <HelpLink label="Help" />
+            </div>
           </div>
         </div>
       </div>
