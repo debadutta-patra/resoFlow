@@ -138,6 +138,7 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
   const [seed, setSeed] = useState<number | undefined>(undefined);
   const [excludedPlanes, setExcludedPlanes] = useState<Record<number, number[]>>({});
   const [planeTimes, setPlaneTimes] = useState<Record<number, number[]>>({});
+  const [planeTimesError, setPlaneTimesError] = useState<string>('');
   const [plotColor, setPlotColor] = useState('#f43f5e'); // Fit color (rose-500)
   const [observedColor, setObservedColor] = useState('#6366f1'); // Observed color (indigo-500)
   const [ratesColor, setRatesColor] = useState('#6366f1'); // Rates plot color (indigo-500)
@@ -312,17 +313,23 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
     if (!isRelaxation) return;
     let cancelled = false;
     (async () => {
+      const failed: string[] = [];
       const entries = await Promise.all(
         currentAnalysis.spectra.map(async s => {
           try {
-            const res = await api.get(`/api/projects/${projectUuid}/spectra/${s.id}/relaxation-times`);
+            // The route addresses spectra by UUID, not by database id.
+            const res = await api.get(`/api/projects/${projectUuid}/spectra/${s.spectrum_uuid}/relaxation-times`);
             return [s.id, (res.data.times || []) as number[]] as const;
-          } catch {
+          } catch (err: any) {
+            failed.push(`${s.name}: ${err?.response?.data?.detail || 'request failed'}`);
             return [s.id, [] as number[]] as const;
           }
         })
       );
-      if (!cancelled) setPlaneTimes(Object.fromEntries(entries));
+      if (!cancelled) {
+        setPlaneTimes(Object.fromEntries(entries));
+        setPlaneTimesError(failed.join(' — '));
+      }
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -902,7 +909,12 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
                                     </div>
                                 );
                             })}
-                            {Object.values(planeTimes).every(v => v.length === 0) && (
+                            {planeTimesError && (
+                                <p className="text-xs text-rose-600 dark:text-rose-400 mb-2">
+                                    Could not read the delay list: {planeTimesError}
+                                </p>
+                            )}
+                            {!planeTimesError && Object.values(planeTimes).every(v => v.length === 0) && (
                                 <p className="text-xs italic text-slate-700 dark:text-slate-300">
                                     No delay list found for the selected spectra, so there are no planes to filter.
                                 </p>
