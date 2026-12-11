@@ -1,5 +1,32 @@
 # Changelog
 
+## 2026.12.0 — 2026-12-11
+
+First release with a version number, in the calendar scheme resoFlow now shares with ChemEx.
+
+### Documentation site
+
+- A Zensical site built from `docs/` in seven sections — Get started, User guide, Concepts, Experiments, Administration, Developer, Reference — published to GitHub Pages, with 29 experiment pages generated from `MODULE_METADATA`.
+- The README shrinks to an overview that links the site; the 653-line administration prose moves to Administration pages.
+- The user guide splits into one page per screen; Concepts explains the science once and links back to each setting.
+- Documentation licensed CC BY 4.0, separate from the GPL-3.0 code.
+
+### Documentation that is checked by the build
+
+- The REST reference renders the exported OpenAPI schema: 182 operations in 18 tag groups, with `openapi.json` published for download.
+- Method and parameter TOML examples are docs-owned files; the suite re-emits each one to its own bytes and has ChemEx read it.
+- Tests fail if an environment variable or an installer flag the code reads is undocumented, or if the published schema or generated pages go stale.
+- The docs CI job builds with warnings as errors and fails if a page references test fixture data.
+
+### Fixed documentation errors
+
+- "ChemEx always runs in ephemeral Podman containers" → the launcher picks `local` or `podman`; installed deployments use `podman`.
+- Nine configuration variables added to the reference (`RESOFLOW_LAUNCHER`, `RESOFLOW_USE_CONTAINER`, `RESOFLOW_CHEMEX_WORKERS`, `RESOFLOW_CHEMEX_NATIVE_THREADS`, `RESOFLOW_ENABLE_STRUCTURE_VIEWER`, `RESOFLOW_SELINUX_MOUNT`, `RESOFLOW_KEEP_IMAGES`, `RESOFLOW_IMAGE_CLEANUP`, `PROJECTS_STORAGE_PATH`).
+- The stale "Podman 4.0 or higher is required" row now matches the installer: 3.4 or later, Ubuntu 22.04 supported.
+- The project index is `project.json`, not `resoFlow.json`.
+- `--keep-images` and `--no-image-cleanup` documented.
+
+
 ## ChemEx 2026.9.2 Upgrade & Library Integration
 
 resoFlow has migrated to `chemex==2026.9.2` using a dedicated library execution engine (`resoflow.chemex_api` + `resoflow.engine`).
