@@ -340,6 +340,18 @@ Two rules changed while phase 0 ran. They override the mechanism named elsewhere
 1. **Fixture data is not referenced from `docs/` at all.** The "Keeping docs honest" table proposed including the contract-tested TOML examples from `backend/tests/fixtures/method_contract/docs_examples/emitted/`. That conflicts with the distribution rule, so the pages no longer include or cite anything under `backend/tests/fixtures/`. The methods behind them are unchanged: the reference pages carry marked placeholders until docs-owned, test-pinned examples exist (phase 1), and the CI docs job fails if `docs/` references that directory.
 2. **`docs/REPO_GRAPH.md` moves to `design-notes/REPO_GRAPH.md`.** It is committed there rather than kept gitignored, so `CLAUDE.md` and the skills resolve it on every clone. The public site's map stays at `docs/developer/repository-map.md`.
 
+### Phase 5 amendment: the offline plugin
+
+The plan asked for the in-app build to enable Zensical's `offline` plugin.
+That plugin works by disabling directory URLs, so `/reference/citing/` becomes
+`/reference/citing.html`. Shipping that as the published build breaks the
+Pages URL scheme and every README link.
+
+The in-app site is served over HTTP by Caddy, so it does not need `file://`
+support; phase 5 therefore serves the normal build at `/docs`. If an
+air-gapped lab needs documentation it can open from disk, that is a separate
+offline artifact built for the bundle, not the image.
+
 ## Risks
 
 The biggest risk is the UI changing under the docs: the Methods and Parameters tabs are being redesigned, and they are the largest P0 pages.

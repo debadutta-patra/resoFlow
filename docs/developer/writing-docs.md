@@ -16,6 +16,15 @@ Run both from the repository root, because snippet includes resolve from there. 
 
 The dependencies are pinned exactly in `scripts/docs/pyproject.toml`; bump them in their own pull request. `--strict` turns a warning into an error, and one of them is expected locally: a page that has never been committed has no Git history for the "last updated" date. Commit the page, or build without `--strict` while drafting. CI always has history, so it always builds strictly.
 
+## The build that ships in the app
+
+`containers/Containerfile.web` builds these pages inside the web image and
+serves them at `/docs` (Caddy maps `/srv/docs`). That build has no `.git`, so
+page dates fall back to the build date; it is the only reason it is not
+strict. Anything that changes the URL scheme — the `offline` plugin, for
+example, which turns pages into `page.html` — is wrong for this site: the
+published URLs and the README links depend on directory style.
+
 ## Layout
 
 | Folder | Kind of page | Write it as |
