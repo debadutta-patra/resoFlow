@@ -47,6 +47,27 @@ Zensical. There is no `mkdocs.yml` and there will not be one.
 | Design notes and plans (not on the site) | `design-notes/` |
 | Repository graph for agents | `design-notes/REPO_GRAPH.md` |
 
+# Which page a change touches
+
+Start from what changed, not from the folder. A change that users cannot see
+needs no page; a change to a documented default always does.
+
+| Change | Update |
+|--------|--------|
+| A route in `backend/app/routers/` | `developer/rest-api.md` — regenerate, never hand-edit the tables |
+| A new environment variable read in the code | `reference/environment-variables.md`, and `administration/configuration.md` if an admin sets it |
+| An installer flag in `deploy/install.sh` | `administration/installer-options.md` and `reference/cli.md` |
+| A `resoflow` or maintenance subcommand | `reference/cli.md` |
+| Method or parameter TOML grammar | `reference/method-toml.md` / `reference/parameter-toml.md` (add a pinned example) and `developer/toml-contract.md` |
+| A new experiment in `chemex_registry.py` | regenerate `experiments/`; touch `concepts/` only if the physics changes |
+| A feature flag | `administration/configuration.md`, with an "Experimental" callout naming the variable |
+| Uncertainty, resolution order or statistics | `concepts/uncertainty.md` and `user-guide/results-and-statistics.md` |
+| Project files or `project.json` | `reference/project-layout.md` |
+| The structure viewer | `user-guide/structure-viewer.md`, `developer/structure-viewer-internals.md` |
+| Report templates or figures | `developer/reporting.md` and `user-guide/reports-and-export.md` |
+| A user-visible screen | its `user-guide/` page, plus a screenshot placeholder if none exists |
+| A release | `reference/changelog.md` renders `CHANGELOG.md`; the `release` skill lists the steps |
+
 ---
 
 # Build and preview
