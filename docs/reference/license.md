@@ -4,7 +4,15 @@ resoFlow is free software: you can redistribute it and/or modify it under the te
 
 resoFlow is distributed in the hope that it will be useful, but without any warranty; without even the implied warranty of merchantability or fitness for a particular purpose. See the [full licence text](https://github.com/debadutta-patra/resoFlow/blob/main/LICENSE).
 
-<!-- TODO(docs): state the licence of this documentation (for example CC BY 4.0) once decided. -->
+## This documentation
+
+The documentation text and the figures in it are licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/), separate from the code.
+
+You may copy, adapt and redistribute them for any purpose, including commercially, provided you give appropriate credit, link to the licence, and indicate whether changes were made. A suitable attribution is:
+
+> resoFlow documentation, resoFlow Authors, CC BY 4.0, https://github.com/debadutta-patra/resoFlow
+
+Code samples in the documentation are part of the software and stay under GPL-3.0. Every figure is generated from simulated data by the scripts in the repository; figures are not derived from any third-party dataset.
 
 ## Third-party software
 
