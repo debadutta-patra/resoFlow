@@ -114,6 +114,22 @@ describe('PickCestPanel', () => {
     expect(state().picks['10N'].cs_b).toBe(119.31);
   });
 
+  it('uses the click clientX and graph scale instead of a stale Plotly pointerX', () => {
+    render(<Harness />);
+    const p2c = vi.fn(() => 117.31);
+    const graph = {
+      _fullLayout: { width: 400 },
+      getBoundingClientRect: () => ({ left: 100, width: 200 }),
+    };
+    const target = { closest: vi.fn(() => graph) };
+    click({
+      points: [{ x: 124, xaxis: { p2c, _offset: 50 } }],
+      event: { clientX: 225, pointerX: 150, target, altKey: true },
+    });
+    expect(p2c).toHaveBeenCalledWith(200);
+    expect(state().picks['10N'].cs_a).toBe(117.31);
+  });
+
   it('shows signed Δϖ in ppm and Hz', () => {
     render(<Harness initialPicks={{ '10N': { cs_a: 118, cs_b: 117 } }} />);
     expect(screen.getByTestId('delta-varpi').textContent).toBe(`· Δϖ −1.000 ppm (−${(HZ).toFixed(1)} Hz)`);
