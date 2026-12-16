@@ -39,6 +39,7 @@ import {
 import { NestedConfigGroup, type B1DistributionConfig } from './cest/NestedConfigGroup';
 import { ProfileFilterControls } from './cest/ProfileFilterControls';
 import { CpmgDispersionTab, type CpmgProfileItem, type RexSeedRecord } from './cpmg/CpmgDispersionTab';
+import { AnalysisSidebarTabs, type AnalysisSidebarTab } from './AnalysisSidebarTabs';
 import { fitCurvesFromResults } from '../lib/cpmgInspection';
 import { PickCestPanel, type PickKey, type CestMasks } from './cest/PickCestPanel';
 import { fittedShiftsFromResults, initPicksFromPeaks } from '../lib/cestPicking';
@@ -791,20 +792,45 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
   const handleBulkSetExcluded = parameterEditor.addExcluded;
 
-  // Styles
-  const tabCls = (key: TabKey) =>
-    `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap w-auto md:w-full ${
-      isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'
-    } ${
-      activeTab === key
-        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50'
-        : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'
-    }`;
-
   const sectionCls = "bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700";
   const btnPrimary = "px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-all shadow-sm disabled:opacity-50";
   const btnSecondary = "px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg transition-all";
   const inputCls = "w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 dark:text-slate-200";
+
+  const sidebarTabs: AnalysisSidebarTab<TabKey>[] = [
+    {
+      id: 'experiments',
+      label: 'Experiments',
+      icon: <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />,
+      badge: { count: generatedExperiments.length, className: 'ml-auto px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-500 rounded-full text-[10px]' },
+    },
+    {
+      id: 'pick_cest',
+      label: 'Pick CEST',
+      icon: <img src={atomSpinIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />,
+      badge: { count: cestProfiles.length, className: 'ml-auto px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-500 rounded-full text-[10px]' },
+    },
+    {
+      id: 'dispersion',
+      label: 'Inspect Dispersion',
+      icon: <img src={atomSpinIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />,
+      badge: { count: cpmgProfiles.length, className: 'ml-auto px-1.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-500 rounded-full text-[10px]' },
+    },
+    { id: 'parameters', label: 'Parameters', icon: <img src={fitParametersIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" /> },
+    { id: 'methods', label: 'Methods', icon: <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-700 dark:text-indigo-500" /> },
+    { id: 'logs', label: 'Logs', icon: <img src={terminalLogsIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" /> },
+    ...((status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED' || analysisResults)
+      ? [{
+          id: 'results' as const,
+          label: 'Results',
+          icon: <img src={peakFittingIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />,
+          onClick: () => {
+            setActiveTab('results');
+            if (!analysisResults) loadResults();
+          },
+        }]
+      : []),
+  ];
 
   return (
     <div className="space-y-6">
@@ -899,57 +925,12 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
       <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm flex flex-col md:flex-row min-h-[600px]">
         {/* Sidebar */}
         <div className={`${isSidebarCollapsed ? 'w-full md:w-20' : 'w-full md:w-64'} flex-shrink-0 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/10 p-4 flex flex-row md:flex-col gap-2 overflow-x-auto md:overflow-x-visible transition-all duration-300`}>
-          <button onClick={() => setActiveTab('experiments')} className={tabCls('experiments')} title="Experiments">
-            <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-            <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Experiments</span>
-            {generatedExperiments.length > 0 && !isSidebarCollapsed && (
-              <span className="ml-auto px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-500 rounded-full text-[10px]">
-                {generatedExperiments.length}
-              </span>
-            )}
-          </button>
-
-          <button onClick={() => setActiveTab('pick_cest')} className={tabCls('pick_cest')} title="Pick CEST">
-            <img src={atomSpinIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-            <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Pick CEST</span>
-            {cestProfiles.length > 0 && !isSidebarCollapsed && (
-              <span className="ml-auto px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-500 rounded-full text-[10px]">
-                {cestProfiles.length}
-              </span>
-            )}
-          </button>
-
-          <button onClick={() => setActiveTab('dispersion')} className={tabCls('dispersion')} title="Inspect Dispersion">
-            <img src={atomSpinIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-            <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Inspect Dispersion</span>
-            {cpmgProfiles.length > 0 && !isSidebarCollapsed && (
-              <span className="ml-auto px-1.5 py-0.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-500 rounded-full text-[10px]">
-                {cpmgProfiles.length}
-              </span>
-            )}
-          </button>
-
-          <button onClick={() => setActiveTab('parameters')} className={tabCls('parameters')} title="Parameters">
-            <img src={fitParametersIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-            <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Parameters</span>
-          </button>
-
-          <button onClick={() => setActiveTab('methods')} className={tabCls('methods')} title="Methods">
-            <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-700 dark:text-indigo-500" />
-            <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Methods</span>
-          </button>
-
-          <button onClick={() => setActiveTab('logs')} className={tabCls('logs')} title="Logs">
-            <img src={terminalLogsIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-            <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Logs</span>
-          </button>
-
-          {(status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED' || analysisResults) && (
-            <button onClick={() => { setActiveTab('results'); if (!analysisResults) loadResults(); }} className={tabCls('results')} title="Results">
-              <img src={peakFittingIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-              <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Results</span>
-            </button>
-          )}
+          <AnalysisSidebarTabs
+            activeTab={activeTab}
+            collapsed={isSidebarCollapsed}
+            tabs={sidebarTabs}
+            onSelect={(tab) => setActiveTab(tab)}
+          />
 
           {/* Collapse toggle at bottom */}
           <div className="hidden md:flex flex-grow flex-col justify-end mt-4">

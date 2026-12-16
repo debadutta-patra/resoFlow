@@ -7,11 +7,12 @@ based on the actual data present in the results bundle.
 
 from __future__ import annotations
 
+import os
 from typing import Any, Dict, List, Optional
 
 from ..fitting.chemex_output.models import StepResult, StepResidueModel
 from ..results_bundle import store, is_bundle_valid
-from ...routers.analysis import _get_analysis_run_dir
+from ..analysis_paths import get_analysis_run_dir
 from ...models import Analysis
 
 
@@ -411,7 +412,7 @@ def build_metric_catalogue(
 ) -> List[Dict[str, Any]]:
     """Build the complete metric catalogue for an analysis and step."""
     # Get run directory and validate bundle
-    run_dir = _get_analysis_run_dir(analysis)
+    run_dir = get_analysis_run_dir(analysis)
     if not run_dir or not os.path.exists(run_dir):
         return []
     
@@ -482,9 +483,3 @@ def _metric_has_data(step: StepResult, metric_def: Dict[str, Any]) -> bool:
         return False
     
     return False
-
-
-import os
-from ...routers.analysis import _get_analysis_run_dir
-from ...services.results_bundle import store, is_bundle_valid
-from ...models import Analysis
