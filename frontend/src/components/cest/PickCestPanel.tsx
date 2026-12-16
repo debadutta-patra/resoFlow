@@ -299,6 +299,30 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
     browser.recordUndo(`Mask plane ${plane} (${label})`, () => setMasks(() => before));
   };
 
+  const chemicalShiftAtPointer = (event: any): number | null => {
+    const point = event.points?.[0];
+    const axis = point?.xaxis;
+    const ev = event.event;
+    if (!axis || typeof axis.p2c !== 'function') return null;
+
+    let plotX: number | null = null;
+    const target = ev?.target as Element | null | undefined;
+    const graph = target?.closest?.('.js-plotly-plot') as HTMLElement | null | undefined;
+    if (graph && Number.isFinite(ev?.clientX)) {
+      const rect = graph.getBoundingClientRect();
+      const graphWidth = (graph as any)._fullLayout?.width;
+      const scaleX = Number.isFinite(graphWidth) && rect.width > 0 ? graphWidth / rect.width : 1;
+      plotX = (ev.clientX - rect.left) * scaleX - (axis._offset || 0);
+    } else if (Number.isFinite(ev?.pointerX)) {
+      // Plotly's pointerX is relative to the graph div, including the axis offset.
+      plotX = ev.pointerX - (axis._offset || 0);
+    }
+
+    if (plotX === null) return null;
+    const x = axis.p2c(plotX);
+    return Number.isFinite(x) ? x : null;
+  };
+
   const handlePlotClick = (event: any) => {
     if (!profile) return;
     const pt = event.points?.[0];
@@ -309,11 +333,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
       if (meta?.kind === 'data' && typeof pt.customdata === 'number') toggleMask(meta.label, pt.customdata);
       return;
     }
-    let x: number | undefined = pt?.x;
-    if (ev && pt?.xaxis) {
-      const preciseX = pt.xaxis.p2c((ev as any).layerX - (pt.xaxis._offset || 0));
-      if (preciseX !== undefined && !isNaN(preciseX)) x = preciseX;
-    }
+    let x: number | undefined = chemicalShiftAtPointer(event) ?? pt?.x;
     if (x === undefined || !Number.isFinite(x)) return;
     // Snap to the local minimum unless Alt is held.
     if (!ev?.altKey) {
