@@ -3,7 +3,25 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from . import models, database
-from .routers import auth, dashboard, projects, admin, fs, peak_fitting, analysis, experiments, cpmg, sdm, capabilities, exchange, chemex, inspection, structure
+from .routers import (
+    auth,
+    dashboard,
+    projects,
+    admin,
+    fs,
+    peak_fitting,
+    analysis,
+    analysis_statistics,
+    analysis_grid,
+    experiments,
+    cpmg,
+    sdm,
+    capabilities,
+    exchange,
+    chemex,
+    inspection,
+    structure,
+)
 
 database.init_db()
 
@@ -43,6 +61,8 @@ app.include_router(admin.router)
 app.include_router(fs.router)
 app.include_router(peak_fitting.router)
 app.include_router(analysis.router)
+app.include_router(analysis_statistics.router)
+app.include_router(analysis_grid.router)
 app.include_router(analysis.analysis_report_router)
 app.include_router(analysis.analysis_report_router, prefix="/api")
 app.include_router(experiments.router)

@@ -440,8 +440,8 @@ def list_structure_sources(
     for analysis in analyses:
         # Get steps from results bundle
         from ..services.results_bundle import store, is_bundle_valid
-        from ..routers.analysis import _get_analysis_run_dir
-        run_dir = _get_analysis_run_dir(analysis)
+        from ..services.analysis_paths import get_analysis_run_dir
+        run_dir = get_analysis_run_dir(analysis)
         steps = []
         fit_mode = "global"
         
