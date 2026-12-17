@@ -170,16 +170,16 @@
         "sha256": "2bbf19fba71e95e1455a26a3802e9986b9ddd4a6bbfb57d7ea6bcf2d5e880a0a"
       },
       {
+        "filename": "constrained.toml",
+        "sha256": "beb4ada517b259202cf0eb211442d4acf6c0273d677a3095e65f274c46a519e0"
+      },
+      {
         "filename": "fitted.toml",
         "sha256": "7b6c41248de83c888a6747cb9ff6749797427124d2022146fc7372f7086ffce6"
       },
       {
         "filename": "fixed.toml",
         "sha256": "8697fb783332458325f9fb5452a3c886d308a10f4333f19e34e5ddc2d09a759a"
-      },
-      {
-        "filename": "constrained.toml",
-        "sha256": "beb4ada517b259202cf0eb211442d4acf6c0273d677a3095e65f274c46a519e0"
       }
     ],
     "minimizer": "Levenberg-Marquardt (leastsq)",

@@ -44,8 +44,10 @@ def test_committed_schema_matches_the_application() -> None:
     exporter = _load("export_openapi", SCRIPTS / "export_openapi.py")
     from app.main import app
 
-    expected = json.loads(json.dumps(app.openapi(), sort_keys=True))
-    committed = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
+    expected = exporter.canonicalize_schema(app.openapi())
+    committed = exporter.canonicalize_schema(
+        json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
+    )
     assert committed == expected, (
         "docs/assets/openapi.json is stale: regenerate with "
         "`PYTHONPATH=backend uv run --project backend python scripts/docs/export_openapi.py`"

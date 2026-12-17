@@ -64,10 +64,10 @@
           "bundle_status": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "default": "NONE",
@@ -81,10 +81,10 @@
           "celery_task_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Celery Task Id"
@@ -92,10 +92,10 @@
           "chemex_image_digest": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Chemex Image Digest"
@@ -103,10 +103,10 @@
           "chemex_version": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Chemex Version"
@@ -131,10 +131,10 @@
           "error_message": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Error Message"
@@ -156,10 +156,10 @@
           "log_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Log Path"
@@ -171,10 +171,10 @@
           "parameters": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Parameters"
@@ -186,10 +186,10 @@
           "results_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Results Path"
@@ -220,10 +220,10 @@
           "summary_redchi": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Summary Redchi"
@@ -259,10 +259,10 @@
           "parameters": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Parameters"
@@ -328,10 +328,10 @@
           "noise_model": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "default": "lineshape",
@@ -358,10 +358,10 @@
           "uncertainty_method": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "default": "covariance",
@@ -396,10 +396,10 @@
           "error_message": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Error Message"
@@ -407,10 +407,10 @@
           "log_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Log Path"
@@ -418,10 +418,10 @@
           "name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Name"
@@ -429,10 +429,10 @@
           "parameters": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Parameters"
@@ -440,10 +440,10 @@
           "results_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Results Path"
@@ -451,10 +451,10 @@
           "status": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Status"
@@ -507,10 +507,10 @@
           "structure_file": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Structure File"
@@ -555,10 +555,10 @@
           "client_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Client Id"
@@ -566,10 +566,10 @@
           "client_secret": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "format": "password",
@@ -614,10 +614,10 @@
           "client_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Client Id"
@@ -625,10 +625,10 @@
           "client_secret": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "format": "password",
@@ -735,10 +735,10 @@
           "radius": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Radius"
@@ -780,10 +780,10 @@
           "method_toml": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Method Toml"
@@ -796,10 +796,10 @@
           "parameter_toml": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Parameter Toml"
@@ -842,10 +842,10 @@
           "method_toml": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Method Toml"
@@ -858,10 +858,10 @@
           "parameter_toml": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Parameter Toml"
@@ -892,10 +892,10 @@
           "noise": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Noise"
@@ -1027,10 +1027,10 @@
           "delta_sigma_ppm": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "description": "Custom 15N CSA in ppm (negative).",
@@ -1039,10 +1039,10 @@
           "delta_sigma_preset": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "default": "-160",
@@ -1052,10 +1052,10 @@
           "r_nh_angstrom": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "description": "Custom N-H distance in Angstrom.",
@@ -1064,10 +1064,10 @@
           "r_nh_preset": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "default": "1.02",
@@ -1083,10 +1083,10 @@
           "b0": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "B0"
@@ -1109,10 +1109,10 @@
             "items": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ]
             },
@@ -1271,10 +1271,10 @@
           "experiments": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Experiments"
@@ -1307,10 +1307,10 @@
           "molecular_weight": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Molecular Weight"
@@ -1326,10 +1326,10 @@
           "protein_sequence": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Protein Sequence"
@@ -1419,10 +1419,10 @@
           "noise": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Noise"
@@ -1569,10 +1569,10 @@
           "modified": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Modified"
@@ -1629,10 +1629,10 @@
           "threshold": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Threshold"
@@ -1646,10 +1646,10 @@
           "celery_task_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Celery Task Id"
@@ -1678,10 +1678,10 @@
           "error_message": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Error Message"
@@ -1697,10 +1697,10 @@
           "log_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Log Path"
@@ -1755,10 +1755,10 @@
           "error": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Error"
@@ -1774,10 +1774,10 @@
           "nmr_res_name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Nmr Res Name"
@@ -1789,10 +1789,10 @@
           "nmr_symbol": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Nmr Symbol"
@@ -1824,10 +1824,10 @@
           "struct_ins_code": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Struct Ins Code"
@@ -1859,10 +1859,10 @@
           "value": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Value"
@@ -1975,13 +1975,13 @@
           "burn": {
             "anyOf": [
               {
-                "type": "string"
-              },
-              {
                 "type": "integer"
               },
               {
                 "type": "null"
+              },
+              {
+                "type": "string"
               }
             ],
             "default": "auto",
@@ -2046,10 +2046,10 @@
           "raw_override": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Raw Override"
@@ -2071,10 +2071,10 @@
           "id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Id"
@@ -2123,10 +2123,10 @@
           "roles_from": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Roles From"
@@ -2134,10 +2134,10 @@
           "roles_from_step_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Roles From Step Id"
@@ -2210,10 +2210,10 @@
           "method_toml": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Method Toml"
@@ -2226,10 +2226,10 @@
           "parameter_toml": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Parameter Toml"
@@ -2242,10 +2242,10 @@
           "toml": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Toml"
@@ -2307,10 +2307,10 @@
           "analysis_uuid": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Analysis Uuid"
@@ -2318,10 +2318,10 @@
           "name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Name"
@@ -2329,10 +2329,10 @@
           "step": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Step"
@@ -2396,10 +2396,10 @@
           "created_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Created At"
@@ -2497,10 +2497,10 @@
           "bounds": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Bounds"
@@ -2508,10 +2508,10 @@
           "expression": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Expression"
@@ -2540,10 +2540,10 @@
           "value": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Value"
@@ -2598,10 +2598,10 @@
           "noise": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Noise"
@@ -2682,10 +2682,10 @@
           "log": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "default": "",
@@ -2716,10 +2716,10 @@
           "avg_redchi": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Avg Redchi"
@@ -2727,10 +2727,10 @@
           "fit_method_used": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "default": "unknown",
@@ -2739,10 +2739,10 @@
           "lineshape_used": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "default": "unknown",
@@ -2751,10 +2751,10 @@
           "redchi_plane0": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Redchi Plane0"
@@ -2865,10 +2865,10 @@
           "experiments": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Experiments"
@@ -2897,10 +2897,10 @@
           "molecular_weight": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Molecular Weight"
@@ -2916,10 +2916,10 @@
           "protein_sequence": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Protein Sequence"
@@ -2953,10 +2953,10 @@
           "experiments": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Experiments"
@@ -2973,10 +2973,10 @@
           "molecular_weight": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Molecular Weight"
@@ -2988,10 +2988,10 @@
           "protein_sequence": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Protein Sequence"
@@ -3115,10 +3115,10 @@
           "experiments": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Experiments"
@@ -3137,10 +3137,10 @@
           "molecular_weight": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Molecular Weight"
@@ -3148,10 +3148,10 @@
           "name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Name"
@@ -3159,10 +3159,10 @@
           "protein_sequence": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Protein Sequence"
@@ -3186,10 +3186,10 @@
           "max": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Max"
@@ -3197,10 +3197,10 @@
           "min": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Min"
@@ -3249,10 +3249,10 @@
           "fit_mode": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Fit Mode"
@@ -3280,10 +3280,10 @@
           "reduced_chi2": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Reduced Chi2"
@@ -3329,10 +3329,10 @@
           "noise": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Noise"
@@ -3442,10 +3442,10 @@
           "id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Id"
@@ -3486,10 +3486,10 @@
           "analysis_type": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Analysis Type"
@@ -3514,10 +3514,10 @@
           "current_step": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Current Step"
@@ -3525,10 +3525,10 @@
           "elapsed_seconds": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Elapsed Seconds"
@@ -3536,10 +3536,10 @@
           "error_reason": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Error Reason"
@@ -3547,10 +3547,10 @@
           "fit_mode": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Fit Mode"
@@ -3566,10 +3566,10 @@
           "log_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Log Path"
@@ -3618,10 +3618,10 @@
           "created_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Created At"
@@ -3650,10 +3650,10 @@
           "created_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Created At"
@@ -3729,10 +3729,10 @@
           "threshold": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Threshold"
@@ -3761,10 +3761,10 @@
           "id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Id"
@@ -3781,10 +3781,10 @@
           "qualifier": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Qualifier"
@@ -3846,10 +3846,10 @@
           "noise": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Noise"
@@ -4055,10 +4055,10 @@
           "noe_threshold": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "default": 0.65,
@@ -4068,10 +4068,10 @@
           "r1rho_tilt_angle_deg": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "description": "Effective tilt angle theta, required when converting R1rho.",
@@ -4084,10 +4084,10 @@
           "rex_cpmg_analysis_uuid": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Rex Cpmg Analysis Uuid"
@@ -4139,10 +4139,10 @@
           "b0": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "B0"
@@ -4150,10 +4150,10 @@
           "b1": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "B1"
@@ -4161,10 +4161,10 @@
           "carrier": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Carrier"
@@ -4172,10 +4172,10 @@
           "delay": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Delay"
@@ -4197,10 +4197,10 @@
           "experiment_type": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Experiment Type"
@@ -4208,10 +4208,10 @@
           "f3list_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "F3List Path"
@@ -4250,10 +4250,10 @@
           "hetnoe_mode": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Hetnoe Mode"
@@ -4270,10 +4270,10 @@
           "list_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "List Path"
@@ -4285,10 +4285,10 @@
           "peaklist_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Peaklist Path"
@@ -4307,10 +4307,10 @@
           "peaktable_json_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Peaktable Json Path"
@@ -4322,10 +4322,10 @@
           "results_json_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Results Json Path"
@@ -4348,10 +4348,10 @@
           "t_relax": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "T Relax"
@@ -4359,10 +4359,10 @@
           "temperature": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Temperature"
@@ -4370,10 +4370,10 @@
           "vclist_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Vclist Path"
@@ -4392,10 +4392,10 @@
           "vdlist_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Vdlist Path"
@@ -4414,10 +4414,10 @@
           "x_shift_offset": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "X Shift Offset"
@@ -4425,10 +4425,10 @@
           "y_shift_offset": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Y Shift Offset"
@@ -4449,10 +4449,10 @@
           "b1": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "B1"
@@ -4460,10 +4460,10 @@
           "delay": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Delay"
@@ -4485,10 +4485,10 @@
           "experiment_type": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Experiment Type"
@@ -4496,10 +4496,10 @@
           "f3list_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "F3List Path"
@@ -4511,10 +4511,10 @@
           "hetnoe_mode": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Hetnoe Mode"
@@ -4522,10 +4522,10 @@
           "list_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "List Path"
@@ -4537,10 +4537,10 @@
           "peaklist_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Peaklist Path"
@@ -4548,10 +4548,10 @@
           "t_relax": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "T Relax"
@@ -4559,10 +4559,10 @@
           "vclist_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Vclist Path"
@@ -4570,10 +4570,10 @@
           "vdlist_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Vdlist Path"
@@ -4581,10 +4581,10 @@
           "x_shift_offset": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "X Shift Offset"
@@ -4592,10 +4592,10 @@
           "y_shift_offset": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Y Shift Offset"
@@ -4613,10 +4613,10 @@
           "auto_base_level_sigma": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Auto Base Level Sigma"
@@ -4637,10 +4637,10 @@
             "items": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ]
             },
@@ -4651,10 +4651,10 @@
             "items": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ]
             },
@@ -4669,10 +4669,10 @@
             "items": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ]
             },
@@ -4683,10 +4683,10 @@
             "items": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ]
             },
@@ -4712,10 +4712,10 @@
           "b0": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "B0"
@@ -4723,10 +4723,10 @@
           "b1": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "B1"
@@ -4734,10 +4734,10 @@
           "carrier": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Carrier"
@@ -4745,10 +4745,10 @@
           "delay": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Delay"
@@ -4770,10 +4770,10 @@
           "experiment_type": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Experiment Type"
@@ -4781,10 +4781,10 @@
           "f3list_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "F3List Path"
@@ -4792,10 +4792,10 @@
           "file_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "File Path"
@@ -4803,10 +4803,10 @@
           "hetnoe_mode": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Hetnoe Mode"
@@ -4825,10 +4825,10 @@
           "list_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "List Path"
@@ -4836,10 +4836,10 @@
           "name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Name"
@@ -4847,10 +4847,10 @@
           "peaklist_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Peaklist Path"
@@ -4858,10 +4858,10 @@
           "peaktable_json_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Peaktable Json Path"
@@ -4869,10 +4869,10 @@
           "results_json_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Results Json Path"
@@ -4880,10 +4880,10 @@
           "t_relax": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "T Relax"
@@ -4891,10 +4891,10 @@
           "temperature": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Temperature"
@@ -4902,10 +4902,10 @@
           "vclist_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Vclist Path"
@@ -4913,10 +4913,10 @@
           "vdlist_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Vdlist Path"
@@ -4924,10 +4924,10 @@
           "x_shift_offset": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "X Shift Offset"
@@ -4935,10 +4935,10 @@
           "y_shift_offset": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Y Shift Offset"
@@ -4952,11 +4952,11 @@
           "bs": {
             "anyOf": [
               {
-                "type": "integer"
-              },
-              {
                 "additionalProperties": true,
                 "type": "object"
+              },
+              {
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -4967,11 +4967,11 @@
           "bsn": {
             "anyOf": [
               {
-                "type": "integer"
-              },
-              {
                 "additionalProperties": true,
                 "type": "object"
+              },
+              {
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -4982,11 +4982,11 @@
           "mc": {
             "anyOf": [
               {
-                "type": "integer"
-              },
-              {
                 "additionalProperties": true,
                 "type": "object"
+              },
+              {
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -4997,10 +4997,10 @@
           "mcmc": {
             "anyOf": [
               {
-                "type": "integer"
+                "$ref": "#/components/schemas/McmcSettingsSchema"
               },
               {
-                "$ref": "#/components/schemas/McmcSettingsSchema"
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -5159,10 +5159,10 @@
           "source_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Source Id"
@@ -5292,10 +5292,10 @@
           "file": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "File"
@@ -5342,10 +5342,10 @@
           "parameter_toml": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Parameter Toml"
@@ -5389,10 +5389,10 @@
           "full_name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Full Name"
@@ -5428,10 +5428,10 @@
           "full_name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Full Name"
@@ -5459,10 +5459,10 @@
           "created_at": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Created At"
@@ -5476,10 +5476,10 @@
           "family": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Family"
@@ -5617,10 +5617,10 @@
           "resolved_path": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Resolved Path"
@@ -5646,10 +5646,10 @@
             "items": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "integer"
                 },
                 {
-                  "type": "integer"
+                  "type": "string"
                 }
               ]
             },
@@ -5754,10 +5754,10 @@
           "analysis_uuid": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Analysis Uuid"
@@ -5775,10 +5775,10 @@
           "manual_max": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Manual Max"
@@ -5786,10 +5786,10 @@
           "manual_min": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Manual Min"
@@ -5797,10 +5797,10 @@
           "metric_key": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Metric Key"
@@ -5843,10 +5843,10 @@
           "step": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Step"
@@ -5854,10 +5854,10 @@
           "structure_file": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Structure File"
@@ -5865,10 +5865,10 @@
           "transform": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Transform"
@@ -5923,10 +5923,10 @@
           "analysis_uuid": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Analysis Uuid"
@@ -5934,10 +5934,10 @@
           "chain": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Chain"
@@ -5956,10 +5956,10 @@
           "manual_max": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Manual Max"
@@ -5967,10 +5967,10 @@
           "manual_min": {
             "anyOf": [
               {
-                "type": "number"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "number"
               }
             ],
             "title": "Manual Min"
@@ -5978,10 +5978,10 @@
           "metric_key": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Metric Key"
@@ -5989,10 +5989,10 @@
           "no_data_style": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "No Data Style"
@@ -6000,10 +6000,10 @@
           "numbering": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Numbering"
@@ -6022,10 +6022,10 @@
           "palette": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Palette"
@@ -6033,10 +6033,10 @@
           "range_mode": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Range Mode"
@@ -6069,10 +6069,10 @@
           "scale": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Scale"
@@ -6080,10 +6080,10 @@
           "step": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Step"
@@ -6091,10 +6091,10 @@
           "structure_file": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Structure File"
@@ -6102,10 +6102,10 @@
           "transform": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "null"
               },
               {
-                "type": "null"
+                "type": "string"
               }
             ],
             "title": "Transform"
@@ -6211,10 +6211,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -6227,10 +6227,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -6363,10 +6363,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -6379,10 +6379,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -6516,10 +6516,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -6532,10 +6532,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -6596,10 +6596,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -6668,10 +6668,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -6684,10 +6684,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -6810,10 +6810,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -6826,10 +6826,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -7183,10 +7183,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -7199,10 +7199,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -7335,10 +7335,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -7351,10 +7351,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -7488,10 +7488,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -7504,10 +7504,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -7568,10 +7568,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -7640,10 +7640,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -7656,10 +7656,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -7782,10 +7782,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -7798,10 +7798,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -8106,10 +8106,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "description": "Directory path to browse",
@@ -8713,10 +8713,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ],
               "title": "Temperature"
@@ -8729,10 +8729,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ],
               "title": "Static Field"
@@ -9528,10 +9528,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -10540,10 +10540,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Name"
@@ -11037,10 +11037,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -11946,10 +11946,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -12130,10 +12130,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -12284,10 +12284,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -12300,10 +12300,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -12717,10 +12717,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -12798,10 +12798,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -12936,10 +12936,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -13080,10 +13080,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Token"
@@ -13096,10 +13096,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -13405,10 +13405,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Step"
@@ -13660,10 +13660,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -13739,10 +13739,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Palette"
@@ -14008,10 +14008,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Step Name"
@@ -14108,10 +14108,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Step Name"
@@ -14223,10 +14223,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Step Name"
@@ -14313,10 +14313,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Step Name"
@@ -14394,10 +14394,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Step Name"
@@ -14538,10 +14538,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Param"
@@ -14554,10 +14554,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Group"
@@ -14634,10 +14634,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "X"
@@ -14650,10 +14650,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Y"
@@ -14666,10 +14666,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Group"
@@ -16228,10 +16228,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ],
               "title": "Manual Min"
@@ -16244,10 +16244,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ],
               "title": "Manual Max"
@@ -16290,10 +16290,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Transform"
@@ -16306,10 +16306,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Structure File"
@@ -16479,10 +16479,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Structure File"
@@ -16672,10 +16672,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ],
               "title": "Manual Min"
@@ -16688,10 +16688,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ],
               "title": "Manual Max"
@@ -16734,10 +16734,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Transform"
@@ -16750,10 +16750,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Structure File"
@@ -16889,10 +16889,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ],
               "title": "Manual Min"
@@ -16905,10 +16905,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "number"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "number"
                 }
               ],
               "title": "Manual Max"
@@ -16951,10 +16951,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Transform"
@@ -16967,10 +16967,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Structure File"
@@ -17484,10 +17484,10 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "null"
                 },
                 {
-                  "type": "null"
+                  "type": "string"
                 }
               ],
               "title": "Structure File"

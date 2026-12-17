@@ -153,7 +153,7 @@ def extract_report_provenance(
     seen_files = set()
     for s_dir in search_input_dirs:
         if s_dir.is_dir():
-            for f in s_dir.rglob("*.toml"):
+            for f in sorted(s_dir.rglob("*.toml"), key=lambda path: path.as_posix()):
                 if f.name not in seen_files:
                     seen_files.add(f.name)
                     h = calculate_file_sha256(f)

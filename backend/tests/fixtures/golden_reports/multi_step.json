@@ -32,12 +32,12 @@
         "sha256": "7422ef63e4a7e047d9bbec31ab3ff5035163198ff6e517ec7edb24c4b4f4c7c3"
       },
       {
-        "filename": "parameters.toml",
-        "sha256": "2bbf19fba71e95e1455a26a3802e9986b9ddd4a6bbfb57d7ea6bcf2d5e880a0a"
-      },
-      {
         "filename": "method_multi.toml",
         "sha256": "7025d70230601d309933b1c1b4d6894737ed3ff80d0f5c3eb3b1cb7f87c1173d"
+      },
+      {
+        "filename": "parameters.toml",
+        "sha256": "2bbf19fba71e95e1455a26a3802e9986b9ddd4a6bbfb57d7ea6bcf2d5e880a0a"
       }
     ],
     "dof_accounting": {
