@@ -32,12 +32,16 @@
         "sha256": "7422ef63e4a7e047d9bbec31ab3ff5035163198ff6e517ec7edb24c4b4f4c7c3"
       },
       {
+        "filename": "method_stat.toml",
+        "sha256": "b3b4bf553add105d0c9126e7349598b49da35bc971674d02bd0c3f3c5e47e8ee"
+      },
+      {
         "filename": "parameters.toml",
         "sha256": "2bbf19fba71e95e1455a26a3802e9986b9ddd4a6bbfb57d7ea6bcf2d5e880a0a"
       },
       {
-        "filename": "method_stat.toml",
-        "sha256": "b3b4bf553add105d0c9126e7349598b49da35bc971674d02bd0c3f3c5e47e8ee"
+        "filename": "constrained.toml",
+        "sha256": "9126ed2a8cdeea01161443a7b171df2b27c2270f019ae9d1ecbfb169b848244f"
       },
       {
         "filename": "fitted.toml",
@@ -46,10 +50,6 @@
       {
         "filename": "fixed.toml",
         "sha256": "8697fb783332458325f9fb5452a3c886d308a10f4333f19e34e5ddc2d09a759a"
-      },
-      {
-        "filename": "constrained.toml",
-        "sha256": "9126ed2a8cdeea01161443a7b171df2b27c2270f019ae9d1ecbfb169b848244f"
       }
     ],
     "dof_accounting": {

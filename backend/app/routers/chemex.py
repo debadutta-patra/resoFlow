@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .. import models, security
-from ..routers.analysis import _get_analysis_run_dir
+from ..services.analysis_paths import get_analysis_run_dir
 from ..schemas import MethodConfigSchema
 from ..services.fitting.chemex_workspace import stage_validation_workspace
 from ..services.fitting.method_emitter import MethodConfigModel, ProtectedTargetError, emit_method_toml_v2
@@ -102,7 +102,7 @@ def get_chemex_models(
 
 
 def _run_dir(analysis: models.Analysis) -> Path:
-    return Path(_get_analysis_run_dir(analysis))
+    return Path(get_analysis_run_dir(analysis))
 
 
 def _configured_experiments(analysis: models.Analysis) -> Optional[list]:

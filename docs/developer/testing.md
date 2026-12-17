@@ -58,6 +58,6 @@ chimerax --nogui --exit --script view.cxc
 
 | Job | Runs | Blocking |
 | --- | --- | --- |
-| Backend tests | The structure-viewer suite, then the full suite | The structure suite blocks; the full suite is informational for now |
+| Backend tests | All tests except those marked `slow`, then the slow tests | The non-slow suite blocks; slow parity tests remain informational while collecting CI history |
 | Frontend checks | Lint, Vitest, build | Yes |
 | Export scripts | Exported scripts in PyMOL | Yes |

@@ -1,5 +1,6 @@
 import os
 import json
+import logging
 import signal
 from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
@@ -11,6 +12,8 @@ from .. import models, schemas, database, security
 from ..celery_app import celery_app
 from ..services.log_parser import extract_failure_reason, extract_current_step
 from ..services.fitting.chemex_runner import is_chemex_container_running
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/users/me", tags=["dashboard-and-runs"])
 

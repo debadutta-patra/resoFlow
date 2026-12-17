@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..fitting.spin_system import SpinSystemKey, sort_spin_keys
 from ..results_bundle import store, is_bundle_valid
-from ...routers.analysis import _get_analysis_run_dir
+from ..analysis_paths import get_analysis_run_dir
 from ...models import Analysis, Project
 
 logger = logging.getLogger(__name__)
@@ -326,7 +326,7 @@ def get_nmr_residues_from_analysis(
     
     Returns list of (nmr_key, res_num, symbol, probe).
     """
-    run_dir = _get_analysis_run_dir(analysis)
+    run_dir = get_analysis_run_dir(analysis)
     if not run_dir or not os.path.exists(run_dir):
         return []
     
@@ -358,7 +358,7 @@ def get_metric_values(
     
     Returns dict: nmr_key -> (value, error, scope)
     """
-    run_dir = _get_analysis_run_dir(analysis)
+    run_dir = get_analysis_run_dir(analysis)
     if not run_dir or not os.path.exists(run_dir):
         return {}
     
