@@ -1,20 +1,30 @@
 import json
 import os
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from datetime import datetime
 from sqlalchemy.orm import Session
 from .. import models, schemas
 
+from .path_auth import (
+    PathAuthContext,
+    PathAuthError,
+    PathCapability,
+    authorize_child_path,
+    authorize_existing_path,
+    authorize_path,
+)
 from .path_utils import to_container_path, to_host_path, resolve_existing_path
 
-def sync_project_to_json(db: Session, project: models.Project):
+def sync_project_to_json(db: Session, project: models.Project, *, auth_ctx: Optional[PathAuthContext] = None):
     """
     Serialize project and its spectra metadata to JSON files in the project directory.
     Project JSON acts as an index for all associated spectra and analyses.
     """
     if not project.local_directory_path or not os.path.isdir(project.local_directory_path):
         return
+    if auth_ctx is not None:
+        authorize_path(auth_ctx, project.local_directory_path, PathCapability.WRITE, db=db)
 
     # 1. Individual spectra metadata first to collect filenames
     spectra_files = []
@@ -192,26 +202,84 @@ def save_fitting_to_json(spectrum: models.Spectrum, project_path: str, results: 
     return filepath
 
 
-def load_project_from_json(directory_path: str) -> Dict[str, Any]:
+def _resolve_import_path(
+    raw_path: Optional[str],
+    resolved_dir: str,
+    *,
+    auth_ctx: Optional[PathAuthContext],
+    require_within_project: bool = False,
+    db: Optional[Session] = None,
+) -> Optional[str]:
+    if not raw_path or not str(raw_path).strip():
+        return None
+    val = str(raw_path).strip()
+    if auth_ctx is None:
+        if not os.path.isabs(val):
+            return os.path.join(resolved_dir, val)
+        return resolve_existing_path(val, resolved_dir)
+
+    if not os.path.isabs(val):
+        auth = authorize_child_path(auth_ctx, resolved_dir, val, PathCapability.READ, db=db)
+        return auth.str_path
+
+    auth = authorize_path(
+        auth_ctx,
+        val,
+        PathCapability.READ,
+        base_dir=resolved_dir,
+        db=db,
+    )
+    if require_within_project:
+        try:
+            auth.canonical_path.relative_to(Path(resolved_dir).resolve())
+        except ValueError:
+            from .path_auth import PathAccessDeniedError
+
+            raise PathAccessDeniedError(internal_reason="imported_artifact_outside_project_dir")
+    return auth.str_path
+
+
+def load_project_from_json(
+    directory_path: str,
+    *,
+    auth_ctx: Optional[PathAuthContext] = None,
+    db: Optional[Session] = None,
+) -> Dict[str, Any]:
     """
     Read JSON files from a directory to reconstruct a project using the index in project.json.
-    Translates host paths to container paths if running in a containerized environment.
+    When ``auth_ctx`` is provided, every referenced directory, spectrum file,
+    ancillary list, and analysis artifact path is validated against the user's grants.
     """
-    # 1. Resolve directory path (try container path, host path, or direct)
-    resolved_dir = to_container_path(directory_path)
-    if not resolved_dir or not os.path.isdir(resolved_dir):
-        resolved_dir = resolve_existing_path(directory_path) or directory_path
-    
+    if auth_ctx is not None:
+        dir_auth = authorize_path(
+            auth_ctx,
+            directory_path,
+            PathCapability.READ,
+            must_exist=True,
+            db=db,
+        )
+        resolved_dir = dir_auth.str_path
+    else:
+        resolved_dir = to_container_path(directory_path)
+        if not resolved_dir or not os.path.isdir(resolved_dir):
+            resolved_dir = resolve_existing_path(directory_path) or directory_path
+
     if not os.path.isdir(resolved_dir):
         raise FileNotFoundError(f"Project directory not found: {directory_path}")
 
     project_json_path = os.path.join(resolved_dir, "project.json")
+    if auth_ctx is not None:
+        project_json_path = authorize_child_path(
+            auth_ctx, resolved_dir, "project.json", PathCapability.READ, db=db, single_component=True
+        ).str_path
     if not os.path.exists(project_json_path):
         raise FileNotFoundError(f"Project JSON not found in {directory_path}")
 
     with open(project_json_path, "r") as f:
         project_data = json.load(f)
 
+    # Always bind local_directory_path to the authorized directory, ignoring any
+    # untrusted local_directory_path embedded inside project.json.
     project_data["local_directory_path"] = resolved_dir
 
     # Transform project_uuid to uuid for internal DB compatibility if needed
@@ -221,15 +289,28 @@ def load_project_from_json(directory_path: str) -> Dict[str, Any]:
     # Load spectra based on the manifest in project.json
     spectra = []
     spectra_files = project_data.get("spectra_files", [])
-    
+
     spectrum_json_files = []
     if spectra_files:
-        spectrum_json_files = [os.path.join(resolved_dir, f) for f in spectra_files]
+        for fname in spectra_files:
+            if auth_ctx is not None:
+                child = authorize_child_path(
+                    auth_ctx, resolved_dir, str(fname), PathCapability.READ, db=db
+                )
+                spectrum_json_files.append(child.str_path)
+            else:
+                spectrum_json_files.append(os.path.join(resolved_dir, fname))
     else:
         # Fallback for legacy projects
         for filename in os.listdir(resolved_dir):
             if filename.startswith("spectrum_") and filename.endswith(".json"):
-                spectrum_json_files.append(os.path.join(resolved_dir, filename))
+                if auth_ctx is not None:
+                    child = authorize_child_path(
+                        auth_ctx, resolved_dir, filename, PathCapability.READ, db=db, single_component=True
+                    )
+                    spectrum_json_files.append(child.str_path)
+                else:
+                    spectrum_json_files.append(os.path.join(resolved_dir, filename))
 
     for file_path in spectrum_json_files:
         if os.path.exists(file_path):
@@ -237,42 +318,67 @@ def load_project_from_json(directory_path: str) -> Dict[str, Any]:
                 s_data = json.load(f)
                 if "spectrum_uuid" in s_data:
                     s_data["uuid"] = s_data["spectrum_uuid"]
-                
+
                 s_uuid = s_data.get("spectrum_uuid", "")
-                
+
                 # Resolve fitting file path
                 fit_file = s_data.get("fitting_file")
                 if fit_file:
-                    if not os.path.isabs(fit_file):
-                        s_data["results_json_path"] = os.path.join(resolved_dir, fit_file)
-                    else:
-                        s_data["results_json_path"] = resolve_existing_path(fit_file, resolved_dir)
+                    s_data["results_json_path"] = _resolve_import_path(
+                        fit_file, resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
+                    )
                 elif s_data.get("results_json_path"):
-                    s_data["results_json_path"] = resolve_existing_path(s_data["results_json_path"], resolved_dir)
-                
+                    s_data["results_json_path"] = _resolve_import_path(
+                        s_data["results_json_path"], resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
+                    )
+
                 # Resolve peaktable path
                 peaktable_file = s_data.get("peaktable_file")
-                if peaktable_file and not os.path.isabs(peaktable_file):
-                    s_data["peaktable_json_path"] = os.path.join(resolved_dir, peaktable_file)
+                if peaktable_file:
+                    s_data["peaktable_json_path"] = _resolve_import_path(
+                        peaktable_file, resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
+                    )
                 elif s_data.get("peaktable_json_path"):
-                    s_data["peaktable_json_path"] = resolve_existing_path(s_data["peaktable_json_path"], resolved_dir)
+                    s_data["peaktable_json_path"] = _resolve_import_path(
+                        s_data["peaktable_json_path"], resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
+                    )
                 else:
                     cand = os.path.join(resolved_dir, "peaktables", f"peaktable_{s_uuid}.json")
                     if os.path.exists(cand):
                         s_data["peaktable_json_path"] = cand
 
-                # Resolve raw file_path and peaklist_path
-                if s_data.get("file_path"):
-                    s_data["file_path"] = resolve_existing_path(s_data["file_path"], resolved_dir)
-                if s_data.get("peaklist_path"):
-                    s_data["peaklist_path"] = resolve_existing_path(s_data["peaklist_path"], resolved_dir)
+                # Resolve and authorize all raw/ancillary spectrum paths
+                for p_field in (
+                    "file_path",
+                    "peaklist_path",
+                    "list_path",
+                    "vclist_path",
+                    "vdlist_path",
+                    "f3list_path",
+                ):
+                    if s_data.get(p_field):
+                        s_data[p_field] = _resolve_import_path(
+                            s_data[p_field], resolved_dir, auth_ctx=auth_ctx, db=db
+                        )
 
                 spectra.append(s_data)
-    
+
     project_data["spectra"] = spectra
 
-    # Load / discover analyses
+    # Load / validate analyses from project.json
     analyses = project_data.get("analyses", [])
+    if auth_ctx is not None:
+        for a in analyses:
+            for rel_key, abs_key in (("results_file", "results_path"), ("log_file", "log_path")):
+                raw_val = a.get(rel_key) or a.get(abs_key)
+                if raw_val:
+                    a[abs_key] = _resolve_import_path(
+                        raw_val,
+                        resolved_dir,
+                        auth_ctx=auth_ctx,
+                        require_within_project=auth_ctx.is_multi_user,
+                        db=db,
+                    )
     known_analysis_uuids = {a.get("analysis_uuid") for a in analyses if a.get("analysis_uuid")}
 
     # Scan directory for existing analysis runs

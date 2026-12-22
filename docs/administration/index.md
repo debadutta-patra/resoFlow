@@ -29,6 +29,8 @@ opens the page for the screen you are on. The API's own reference is at
 
 ## Run
 
+- [Multi-user setup and management](multi-user-setup.md)
+- [Web server and network exposure](webserver-and-exposure.md)
 - [Managing the service](managing-the-service.md)
 - [Extra browsable directories](browse-roots.md)
 - [Users and approvals](users-and-approvals.md)

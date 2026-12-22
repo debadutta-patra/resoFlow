@@ -139,6 +139,7 @@ const ImportProjectModal: React.FC<ImportProjectModalProps> = ({ isOpen, onClose
         onClose={() => setIsFileBrowserOpen(false)}
         onSelect={handleFileBrowserSelect}
         selectType="directory"
+        purpose="project_root"
       />
     </div>
   );

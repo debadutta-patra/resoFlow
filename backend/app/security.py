@@ -36,19 +36,37 @@ def verify_password(plain_password, hashed_password):
     except ValueError:
         return False
 
-def get_password_hash(password):
+def get_password_hash(password: str) -> str:
+    encoded = password.encode("utf-8")
+    if len(encoded) > 72:
+        raise ValueError("Password must be at most 72 bytes long.")
     salt = bcrypt.gensalt()
-    return bcrypt.hashpw(password.encode('utf-8'), salt).decode('utf-8')
+    return bcrypt.hashpw(encoded, salt).decode("utf-8")
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
+    now = datetime.utcnow()
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = now + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        expire = now + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.setdefault("iat", now)
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
+
+
+def _token_version_matches(payload: dict, user: models.User) -> bool:
+    expected = int(getattr(user, "token_version", None) or 1)
+    claimed = payload.get("tv")
+    if claimed is None:
+        # Backward compatibility for legacy/test tokens issued before token_version
+        # was incremented; once rotated (>1), tokens must carry a matching claim.
+        return expected == 1
+    try:
+        return int(claimed) == expected
+    except (TypeError, ValueError):
+        return False
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(database.get_db)):
     credentials_exception = HTTPException(
@@ -66,6 +84,8 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         raise credentials_exception
     user = db.query(models.User).filter(models.User.email == token_data.email).first()
     if user is None:
+        raise credentials_exception
+    if not _token_version_matches(payload, user):
         raise credentials_exception
     if not user.is_active:
         raise HTTPException(
@@ -96,7 +116,7 @@ def get_optional_current_user(
         if email is None:
             return None
         user = db.query(models.User).filter(models.User.email == email).first()
-        if user and user.is_active:
+        if user and user.is_active and _token_version_matches(payload, user):
             return user
     except Exception:
         pass

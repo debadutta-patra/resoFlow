@@ -4,8 +4,11 @@ from ..services.fitting.experiments.cpmg_builder import build_cpmg_experiment
 
 import os
 import json
+import logging
 import math
 import subprocess
+
+logger = logging.getLogger(__name__)
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from datetime import datetime, timezone
@@ -26,7 +29,13 @@ from ..services.fitting.cpmg_reduction import (
 )
 from ..services.fitting.cpmg_diagnostics import evaluate_cpmg_identifiability
 from ..services.fitting.spin_system import SpinSystemKey
-from .deps import get_analysis
+from .deps import (
+    authorize_or_http,
+    get_analysis,
+    get_project_spectra_or_400,
+    require_project_dir,
+)
+from ..services.path_auth import PathCapability
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
 
@@ -43,6 +52,9 @@ def get_cpmg_config(
     current_user: models.User = Depends(security.get_current_user),
 ):
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.READ)
     run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
     config_path = os.path.join(run_dir, "cpmg_config.json")
     if os.path.exists(config_path):
@@ -62,6 +74,9 @@ def save_cpmg_config(
     current_user: models.User = Depends(security.get_current_user),
 ):
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE)
     run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
     os.makedirs(run_dir, exist_ok=True)
     config_path = os.path.join(run_dir, "cpmg_config.json")
@@ -93,15 +108,26 @@ def generate_cpmg_files(
         raise HTTPException(status_code=400, detail="No spectra selected")
 
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
+
+    spectra = get_project_spectra_or_400(db, analysis.project_id, spectrum_ids)
+    if not spectra:
+        raise HTTPException(status_code=404, detail="No spectra found")
+
+    if ctx is not None:
+        for spec in spectra:
+            for f in ("file_path", "results_json_path", "vdlist_path", "vclist_path"):
+                val = getattr(spec, f, None)
+                if val:
+                    authorize_or_http(ctx, val, PathCapability.READ, base_dir=project.local_directory_path, db=db)
+
     run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
     data_dir = os.path.join(run_dir, "data")
     experiments_dir = os.path.join(run_dir, "experiments")
     os.makedirs(data_dir, exist_ok=True)
     os.makedirs(experiments_dir, exist_ok=True)
-
-    spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(spectrum_ids)).all()
-    if not spectra:
-        raise HTTPException(status_code=404, detail="No spectra found")
 
     config_path = os.path.join(run_dir, "cpmg_config.json")
     existing_cfg_temp = {}
@@ -239,6 +265,9 @@ def get_cpmg_profiles(
     Retrieve calculated dispersion profiles for the inspection tab.
     """
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.READ)
     run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
     config_path = os.path.join(run_dir, "cpmg_config.json")
     if os.path.exists(config_path):
@@ -261,6 +290,9 @@ def get_cpmg_diagnostics(
     Calculate identifiability diagnostics for CPMG fitting results.
     """
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.READ)
     run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
     results_path = os.path.join(run_dir, "results.json")
 
@@ -285,8 +317,13 @@ def get_cpmg_logs(
     current_user: models.User = Depends(security.get_current_user),
 ):
     """Return the live log content and progress state from the ChemEx CPMG run."""
+    ctx = getattr(analysis, "_path_auth_ctx", None)
     db.refresh(analysis)
-    if not analysis.log_path or not os.path.exists(analysis.log_path):
+    if not analysis.log_path:
+        return {"logs": "", "status": analysis.status if analysis else "PENDING", "progress": None}
+    if ctx is not None:
+        authorize_or_http(ctx, analysis.log_path, PathCapability.READ, db=db)
+    if not os.path.exists(analysis.log_path):
         return {"logs": "", "status": analysis.status if analysis else "PENDING", "progress": None}
 
     progress_data = None
@@ -348,6 +385,9 @@ def run_cpmg_analysis(
     import uuid
 
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
     run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
     os.makedirs(run_dir, exist_ok=True)
 
@@ -469,6 +509,9 @@ def restore_cpmg_analysis(
 ):
     """Restore the last backed-up CPMG results."""
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
     run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
     
     output_dir = os.path.join(run_dir, "Output")
@@ -516,7 +559,8 @@ def restore_cpmg_analysis(
         db.commit()
         
         return {"message": "Results restored from backup"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Restore failed: {str(e)}")
+    except Exception:
+        logger.exception("Restore failed for analysis %s", analysis.analysis_uuid)
+        raise HTTPException(status_code=500, detail="Restore failed. Please check server logs.")
 
 

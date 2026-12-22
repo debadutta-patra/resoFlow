@@ -17,7 +17,13 @@ from ..services.fitting.experiments.cpmg_builder import build_cpmg_experiment
 from ..services.fitting.chemex_runner import run_chemex_job, cancel_chemex_job, is_chemex_container_running
 from ..services.path_utils import to_container_path, to_host_path
 from ..services.inspection.cest_sources import sync_masks_into_experiments, write_experiment_tomls
-from .deps import get_analysis
+from .deps import (
+    authorize_or_http,
+    get_analysis,
+    get_project_spectra_or_400,
+    require_project_dir,
+)
+from ..services.path_auth import PathCapability
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
 
@@ -29,11 +35,21 @@ router = APIRouter(
 logger = logging.getLogger(__name__)
 
 
-def _get_exchange_run_dir(analysis: models.Analysis) -> str:
+def _get_exchange_run_dir(
+    analysis: models.Analysis,
+    *,
+    capability: PathCapability = PathCapability.WRITE,
+) -> str:
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, capability)
     container_project_dir = to_container_path(project.local_directory_path) or project.local_directory_path
     run_dir = os.path.join(container_project_dir, "exchange_fitting", analysis.analysis_uuid)
-    os.makedirs(run_dir, exist_ok=True)
+    if ctx is not None:
+        run_dir = authorize_or_http(ctx, run_dir, capability).str_path
+    if capability == PathCapability.WRITE:
+        os.makedirs(run_dir, exist_ok=True)
     return run_dir
 
 
@@ -56,15 +72,24 @@ def generate_exchange_files(
     if not spectrum_ids:
         raise HTTPException(status_code=400, detail="No spectra selected for exchange analysis")
 
-    run_dir = _get_exchange_run_dir(analysis)
+    spectra = get_project_spectra_or_400(db, analysis.project_id, spectrum_ids)
+    if not spectra:
+        raise HTTPException(status_code=404, detail="No spectra found")
+
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        base_dir = analysis.project.local_directory_path
+        for spec in spectra:
+            for f in ("file_path", "results_json_path", "vdlist_path", "vclist_path", "f3list_path"):
+                val = getattr(spec, f, None)
+                if val:
+                    authorize_or_http(ctx, val, PathCapability.READ, base_dir=base_dir, db=db)
+
+    run_dir = _get_exchange_run_dir(analysis, capability=PathCapability.WRITE)
     data_dir = os.path.join(run_dir, "data")
     experiments_dir = os.path.join(run_dir, "experiments")
     os.makedirs(data_dir, exist_ok=True)
     os.makedirs(experiments_dir, exist_ok=True)
-
-    spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(spectrum_ids)).all()
-    if not spectra:
-        raise HTTPException(status_code=404, detail="No spectra found")
 
     config_path = os.path.join(run_dir, "config.json")
     existing_cfg: Dict[str, Any] = {}

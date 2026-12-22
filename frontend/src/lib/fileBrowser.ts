@@ -21,7 +21,61 @@ export interface RootInfo {
   name: string;
   path: string;
   display_path: string;
+  root_kind?: string;
+  is_default_workspace?: boolean;
+  can_create?: boolean;
+  can_write?: boolean;
+  allow_project_root?: boolean;
 }
+
+export type BrowserPurpose = 'browse' | 'project_root';
+
+export const recentsStorageKey = (userId?: number | null): string =>
+  userId !== null && userId !== undefined
+    ? `resoflow.fileBrowser.recentPaths.${userId}`
+    : 'resoflow.fileBrowser.recentPaths';
+
+/** Retain only recent directories that still reside inside a currently granted root. */
+export const filterRecentsByRoots = (recents: RootInfo[], roots: RootInfo[]): RootInfo[] => {
+  if (roots.length === 0) return [];
+  const normalizedRoots = roots.map(r => stripTrailingSlash(r.path));
+  return recents.filter(entry => {
+    const candidate = stripTrailingSlash(entry.path);
+    return normalizedRoots.some(
+      root => candidate === root || candidate.startsWith(root + '/')
+    );
+  });
+};
+
+export const rootKindBadge = (
+  root: RootInfo
+): { label: string; isReadOnly: boolean } | null => {
+  const isReadOnly = root.can_write === false;
+  if (root.is_default_workspace || root.root_kind === 'workspace') {
+    return { label: 'Workspace', isReadOnly };
+  }
+  if (root.root_kind === 'public') {
+    return { label: 'Public · RO', isReadOnly: true };
+  }
+  if (root.root_kind === 'scratch') {
+    return { label: isReadOnly ? 'Scratch · RO' : 'Scratch', isReadOnly };
+  }
+  if (root.root_kind === 'archive') {
+    return { label: isReadOnly ? 'Archive · RO' : 'Archive', isReadOnly };
+  }
+  if (root.root_kind === 'home') {
+    return { label: isReadOnly ? 'Home · RO' : 'Home', isReadOnly };
+  }
+  if (isReadOnly) {
+    return { label: 'Read-only', isReadOnly: true };
+  }
+  return null;
+};
+
+export const canConfirmDirectory = (
+  purpose: BrowserPurpose,
+  canCreateProjectHere: boolean
+): boolean => (purpose === 'project_root' ? canCreateProjectHere : true);
 
 export interface Breadcrumb {
   /** The permitted root containing the path, when one does. */

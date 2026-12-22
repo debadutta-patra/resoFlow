@@ -12,16 +12,35 @@ from .. import models, schemas, database, security
 from ..celery_app import celery_app
 from ..services.log_parser import extract_failure_reason, extract_current_step
 from ..services.fitting.chemex_runner import is_chemex_container_running
+from ..services.path_auth import (
+    PathAuthContext,
+    PathAuthError,
+    PathCapability,
+    authorize_path,
+    build_path_auth_context,
+    check_authorized_exists,
+)
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/users/me", tags=["dashboard-and-runs"])
 
 
-def reconcile_orphaned_runs(db: Session, user_id: int):
+def _can_read_path(ctx: Optional[PathAuthContext], path: Optional[str]) -> bool:
+    if not path:
+        return False
+    if ctx is None:
+        return os.path.exists(path)
+    return check_authorized_exists(ctx, path, PathCapability.READ)
+
+
+def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAuthContext] = None):
     """
     Detect and reconcile any runs left in 'RUNNING' state where the worker/container has died.
     """
+    if auth_ctx is None:
+        owner = db.query(models.User).filter(models.User.id == user_id).first()
+        auth_ctx = build_path_auth_context(db, owner)
     # 1. Check running or pending analyses
     active_analyses = (
         db.query(models.Analysis)
@@ -75,7 +94,7 @@ def reconcile_orphaned_runs(db: Session, user_id: int):
                         ref_time = ref_time.replace(tzinfo=timezone.utc)
             except Exception:
                 pass
-        if ref_time is None and analysis.log_path and os.path.exists(analysis.log_path):
+        if ref_time is None and _can_read_path(auth_ctx, analysis.log_path):
             try:
                 mtime = os.path.getmtime(analysis.log_path)
                 ref_time = datetime.fromtimestamp(mtime, tz=timezone.utc)
@@ -107,7 +126,7 @@ def reconcile_orphaned_runs(db: Session, user_id: int):
         # 1d. Check legacy PID file liveness (if running outside container)
         if run_dir:
             pid_file = os.path.join(run_dir, "chemex.pid")
-            if os.path.exists(pid_file):
+            if _can_read_path(auth_ctx, pid_file):
                 try:
                     with open(pid_file, "r") as pf:
                         pid = int(pf.read().strip())
@@ -118,7 +137,7 @@ def reconcile_orphaned_runs(db: Session, user_id: int):
                     pass
 
         # 1e. If the log file was updated recently (< 600s), the process/container is still active
-        if analysis.log_path and os.path.exists(analysis.log_path):
+        if _can_read_path(auth_ctx, analysis.log_path):
             try:
                 mtime = os.path.getmtime(analysis.log_path)
                 if (datetime.now().timestamp() - mtime) < 600:
@@ -131,7 +150,7 @@ def reconcile_orphaned_runs(db: Session, user_id: int):
                 continue
 
         # 1f. Check if job finished successfully in the log before worker process terminated
-        if analysis.log_path and os.path.exists(analysis.log_path):
+        if _can_read_path(auth_ctx, analysis.log_path):
             try:
                 with open(analysis.log_path, "r") as lf:
                     log_content = lf.read()
@@ -145,8 +164,9 @@ def reconcile_orphaned_runs(db: Session, user_id: int):
 
         # 1g. Truly orphaned run: mark as FAILED
         analysis.status = "FAILED"
+        safe_log = analysis.log_path if _can_read_path(auth_ctx, analysis.log_path) else None
         analysis.error_message = extract_failure_reason(
-            analysis.log_path, "Worker container terminated unexpectedly (orphaned run)"
+            safe_log, "Worker container terminated unexpectedly (orphaned run)"
         )
         analysis.completed_at = datetime.now(timezone.utc)
         db.commit()
@@ -175,7 +195,7 @@ def reconcile_orphaned_runs(db: Session, user_id: int):
             db.commit()
             continue
 
-        if job.log_path and os.path.exists(job.log_path):
+        if _can_read_path(auth_ctx, job.log_path):
             try:
                 with open(job.log_path, "r", encoding="utf-8", errors="replace") as f:
                     log_text = f.read()
@@ -199,14 +219,15 @@ def reconcile_orphaned_runs(db: Session, user_id: int):
             age_seconds = (now_tz - created_tz).total_seconds()
             if age_seconds > 180:
                 job.status = "FAILED"
-                job.error_message = extract_failure_reason(job.log_path, "Peak fitting worker timed out or terminated")
+                safe_job_log = job.log_path if _can_read_path(auth_ctx, job.log_path) else None
+                job.error_message = extract_failure_reason(safe_job_log, "Peak fitting worker timed out or terminated")
                 job.completed_at = datetime.now(timezone.utc)
                 db.commit()
 
 
-def _get_analysis_reduced_chi2(analysis: models.Analysis) -> Optional[float]:
-    """Extract reduced chi2 from results.json if available."""
-    if not analysis.results_path or not os.path.exists(analysis.results_path):
+def _get_analysis_reduced_chi2(analysis: models.Analysis, auth_ctx: Optional[PathAuthContext] = None) -> Optional[float]:
+    """Extract reduced chi2 from results.json if available and authorized."""
+    if not _can_read_path(auth_ctx, analysis.results_path):
         return None
     try:
         with open(analysis.results_path, "r") as f:
@@ -224,8 +245,8 @@ def _get_analysis_reduced_chi2(analysis: models.Analysis) -> Optional[float]:
     return None
 
 
-def _get_analysis_fit_mode(analysis: models.Analysis) -> Optional[str]:
-    """Extract fit mode from parameters or results."""
+def _get_analysis_fit_mode(analysis: models.Analysis, auth_ctx: Optional[PathAuthContext] = None) -> Optional[str]:
+    """Extract fit mode from parameters or authorized results."""
     if analysis.parameters:
         try:
             params = json.loads(analysis.parameters)
@@ -233,7 +254,7 @@ def _get_analysis_fit_mode(analysis: models.Analysis) -> Optional[str]:
                 return str(params["fit_mode"]).capitalize()
         except Exception:
             pass
-    if analysis.results_path and os.path.exists(analysis.results_path):
+    if _can_read_path(auth_ctx, analysis.results_path):
         try:
             with open(analysis.results_path, "r") as f:
                 data = json.load(f)
@@ -244,7 +265,7 @@ def _get_analysis_fit_mode(analysis: models.Analysis) -> Optional[str]:
     return "Global" if analysis.analysis_type in ["15N-CEST", "CPMG"] else None
 
 
-def _build_run_item_from_analysis(analysis: models.Analysis) -> schemas.RunItem:
+def _build_run_item_from_analysis(analysis: models.Analysis, auth_ctx: Optional[PathAuthContext] = None) -> schemas.RunItem:
     now_tz = datetime.now(timezone.utc)
     created_tz = analysis.created_at.replace(tzinfo=timezone.utc) if analysis.created_at and analysis.created_at.tzinfo is None else analysis.created_at
     completed_tz = analysis.completed_at.replace(tzinfo=timezone.utc) if analysis.completed_at and analysis.completed_at.tzinfo is None else analysis.completed_at
@@ -254,13 +275,14 @@ def _build_run_item_from_analysis(analysis: models.Analysis) -> schemas.RunItem:
         end_time = completed_tz if completed_tz else now_tz
         elapsed = max(0.0, (end_time - created_tz).total_seconds())
 
+    safe_log = analysis.log_path if _can_read_path(auth_ctx, analysis.log_path) else None
     error_reason = None
     if analysis.status == "FAILED":
-        error_reason = extract_failure_reason(analysis.log_path, analysis.error_message)
+        error_reason = extract_failure_reason(safe_log, analysis.error_message)
 
     current_step = None
     if analysis.status == "RUNNING":
-        current_step = extract_current_step(analysis.log_path, analysis.status)
+        current_step = extract_current_step(safe_log, analysis.status)
 
     return schemas.RunItem(
         id=analysis.id,
@@ -278,11 +300,11 @@ def _build_run_item_from_analysis(analysis: models.Analysis) -> schemas.RunItem:
         error_reason=error_reason,
         current_step=current_step,
         log_path=analysis.log_path,
-        fit_mode=_get_analysis_fit_mode(analysis),
+        fit_mode=_get_analysis_fit_mode(analysis, auth_ctx),
     )
 
 
-def _build_run_item_from_job(job: models.Job) -> schemas.RunItem:
+def _build_run_item_from_job(job: models.Job, auth_ctx: Optional[PathAuthContext] = None) -> schemas.RunItem:
     now_tz = datetime.now(timezone.utc)
     created_tz = job.created_at.replace(tzinfo=timezone.utc) if job.created_at and job.created_at.tzinfo is None else job.created_at
     completed_tz = job.completed_at.replace(tzinfo=timezone.utc) if job.completed_at and job.completed_at.tzinfo is None else job.completed_at
@@ -292,14 +314,15 @@ def _build_run_item_from_job(job: models.Job) -> schemas.RunItem:
         end_time = completed_tz if completed_tz else now_tz
         elapsed = max(0.0, (end_time - created_tz).total_seconds())
 
+    safe_log = job.log_path if _can_read_path(auth_ctx, job.log_path) else None
     error_reason = None
     if job.status == "FAILED":
-        error_reason = extract_failure_reason(job.log_path, job.error_message)
+        error_reason = extract_failure_reason(safe_log, job.error_message)
 
     current_step = None
     if job.status == "RUNNING":
         current_step = extract_current_step(
-            job.log_path, job.status, total_items=job.total_clusters, completed_items=job.completed_clusters
+            safe_log, job.status, total_items=job.total_clusters, completed_items=job.completed_clusters
         )
 
     spec_name = job.spectrum.name if job.spectrum else f"Spectrum #{job.spectrum_id}"
@@ -332,8 +355,9 @@ def get_dashboard(
     Main user-scoped dashboard endpoint providing aggregated project summaries,
     active/recent runs, and recent analyses in a single database round trip.
     """
+    auth_ctx = build_path_auth_context(db, current_user)
     # 1. Reconcile any orphaned runs for this user
-    reconcile_orphaned_runs(db, current_user.id)
+    reconcile_orphaned_runs(db, current_user.id, auth_ctx=auth_ctx)
 
     # 2. Fetch user's projects with aggregated stats
     projects = (
@@ -408,8 +432,7 @@ def get_dashboard(
     )
 
     for a in user_analyses:
-        # Include non-terminal runs or recently terminal runs (last 10)
-        all_runs.append(_build_run_item_from_analysis(a))
+        all_runs.append(_build_run_item_from_analysis(a, auth_ctx))
 
     user_jobs = (
         db.query(models.Job)
@@ -420,7 +443,7 @@ def get_dashboard(
     )
 
     for j in user_jobs:
-        all_runs.append(_build_run_item_from_job(j))
+        all_runs.append(_build_run_item_from_job(j, auth_ctx))
 
     # Sort runs: active first (RUNNING, PENDING), then latest completed/failed/cancelled
     status_order = {"RUNNING": 0, "PENDING": 1, "FAILED": 2, "CANCELLED": 3, "COMPLETED": 4}
@@ -449,8 +472,8 @@ def get_dashboard(
                 project_id=a.project_id,
                 project_uuid=a.project.project_uuid if a.project else "",
                 project_name=a.project.name if a.project else "Unknown",
-                fit_mode=_get_analysis_fit_mode(a),
-                reduced_chi2=_get_analysis_reduced_chi2(a),
+                fit_mode=_get_analysis_fit_mode(a, auth_ctx),
+                reduced_chi2=_get_analysis_reduced_chi2(a, auth_ctx),
                 created_at=a.created_at,
                 completed_at=a.completed_at,
             )
@@ -494,7 +517,8 @@ def get_active_runs(
     """
     Lightweight endpoint for polling active and queued runs from the header indicator.
     """
-    reconcile_orphaned_runs(db, current_user.id)
+    auth_ctx = build_path_auth_context(db, current_user)
+    reconcile_orphaned_runs(db, current_user.id, auth_ctx=auth_ctx)
 
     analyses = (
         db.query(models.Analysis)
@@ -516,7 +540,7 @@ def get_active_runs(
         .all()
     )
 
-    runs = [_build_run_item_from_analysis(a) for a in analyses] + [_build_run_item_from_job(j) for j in jobs]
+    runs = [_build_run_item_from_analysis(a, auth_ctx) for a in analyses] + [_build_run_item_from_job(j, auth_ctx) for j in jobs]
     
     active_count = len([r for r in runs if r.status == "RUNNING"])
     queued_count = len([r for r in runs if r.status == "PENDING"])
@@ -575,11 +599,13 @@ def cancel_user_run(
         analysis.error_message = "Cancelled by user"
         analysis.completed_at = datetime.now(timezone.utc)
 
+        auth_ctx = build_path_auth_context(db, current_user)
         if analysis.log_path and os.path.exists(analysis.log_path):
             try:
+                authorize_path(auth_ctx, analysis.log_path, PathCapability.WRITE, db=db)
                 with open(analysis.log_path, "a") as f:
                     f.write(f"\n\n{'=' * 60}\nCANCELLED BY USER AT: {datetime.now().isoformat()}\n{'=' * 60}\n")
-            except Exception:
+            except (PathAuthError, Exception):
                 pass
 
         db.commit()

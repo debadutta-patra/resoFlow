@@ -10,6 +10,7 @@ Conforms to Phase 1c rules:
 
 from __future__ import annotations
 
+import html
 import math
 import re
 from typing import Optional, Union, Tuple
@@ -189,12 +190,13 @@ def format_subscript_html(text: str) -> str:
     """
     if not text:
         return ""
+    safe_text = html.escape(str(text), quote=True)
     # Normalize R2A, R₂A, R1A, R₁A to R<sub>2A</sub>, R<sub>1A</sub>
-    text = re.sub(r"\bR[₂2]([A-Za-z0-9]+)\b", r"R<sub>2\1</sub>", text)
-    text = re.sub(r"\bR[₁1]([A-Za-z0-9]+)\b", r"R<sub>1\1</sub>", text)
+    safe_text = re.sub(r"\bR[₂2]([A-Za-z0-9]+)\b", r"R<sub>2\1</sub>", safe_text)
+    safe_text = re.sub(r"\bR[₁1]([A-Za-z0-9]+)\b", r"R<sub>1\1</sub>", safe_text)
     # Underscores in identifiers: word_subscript -> word<sub>subscript</sub>
-    text = re.sub(r"([A-Za-z\u0370-\u03ff\u1f00-\u1fff²]+)_([A-Za-z0-9]+)", r"\1<sub>\2</sub>", text)
-    return text
+    safe_text = re.sub(r"([A-Za-z\u0370-\u03ff\u1f00-\u1fff²]+)_([A-Za-z0-9]+)", r"\1<sub>\2</sub>", safe_text)
+    return safe_text
 
 
 def format_with_error(
@@ -238,7 +240,8 @@ def format_with_error(
             status = param.status.value if hasattr(param.status, "value") else str(param.status)
 
     status_upper = status.upper().strip() if status else "FITTED"
-    unit_str = f" {unit}" if (unit and include_unit) else ""
+    escaped_unit = html.escape(str(unit), quote=True) if (unit and style == "html") else unit
+    unit_str = f" {escaped_unit}" if (escaped_unit and include_unit) else ""
 
     # 1. NOT_IN_MODEL -> omit
     if status_upper == "NOT_IN_MODEL":

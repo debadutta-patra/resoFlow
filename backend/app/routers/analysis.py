@@ -14,6 +14,14 @@ import logging
 from .. import models, schemas, database, security
 
 logger = logging.getLogger(__name__)
+from ..services.path_auth import (
+    PathAuthContext,
+    PathAuthError,
+    PathCapability,
+    authorize_path,
+    build_path_auth_context,
+    safe_delete_tree,
+)
 from ..services.path_utils import resolve_existing_path
 from ..services.fitting.relaxation import (
     get_relaxation_times,
@@ -23,7 +31,15 @@ from ..services.fitting.relaxation import (
 )
 from ..services.fitting.relaxation_tasks import run_relaxation_analysis_task
 from ..services.fitting.sdm_runner import NOE_THRESHOLD_UNSET, stored_noe_threshold
-from .deps import get_project, get_analysis
+from .deps import (
+    authorize_or_http,
+    bind_auth_context,
+    get_project,
+    get_analysis,
+    get_project_spectra_or_400,
+    raise_for_path_error,
+    require_project_dir,
+)
 from ..celery_app import celery_app
 from ..services.fitting.cest_report import generate_cest_pdf_report
 from ..services.fitting.cest_tasks import _update_experiment_toml_exclusions
@@ -184,8 +200,15 @@ def update_analysis_spectra(
     analysis: models.Analysis = Depends(get_analysis),
     db: Session = Depends(database.get_db)
 ):
-    
-    spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(spectrum_ids)).all()
+    spectra = get_project_spectra_or_400(db, analysis.project_id, spectrum_ids)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        base_dir = analysis.project.local_directory_path if analysis.project else None
+        for spec in spectra:
+            for f in ("file_path", "results_json_path", "vdlist_path", "vclist_path", "f3list_path"):
+                val = getattr(spec, f, None)
+                if val:
+                    authorize_or_http(ctx, val, PathCapability.READ, base_dir=base_dir, db=db)
     analysis.spectra = spectra
     db.commit()
     return {"message": "Analysis spectra updated"}
@@ -196,10 +219,19 @@ def run_analysis(
     analysis: models.Analysis = Depends(get_analysis),
     db: Session = Depends(database.get_db)
 ):
-    
-    spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(request.spectrum_ids)).all()
+    spectra = get_project_spectra_or_400(db, analysis.project_id, request.spectrum_ids)
     if not spectra:
         raise HTTPException(status_code=400, detail="No valid spectra selected")
+
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(analysis.project, ctx, PathCapability.WRITE, db=db)
+        base_dir = analysis.project.local_directory_path
+        for spec in spectra:
+            for f in ("file_path", "results_json_path", "vdlist_path", "vclist_path", "f3list_path"):
+                val = getattr(spec, f, None)
+                if val:
+                    authorize_or_http(ctx, val, PathCapability.READ, base_dir=base_dir, db=db)
 
     # Link spectra to analysis
     analysis.spectra = spectra
@@ -304,7 +336,13 @@ def get_analysis_logs(
     analysis: models.Analysis = Depends(get_analysis),
 ):
     """Return live log content, status, error message, and progress state for the analysis."""
-    log_file = resolve_existing_path(analysis.log_path) if analysis.log_path else None
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    log_file = None
+    if analysis.log_path:
+        if ctx is not None:
+            log_file = authorize_or_http(ctx, analysis.log_path, PathCapability.READ).str_path
+        else:
+            log_file = resolve_existing_path(analysis.log_path)
     progress_data = None
 
     # Check progress.json from log dir or run dir
@@ -551,12 +589,17 @@ def delete_analysis(
     analysis: models.Analysis = Depends(get_analysis),
     db: Session = Depends(database.get_db)
 ):
-    
-    # Optional: Delete the results directory if it exists
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
     folder_name = f"{analysis.analysis_type.lower()}_fitting"
     run_dir = os.path.join(project.local_directory_path, folder_name, analysis.analysis_uuid)
-    if os.path.exists(run_dir):
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.DELETE, db=db)
+        try:
+            safe_delete_tree(ctx, run_dir, within_dir=project.local_directory_path, db=db)
+        except PathAuthError as exc:
+            raise_for_path_error(exc)
+    elif os.path.exists(run_dir):
         import shutil
         try:
             shutil.rmtree(run_dir)
@@ -572,11 +615,18 @@ def restore_analysis(
     analysis: models.Analysis = Depends(get_analysis),
     db: Session = Depends(database.get_db)
 ):
-    
     if not analysis.results_path:
         raise HTTPException(status_code=400, detail="No results path defined for this analysis")
-        
+
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        authorize_or_http(ctx, analysis.results_path, PathCapability.WRITE, db=db)
+        if analysis.log_path:
+            authorize_or_http(ctx, analysis.log_path, PathCapability.WRITE, db=db)
+
     bak_path = analysis.results_path.replace(".json", "_bak.json")
+    if ctx is not None:
+        authorize_or_http(ctx, bak_path, PathCapability.WRITE, db=db)
     if not os.path.exists(bak_path):
         raise HTTPException(status_code=404, detail="Backup file not found")
         
@@ -642,9 +692,14 @@ def run_cest_analysis(
         raise HTTPException(status_code=400, detail="This endpoint is only for 15N-CEST analyses")
 
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
 
     # Setup run directory
     run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    if ctx is not None:
+        run_dir = authorize_or_http(ctx, run_dir, PathCapability.WRITE, db=db).str_path
     os.makedirs(run_dir, exist_ok=True)
 
     # Update config for later retrieval (merging with existing data config)
@@ -1344,6 +1399,7 @@ def _trigger_pdf_async(
         style=style,
         options=req_options,
     )
+    _register_async_export_task(task.id, analysis.analysis_uuid)
     token_opts = {"style": style, "type": "report"}
     if palette:
         token_opts["palette"] = palette
@@ -1367,7 +1423,21 @@ def _trigger_pdf_async(
     }
 
 
-def _poll_pdf_status(task_id: str) -> Dict[str, Any]:
+_ASYNC_EXPORT_TASKS: Dict[str, str] = {}
+_MAX_TRACKED_EXPORT_TASKS = 2000
+
+
+def _register_async_export_task(task_id: str, analysis_uuid: str) -> None:
+    if len(_ASYNC_EXPORT_TASKS) >= _MAX_TRACKED_EXPORT_TASKS:
+        # Evict oldest entry (dict preserves insertion order in Python 3.7+)
+        _ASYNC_EXPORT_TASKS.pop(next(iter(_ASYNC_EXPORT_TASKS)), None)
+    _ASYNC_EXPORT_TASKS[task_id] = analysis_uuid
+
+
+def _poll_pdf_status(task_id: str, analysis_uuid: str) -> Dict[str, Any]:
+    owner_uuid = _ASYNC_EXPORT_TASKS.get(task_id)
+    if owner_uuid is None or owner_uuid != analysis_uuid:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Export task not found")
     res = celery_app.AsyncResult(task_id)
     if res.state == "SUCCESS":
         return {"status": "SUCCESS", "ready": True, "result": res.result}
@@ -1409,6 +1479,7 @@ def _trigger_plots_export_async(
         style=style,
         options=req_options,
     )
+    _register_async_export_task(task.id, analysis.analysis_uuid)
     token_opts = {"style": style, "type": "plots", "palette": chosen_palette}
 
     token = generate_export_token(
@@ -1479,26 +1550,46 @@ def _get_analysis_for_standalone_report(
     db: Session,
     current_user: Optional[models.User] = None,
     token: Optional[str] = None,
+    expected_type: Optional[str] = None,
 ) -> models.Analysis:
+    from ..features import is_multi_user_path_scoping
+    from ..services.export.zip_export import verify_export_token_with_user
+
     analysis = db.query(models.Analysis).filter(
         models.Analysis.analysis_uuid == analysis_uuid
     ).first()
     if not analysis:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found")
 
+    project = analysis.project
+    acting_user: Optional[models.User] = None
+
     if token:
-        valid, _, err = verify_export_token(token, analysis.project.project_uuid, analysis_uuid)
+        valid, _, token_user_id, err = verify_export_token_with_user(
+            token, project.project_uuid, analysis_uuid, expected_type=expected_type
+        )
         if not valid:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=err)
-        return analysis
-
-    if not current_user:
+        if token_user_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token subject")
+        acting_user = db.query(models.User).filter(models.User.id == token_user_id).first()
+        if not acting_user or not acting_user.is_active:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is inactive")
+    elif current_user:
+        acting_user = current_user
+    else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
-    project = analysis.project
-    if project.user_id != current_user.id and not current_user.is_superuser:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+    if is_multi_user_path_scoping():
+        if project.user_id != acting_user.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+    else:
+        if project.user_id != acting_user.id and not acting_user.is_superuser:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
 
+    ctx = build_path_auth_context(db, acting_user)
+    bind_auth_context(analysis, ctx)
+    require_project_dir(project, ctx, PathCapability.READ, db=db)
     return analysis
 
 
@@ -1584,7 +1675,7 @@ def check_report_pdf_status(
     analysis: models.Analysis = Depends(get_analysis),
 ):
     """Poll Celery task status for asynchronous report generation."""
-    return _poll_pdf_status(task_id)
+    return _poll_pdf_status(task_id, analysis.analysis_uuid)
 
 
 @router.get("/{analysis_uuid}/report/download")
@@ -1602,6 +1693,7 @@ def download_report_pdf(
         db=db,
         current_user=current_user,
         token=token,
+        expected_type="report",
     )
     return _render_or_serve_pdf(analysis, palette=palette)
 
@@ -1630,7 +1722,7 @@ def check_plots_export_status(
     analysis: models.Analysis = Depends(get_analysis),
 ):
     """Poll Celery task status for asynchronous plot export."""
-    return _poll_pdf_status(task_id)
+    return _poll_pdf_status(task_id, analysis.analysis_uuid)
 
 
 @router.get("/{analysis_uuid}/export/plots/download")
@@ -1649,6 +1741,7 @@ def download_plots_export(
         db=db,
         current_user=current_user,
         token=token,
+        expected_type="plots",
     )
     return _render_or_serve_plots_zip(analysis, palette=palette, style=style)
 
@@ -1738,7 +1831,7 @@ def check_standalone_report_status(
 ):
     """Standalone GET /analysis/{uuid}/report/status/{task_id}."""
     _get_analysis_for_standalone_report(analysis_uuid, db, current_user)
-    return _poll_pdf_status(task_id)
+    return _poll_pdf_status(task_id, analysis_uuid)
 
 
 @analysis_report_router.get("/{analysis_uuid}/report/download")
@@ -1750,7 +1843,9 @@ def download_standalone_report(
     current_user: Optional[models.User] = Depends(security.get_optional_current_user),
 ):
     """Standalone GET /analysis/{uuid}/report/download."""
-    analysis = _get_analysis_for_standalone_report(analysis_uuid, db, current_user, token)
+    analysis = _get_analysis_for_standalone_report(
+        analysis_uuid, db, current_user, token, expected_type="report"
+    )
     return _render_or_serve_pdf(analysis, palette=palette)
 
 
@@ -1778,7 +1873,7 @@ def check_standalone_plots_export_status(
 ):
     """Standalone GET /analysis/{uuid}/export/plots/status/{task_id}."""
     _get_analysis_for_standalone_report(analysis_uuid, db, current_user)
-    return _poll_pdf_status(task_id)
+    return _poll_pdf_status(task_id, analysis_uuid)
 
 
 @analysis_report_router.get("/{analysis_uuid}/export/plots/download")
@@ -1792,7 +1887,9 @@ def download_standalone_plots_export(
     current_user: Optional[models.User] = Depends(security.get_optional_current_user),
 ):
     """Standalone GET /analysis/{uuid}/export/plots/download."""
-    analysis = _get_analysis_for_standalone_report(analysis_uuid, db, current_user, token)
+    analysis = _get_analysis_for_standalone_report(
+        analysis_uuid, db, current_user, token, expected_type="plots"
+    )
     return _render_or_serve_plots_zip(analysis, palette=palette, style=style)
 
 
@@ -1840,30 +1937,46 @@ def export_analysis_zip(
     Stream a deterministic ZIP archive of the analysis direct to disk.
     Supports short-lived signed tokens as well as direct session authentication.
     """
-    from ..services.export.zip_export import verify_export_token, stream_analysis_zip
+    from ..features import is_multi_user_path_scoping
+    from ..services.export.zip_export import verify_export_token_with_user, stream_analysis_zip
     import re
 
-    # Verify authorization via token or current_user
+    acting_user: Optional[models.User] = None
     if token:
-        valid, token_opts, err_msg = verify_export_token(token, project_uuid, analysis_uuid)
+        valid, token_opts, token_user_id, err_msg = verify_export_token_with_user(
+            token, project_uuid, analysis_uuid
+        )
         if not valid:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=err_msg)
+        if token_user_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token subject")
+        acting_user = db.query(models.User).filter(models.User.id == token_user_id).first()
+        if not acting_user or not acting_user.is_active:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is inactive")
         if token_opts:
             include_data = token_opts.get("include_data", include_data)
             include_plots = token_opts.get("include_plots", include_plots)
             include_statistics = token_opts.get("include_statistics", include_statistics)
             style = token_opts.get("style", style)
     elif current_user:
-        # Check permissions through project lookup
-        project = db.query(models.Project).filter(models.Project.project_uuid == project_uuid).first()
-        if not project or (project.user_id != current_user.id and not current_user.is_superuser):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+        acting_user = current_user
     else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication token required")
 
-    # Fetch analysis record
+    project = db.query(models.Project).filter(models.Project.project_uuid == project_uuid).first()
+    if not project:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    if is_multi_user_path_scoping():
+        if project.user_id != acting_user.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+    else:
+        if project.user_id != acting_user.id and not acting_user.is_superuser:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+
+    # Fetch analysis record strictly scoped to project
     analysis = db.query(models.Analysis).filter(
-        models.Analysis.analysis_uuid == analysis_uuid
+        models.Analysis.analysis_uuid == analysis_uuid,
+        models.Analysis.project_id == project.id,
     ).first()
     if not analysis:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found")
@@ -1874,11 +1987,17 @@ def export_analysis_zip(
             detail=f"Analysis export requires status COMPLETED (current status: {analysis.status})",
         )
 
-    project = analysis.project
+    ctx = build_path_auth_context(db, acting_user)
     is_cpmg = analysis.analysis_type.upper() == "CPMG"
     is_exchange = analysis.analysis_type.upper() == "EXCHANGE"
     folder_name = "exchange_fitting" if is_exchange else ("cpmg_fitting" if is_cpmg else "cest_fitting")
-    run_dir = os.path.join(project.local_directory_path, folder_name, analysis.analysis_uuid)
+    run_dir = authorize_or_http(
+        ctx,
+        os.path.join(project.local_directory_path, folder_name, analysis.analysis_uuid),
+        PathCapability.READ,
+        must_exist=True,
+        db=db,
+    ).str_path
 
     clean_name = re.sub(r"[^A-Za-z0-9_-]", "_", analysis.name.strip()).lower()
     short_uuid = analysis.analysis_uuid[:8]
@@ -2090,15 +2209,26 @@ def generate_cest_files(
         raise HTTPException(status_code=400, detail="No spectra selected")
 
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
+
+    spectra = get_project_spectra_or_400(db, analysis.project_id, spectrum_ids)
+    if not spectra:
+        raise HTTPException(status_code=404, detail="No spectra found")
+
+    if ctx is not None:
+        for spec in spectra:
+            for f in ("file_path", "results_json_path", "f3list_path"):
+                val = getattr(spec, f, None)
+                if val:
+                    authorize_or_http(ctx, val, PathCapability.READ, base_dir=project.local_directory_path, db=db)
+
     run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
     data_dir = os.path.join(run_dir, "data")
     experiments_dir = os.path.join(run_dir, "experiments")
     os.makedirs(data_dir, exist_ok=True)
     os.makedirs(experiments_dir, exist_ok=True)
-
-    spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(spectrum_ids)).all()
-    if not spectra:
-        raise HTTPException(status_code=404, detail="No spectra found")
 
     generated_data_files = {}
     experiment_tomls = []

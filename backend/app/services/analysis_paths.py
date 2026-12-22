@@ -2,11 +2,18 @@
 
 import os
 from pathlib import Path
+from typing import Optional
 
 from .. import models
+from .path_auth import PathAuthContext, PathCapability, authorize_path
 
 
-def get_analysis_run_dir(analysis: models.Analysis) -> str:
+def get_analysis_run_dir(
+    analysis: models.Analysis,
+    *,
+    auth_ctx: Optional[PathAuthContext] = None,
+    capability: PathCapability = PathCapability.READ,
+) -> str:
     """Resolve the directory containing fitting results for an analysis."""
     project = analysis.project
     atype = (analysis.analysis_type or "").upper()
@@ -20,13 +27,27 @@ def get_analysis_run_dir(analysis: models.Analysis) -> str:
         folder_name = f"{analysis.analysis_type.lower()}_fitting"
     else:
         folder_name = "cest_fitting"
+
     if analysis.results_path and os.path.exists(analysis.results_path):
-        if os.path.isdir(analysis.results_path):
-            return analysis.results_path
-        return os.path.dirname(analysis.results_path)
-    return os.path.join(project.local_directory_path, folder_name, analysis.analysis_uuid)
+        candidate = (
+            analysis.results_path
+            if os.path.isdir(analysis.results_path)
+            else os.path.dirname(analysis.results_path)
+        )
+    else:
+        candidate = os.path.join(project.local_directory_path, folder_name, analysis.analysis_uuid)
+
+    ctx = auth_ctx or getattr(analysis, "_path_auth_ctx", None) or getattr(project, "_path_auth_ctx", None)
+    if ctx is not None:
+        return authorize_path(ctx, candidate, capability).str_path
+    return candidate
 
 
-def locate_analysis_run_dir(analysis: models.Analysis) -> Path:
+def locate_analysis_run_dir(
+    analysis: models.Analysis,
+    *,
+    auth_ctx: Optional[PathAuthContext] = None,
+    capability: PathCapability = PathCapability.READ,
+) -> Path:
     """Return Path object for the analysis run directory."""
-    return Path(get_analysis_run_dir(analysis))
+    return Path(get_analysis_run_dir(analysis, auth_ctx=auth_ctx, capability=capability))

@@ -308,6 +308,8 @@ def start_test_run(req: TestRunRequest, analysis: models.Analysis = Depends(get_
             model=req.model,
             residue=req.residue.strip(),
             experiments=_configured_experiments(analysis),
+            analysis_uuid=analysis.analysis_uuid,
+            owner_user_id=analysis.project.user_id if analysis.project else None,
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))

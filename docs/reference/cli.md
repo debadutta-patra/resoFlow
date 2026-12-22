@@ -12,6 +12,7 @@ Installed into `~/.local/bin` by the installer. Wraps whichever service supervis
 | `resoflow logs [api|worker|web|postgres|redis]` | Follow logs; API and worker by default |
 | `resoflow url` | Print the web address |
 | `resoflow browse-roots …` | Same as `resoflow-browse-roots` |
+| `resoflow cli …` | Run backend admin CLI (`python -m app.cli`) inside `resoflow-api` |
 | `resoflow prune [--dry-run] [--keep N] [--all-dangling]` | Remove superseded resoFlow images |
 
 ## `resoflow-browse-roots`
@@ -48,6 +49,31 @@ uv run python -m app.cli rebuild-bundles --analysis <analysis-uuid> [--force]
 ```
 
 Run from `backend/` in development, or inside the API container in a deployment.
+
+## Per-user path grants (`multi_user` mode)
+
+```bash
+# Manage per-user and group root grants
+uv run python -m app.cli grants list [--user <email>] [--group <name>] [--include-inactive]
+uv run python -m app.cli grants add (--user <email> | --group <name>) --root <abs-path> \
+  --kind workspace|home|archive|scratch|shared|public \
+  [--caps browse,read,create,write,delete] [--display-name LABEL] \
+  [--allow-project-root] [--default-workspace]
+uv run python -m app.cli grants revoke <grant-uuid>
+
+# Manage shared path groups
+uv run python -m app.cli groups list
+uv run python -m app.cli groups create <name> [--description TEXT] [--external-id ID]
+uv run python -m app.cli groups add-member --group <name> --user <email>
+uv run python -m app.cli groups remove-member --group <name> --user <email>
+
+# Create accounts directly (useful when RESOFLOW_ALLOW_REGISTRATION=false) or map principals
+uv run python -m app.cli users create <email> --password <pwd> [--name NAME] [--principal ID] [--superuser] [--inactive]
+uv run python -m app.cli users set-principal <email> [principal]
+
+# Audit existing DB project/spectrum paths before switching to multi_user mode
+uv run python -m app.cli audit-legacy-paths [--json]
+```
 
 ## ChemEx engine
 

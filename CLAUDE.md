@@ -2,8 +2,8 @@
 NMR relaxation/exchange analysis. React SPA → FastAPI → Celery → ChemEx engine (a `local` child process or an ephemeral Podman container, chosen by a launcher). Detail: `design-notes/REPO_GRAPH.md`.
 
 ## Map
-`backend/app/`: `main.py` API · `celery_app.py` worker (queues chemex/peakfit/stats) · `models.py` User/Project/Spectrum/Job/Analysis · `security.py` JWT
-`routers/` HTTP only, `deps.py` = ownership-checked fetchers · `services/` fitting, reporting, export, `path_utils`, `json_sync`
+`backend/app/`: `main.py` API · `celery_app.py` worker (queues chemex/peakfit/stats) · `models.py` User/Project/Spectrum/Job/Analysis/PathGroup/PathGrant/PathAuditEvent · `security.py` JWT (`token_version` revocation)
+`routers/` HTTP only, `deps.py` = ownership + `PathAuthContext` fetchers · `services/` fitting, reporting, export, `path_auth`, `path_utils`, `json_sync`
 `services/structure/`: `view_spec.py` (versioned ViewSpec + migration) · `mapping.py` · `metrics.py` · `exporters/` (payload → pymol/chimerax/csv/bfactor/bundle, `colors.py`, `camera.py`, `palettes.py`)
 `frontend/src/`: `pages/` · `components/` (`*AnalysisManager.tsx` orchestrate) · `components/structure/` · `lib/` pure logic + TOML codecs + `viewSpec`/`structureViewer`/`legend` · `context/` state · `plugins/` experiments
 `containers/` images+Caddy · `deploy/` installers · `backend/migrations/` Alembic · `.github/workflows/ci.yml`
@@ -28,9 +28,10 @@ Web :5173 (proxies /api,/auth→:8000) · PG :5433 · Redis :6380
 Deployed stack: `./containers/build.sh && resoflow restart` (Podman; `restart` recreates containers so new images take effect).
 
 ## Invariants
-- UUIDs not PKs in URLs; routes are `/api/projects/{project_uuid}/…`; fetch via `routers/deps.py` (enforces ownership), never inline queries.
+- UUIDs not PKs in URLs; routes are `/api/projects/{project_uuid}/…`; fetch via `routers/deps.py` (enforces ownership + `PathAuthContext`), never inline queries. In `RESOFLOW_PATH_SCOPING_MODE=multi_user`, superusers have **no** dataplane override.
 - Routers thin: logic in `services/`; long work → Celery task routed in `celery_app.py`.
-- Paths cross a container boundary — use `path_utils`; `fs.py` limited to allowed roots + `SENSITIVE_PATTERNS`.
+- Paths cross a container boundary — use `path_utils`; all filesystem access goes through `path_auth.py` (`PathGrant` + `O_NOFOLLOW`/`dir_fd` helpers + `SENSITIVE_PATTERNS`).
+- Security baselines: `allow_pickle=False` for `.npz` loads (no `pd.read_pickle`), HTML-escape report inputs + WeasyPrint `_make_safe_url_fetcher`, report `<iframe>` without `allow-scripts`, bounded chunk uploads, sanitized HTTP 500 responses, domain-separated `jti` export tokens, and `--network=none --cap-drop=ALL --security-opt=no-new-privileges` on ephemeral ChemEx containers.
 - Dual-write DB + `project.json` (`json_sync.py`); results at `<project>/{cest,cpmg}_fitting/<uuid>/Output`.
 - Uncertainty precedence GRID→RESAMPLED→COVARIANCE→NONE, via `UncertaintyResolver`.
 - Residue keys via `SpinSystemKey` (mirror `lib/spinSystem.ts`), never string-compared.

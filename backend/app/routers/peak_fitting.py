@@ -18,12 +18,38 @@ from ..services.fitting.service import (
     dispatch_fitting_job
 )
 from .. services.json_sync import save_fitting_to_json, sync_project_to_json
-from .deps import get_spectrum
+from ..services.path_auth import PathCapability
+from .deps import (
+    authorize_existing_or_http,
+    authorize_or_http,
+    get_spectrum,
+    require_project_dir,
+)
 
 router = APIRouter(
     prefix="/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting",
     tags=["peak-fitting"],
 )
+
+
+def _authorize_spectrum_inputs(
+    spectrum: models.Spectrum,
+    db: Session,
+    *,
+    require_project_write: bool = False,
+) -> None:
+    ctx = getattr(spectrum, "_path_auth_ctx", None)
+    if ctx is None:
+        return
+    base_dir = spectrum.project.local_directory_path if spectrum.project else None
+    if require_project_write and spectrum.project:
+        require_project_dir(spectrum.project, ctx, PathCapability.WRITE, db=db)
+    if spectrum.file_path:
+        authorize_or_http(ctx, spectrum.file_path, PathCapability.READ, must_exist=True, db=db)
+    if spectrum.peaklist_path:
+        authorize_or_http(
+            ctx, spectrum.peaklist_path, PathCapability.READ, must_exist=True, base_dir=base_dir, db=db
+        )
 
 
 # Removed local _get_spectrum in favor of deps.get_spectrum
@@ -36,6 +62,8 @@ def run_fitting(
     db: Session = Depends(database.get_db),
 ):
     """Execute peak fitting on a spectrum as a background job."""
+
+    _authorize_spectrum_inputs(spectrum, db, require_project_write=True)
 
     # Validate file paths exist
     if not spectrum.file_path or not os.path.exists(spectrum.file_path):
@@ -106,7 +134,12 @@ def get_job_logs(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found in this spectrum")
     
-    if not job.log_path or not os.path.exists(job.log_path):
+    if not job.log_path:
+        return {"logs": "No logs found for this job yet."}
+    ctx = getattr(spectrum, "_path_auth_ctx", None)
+    if ctx is not None:
+        authorize_or_http(ctx, job.log_path, PathCapability.READ, db=db)
+    if not os.path.exists(job.log_path):
         return {"logs": "No logs found for this job yet."}
         
     try:
@@ -142,6 +175,8 @@ def cluster_preview(
 ):
     """Run clustering only (no fitting) for preview."""
 
+    _authorize_spectrum_inputs(spectrum, db)
+
     if not spectrum.file_path or not os.path.exists(spectrum.file_path):
         raise HTTPException(
             status_code=400, 
@@ -172,12 +207,11 @@ def cluster_preview(
         # Attempt to create the response manually to catch Pydantic validation errors inside our try block
         validated_response = schemas.ClusterPreviewResponse(**result)
         return validated_response
-    except Exception as e:
-        import traceback
-        tb = traceback.format_exc()
+    except Exception:
+        logging.exception("Cluster preview failed for spectrum %s", spectrum.spectrum_uuid)
         raise HTTPException(
             status_code=500,
-            detail=f"Cluster preview failed: {str(e)}\n\nTraceback:\n{tb}",
+            detail="Cluster preview failed. Please check server logs.",
         )
 
 
@@ -188,6 +222,8 @@ def recluster(
     db: Session = Depends(database.get_db),
 ):
     """Recluster peaks using specific frontend-provided peaks (preserves custom individual radii)."""
+
+    _authorize_spectrum_inputs(spectrum, db)
 
     if not spectrum.file_path or not os.path.exists(spectrum.file_path):
         raise HTTPException(status_code=400, detail="Spectrum file not found on disk.")
@@ -210,11 +246,9 @@ def recluster(
         )
         validated_response = schemas.ClusterPreviewResponse(**result)
         return validated_response
-    except Exception as e:
-        import traceback
-        tb = traceback.format_exc()
-        print(f"ERROR: {str(e)}\n{tb}")
-        raise HTTPException(status_code=500, detail=f"Reclustering failed: {str(e)}\n\nTraceback:\n{tb}")
+    except Exception:
+        logging.exception("Reclustering failed for spectrum %s", spectrum.spectrum_uuid)
+        raise HTTPException(status_code=500, detail="Reclustering failed. Please check server logs.")
 
 
 @router.post("/fit-cluster", response_model=schemas.SingleClusterFitResponse)
@@ -224,6 +258,8 @@ def fit_cluster(
     db: Session = Depends(database.get_db),
 ):
     """Fit a single cluster on the first plane and return 3D surface data."""
+
+    _authorize_spectrum_inputs(spectrum, db)
 
     if not spectrum.file_path or not os.path.exists(spectrum.file_path):
         raise HTTPException(status_code=400, detail="Spectrum file not found on disk.")
@@ -250,12 +286,11 @@ def fit_cluster(
             use_persistent_peaktable=request.use_persistent_peaktable,
         )
         return result
-    except Exception as e:
-        import traceback
-        tb = traceback.format_exc()
+    except Exception:
+        logging.exception("Cluster fitting failed for spectrum %s", spectrum.spectrum_uuid)
         raise HTTPException(
             status_code=500,
-            detail=f"Cluster fitting failed: {str(e)}\n\nTraceback:\n{tb}",
+            detail="Cluster fitting failed. Please check server logs.",
         )
 
 @router.post("/plot-fitted-cluster", response_model=schemas.SingleClusterFitResponse)
@@ -265,6 +300,8 @@ def plot_fitted_cluster(
     db: Session = Depends(database.get_db),
 ):
     """Plot an already-fitted cluster on the first plane using existing parameters."""
+
+    _authorize_spectrum_inputs(spectrum, db)
 
     if not spectrum.file_path or not os.path.exists(spectrum.file_path):
         raise HTTPException(status_code=400, detail="Spectrum file not found on disk.")
@@ -287,10 +324,11 @@ def plot_fitted_cluster(
             struc_size=request.struc_size,
         )
         return result
-    except Exception as e:
+    except Exception:
+        logging.exception("Plotting fitted cluster failed for spectrum %s", spectrum.spectrum_uuid)
         raise HTTPException(
             status_code=500,
-            detail=f"Plotting fitted cluster failed: {str(e)}",
+            detail="Plotting fitted cluster failed. Please check server logs.",
         )
 
 
@@ -304,15 +342,22 @@ def get_fitting_results(
     if not spectrum.is_fitted or not spectrum.results_json_path:
         raise HTTPException(status_code=404, detail="Fitting results not found for this spectrum")
 
-    from ..services.path_utils import find_existing_path
+    ctx = getattr(spectrum, "_path_auth_ctx", None)
     base_dir = spectrum.project.local_directory_path if spectrum.project else None
-    resolved = find_existing_path(spectrum.results_json_path, base_dir)
+    if ctx is not None:
+        auth = authorize_existing_or_http(
+            ctx, spectrum.results_json_path, PathCapability.READ, base_dir=base_dir, db=db
+        )
+        resolved = auth.str_path if auth else None
+    else:
+        from ..services.path_utils import find_existing_path
+        resolved = find_existing_path(spectrum.results_json_path, base_dir)
     if resolved and os.path.exists(resolved):
         if resolved != spectrum.results_json_path:
             spectrum.results_json_path = resolved
             db.commit()
             from ..services.json_sync import sync_project_to_json
-            sync_project_to_json(db, spectrum.project)
+            sync_project_to_json(db, spectrum.project, auth_ctx=ctx)
     else:
         raise HTTPException(
             status_code=404,
@@ -324,8 +369,9 @@ def get_fitting_results(
         with open(spectrum.results_json_path, 'r') as f:
             data = json.load(f)
         return data
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to load fitting results: {str(e)}")
+    except Exception:
+        logging.exception("Failed to load fitting results for spectrum %s", spectrum.spectrum_uuid)
+        raise HTTPException(status_code=500, detail="Failed to load fitting results. Please check server logs.")
 
 
 @router.post("/export-pdf")
@@ -335,6 +381,8 @@ def export_pdf_report(
     db: Session = Depends(database.get_db),
 ):
     """Export all fitted clusters as a multi-page PDF report."""
+
+    _authorize_spectrum_inputs(spectrum, db)
 
     if not spectrum.file_path or not os.path.exists(spectrum.file_path):
         raise HTTPException(status_code=400, detail="Spectrum file not found on disk.")
@@ -357,12 +405,11 @@ def export_pdf_report(
                 "Content-Disposition": f"attachment; filename=spectrum_{spectrum.spectrum_uuid}_report.pdf"
             }
         )
-    except Exception as e:
-        import traceback
-        tb = traceback.format_exc()
+    except Exception:
+        logging.exception("PDF export failed for spectrum %s", spectrum.spectrum_uuid)
         raise HTTPException(
             status_code=500,
-            detail=f"PDF Export failed: {str(e)}\n\n{tb}",
+            detail="PDF export failed. Please check server logs.",
         )
 
 
@@ -375,8 +422,14 @@ def restore_fitting(
     
     if not spectrum.results_json_path:
         raise HTTPException(status_code=400, detail="No fitting results path defined for this spectrum")
-        
+
+    ctx = getattr(spectrum, "_path_auth_ctx", None)
+    if ctx is not None:
+        authorize_or_http(ctx, spectrum.results_json_path, PathCapability.WRITE, db=db)
+
     bak_path = spectrum.results_json_path.replace(".json", "_bak.json")
+    if ctx is not None:
+        authorize_or_http(ctx, bak_path, PathCapability.WRITE, db=db)
     if not os.path.exists(bak_path):
         raise HTTPException(status_code=404, detail="Backup file not found")
         
@@ -414,5 +467,6 @@ def restore_fitting(
         with open(spectrum.results_json_path, 'r') as f:
             data = json.load(f)
         return data
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Restore failed: {str(e)}")
+    except Exception:
+        logging.exception("Restore failed for spectrum %s", spectrum.spectrum_uuid)
+        raise HTTPException(status_code=500, detail="Restore failed. Please check server logs.")

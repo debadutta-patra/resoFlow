@@ -147,11 +147,34 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
         logger.error(f"CPMG Analysis {analysis_uuid} not found")
         return
 
+    task_id = self.request.id if self.request else None
+    from ..path_auth import PathAuthError, PathCapability, authorize_analysis_task, authorize_path
+
+    try:
+        auth_ctx = authorize_analysis_task(db, analysis, require_write=True, task_id=task_id)
+        for df_path in (config.get("data_files") or {}).values():
+            if df_path:
+                authorize_path(
+                    auth_ctx,
+                    str(df_path),
+                    PathCapability.READ,
+                    base_dir=analysis.project.local_directory_path,
+                    db=db,
+                )
+    except PathAuthError as exc:
+        logger.warning("CPMG task %s denied: %s", analysis_uuid, exc.internal_reason)
+        analysis.status = "FAILED"
+        analysis.error_message = exc.user_message
+        analysis.completed_at = datetime.utcnow()
+        db.commit()
+        db.close()
+        return
+
     analysis.status = "RUNNING"
     analysis.cancel_requested = False
     analysis.completed_at = None
     analysis.error_message = None
-    analysis.celery_task_id = self.request.id if self.request else None
+    analysis.celery_task_id = task_id
     
     # Record ChemEx container image digest and version
     digest, ver = get_chemex_image_info()

@@ -205,10 +205,10 @@ graph TD
 
 | Module | Exports | Depends on | Consumed by |
 |---|---|---|---|
-| `backend/app/main.py` | `app` (FastAPI) | all routers, `database.init_db` | uvicorn, Caddy |
+| `backend/app/main.py` | `app` (FastAPI), `GET /api/health` (`{"status":"ok"}`), `RESOFLOW_TRUSTED_HOSTS`, `RESOFLOW_ENABLE_API_DOCS` | all routers, `database.init_db`, `path_auth.PathAuthError` | uvicorn, Caddy |
 | `backend/app/celery_app.py` | `celery_app`, worker signals | `database.engine`, `chemex_runner.reap_orphaned_chemex_containers` | all `@celery_app.task` modules |
 | `backend/app/database.py` | `engine`, `SessionLocal`, `Base`, `get_db`, `init_db` | env `DATABASE_URL` | models, routers, tasks |
-| `backend/app/security.py` | `get_current_user`, `create_access_token`, `verify_password`, `SECRET_KEY` | env `SECRET_KEY`, `models` | every router, `zip_export` |
+| `backend/app/security.py` | `get_current_user`, `create_access_token`, `verify_password`, `get_password_hash`, `SECRET_KEY` (validates `User.token_version`) | env `SECRET_KEY`, `models` | every router, `zip_export` |
 | `frontend/src/main.tsx` | — | `ThemeProvider`, plugin side-effect imports | Vite |
 | `frontend/src/App.tsx` | `App` | `AuthProvider`, `RunsProvider`, pages | `main.tsx` |
 
@@ -216,18 +216,18 @@ graph TD
 
 | Module | Prefix | Key endpoints | Depends on |
 |---|---|---|---|
-| `auth.py` | `/auth` + `/api/auth` | register, login (OAuth2 password → JWT) | `security`, `models` |
-| `projects.py` | `/api/projects` | CRUD, `/import`, spectra CRUD, `/{p}/spectra/{s}/data` | `deps`, `json_sync`, `path_utils` |
+| `auth.py` | `/auth` + `/api/auth` | register (8–72 B password validation, toggleable), login (OAuth2 password → JWT with `tv`), logout (`token_version` bump), bounded peer-IP rate limiter | `security`, `models` |
+| `projects.py` | `/api/projects` | CRUD, `/import`, spectra CRUD, `/{p}/spectra/{s}/data` | `deps`, `json_sync`, `path_auth`, `path_utils` |
 | `dashboard.py` | `/api/users/me` | `/dashboard`, `/runs/active`, `/runs/{uuid}/cancel` | `models`, `chemex_runner.cancel_chemex_job` |
-| `fs.py` | `/api/fs` | `/browse`, `/read` (5 MB cap), `/mkdir` | `path_utils`, `_allowed_roots`, `SENSITIVE_PATTERNS` |
-| `peak_fitting.py` | `/api/projects/{p}/spectra/{s}/fitting` | `/run`, cluster preview/recluster, single-cluster fit, PDF export | `fitting.service`, `json_sync` |
-| `analysis.py` | `/api/projects/{p}/analysis` (+`/analysis` report router) | analysis CRUD, CEST/relaxation run + cancel, method/parameter TOML, statistics, report HTML/PDF, ZIP export | `method_emitter`, `cest_tasks`, `relaxation_tasks`, `reporting.*`, `export.*`, `statistics_engine` |
+| `fs.py` | `/api/fs` | `/browse`, `/read` (5 MB cap), `/mkdir`, `/validate` | `path_auth`, `path_utils`, `SENSITIVE_PATTERNS` |
+| `peak_fitting.py` | `/api/projects/{p}/spectra/{s}/fitting` | `/run`, cluster preview/recluster, single-cluster fit, PDF export | `fitting.service`, `json_sync`, `path_auth` |
+| `analysis.py` | `/api/projects/{p}/analysis` (+`/analysis` report router) | analysis CRUD, CEST/relaxation run + cancel, method/parameter TOML, statistics, report HTML/PDF, scoped async status polling, ZIP export | `method_emitter`, `cest_tasks`, `relaxation_tasks`, `reporting.*`, `export.*`, `statistics_engine`, `path_auth` |
 | `cpmg.py` | `/api/projects/{p}/analysis` | `/{a}/cpmg/config`, run, profiles, diagnostics | `chemex_registry`, `cpmg_tasks`, `cpmg_reduction`, `spin_system` |
 | `experiments.py` | `/api/experiments` | ChemEx module registry + schemas | `chemex_registry` |
 | `chemex.py` | `/api/chemex/models`; `/api/projects/{p}/analysis/{a}/chemex`; `/api/projects/{p}/analysis/{a}/methods/validate` | model catalog (auth); **`/methods/validate` = the single ChemEx-backed method validation** (errors with step/field/span, per-step resolved roles, per-axis search) with `/chemex/validate` as its run-pre-flight alias; `/parameters/inspect`, `/step-timings`, `/last-run-method` (all ownership-checked via `deps.get_analysis`) | `chemex_workspace`, `method_resolution`, `resoflow.chemex_api.roles` / `.session` |
-| `admin.py` | `/api/admin` | `/users` list, `/users/{id}/status` activate, `/users/{id}/password` reset, delete (superuser only) | `security`, `models` |
-| `structure.py` | `/api/projects/{p}/structure` | files (list/upload/download/delete/fetch by RCSB or UniProt id), `/files/{name}/chains` (chains **and models**), `/sources`, `/metrics`, `/mapping`, `/auto-offset`, `/settings` (ViewSpec + saved views), `/export/{pymol,chimerax,csv,bfactor,bundle}` | `services/structure/*`, `features.structure_viewer_enabled` |
-| `deps.py` | `get_project`, `get_spectrum`, `get_analysis` | `models`, `security`, `database` | **every** resource router |
+| `admin.py` | `/api/admin` | `/users` list/status/password (revokes JWTs)/principal/effective-roots/delete, `/grants`, `/groups`, `/audit/paths` (superuser control plane only) | `security`, `models`, `path_auth` |
+| `structure.py` | `/api/projects/{p}/structure` | files (list/chunked upload ≤100 MB/download/delete/fetch by RCSB or UniProt id), `/files/{name}/chains` (chains **and models**), `/sources`, `/metrics`, `/mapping`, `/auto-offset`, `/settings` (ViewSpec + saved views), `/export/{pymol,chimerax,csv,bfactor,bundle}` | `services/structure/*`, `features.structure_viewer_enabled`, `path_auth` |
+| `deps.py` | `get_project`, `get_spectrum`, `get_analysis`, `bind_auth_context`, `authorize_or_http`, `require_project_dir` | `models`, `security`, `database`, `path_auth` (no superuser dataplane override in `multi_user`) | **every** resource router |
 
 ### 2.3 Fitting services (`backend/app/services/fitting/`)
 
@@ -278,18 +278,19 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 | `reporting/kinetics.py` | `propagate_derived_kinetics`, `DerivedKineticResult` | `uncertainty` | `model`, `zip_export` |
 | `reporting/provenance.py` | `extract_report_provenance`, `ReportProvenance` | — | `model`, `zip_export` |
 | `reporting/model.py` | `build_report_model`, `ReportModel`, `ResidueRecord`, `StepReportModel`, `is_param_excluded` | `uncertainty`, `kinetics`, `provenance`, `statistics_engine` | `render`, `report_generator`, `plot_export`, `routers/analysis` |
-| `reporting/render.py` | `render_html`, `render_pdf`, `build_*_data` builders | `model`, `figures`, `plot_styles`, Jinja2 + WeasyPrint | `report_generator`, `routers/analysis` |
+| `reporting/render.py` | `render_html`, `render_pdf`, `_make_safe_url_fetcher`, `build_*_data` builders | `model`, `figures`, `plot_styles`, HTML-escaped formatting, Jinja2 + sandboxed WeasyPrint | `report_generator`, `routers/analysis` |
 | `reporting/figures.py` / `plot_styles.py` | figure builders, `PALETTE_METADATA`, `OKABE_ITO`, `apply_report_style` | matplotlib, `statistics_engine` | `render`, `plot_export` |
 | `reporting/report_generator.py` | `generate_modern_pdf_report`, `ReportBuilder` | `model`, `render` | `tasks`, `zip_export`, `cest_report`, `routers/analysis` |
-| `reporting/tasks.py` | `generate_report_pdf_task`, `export_plots_zip_task` | `report_generator` | `routers/analysis` (queue `stats`) |
-| `export/zip_export.py` | `stream_analysis_zip`, `generate_export_token`, `verify_export_token`, `ChunkedZipStreamer` | `chemex_output`, `uncertainty`, `kinetics`, `report_generator`, `SECRET_KEY` | `routers/analysis` |
+| `reporting/tasks.py` | `generate_report_pdf_task`, `export_plots_zip_task` | `report_generator`, `path_auth` | `routers/analysis` (queue `stats`) |
+| `export/zip_export.py` | `stream_analysis_zip`, `generate_export_token`, `verify_export_token_with_user`, `ChunkedZipStreamer` | `chemex_output`, `uncertainty`, `kinetics`, `report_generator`, domain-separated HMAC subkey (`jti` + `expected_type`) | `routers/analysis` |
 | `export/plot_export.py` | `export_all_plots_zip` | `figures`, `model`, `plot_styles` | `routers/analysis` |
 
 ### 2.6 Shared backend utilities
 
 | Module | Exports | Notes |
 |---|---|---|
-| `services/path_utils.py` | `to_container_path`, `to_host_path`, `resolve_existing_path`, `get_host_data_root`, `get_container_data_root` | **Only** sanctioned host↔container path translation |
+| `services/path_auth.py` | `PathAuthContext`, `authorize_path`, `authorize_analysis_task`, `safe_mkdir`, `safe_open_read`, `safe_open_write`, `safe_delete_*`, `record_audit_event` | Fail-closed per-user/group `PathGrant` enforcement, `O_NOFOLLOW`/`dir_fd` operations, `SENSITIVE_PATTERNS`, and audit logging |
+| `services/path_utils.py` | `to_container_path`, `to_host_path`, `translate_host_to_container_strict`, `resolve_existing_path`, `get_host_data_root`, `get_container_data_root` | **Only** sanctioned host↔container path translation |
 | `services/json_sync.py` | `sync_project_to_json`, `load_project_from_json`, `save_fitting_to_json`, `save_peaktable_to_json` | Writes `<project>/project.json` mirror of DB state |
 | `services/log_parser.py` | log tailing/parsing for live run progress | Only consumer: `routers/dashboard` |
 | `services/cleanup.py` | stale artifact cleanup | — |
@@ -336,20 +337,20 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 
 | Boundary | Where crossed | Contract / guardrails |
 |---|---|---|
-| **Browser ↔ API** | `services/api.ts` → Caddy/Vite proxy → FastAPI | JWT bearer in `Authorization`; `/api/*` and `/auth/*` only; CORS list from `CORS_ORIGINS` |
+| **Browser ↔ API** | `services/api.ts` → Caddy/Vite proxy → FastAPI | JWT bearer in `Authorization` (revoked via `User.token_version`); Caddy sets CSP + security headers + 105 MB body cap; strict CORS methods/headers (`CORS_ORIGINS`); optional `RESOFLOW_TRUSTED_HOSTS` & `RESOFLOW_ENABLE_API_DOCS` |
 | **API ↔ Postgres/SQLite** | `database.py` (`engine`, `SessionLocal`) | `DATABASE_URL` normalized to `postgresql+psycopg://`; pool sized so FastAPI + Celery forks stay under `max_connections`; workers dispose the inherited pool on fork |
-| **API ↔ Celery/Redis** | `.delay()` from routers; `REDIS_URL` | JSON serializer only — pass UUIDs/paths, never ORM objects; queue chosen by `task_routes` |
-| **Worker ↔ Podman** | `chemex_runner.run_chemex_job` | Deterministically named per-job container; cancel via `cancel_chemex_job`; orphans reaped on `worker_ready`; image `RESOFLOW_CHEMEX_IMAGE` (default `localhost/resoflow-chemex:latest`) |
+| **API ↔ Celery/Redis** | `.delay()` from routers; `REDIS_URL` + `REDIS_PASSWORD` | JSON serializer only — pass UUIDs/paths, never ORM objects; Redis authenticated with `--requirepass` in installed pods; queue chosen by `task_routes` |
+| **Worker ↔ Podman** | `chemex_runner.run_chemex_job` / `launchers/podman.py` | Deterministically named per-job container launched with `--network=none --cap-drop=ALL --security-opt=no-new-privileges`; cancel via `cancel_chemex_job`; orphans reaped on `worker_ready`; image `RESOFLOW_CHEMEX_IMAGE` (default `localhost/resoflow-chemex:latest`) |
 | **Container ↔ host filesystem** | `path_utils.to_container_path` / `to_host_path` | Data root bind-mounted; ChemEx sees container paths only; ChemEx writes `Output.tmp/`, promoted to `Output/` on success; the previous run is moved to `Output_bak/` first (`_backup_output_directory`) |
-| **API ↔ host filesystem (browser)** | `routers/fs.py` | Confined to `_allowed_roots()` (project data root + `RESOFLOW_EXTRA_BROWSE_ROOTS`); `SENSITIVE_PATTERNS` deny-list; `/read` capped at 5 MB |
+| **API ↔ host filesystem (browser)** | `routers/fs.py`, `services/path_auth.py` | In `multi_user` mode, strictly confined to active per-user/group `PathGrant` rows with `O_NOFOLLOW`/`dir_fd` ops; `SENSITIVE_PATTERNS` deny-list; `/read` capped at 5 MB |
 | **Saved ChemEx analysis config** | `config_normalizer.py` | Canonical keys `parameter_config`, `parameter_toml`, `method_config`, `method_toml`, `fit_mode` (+ `rawOverride` inside configs); legacy aliases (`parameterConfig`, `parameters_toml`, `methodConfig`, `fitMode`) are read, never required. Files on disk keep their original keys until next save |
 | **DB ↔ on-disk project index** | `services/json_sync.py` | `<project>/project.json` is the portable mirror enabling project import/export |
-| **Signed download tokens** | `export/zip_export.py` | HMAC over `SECRET_KEY`, expiring; the report/ZIP routes are the only unauthenticated-by-token surface |
-| **Third-party scientific stack** | `chemex==2026.6.1` (pinned), nmrglue, lmfit | ChemEx interface is TOML in / `Output/` tree out — parsed only by `chemex_output/`; the protocol is specified in that package's docstrings and pinned by fixture trees (the referenced `docs/chemex-output-protocol.md` is absent from the repo) |
+| **Signed download tokens** | `export/zip_export.py` | Domain-separated HMAC subkey derived from `SECRET_KEY`, random `jti`, expiration-pruned single-use registry, `expected_type` check; report/ZIP routes are the only token-authenticated surface |
+| **Third-party scientific stack** | `chemex==2026.6.1` (pinned), nmrglue, lmfit | ChemEx interface is TOML in / `Output/` tree out — parsed only by `chemex_output/`; `.npz` loads use `allow_pickle=False` |
 | **ViewSpec ↔ export colour** | `exporters/colors.py` mirrors `frontend/src/lib/structureViewer.ts` | The same range/palette rules on both sides; golden files (`backend/tests/golden/structure_export/`) pin the emitted scripts, so a change to one side fails loudly |
 | **Script output ↔ external programs** | `exporters/{pymol,chimerax}.py` | Literal values only (one line per residue, no runtime data); smoke tests run the real `pymol`/`chimerax` when installed, golden files otherwise |
 | **App shell ↔ browser cache** | `containers/Caddyfile` | `index.html` (names the hashed bundles) is `no-cache`; `/assets/*` is `immutable` — a cached shell otherwise keeps running an old build against a new API |
-| **PDF rendering** | `reporting/render.py` | Jinja2 → HTML → WeasyPrint; design notes in `design-notes/reporting/weasyprint-design.md` |
+| **PDF rendering** | `reporting/render.py`, `pages/AnalysisReport.tsx` | Jinja2 (HTML-escaped) → HTML (`<iframe sandbox>` without `allow-scripts`) → WeasyPrint (`_make_safe_url_fetcher` blocks external URLs & out-of-tree `file://`) |
 | **Deployment** | `containers/`, `deploy/` | Podman pod (api/worker/web/postgres/redis) via Quadlet or systemd; base image digests pinned in `containers/images.env`; superseded images swept by `deploy/lib/image_cleanup.sh` (build, restart, install), scoped to `localhost/resoflow-*` and the `io.resoflow.managed` label |
 
 ---
@@ -363,7 +364,7 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 | Relaxation | `test_relaxation_pipeline`, `test_relaxation_noise_model`, `test_relaxation_sampling` |
 | Statistics / uncertainty | `test_statistics_engine`, `test_statistics_parser`, `test_statistics_endpoints`, `test_uncertainty_resolver`, `test_kinetics_propagation` |
 | Reporting / export | `test_report_model`, `test_weasyprint_reporting`, `test_figures`, `test_plot_export`, `test_zip_export`, `test_formatting` (golden: `fixtures/golden_reports/`) |
-| Security / scoping | `test_fs_security`, `test_dashboard_scoping`, `test_concurrency_pg`, `test_project_import` |
+| Security / scoping | `test_fs_security`, `test_dashboard_scoping`, `test_concurrency_pg`, `test_project_import`, `test_path_scoping_matrix`, `test_path_scoping_enforcement`, `test_path_scoping_worker`, `test_webserver_hardening` |
 | ChemEx config schema | `test_config_normalizer` (legacy key aliases, merge, shared parameter catalogue, cross-experiment inheritance, run dirs) |
 | Structure viewer | `test_structure_api` (flag gating, file CRUD), `test_structure_mapping` (numbering auth/label, statuses, ±1000 offsets, models, bundles), `test_structure_view_spec` (migration, leniency, persistence), `test_structure_export_golden` (goldens + live PyMOL/ChimeraX smoke), `test_structure_camera_export`, `test_structure_bfactor_export` |
 | Frontend | colocated `src/**/*.test.ts(x)`; DOM tests opt in per file with `@vitest-environment jsdom`; structure viewer has `viewSpec`, `structureViewer`, `legend`, `sequenceTrack` unit tests plus component tests for the orchestrator, saved views, sequence track, mapping controls and hover card |

@@ -22,6 +22,14 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from .. import models, database, security
 from ..features import structure_viewer_enabled
+from ..services.path_auth import (
+    PathAuthError,
+    PathCapability,
+    authorize_child_path,
+    safe_delete_file,
+    safe_open_write,
+    validate_clean_child_name,
+)
 from ..services.path_utils import resolve_existing_path
 from ..services.structure.metrics import build_metric_catalogue
 from ..services.structure.mapping import (
@@ -42,7 +50,7 @@ from ..services.structure.view_spec import (
     to_legacy_settings,
 )
 from ..services.structure.exporters import get_exporter, resolve_export_payload
-from .deps import get_project, get_analysis
+from .deps import get_project, get_analysis, raise_for_path_error, require_project_dir
 from ..schemas import (
     StructureFileInfo,
     StructureFileListResponse,
@@ -120,9 +128,38 @@ def pdb_id_from_filename(filename: str) -> Optional[str]:
 
 
 def _resolve_structure_path(project: models.Project, relative: str) -> str:
-    """Resolve a project-relative structure path (host or container) to a file."""
-    path = os.path.join(project.local_directory_path, relative)
-    resolved = resolve_existing_path(path) or path
+    """Resolve a project-relative structure path strictly inside <project>/structures/."""
+    ctx = getattr(project, "_path_auth_ctx", None)
+    if not relative or not relative.strip() or os.path.isabs(relative):
+        raise HTTPException(status_code=400, detail="Invalid structure file path")
+    # Accept either "structures/<name>" or "<name>"
+    norm = relative.strip().replace("\\", "/")
+    if norm.startswith("structures/"):
+        fname = norm[len("structures/"):]
+    else:
+        fname = norm
+    try:
+        clean_name = validate_clean_child_name(fname)
+    except PathAuthError as exc:
+        raise_for_path_error(exc)
+
+    structures_dir = os.path.join(project.local_directory_path, "structures")
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.READ)
+        try:
+            auth = authorize_child_path(
+                ctx,
+                structures_dir,
+                clean_name,
+                PathCapability.READ,
+                single_component=True,
+            )
+            resolved = auth.str_path
+        except PathAuthError as exc:
+            raise_for_path_error(exc)
+    else:
+        path = os.path.join(structures_dir, clean_name)
+        resolved = resolve_existing_path(path) or path
     if not os.path.isfile(resolved):
         raise HTTPException(status_code=404, detail="Structure file not found on disk")
     return resolved
@@ -135,7 +172,10 @@ def list_structure_files(
 ):
     """List structure files in the project's structures/ directory."""
     _check_feature_enabled()
-    
+    ctx = getattr(project, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.READ)
+
     structures_dir = os.path.join(project.local_directory_path, "structures")
     if not os.path.exists(structures_dir):
         return StructureFileListResponse(files=[])
@@ -179,8 +219,11 @@ async def upload_structure_file(
     """Upload a PDB/mmCIF structure file."""
     _check_feature_enabled()
     
-    # Validate extension
-    fname = file.filename or ""
+    # Validate filename and extension
+    try:
+        fname = validate_clean_child_name(file.filename or "")
+    except PathAuthError as exc:
+        raise_for_path_error(exc)
     ext = fname.lower().split('.')[-1] if '.' in fname else ""
     allowed_ext = {"pdb", "ent", "cif", "mmcif", "bcif"}
     if ext not in allowed_ext:
@@ -188,23 +231,43 @@ async def upload_structure_file(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid file extension. Allowed: {', '.join(allowed_ext)}"
         )
-    
-    # Validate file size (100 MB default limit)
+
+    # Validate file size (100 MB default limit) using bounded chunk reads
+    # so oversized uploads cannot exhaust container RAM.
     max_size = 100 * 1024 * 1024
-    content = await file.read()
-    if len(content) > max_size:
-        raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail=f"File too large (max {max_size // (1024*1024)} MB)"
-        )
-    
-    # Save to project structures/ directory
+    chunk_size = 1024 * 1024
+    chunks: list[bytes] = []
+    total_bytes = 0
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total_bytes += len(chunk)
+        if total_bytes > max_size:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File too large (max {max_size // (1024*1024)} MB)",
+            )
+        chunks.append(chunk)
+    content = b"".join(chunks)
+
+    # Authorize WRITE and save to project structures/ directory
+    ctx = getattr(project, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE)
     structures_dir = os.path.join(project.local_directory_path, "structures")
     os.makedirs(structures_dir, exist_ok=True)
-    
+
     fpath = os.path.join(structures_dir, fname)
-    with open(fpath, "wb") as f:
-        f.write(content)
+    if ctx is not None:
+        try:
+            with safe_open_write(ctx, fpath, binary=True) as f:
+                f.write(content)
+        except PathAuthError as exc:
+            raise_for_path_error(exc)
+    else:
+        with open(fpath, "wb") as f:
+            f.write(content)
     
     stat = os.stat(fpath)
     fmt_map = {"pdb": "pdb", "ent": "pdb", "cif": "cif", "mmcif": "mmcif", "bcif": "bcif"}
@@ -295,12 +358,23 @@ def fetch_structure_file(
             detail="Downloaded structure is larger than 100 MB",
         )
 
+    ctx = getattr(project, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE)
+
     structures_dir = os.path.join(project.local_directory_path, "structures")
     os.makedirs(structures_dir, exist_ok=True)
     filename = f"{entry_id}.cif"
     fpath = os.path.join(structures_dir, filename)
-    with open(fpath, "wb") as handle:
-        handle.write(content)
+    if ctx is not None:
+        try:
+            with safe_open_write(ctx, fpath, binary=True) as handle:
+                handle.write(content)
+        except PathAuthError as exc:
+            raise_for_path_error(exc)
+    else:
+        with open(fpath, "wb") as handle:
+            handle.write(content)
 
     stat = os.stat(fpath)
     return StructureFileInfo(
@@ -326,21 +400,7 @@ def download_structure_file(
     enforced by ``get_project``; the basename check blocks path traversal.
     """
     _check_feature_enabled()
-
-    if os.path.basename(filename) != filename or filename in ("", ".", ".."):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid structure file name",
-        )
-
-    structures_dir = os.path.join(project.local_directory_path, "structures")
-    fpath = os.path.join(structures_dir, filename)
-
-    if not os.path.isfile(fpath):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Structure file not found",
-        )
+    fpath = _resolve_structure_path(project, f"structures/{filename}")
 
     ext = filename.lower().rsplit(".", 1)[-1]
     media_type = {
@@ -406,16 +466,34 @@ def delete_structure_file(
 ):
     """Delete a structure file."""
     _check_feature_enabled()
-    
+    try:
+        clean_name = validate_clean_child_name(filename)
+    except PathAuthError as exc:
+        raise_for_path_error(exc)
+
     structures_dir = os.path.join(project.local_directory_path, "structures")
-    fpath = os.path.join(structures_dir, filename)
-    
+    fpath = os.path.join(structures_dir, clean_name)
+
+    ctx = getattr(project, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.DELETE)
+        try:
+            deleted = safe_delete_file(ctx, fpath, within_dir=structures_dir)
+        except PathAuthError as exc:
+            raise_for_path_error(exc)
+        if not deleted:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Structure file not found",
+            )
+        return None
+
     if not os.path.exists(fpath):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Structure file not found"
         )
-    
+
     os.remove(fpath)
     return None
 
@@ -504,8 +582,8 @@ def get_available_metrics(
         metrics = build_metric_catalogue(analysis, step)
         return MetricsResponse(metrics=[MetricInfo(**m) for m in metrics])
     except Exception as e:
-        logger.error(f"Error building metric catalogue: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to build metric catalogue: {e}")
+        logger.error(f"Error building metric catalogue: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail="Failed to build metric catalogue. Please check server logs.")
 
 
 # --- Residue mapping ---
@@ -535,25 +613,20 @@ def get_residue_mapping(
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis not found")
     
-    # Determine structure file to use
+    # Determine structure file to use (strictly inside <project>/structures/)
     if structure_file:
-        structure_path = os.path.join(project.local_directory_path, structure_file)
+        structure_path = _resolve_structure_path(project, structure_file)
     else:
-        # Use first available structure file
+        ctx = getattr(project, "_path_auth_ctx", None)
+        if ctx is not None:
+            require_project_dir(project, ctx, PathCapability.READ)
         structures_dir = os.path.join(project.local_directory_path, "structures")
         if not os.path.exists(structures_dir):
             raise HTTPException(status_code=404, detail="No structure files in project")
         files = [f for f in os.listdir(structures_dir) if os.path.isfile(os.path.join(structures_dir, f))]
         if not files:
             raise HTTPException(status_code=404, detail="No structure files in project")
-        structure_file = files[0]
-        structure_path = os.path.join(structures_dir, structure_file)
-    
-    # Resolve actual path (handle container/host mapping)
-    structure_path = resolve_existing_path(structure_path) or structure_path
-    
-    if not os.path.exists(structure_path):
-        raise HTTPException(status_code=404, detail="Structure file not found on disk")
+        structure_path = _resolve_structure_path(project, files[0])
     
     try:
         # Parse the selected model of the structure file
@@ -639,7 +712,7 @@ def get_residue_mapping(
         )
     except Exception as e:
         logger.error(f"Error in residue mapping: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Residue mapping failed: {e}")
+        raise HTTPException(status_code=500, detail="Residue mapping failed. Please check server logs.")
 
 
 @router.post("/auto-offset", response_model=AutoOffsetResponse)
@@ -659,31 +732,26 @@ def auto_detect_offset(
     if not analysis:
         raise HTTPException(status_code=404, detail="Analysis not found")
     
-    # Determine structure file
     # Determine structure file: explicit request wins, then first file on disk.
-    structure_path = None
     if request.structure_file:
-        structure_path = os.path.join(
-            project.local_directory_path, request.structure_file
-        )
+        structure_path = _resolve_structure_path(project, request.structure_file)
     else:
+        ctx = getattr(project, "_path_auth_ctx", None)
+        if ctx is not None:
+            require_project_dir(project, ctx, PathCapability.READ)
         structures_dir = os.path.join(project.local_directory_path, "structures")
-        if os.path.exists(structures_dir):
-            files = [
+        files = (
+            [
                 f
                 for f in sorted(os.listdir(structures_dir))
                 if os.path.isfile(os.path.join(structures_dir, f))
             ]
-            if files:
-                structure_path = os.path.join(structures_dir, files[0])
-
-    if not structure_path:
-        raise HTTPException(status_code=404, detail="No structure files in project")
-
-    structure_path = resolve_existing_path(structure_path) or structure_path
-    
-    if not os.path.exists(structure_path):
-        raise HTTPException(status_code=404, detail="Structure file not found on disk")
+            if os.path.exists(structures_dir)
+            else []
+        )
+        if not files:
+            raise HTTPException(status_code=404, detail="No structure files in project")
+        structure_path = _resolve_structure_path(project, files[0])
     
     try:
         structure_chains = parse_structure_file(
@@ -725,7 +793,7 @@ def auto_detect_offset(
         )
     except Exception as e:
         logger.error(f"Error in auto-offset detection: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Auto-offset detection failed: {e}")
+        raise HTTPException(status_code=500, detail="Auto-offset detection failed. Please check server logs.")
 
 
 # --- Export scripts ---
@@ -817,7 +885,7 @@ def export_pymol_script_post(
         raise
     except Exception as e:
         logger.error(f"PyMOL export failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"PyMOL export failed: {e}")
+        raise HTTPException(status_code=500, detail="PyMOL export failed. Please check server logs.")
 
 
 @router.post("/export/chimerax")
@@ -834,7 +902,7 @@ def export_chimerax_script_post(
         raise
     except Exception as e:
         logger.error(f"ChimeraX export failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"ChimeraX export failed: {e}")
+        raise HTTPException(status_code=500, detail="ChimeraX export failed. Please check server logs.")
 
 
 @router.post("/export/csv")
@@ -851,7 +919,7 @@ def export_mapping_csv_post(
         raise
     except Exception as e:
         logger.error(f"CSV export failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"CSV export failed: {e}")
+        raise HTTPException(status_code=500, detail="CSV export failed. Please check server logs.")
 
 
 @router.post("/export/bfactor")
@@ -883,7 +951,7 @@ def export_bfactor_structure_post(
         raise
     except Exception as e:
         logger.error(f"B-factor export failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"B-factor export failed: {e}")
+        raise HTTPException(status_code=500, detail="B-factor export failed. Please check server logs.")
 
 
 @router.post("/export/bundle")
@@ -904,7 +972,7 @@ def export_bundle_post(
         raise
     except Exception as e:
         logger.error(f"Bundle export failed: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Bundle export failed: {e}")
+        raise HTTPException(status_code=500, detail="Bundle export failed. Please check server logs.")
 
 
 @router.get("/export/pymol")

@@ -13,6 +13,13 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from ....models import Analysis, Project
+from ...path_auth import (
+    PathAuthError,
+    PathCapability,
+    authorize_child_path,
+    authorize_path,
+    validate_clean_child_name,
+)
 from ...path_utils import resolve_existing_path
 from ..mapping import (
     get_metric_values,
@@ -28,12 +35,27 @@ from .model import ResolvedExport, ResolvedResidue, palette_for
 
 
 def _structure_file(spec: ViewSpec, project: Project) -> Tuple[str, str]:
-    """Resolve the structure path (host or container) and its display name."""
+    """Resolve the structure path strictly inside <project>/structures/."""
+    ctx = getattr(project, "_path_auth_ctx", None)
+    if ctx is not None:
+        try:
+            authorize_path(ctx, project.local_directory_path, PathCapability.READ)
+        except PathAuthError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.user_message)
+
+    structures_dir = os.path.join(project.local_directory_path, "structures")
     structure_file = spec.structure.file
     if structure_file:
-        path = os.path.join(project.local_directory_path, structure_file)
+        if os.path.isabs(structure_file):
+            raise HTTPException(status_code=400, detail="Invalid structure file path")
+        norm = structure_file.strip().replace("\\", "/")
+        fname = norm[len("structures/"):] if norm.startswith("structures/") else norm
+        try:
+            clean_name = validate_clean_child_name(fname)
+        except PathAuthError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.user_message)
+        structure_file = os.path.join("structures", clean_name)
     else:
-        structures_dir = os.path.join(project.local_directory_path, "structures")
         if not os.path.isdir(structures_dir):
             raise HTTPException(status_code=404, detail="No structure files in project")
         files = [
@@ -43,10 +65,19 @@ def _structure_file(spec: ViewSpec, project: Project) -> Tuple[str, str]:
         ]
         if not files:
             raise HTTPException(status_code=404, detail="No structure files in project")
-        structure_file = os.path.join("structures", files[0])
-        path = os.path.join(structures_dir, files[0])
+        clean_name = files[0]
+        structure_file = os.path.join("structures", clean_name)
 
-    resolved = resolve_existing_path(path) or path
+    if ctx is not None:
+        try:
+            resolved = authorize_child_path(
+                ctx, structures_dir, clean_name, PathCapability.READ, single_component=True
+            ).str_path
+        except PathAuthError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=exc.user_message)
+    else:
+        path = os.path.join(structures_dir, clean_name)
+        resolved = resolve_existing_path(path) or path
     if not os.path.isfile(resolved):
         raise HTTPException(status_code=404, detail="Structure file not found on disk")
     return resolved, structure_file

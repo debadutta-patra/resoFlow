@@ -1,7 +1,19 @@
 import os
 import uuid
 
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, DateTime, Float, Table, JSON
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    JSON,
+    String,
+    Table,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -16,10 +28,135 @@ class User(Base):
     full_name = Column(String, index=True)
     is_active = Column(Boolean, default=False)
     is_superuser = Column(Boolean, default=False)
+    # Administrator-managed mapping to a workstation / NMRbox / OIDC principal.
+    # Never self-supplied by the client or inferred from email.
+    external_principal = Column(String, unique=True, index=True, nullable=True)
+    # Monotonic counter incremented on logout, password change, or deactivation
+    # so previously issued JWTs are immediately invalidated.
+    token_version = Column(Integer, default=1, nullable=False, server_default="1")
     # User-level preferences, e.g. method templates (see services/project_settings.py).
     preferences = Column(JSON, nullable=True)
 
     projects = relationship("Project", back_populates="owner")
+    path_grants = relationship(
+        "PathGrant",
+        foreign_keys="PathGrant.user_id",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    path_groups = relationship(
+        "PathGroup",
+        secondary="user_path_groups",
+        primaryjoin="User.id == UserPathGroup.user_id",
+        secondaryjoin="PathGroup.id == UserPathGroup.group_id",
+        back_populates="members",
+    )
+
+
+class PathGroup(Base):
+    """Named group for shared filesystem path grants (e.g. an NMRbox lab group)."""
+
+    __tablename__ = "path_groups"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, unique=True, index=True, nullable=False)
+    description = Column(String, nullable=True)
+    external_group_id = Column(String, unique=True, index=True, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    members = relationship(
+        "User",
+        secondary="user_path_groups",
+        primaryjoin="PathGroup.id == UserPathGroup.group_id",
+        secondaryjoin="User.id == UserPathGroup.user_id",
+        back_populates="path_groups",
+    )
+    grants = relationship(
+        "PathGrant",
+        back_populates="group",
+        cascade="all, delete-orphan",
+    )
+
+
+class UserPathGroup(Base):
+    """Membership linking an app user to a PathGroup."""
+
+    __tablename__ = "user_path_groups"
+    __table_args__ = (
+        UniqueConstraint("user_id", "group_id", name="uq_user_path_groups_user_group"),
+    )
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    group_id = Column(Integer, ForeignKey("path_groups.id", ondelete="CASCADE"), primary_key=True)
+    added_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class PathGrant(Base):
+    """Explicit server-side filesystem root grant for a single user or PathGroup."""
+
+    __tablename__ = "path_grants"
+    __table_args__ = (
+        CheckConstraint(
+            "(user_id IS NOT NULL AND group_id IS NULL) OR (user_id IS NULL AND group_id IS NOT NULL)",
+            name="ck_path_grants_subject_xor",
+        ),
+        CheckConstraint(
+            "NOT is_default_workspace OR group_id IS NULL",
+            name="ck_path_grants_default_ws_user_only",
+        ),
+        CheckConstraint(
+            "NOT is_default_workspace OR root_kind NOT IN ('scratch', 'public')",
+            name="ck_path_grants_default_ws_kind",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    grant_uuid = Column(String, unique=True, index=True, default=lambda: uuid.uuid4().hex)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    group_id = Column(Integer, ForeignKey("path_groups.id", ondelete="CASCADE"), nullable=True, index=True)
+    root_path = Column(String, nullable=False, index=True)
+    display_name = Column(String, nullable=True)
+    # workspace | home | archive | scratch | shared | public
+    root_kind = Column(String, nullable=False, default="shared")
+
+    can_browse = Column(Boolean, nullable=False, default=True)
+    can_read = Column(Boolean, nullable=False, default=True)
+    can_create = Column(Boolean, nullable=False, default=False)
+    can_write = Column(Boolean, nullable=False, default=False)
+    can_delete = Column(Boolean, nullable=False, default=False)
+    allow_project_root = Column(Boolean, nullable=False, default=False)
+    is_default_workspace = Column(Boolean, nullable=False, default=False)
+
+    is_active = Column(Boolean, nullable=False, default=True, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
+    granted_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    revoked_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    revoked_at = Column(DateTime(timezone=True), nullable=True)
+    notes = Column(String, nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    user = relationship("User", foreign_keys=[user_id], back_populates="path_grants")
+    group = relationship("PathGroup", foreign_keys=[group_id], back_populates="grants")
+
+
+class PathAuditEvent(Base):
+    """Immutable audit log of grant lifecycle mutations and path authorization denials."""
+
+    __tablename__ = "path_audit_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    subject_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    event_type = Column(String, nullable=False, index=True)
+    path = Column(String, nullable=True)
+    capability = Column(String, nullable=True)
+    decision = Column(String, nullable=False)
+    reason = Column(String, nullable=True)
+    correlation_id = Column(String, nullable=True, index=True)
+    details = Column(JSON, nullable=True)
 
 
 class Project(Base):
@@ -78,57 +215,61 @@ class Spectrum(Base):
     x_shift_offset = Column(Float, nullable=True)
     y_shift_offset = Column(Float, nullable=True)
 
+    def _check_scoped_exists(self, raw_path, base_dir=None) -> bool:
+        if not raw_path:
+            return False
+        from .features import is_multi_user_path_scoping
+
+        ctx = getattr(self, "_path_auth_ctx", None)
+        if ctx is None and self.project is not None:
+            ctx = getattr(self.project, "_path_auth_ctx", None)
+        if ctx is not None:
+            from .services.path_auth import PathCapability, check_authorized_exists
+
+            return check_authorized_exists(ctx, raw_path, PathCapability.READ, base_dir=base_dir)
+        if is_multi_user_path_scoping():
+            # Fail closed when serialized outside a bound request authorization context.
+            return False
+        from .services.path_utils import check_path_exists
+
+        return check_path_exists(raw_path, base_dir)
+
     @property
     def has_backup(self):
         if not self.results_json_path:
             return False
         bak_path = self.results_json_path.replace(".json", "_bak.json")
-        return os.path.exists(bak_path)
+        base_dir = self.project.local_directory_path if self.project else None
+        return self._check_scoped_exists(bak_path, base_dir)
 
     @property
     def file_path_exists(self) -> bool:
-        from .services.path_utils import check_path_exists
-        return check_path_exists(self.file_path)
+        return self._check_scoped_exists(self.file_path)
 
     @property
     def results_json_path_exists(self) -> bool:
-        if not self.results_json_path:
-            return False
-        from .services.path_utils import check_path_exists
         base_dir = self.project.local_directory_path if self.project else None
-        return check_path_exists(self.results_json_path, base_dir)
+        return self._check_scoped_exists(self.results_json_path, base_dir)
 
     @property
     def peaklist_path_exists(self) -> bool:
-        if not self.peaklist_path:
-            return False
-        from .services.path_utils import check_path_exists
         base_dir = self.project.local_directory_path if self.project else None
-        return check_path_exists(self.peaklist_path, base_dir)
+        return self._check_scoped_exists(self.peaklist_path, base_dir)
 
     @property
     def vclist_path_exists(self) -> bool:
-        if not self.vclist_path:
-            return False
-        from .services.path_utils import check_path_exists
         base_dir = self.project.local_directory_path if self.project else None
-        return check_path_exists(self.vclist_path, base_dir)
+        return self._check_scoped_exists(self.vclist_path, base_dir)
 
     @property
     def vdlist_path_exists(self) -> bool:
-        if not self.vdlist_path:
-            return False
-        from .services.path_utils import check_path_exists
         base_dir = self.project.local_directory_path if self.project else None
-        return check_path_exists(self.vdlist_path, base_dir)
+        return self._check_scoped_exists(self.vdlist_path, base_dir)
 
     @property
     def f3list_path_exists(self) -> bool:
-        if not self.f3list_path:
-            return False
-        from .services.path_utils import check_path_exists
         base_dir = self.project.local_directory_path if self.project else None
-        return check_path_exists(self.f3list_path, base_dir)
+        return self._check_scoped_exists(self.f3list_path, base_dir)
 
     project = relationship("Project", back_populates="spectra")
     jobs = relationship("Job", back_populates="spectrum", cascade="all, delete-orphan")
@@ -206,7 +347,22 @@ class Analysis(Base):
 
     @property
     def has_backup(self):
-        if self.results_path and os.path.exists(self.results_path.replace(".json", "_bak.json")):
+        from .features import is_multi_user_path_scoping
+
+        ctx = getattr(self, "_path_auth_ctx", None)
+        if ctx is None and self.project is not None:
+            ctx = getattr(self.project, "_path_auth_ctx", None)
+
+        def _exists(candidate: str) -> bool:
+            if ctx is not None:
+                from .services.path_auth import PathCapability, check_authorized_exists
+
+                return check_authorized_exists(ctx, candidate, PathCapability.READ)
+            if is_multi_user_path_scoping():
+                return False
+            return os.path.exists(candidate)
+
+        if self.results_path and _exists(self.results_path.replace(".json", "_bak.json")):
             return True
         if self.project and self.project.local_directory_path:
             if self.analysis_type == "CPMG":
@@ -216,7 +372,7 @@ class Analysis(Base):
             else:
                 dir_name = "cest_fitting"
             output_bak = os.path.join(self.project.local_directory_path, dir_name, self.analysis_uuid, "Output_bak")
-            return os.path.exists(output_bak)
+            return _exists(output_bak)
         return False
 
     project = relationship("Project", back_populates="analyses")

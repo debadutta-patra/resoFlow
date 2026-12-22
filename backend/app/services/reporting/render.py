@@ -6,10 +6,12 @@ Implements Phase D of the WeasyPrint reporting migration per docs/reporting/weas
 
 from __future__ import annotations
 
+import html
 import io
 import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
+from urllib.parse import unquote, urlparse
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape, StrictUndefined
 from markupsafe import Markup
@@ -282,7 +284,7 @@ def _rate_html(record: Any, attr: str, param_name: str) -> str:
 
     parts = []
     for field_label, resolved in entries:
-        mhz = field_label.upper().replace("MHZ", "").strip()
+        mhz = html.escape(field_label.upper().replace("MHZ", "").strip(), quote=True)
         value = format_with_error(resolved, style="html", include_unit=False)
         parts.append(
             f'<span class="rate-field">{value}'
@@ -1180,6 +1182,27 @@ def render_weasy_html(
     return template.render(**ctx)
 
 
+def _make_safe_url_fetcher(allowed_root: Path):
+    """Restrict WeasyPrint URL fetches to embedded image data URIs and files under allowed_root."""
+    root_resolved = allowed_root.resolve()
+
+    def _safe_fetcher(url: str, *args: Any, **kwargs: Any):
+        parsed = urlparse(url)
+        scheme = (parsed.scheme or "").lower()
+        if scheme == "data":
+            if url.lower().startswith("data:image/"):
+                return weasyprint.default_url_fetcher(url, *args, **kwargs)
+            raise ValueError("Blocked non-image data URI in PDF renderer")
+        if scheme == "file":
+            target = Path(unquote(parsed.path)).resolve()
+            if target == root_resolved or root_resolved in target.parents:
+                return weasyprint.default_url_fetcher(url, *args, **kwargs)
+            raise ValueError("Blocked file URI outside allowed static directory")
+        raise ValueError(f"Blocked external URL scheme '{scheme}' in PDF renderer")
+
+    return _safe_fetcher
+
+
 def render_weasy_pdf(
     template_name: str,
     context: Dict[str, Any],
@@ -1187,13 +1210,17 @@ def render_weasy_pdf(
     static_dir: Optional[Path] = None,
 ) -> bytes:
     """Render a Jinja2 template directly to PDF bytes via WeasyPrint."""
-    s_dir = static_dir or STATIC_DIR
+    s_dir = (static_dir or STATIC_DIR).resolve()
     ctx = dict(context)
-    ctx["static_dir"] = str(s_dir.resolve())
+    ctx["static_dir"] = str(s_dir)
     ctx.setdefault("css_content", "")
     html_str = render_weasy_html(template_name, ctx, template_dir=template_dir)
-    html = weasyprint.HTML(string=html_str, base_url=str(s_dir.resolve()))
-    return html.write_pdf()
+    html_doc = weasyprint.HTML(
+        string=html_str,
+        base_url=str(s_dir),
+        url_fetcher=_make_safe_url_fetcher(s_dir),
+    )
+    return html_doc.write_pdf()
 
 
 def render_html(

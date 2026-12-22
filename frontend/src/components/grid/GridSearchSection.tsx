@@ -118,8 +118,53 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
   const [loadingPlots, setLoadingPlots] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // PDF Preview Tab
+  // PDF Preview Tab (fetched via authenticated API as a Blob URL)
   const [activePdfTab, setActivePdfTab] = useState<'none' | '1d' | '2d'>('none');
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activePdfTab === 'none') {
+      setPdfBlobUrl((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+      setPdfError(null);
+      return;
+    }
+
+    let cancelled = false;
+    let createdUrl: string | null = null;
+    setPdfError(null);
+    const filename = activePdfTab === '1d' ? 'grid_1d.pdf' : 'grid_2d.pdf';
+
+    api
+      .get(
+        `/api/projects/${projectUuid}/analysis/${analysisUuid}/steps/${effectiveStep}/grid/plots/${filename}`,
+        { responseType: 'blob' }
+      )
+      .then((res) => {
+        if (cancelled) return;
+        const blob = new Blob([res.data], { type: 'application/pdf' });
+        createdUrl = URL.createObjectURL(blob);
+        setPdfBlobUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return createdUrl;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPdfError(`Failed to load ${filename}.`);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (createdUrl) {
+        URL.revokeObjectURL(createdUrl);
+      }
+    };
+  }, [activePdfTab, projectUuid, analysisUuid, effectiveStep]);
 
   // Compute available parameters from surface, profile, or meta
   const availableParams = useMemo(() => {
@@ -585,11 +630,19 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                   Close Preview ✕
                 </button>
               </div>
-              <iframe
-                src={`/api/projects/${projectUuid}/analysis/${analysisUuid}/steps/${effectiveStep}/grid/plots/${activePdfTab === '1d' ? 'grid_1d.pdf' : 'grid_2d.pdf'}`}
-                className="w-full h-96 rounded-lg bg-white border border-slate-800"
-                title="Grid PDF Preview"
-              />
+              {pdfError ? (
+                <div className="p-4 text-xs text-red-400">{pdfError}</div>
+              ) : pdfBlobUrl ? (
+                <iframe
+                  src={pdfBlobUrl}
+                  className="w-full h-96 rounded-lg bg-white border border-slate-800"
+                  title="Grid PDF Preview"
+                />
+              ) : (
+                <div className="h-96 flex items-center justify-center text-xs text-slate-300">
+                  Loading PDF preview...
+                </div>
+              )}
             </div>
           )}
 

@@ -23,8 +23,23 @@ a restart of the process rather than a rebuild.
 
 from __future__ import annotations
 
+import logging
 import os
-from typing import Dict
+from typing import Dict, Literal
+
+logger = logging.getLogger(__name__)
+
+PATH_SCOPING_MODE = "RESOFLOW_PATH_SCOPING_MODE"
+"""Controls filesystem path isolation mode.
+
+Values:
+- ``single_user`` (default): Explicit single-user workstation compatibility
+  mode using process-wide roots (PROJECTS_STORAGE_PATH,
+  RESOFLOW_CONTAINER_DATA_ROOT, RESOFLOW_EXTRA_BROWSE_ROOTS, or ``~``).
+- ``multi_user``: Strict fail-closed per-user path scoping backed by
+  administrator-managed PathGrant records. Any unrecognized non-empty value
+  fails closed to ``multi_user``.
+"""
 
 ENABLE_EXPERIMENTAL_SDM_REX = "RESOFLOW_ENABLE_EXPERIMENTAL_SDM_REX"
 """Gates chemical-exchange correction in spectral density mapping.
@@ -58,6 +73,29 @@ def _flag(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in _TRUTHY
 
 
+def path_scoping_mode() -> Literal["single_user", "multi_user"]:
+    """Return the active path-scoping mode, failing closed on unknown values."""
+    raw = os.environ.get(PATH_SCOPING_MODE)
+    if raw is None or not raw.strip():
+        return "single_user"
+    normalized = raw.strip().lower().replace("-", "_")
+    if normalized in ("single_user", "single"):
+        return "single_user"
+    if normalized in ("multi_user", "multi"):
+        return "multi_user"
+    logger.warning(
+        "Unrecognized %s=%r; failing closed to multi_user mode",
+        PATH_SCOPING_MODE,
+        raw,
+    )
+    return "multi_user"
+
+
+def is_multi_user_path_scoping() -> bool:
+    """Whether strict per-user path scoping is enforced."""
+    return path_scoping_mode() == "multi_user"
+
+
 def experimental_sdm_rex_enabled() -> bool:
     """Whether Rex-corrected spectral density mapping may be requested."""
     return _flag(ENABLE_EXPERIMENTAL_SDM_REX, default=False)
@@ -76,6 +114,7 @@ def capabilities() -> Dict[str, object]:
     """
     from app.services.fitting.chemex_registry import CHEMEX_AVAILABLE, CHEMEX_ERROR
 
+    mode = path_scoping_mode()
     return {
         "features": {
             "experimental_sdm_rex": experimental_sdm_rex_enabled(),
@@ -84,6 +123,11 @@ def capabilities() -> Dict[str, object]:
         "flags": {
             "experimental_sdm_rex": ENABLE_EXPERIMENTAL_SDM_REX,
             "structure_viewer": ENABLE_STRUCTURE_VIEWER,
+            "path_scoping_mode": PATH_SCOPING_MODE,
+        },
+        "path_scoping": {
+            "mode": mode,
+            "multi_user": mode == "multi_user",
         },
         "chemex": {
             "available": CHEMEX_AVAILABLE,

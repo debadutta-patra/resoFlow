@@ -11,16 +11,22 @@ import {
   HardDrive,
 } from 'lucide-react';
 import api from '../services/api';
+import { useOptionalAuth } from '../context/AuthContext';
 import {
   applyNameFilter,
   applyTypeFilter,
   buildBreadcrumb,
+  canConfirmDirectory,
   crumbTarget,
+  filterRecentsByRoots,
   formatModified,
   formatSize,
   isSelectable as isItemSelectable,
   nextNavigableIndex,
   normalizeExtensions,
+  recentsStorageKey,
+  rootKindBadge,
+  type BrowserPurpose,
   type FileItem,
   type RootInfo,
 } from '../lib/fileBrowser';
@@ -30,15 +36,16 @@ interface BrowseResponse {
   display_path: string;
   items: FileItem[];
   roots?: RootInfo[];
+  can_create_here?: boolean;
+  can_create_project_here?: boolean;
 }
 
-const RECENTS_KEY = 'resoflow.fileBrowser.recentPaths';
 const MAX_RECENTS = 5;
 
 /** Browser storage is a per-viewer convenience here; never let it break the modal. */
-const readRecents = (): RootInfo[] => {
+const readRecents = (storageKey: string): RootInfo[] => {
   try {
-    const raw = window.localStorage.getItem(RECENTS_KEY);
+    const raw = window.localStorage.getItem(storageKey);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.slice(0, MAX_RECENTS) : [];
   } catch {
@@ -46,9 +53,9 @@ const readRecents = (): RootInfo[] => {
   }
 };
 
-const writeRecents = (entries: RootInfo[]): void => {
+const writeRecents = (storageKey: string, entries: RootInfo[]): void => {
   try {
-    window.localStorage.setItem(RECENTS_KEY, JSON.stringify(entries.slice(0, MAX_RECENTS)));
+    window.localStorage.setItem(storageKey, JSON.stringify(entries.slice(0, MAX_RECENTS)));
   } catch {
     /* private mode, blocked storage: recents are optional */
   }
@@ -61,6 +68,8 @@ interface FileBrowserModalProps {
   selectType: 'directory' | 'file';
   /** One extension or several, e.g. ".ft2" or [".ft2", ".ft3"]. */
   fileExtension?: string | string[];
+  /** Use 'project_root' when choosing a writable workspace directory for a project. */
+  purpose?: BrowserPurpose;
 }
 
 const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
@@ -69,7 +78,10 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
   onSelect,
   selectType,
   fileExtension,
+  purpose = 'browse',
 }) => {
+  const auth = useOptionalAuth();
+  const storageKey = recentsStorageKey(auth?.user?.id);
   // Canonical path, used for mkdir and for what we hand back via onSelect.
   const [currentPath, setCurrentPath] = useState<string>('');
   // Host-facing spelling of currentPath, shown to the user.
@@ -80,6 +92,8 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
   const [isEditingPath, setIsEditingPath] = useState<boolean>(false);
   const [items, setItems] = useState<FileItem[]>([]);
   const [roots, setRoots] = useState<RootInfo[]>([]);
+  const [canCreateHere, setCanCreateHere] = useState<boolean>(true);
+  const [canCreateProjectHere, setCanCreateProjectHere] = useState<boolean>(true);
   const [recents, setRecents] = useState<RootInfo[]>([]);
   const [nameFilter, setNameFilter] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -99,7 +113,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setRecents(readRecents());
+      setRecents(readRecents(storageKey));
       fetchDirectory(currentPath);
     }
     // Only refetch when the modal opens; navigation drives every other fetch.
@@ -112,10 +126,13 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
     if (isOpen) listRef.current?.focus();
   }, [isOpen]);
 
-  const rememberRecent = (entry: RootInfo) => {
+  const rememberRecent = (entry: RootInfo, activeRoots: RootInfo[]) => {
+    if (!entry.path) return;
     setRecents(prev => {
-      const next = [entry, ...prev.filter(r => r.path !== entry.path)].slice(0, MAX_RECENTS);
-      writeRecents(next);
+      const merged = [entry, ...prev.filter(r => r.path !== entry.path)];
+      const filtered = activeRoots.length > 0 ? filterRecentsByRoots(merged, activeRoots) : merged;
+      const next = filtered.slice(0, MAX_RECENTS);
+      writeRecents(storageKey, next);
       return next;
     });
   };
@@ -128,14 +145,12 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
       const response = await api.get<BrowseResponse>('/api/fs/browse', {
         params: path ? { path } : {},
       });
-      // Drop a response that a newer navigation has already superseded --
-      // double-clicking down a tree can otherwise land listings out of order.
       if (seq !== requestSeq.current) return;
-      // Always take the directory the backend actually resolved. When `path` is
-      // empty the backend picks the default storage root, and without adopting
-      // its answer we would not know where mkdir should create the folder.
+      const nextRoots = response.data.roots ?? [];
       setItems(response.data.items);
-      setRoots(response.data.roots ?? []);
+      setRoots(nextRoots);
+      setCanCreateHere(response.data.can_create_here ?? true);
+      setCanCreateProjectHere(response.data.can_create_project_here ?? true);
       setCurrentPath(response.data.path);
       setDisplayPath(response.data.display_path);
       setPathInput(response.data.display_path);
@@ -144,11 +159,18 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
       setFocusIndex(-1);
       setSelectedItemPath(pendingSelection.current);
       pendingSelection.current = '';
-      rememberRecent({
-        name: response.data.display_path.split('/').filter(Boolean).pop() || response.data.display_path,
-        path: response.data.path,
-        display_path: response.data.display_path,
-      });
+      if (response.data.path) {
+        rememberRecent(
+          {
+            name: response.data.display_path.split('/').filter(Boolean).pop() || response.data.display_path,
+            path: response.data.path,
+            display_path: response.data.display_path,
+          },
+          nextRoots
+        );
+      } else {
+        setRecents([]);
+      }
     } catch (err: any) {
       if (seq !== requestSeq.current) return;
       pendingSelection.current = '';
@@ -313,10 +335,12 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
 
   if (!isOpen) return null;
 
+  const visibleRecents = filterRecentsByRoots(recents, roots);
   const quickLinks = [
     ...roots.map(r => ({ ...r, isRoot: true })),
-    ...recents.filter(r => !roots.some(root => root.path === r.path)).map(r => ({ ...r, isRoot: false })),
+    ...visibleRecents.filter(r => !roots.some(root => root.path === r.path)).map(r => ({ ...r, isRoot: false })),
   ];
+  const canConfirmHere = canConfirmDirectory(purpose, canCreateProjectHere);
 
   const titleSuffix =
     extensions.length === 0
@@ -421,7 +445,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
             </div>
           )}
 
-          {selectType === 'directory' && (
+          {selectType === 'directory' && canCreateHere && (
             <button
               title={currentPath ? 'New Folder' : 'Open a directory first'}
               disabled={!currentPath}
@@ -444,25 +468,35 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
               <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-900 dark:text-slate-200">
                 Quick access
               </p>
-              {quickLinks.map(link => (
-                <button
-                  key={link.path}
-                  onClick={() => fetchDirectory(link.path)}
-                  title={link.display_path}
-                  className={`flex items-center px-2 py-1.5 rounded text-sm text-left truncate transition-colors ${
-                    link.path === currentPath
-                      ? 'bg-blue-50 text-blue-700 dark:bg-indigo-900/40 dark:text-indigo-500'
-                      : 'text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60'
-                  }`}
-                >
-                  {link.isRoot ? (
-                    <HardDrive className="w-4 h-4 mr-2 shrink-0 text-slate-900 dark:text-slate-200" />
-                  ) : (
-                    <Folder className="w-4 h-4 mr-2 shrink-0 text-slate-900 dark:text-slate-200" />
-                  )}
-                  <span className="truncate">{link.name}</span>
-                </button>
-              ))}
+              {quickLinks.map(link => {
+                const badge = link.isRoot ? rootKindBadge(link) : null;
+                return (
+                  <button
+                    key={link.path}
+                    onClick={() => fetchDirectory(link.path)}
+                    title={link.display_path}
+                    className={`flex items-center justify-between gap-1 px-2 py-1.5 rounded text-sm text-left transition-colors ${
+                      link.path === currentPath
+                        ? 'bg-blue-50 text-blue-700 dark:bg-indigo-900/40 dark:text-indigo-500'
+                        : 'text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/60'
+                    }`}
+                  >
+                    <span className="flex items-center min-w-0">
+                      {link.isRoot ? (
+                        <HardDrive className="w-4 h-4 mr-2 shrink-0 text-slate-900 dark:text-slate-200" />
+                      ) : (
+                        <Folder className="w-4 h-4 mr-2 shrink-0 text-slate-900 dark:text-slate-200" />
+                      )}
+                      <span className="truncate">{link.name}</span>
+                    </span>
+                    {badge && (
+                      <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-slate-200">
+                        {badge.label}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -650,6 +684,10 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                             : 'matching files'}
                           .
                         </p>
+                      ) : !currentPath && roots.length === 0 ? (
+                        <p>
+                          No directories are currently granted to this account. Contact an administrator to configure workspace access.
+                        </p>
                       ) : (
                         <p>This folder is empty.</p>
                       )}
@@ -664,7 +702,11 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 shrink-0 flex items-center justify-between">
           <div className="flex-1 truncate mr-4 text-xs text-slate-900 dark:text-slate-200">
-            {selectedItemPath ? (
+            {purpose === 'project_root' && !canConfirmHere && currentPath ? (
+              <span className="text-amber-800 dark:text-amber-400">
+                Read-only or non-workspace directory. Choose your writable workspace root for projects.
+              </span>
+            ) : selectedItemPath ? (
               <span className="font-mono bg-slate-100 dark:bg-slate-900 px-2 py-1 rounded select-all">
                 {items.find(i => i.path === selectedItemPath)?.display_path ?? selectedItemPath}
               </span>
@@ -683,7 +725,10 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
             </button>
             <button
               onClick={handleConfirm}
-              disabled={!selectedItemPath && (selectType === 'file' || !currentPath)}
+              disabled={
+                !canConfirmHere ||
+                (!selectedItemPath && (selectType === 'file' || !currentPath))
+              }
               className="px-4 py-2 flex items-center text-sm font-medium text-white bg-blue-600 dark:bg-indigo-600 border border-transparent rounded-lg hover:bg-blue-700 dark:hover:bg-indigo-700 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
             >
               <Check className="w-4 h-4 mr-2" />

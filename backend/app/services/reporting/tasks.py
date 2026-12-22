@@ -45,6 +45,11 @@ def generate_report_pdf_task(
         if not analysis:
             raise ValueError(f"Analysis {analysis_uuid} not found")
 
+        from ..path_auth import authorize_analysis_task
+
+        task_id = self.request.id if self.request else None
+        authorize_analysis_task(db, analysis, require_write=True, task_id=task_id)
+
         project = analysis.project
         atype = (analysis.analysis_type or "").upper()
         if atype == "CPMG":
@@ -153,6 +158,11 @@ def export_plots_zip_task(
 
         if not analysis:
             raise ValueError(f"Analysis {analysis_uuid} not found")
+
+        from ..path_auth import authorize_analysis_task
+
+        task_id = self.request.id if self.request else None
+        authorize_analysis_task(db, analysis, require_write=True, task_id=task_id)
 
         project = analysis.project
         atype = (analysis.analysis_type or "").upper()

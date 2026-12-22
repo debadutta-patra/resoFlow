@@ -171,6 +171,28 @@ def run_exchange_analysis_task(self, analysis_uuid: str, config: dict):
         if not analysis:
             return
 
+        task_id = self.request.id if self.request else None
+        from ..path_auth import PathAuthError, PathCapability, authorize_analysis_task, authorize_path
+
+        try:
+            auth_ctx = authorize_analysis_task(db, analysis, require_write=True, task_id=task_id)
+            for df_path in (config.get("data_files") or {}).values():
+                if df_path:
+                    authorize_path(
+                        auth_ctx,
+                        str(df_path),
+                        PathCapability.READ,
+                        base_dir=analysis.project.local_directory_path,
+                        db=db,
+                    )
+        except PathAuthError as exc:
+            logger.warning("Exchange task %s denied: %s", analysis_uuid, exc.internal_reason)
+            analysis.status = "FAILED"
+            analysis.error_message = exc.user_message
+            analysis.completed_at = datetime.utcnow()
+            db.commit()
+            return
+
         project = analysis.project
         container_project_dir = to_container_path(project.local_directory_path) or project.local_directory_path
         run_dir = os.path.join(container_project_dir, "exchange_fitting", analysis.analysis_uuid)

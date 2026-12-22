@@ -43,6 +43,7 @@ Commands:
                        SERVICE: api | worker | web | postgres | redis
   url                  Print the web address
   browse-roots ...     Manage browsable directories (see: resoflow browse-roots help)
+  cli <args...>        Run backend admin CLI inside resoflow-api (grants, groups, users, audit-legacy-paths)
   prune [OPTIONS]      Reclaim disk from container images an update replaced
                        --keep N        superseded builds to keep (default: 1)
                        --dry-run       list what would go, remove nothing
@@ -309,6 +310,9 @@ case "${COMMAND}" in
         done
         echo -e "${RED}browse-roots.sh not found.${NC}" >&2
         exit 1
+        ;;
+    cli)
+        exec "${PODMAN_BIN}" exec -i resoflow-api python -m app.cli ${1+"$@"}
         ;;
     help|-h|--help) usage ;;
     *)

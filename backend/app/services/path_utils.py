@@ -27,6 +27,50 @@ def get_extra_mount_pairs() -> list[tuple[Path, Path]]:
                     pass
     return pairs
 
+def translate_host_to_container_strict(path: Union[Path, str, None]) -> Optional[str]:
+    """Deterministic host-to-container translation without heuristic root swapping.
+
+    Unlike ``to_container_path``/``find_existing_path``, this helper never probes
+    unrelated mount roots (such as swapping ``/data/projects`` and ``/data/extra``)
+    and never falls back to ``base_dir / basename``. It maps only configured
+    ``RESOFLOW_HOST_DATA_ROOT -> RESOFLOW_CONTAINER_DATA_ROOT`` and
+    ``RESOFLOW_EXTRA_MOUNTS`` pairs, returning the resolved canonical path in
+    this runtime environment.
+    """
+    if not path:
+        return None
+    path_str = str(path).strip()
+    if not path_str:
+        return None
+
+    candidate = Path(path_str)
+    host_root = get_host_data_root()
+    container_root = get_container_data_root()
+
+    if host_root and container_root:
+        host_root_p = Path(host_root).resolve()
+        container_root_p = Path(container_root).resolve()
+        try:
+            # First check lexical containment (without resolving host symlinks
+            # that may not exist inside the container), then resolve the mapped
+            # container path so container-visible symlinks are canonicalized.
+            norm_candidate = Path(os.path.normpath(path_str))
+            rel = norm_candidate.relative_to(host_root_p)
+            return str((container_root_p / rel).resolve())
+        except ValueError:
+            pass
+
+    for host_p, container_p in get_extra_mount_pairs():
+        try:
+            norm_candidate = Path(os.path.normpath(path_str))
+            rel = norm_candidate.relative_to(host_p)
+            return str((container_p / rel).resolve())
+        except ValueError:
+            pass
+
+    return str(candidate.resolve())
+
+
 def to_container_path(path: Union[Path, str, None]) -> Optional[str]:
     """
     Translate a path (which might be a workstation host path, e.g. /home/user/...)
