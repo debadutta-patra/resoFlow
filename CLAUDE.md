@@ -3,7 +3,7 @@ NMR relaxation/exchange analysis. React SPA → FastAPI → Celery → ChemEx en
 
 ## Map
 `backend/app/`: `main.py` API · `celery_app.py` worker (queues chemex/peakfit/stats) · `models.py` User/Project/Spectrum/Job/Analysis/PathGroup/PathGrant/PathAuditEvent · `security.py` JWT (`token_version` revocation)
-`routers/` HTTP only, `deps.py` = ownership + `PathAuthContext` fetchers · `services/` fitting, reporting, export, `path_auth`, `path_utils`, `json_sync`
+`routers/` HTTP only, `deps.py` = ownership + `PathAuthContext` fetchers · `services/` fitting (`config_paths.py` confines ChemEx configs), reporting, export, `path_auth`, `path_utils`, `json_sync`
 `services/structure/`: `view_spec.py` (versioned ViewSpec + migration) · `mapping.py` · `metrics.py` · `exporters/` (payload → pymol/chimerax/csv/bfactor/bundle, `colors.py`, `camera.py`, `palettes.py`)
 `frontend/src/`: `pages/` · `components/` (`*AnalysisManager.tsx` orchestrate) · `components/structure/` · `lib/` pure logic + TOML codecs + `viewSpec`/`structureViewer`/`legend` · `context/` state · `plugins/` experiments
 `containers/` images+Caddy · `deploy/` installers · `backend/migrations/` Alembic · `.github/workflows/ci.yml`
@@ -20,18 +20,24 @@ cd backend;  uv sync; uv run alembic upgrade head; uv run pytest
              uv run celery -A app.celery_app worker -Q chemex,peakfit,stats,celery
 cd frontend; npm run dev  # also: lint, test (vitest), build
 
+uv run --project scripts/docs zensical build --strict   # docs site; then scripts/docs/check_links.py
+PYTHONPATH=backend uv run --project backend python scripts/docs/export_openapi.py && python3 scripts/docs/generate_rest_api_page.py   # after route/schema changes
 python3 dev/contrast_audit.py [--fix] [files...]   # WCAG AA; no files = default set
 RESOFLOW_UPDATE_GOLDENS=1 uv run pytest tests/test_structure_export_golden.py
 pymol -cq view.pml ; chimerax --nogui --exit --script view.cxc   # export smoke (optional)
 ```
 Web :5173 (proxies /api,/auth→:8000) · PG :5433 · Redis :6380
-Deployed stack: `./containers/build.sh && resoflow restart` (Podman; `restart` recreates containers so new images take effect).
+Deployed stack: `./containers/build.sh && resoflow restart` (Podman; `restart` recreates containers so new images take effect). Unit, mount or `resoflow.env` template changes also need `deploy/install.sh` re-run (`docs/administration/updating.md`).
 
 ## Invariants
 - UUIDs not PKs in URLs; routes are `/api/projects/{project_uuid}/…`; fetch via `routers/deps.py` (enforces ownership + `PathAuthContext`), never inline queries. In `RESOFLOW_PATH_SCOPING_MODE=multi_user`, superusers have **no** dataplane override.
 - Routers thin: logic in `services/`; long work → Celery task routed in `celery_app.py`.
 - Paths cross a container boundary — use `path_utils`; all filesystem access goes through `path_auth.py` (`PathGrant` + `O_NOFOLLOW`/`dir_fd` helpers + `SENSITIVE_PATTERNS`).
 - Security baselines: `allow_pickle=False` for `.npz` loads (no `pd.read_pickle`), HTML-escape report inputs + WeasyPrint `_make_safe_url_fetcher`, report `<iframe>` without `allow-scripts`, bounded chunk uploads, sanitized HTTP 500 responses, domain-separated `jti` export tokens, and `--network=none --cap-drop=ALL --security-opt=no-new-privileges` on ephemeral ChemEx containers.
+- User-supplied ChemEx configs go through `confine_config_paths` on save, load and run; open project files with `open_project_file`/`open_beneath` and run dirs with `authorized_run_dir`, never plain `open`.
+- Account events (sign-in, password, admin rights) are audited with `record_audit_event`; anything that changes a password bumps `token_version`.
+- Every pod container drops all capabilities; only `web-entrypoint.sh` decides whether proxy headers are trusted. Unit changes go in `deploy/quadlet`, `deploy/systemd` **and** `deploy/macos` (`test_deploy_scripts.py`).
+- No per-user resource limits: a deliberate choice, do not add them. Accepted risks live in `docs/administration/security-risks.md`; update it when one is added or fixed.
 - Dual-write DB + `project.json` (`json_sync.py`); results at `<project>/{cest,cpmg}_fitting/<uuid>/Output`.
 - Uncertainty precedence GRID→RESAMPLED→COVARIANCE→NONE, via `UncertaintyResolver`.
 - Residue keys via `SpinSystemKey` (mirror `lib/spinSystem.ts`), never string-compared.

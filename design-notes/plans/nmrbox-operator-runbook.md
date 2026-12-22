@@ -7,7 +7,12 @@ This runbook documents how to operate resoFlow in centralized multi-user mode un
 - All API requests and Celery worker jobs execute under **one dedicated service/install Unix account** (never via `sudo`, `setuid`, or user-controlled identity switching).
 - **Application-level grants are the tenant boundary inside resoFlow.** Because all operations execute as the service account, host filesystem ACLs must restrict the service account strictly to the directories intended for resoFlow (e.g., per-user resoFlow workspaces, approved shared lab directories, and read-only `/public` areas).
 - If the service account lacks OS permissions to read or write a path, resoFlow reports the path as unavailable (`"Path is not available to this account"`) even when a DB grant exists.
+- **Containers see only what is mounted.** In a Podman install, a host path must be inside `--data-dir` or added with `--extra-browse-root` (`:ro` for read-only) before a grant on it can work.
+- **The worker holds the service account's Podman socket**, which is equivalent to the account itself. Users cannot run code in the worker, but do not run resoFlow under an account that can reach data it does not need.
+- **ChemEx configurations are confined too.** Data files, and paths inside experiment TOML, must stay in the project folder; run folders containing links that lead outside are refused.
 - **No superuser dataplane override:** `is_superuser` grants control-plane privileges (`/api/admin/*`, `python -m app.cli`) only. Superusers cannot silently browse ungranted paths or open another user's private projects.
+
+The full list of accepted risks is in [Known security risks](../../docs/administration/security-risks.md). Go through it with NMRbox before a pilot.
 
 ## 2. Enabling Multi-User Mode
 
@@ -17,7 +22,7 @@ Set the environment variable on **both** the API and every Celery worker process
 RESOFLOW_PATH_SCOPING_MODE=multi_user
 ```
 
-- Single-user workstation deployments (`deploy/install.sh`) explicitly set `RESOFLOW_PATH_SCOPING_MODE=single_user`.
+- `deploy/install.sh` sets `single_user` unless given `--multi-user` or `--public-url`.
 - In `multi_user` mode:
   - Process-wide root env vars (`PROJECTS_STORAGE_PATH`, `RESOFLOW_CONTAINER_DATA_ROOT`, `RESOFLOW_EXTRA_BROWSE_ROOTS`) are **not** used as authorization authority.
   - `~` expansion is disabled (never resolves to the service account home).
@@ -109,6 +114,7 @@ uv run python -m app.cli audit-legacy-paths --json
 
 - **Revoking a grant** (`cli.py grants revoke <grant_uuid>` or Admin Console) takes effect immediately on the next API request, download token validation, and Celery task start (queued tasks re-check grants before opening files).
 - **Deactivating a user** (`is_active=false`) immediately blocks JWT authentication, signed download tokens, and any queued Celery tasks owned by that user, and writes a `user_deactivated` audit event.
+- **Sign-ins** are audited as `login_succeeded`, `login_failed` and `login_throttled` with the client address. `user_promoted` and `user_demoted` record changes to administrator rights.
 - **Inspecting audit logs:** Query `GET /api/admin/audit/paths` or the **Audit Log** tab in the Admin Console.
 
 ## 6. Phase 5 — NMRbox Support Consultation Checklist
@@ -120,7 +126,8 @@ Before pilot deployment on NMRbox, confirm the following with NMRbox support:
 3. **Authentication integration:** Whether NMRbox OIDC/SSO is available (client ID/secret, issuer, claim mapping to `users.external_principal`) or whether resoFlow local accounts with admin-managed principals will be used.
 4. **Storage layout & ACLs:** Exact mount paths for user homes, archives, scratch, group shares, and `/public`; POSIX ACL or group-membership mechanism granting the service account narrow access only to authorized paths.
 5. **Group synchronization:** Whether an authoritative NMRbox group interface exists to populate `path_groups.external_group_id` and `user_path_groups`, or whether admins manage groups in resoFlow.
-6. **ChemEx runtime:** Whether ephemeral rootless Podman containers (`RESOFLOW_LAUNCHER=podman`) or local subprocesses (`RESOFLOW_LAUNCHER=local`) are preferred on the target NMRbox host.
+6. **ChemEx runtime:** Whether ephemeral rootless Podman containers (`RESOFLOW_LAUNCHER=podman`) or local subprocesses (`RESOFLOW_LAUNCHER=local`) are preferred on the target NMRbox host. `local` runs fits inside the worker with no sandbox, so a shared server should use `podman`.
+7. **Limits:** resoFlow sets no per-user job, memory, CPU or disk limits. Ask whether NMRbox expects them to be enforced by the host.
 
 ---
 

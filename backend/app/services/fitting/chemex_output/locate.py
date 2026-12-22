@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 from typing import Optional, Sequence
 
+from ...path_auth import validate_clean_child_name
 from .layout import detect_layout, LayoutVersion
 
 # Normalization mapping for statistics directory names
@@ -86,6 +87,8 @@ def step_dir(run_dir: Path | str, step_name: Optional[str] = None) -> Path:
             return root / s_names[-1]
         return root
 
+    # Both names come from the query string: one path component, never a path.
+    validate_clean_child_name(step_name)
     target_step = root / step_name
     if target_step.is_dir():
         return target_step
@@ -279,7 +282,7 @@ def all_statistics_dirs(
     Locate all matching Statistics/<Kind> directories across top-level, step-level, and group-level paths.
     """
     root = resolve_run_dir(run_dir)
-    dir_name = STATISTICS_METHOD_MAP.get(kind.lower(), kind)
+    dir_name = validate_clean_child_name(STATISTICS_METHOD_MAP.get(kind.lower(), kind))
     s_dir = step_dir(root, step_name) if step_name else root
 
     found: list[Path] = []

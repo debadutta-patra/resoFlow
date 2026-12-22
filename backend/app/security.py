@@ -2,6 +2,7 @@ import logging
 import os
 import secrets
 from datetime import datetime, timedelta
+from functools import lru_cache
 from typing import Optional
 import bcrypt
 import jwt
@@ -35,6 +36,12 @@ def verify_password(plain_password, hashed_password):
         return bcrypt.checkpw(plain_password.encode('utf-8'), hashed_password.encode('utf-8'))
     except ValueError:
         return False
+
+@lru_cache(maxsize=1)
+def dummy_password_hash() -> str:
+    """A real hash nobody knows the password of, checked when an account does not exist."""
+    return get_password_hash(secrets.token_urlsafe(32))
+
 
 def get_password_hash(password: str) -> str:
     encoded = password.encode("utf-8")

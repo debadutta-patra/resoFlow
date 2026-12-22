@@ -18,7 +18,7 @@ from ..services.fitting.service import (
     dispatch_fitting_job
 )
 from .. services.json_sync import save_fitting_to_json, sync_project_to_json
-from ..services.path_auth import PathCapability
+from ..services.path_auth import PathCapability, open_project_file
 from .deps import (
     authorize_existing_or_http,
     authorize_or_http,
@@ -143,7 +143,7 @@ def get_job_logs(
         return {"logs": "No logs found for this job yet."}
         
     try:
-        with open(job.log_path, 'r') as f:
+        with open_project_file(spectrum.project, job.log_path, 'r') as f:
             logs = f.read()
         return {"logs": logs}
     except Exception as e:
@@ -366,7 +366,7 @@ def get_fitting_results(
         
     try:
         import json
-        with open(spectrum.results_json_path, 'r') as f:
+        with open_project_file(spectrum.project, spectrum.results_json_path, 'r') as f:
             data = json.load(f)
         return data
     except Exception:
@@ -464,7 +464,7 @@ def restore_fitting(
         
         # Load and return the restored results
         import json
-        with open(spectrum.results_json_path, 'r') as f:
+        with open_project_file(spectrum.project, spectrum.results_json_path, 'r') as f:
             data = json.load(f)
         return data
     except Exception:

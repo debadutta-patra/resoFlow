@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from typing import Optional, Union
 
@@ -10,14 +11,17 @@ def get_container_data_root() -> Optional[str]:
 
 def get_extra_mount_pairs() -> list[tuple[Path, Path]]:
     """
-    Parse RESOFLOW_EXTRA_MOUNTS (e.g. host_path:container_path, ...) into list of (host_p, container_p).
+    Parse RESOFLOW_EXTRA_MOUNTS into (host, container) pairs.
+
+    The installer writes ``host:container[:ro]`` entries separated by ``;``.
+    Commas and whitespace separate entries too.
     """
     raw = os.getenv("RESOFLOW_EXTRA_MOUNTS")
     if not raw:
         return []
     pairs: list[tuple[Path, Path]] = []
-    tokens = [t.strip() for part in raw.split(",") for t in part.split() if t.strip()]
-    for token in tokens:
+    for token in re.split(r"[;,\s]+", raw):
+        token = token.removesuffix(":ro")
         if ":" in token:
             h, c = token.split(":", 1)
             if h.strip() and c.strip():

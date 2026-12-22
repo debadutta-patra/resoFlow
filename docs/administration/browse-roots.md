@@ -16,6 +16,7 @@ Afterwards, with the `resoflow-browse-roots` command the installer puts on your 
 resoflow-browse-roots list
 resoflow-browse-roots add /mnt/spectrometer
 resoflow-browse-roots add /srv/nas/nmr /media/backup     # several at once
+resoflow-browse-roots add /mnt/archive:ro                 # mounted read-only
 resoflow-browse-roots remove /mnt/spectrometer
 ```
 
@@ -27,4 +28,4 @@ If the command is not on your PATH, it also lives at `~/.local/share/resoflow/sc
 
 ## Multi-user deployments
 
-`resoflow-browse-roots` and `RESOFLOW_EXTRA_BROWSE_ROOTS` apply to `single_user` workstation installs (`RESOFLOW_PATH_SCOPING_MODE=single_user`). In a shared multi-user deployment (`RESOFLOW_PATH_SCOPING_MODE=multi_user`), process-wide browse roots are ignored as authorization authority; instead, administrators grant per-user and per-group roots (with explicit `browse`, `read`, `create`, `write`, `delete`, and project-root capabilities) from the **Admin Console → Path Grants** tab or via `python -m app.cli grants`. See [Command-line reference](../reference/cli.md#per-user-path-grants-multi_user-mode) and [Users and approvals](users-and-approvals.md).
+On its own, `resoflow-browse-roots` opens a directory to everyone only in `single_user` workstation installs (`RESOFLOW_PATH_SCOPING_MODE=single_user`). In a shared multi-user deployment (`RESOFLOW_PATH_SCOPING_MODE=multi_user`), the command is still what mounts a directory into the containers, but mounting it gives nobody access; instead, administrators grant per-user and per-group roots (with explicit `browse`, `read`, `create`, `write`, `delete`, and project-root capabilities) from the **Admin Console → Path Grants** tab or via `python -m app.cli grants`. See [Command-line reference](../reference/cli.md#per-user-path-grants-multi_user-mode) and [Users and approvals](users-and-approvals.md).

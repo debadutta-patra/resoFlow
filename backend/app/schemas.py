@@ -162,6 +162,9 @@ class UserPasswordUpdate(BaseModel):
     def _validate_new_password(cls, value: str) -> str:
         return _validate_password_strength(value)
 
+class OwnPasswordChange(UserPasswordUpdate):
+    current_password: str
+
 # Projects
 class ProjectBase(BaseModel):
     name: str

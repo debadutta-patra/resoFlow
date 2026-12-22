@@ -20,7 +20,10 @@ from ..services.path_auth import (
     PathCapability,
     authorize_path,
     build_path_auth_context,
+    copy_beneath,
+    open_project_file,
     safe_delete_tree,
+    validate_clean_child_name,
 )
 from ..services.path_utils import resolve_existing_path
 from ..services.fitting.relaxation import (
@@ -32,6 +35,7 @@ from ..services.fitting.relaxation import (
 from ..services.fitting.relaxation_tasks import run_relaxation_analysis_task
 from ..services.fitting.sdm_runner import NOE_THRESHOLD_UNSET, stored_noe_threshold
 from .deps import (
+    authorized_run_dir,
     authorize_or_http,
     bind_auth_context,
     get_project,
@@ -46,6 +50,7 @@ from ..services.fitting.cest_tasks import _update_experiment_toml_exclusions
 from ..services.inspection.cest_sources import sync_masks_into_experiments, write_experiment_tomls
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
+from ..services.fitting.config_paths import confine_config_paths, read_experiment_toml, data_file_allowed
 from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config
 from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse, Response
 from ..services.reporting.model import build_report_model
@@ -167,28 +172,28 @@ def continue_from_run(
     db.refresh(new_analysis)
 
     new_run_dir = _locate_analysis_run_dir(new_analysis)
+    project_dir = analysis.project.local_directory_path
     new_run_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Copy Experiments and Data
     if (source_dir / "Experiments").exists():
-        shutil.copytree(source_dir / "Experiments", new_run_dir / "Experiments", dirs_exist_ok=True)
+        copy_beneath(project_dir, source_dir / "Experiments", new_run_dir / "Experiments")
     if (source_dir / "Data").exists():
-        shutil.copytree(source_dir / "Data", new_run_dir / "Data", dirs_exist_ok=True)
+        copy_beneath(project_dir, source_dir / "Data", new_run_dir / "Data")
 
     # 2. Copy Methods
     if (source_dir / "Methods").exists():
-        shutil.copytree(source_dir / "Methods", new_run_dir / "Methods", dirs_exist_ok=True)
+        copy_beneath(project_dir, source_dir / "Methods", new_run_dir / "Methods")
 
     # 3. Parameters: copy restart.toml as parameters.toml
     new_param_dir = new_run_dir / "Parameters"
     new_param_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(restart_toml, new_param_dir / "parameters.toml")
+    copy_beneath(project_dir, restart_toml, new_param_dir / "parameters.toml")
 
     # 4. Copy config.json if exists
     if (source_dir / "config.json").exists():
         try:
-            cfg_text = (source_dir / "config.json").read_text(encoding="utf-8")
-            (new_run_dir / "config.json").write_text(cfg_text, encoding="utf-8")
+            copy_beneath(project_dir, source_dir / "config.json", new_run_dir / "config.json")
         except Exception:
             pass
 
@@ -303,7 +308,7 @@ def run_analysis(
 
     # Initialize / clear log
     try:
-        with open(analysis.log_path, "w") as f:
+        with open_project_file(analysis.project, analysis.log_path, "w") as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Analysis queued: {analysis.name} (UUID: {analysis.analysis_uuid})\n")
     except Exception:
         pass
@@ -355,7 +360,7 @@ def get_analysis_logs(
         p_file = os.path.join(c_dir, "progress.json")
         if os.path.exists(p_file):
             try:
-                with open(p_file, "r", encoding="utf-8") as pf:
+                with open_project_file(analysis.project, p_file, "r", encoding="utf-8") as pf:
                     progress_data = json.load(pf)
                 break
             except Exception:
@@ -375,7 +380,7 @@ def get_analysis_logs(
     try:
         file_size = os.path.getsize(log_file)
         if file_size > 500 * 1024:
-            with open(log_file, "rb") as f:
+            with open_project_file(analysis.project, log_file, "rb") as f:
                 f.seek(-250 * 1024, os.SEEK_END)
                 raw = f.read()
                 first_nl = raw.find(b"\n")
@@ -383,7 +388,7 @@ def get_analysis_logs(
                     raw = raw[first_nl + 1 :]
                 logs = "[... earlier log lines truncated for performance ...]\n" + raw.decode("utf-8", errors="replace")
         else:
-            with open(log_file, "r", errors="replace") as f:
+            with open_project_file(analysis.project, log_file, "r", errors="replace") as f:
                 logs = f.read()
     except Exception:
         logs = ""
@@ -433,7 +438,7 @@ def get_analysis_results(
         residue_mapping = {}
         if os.path.exists(config_path):
             try:
-                with open(config_path, "r") as cf:
+                with open_project_file(analysis.project, config_path, "r") as cf:
                     config = json.load(cf)
                     residue_mapping = config.get("residue_mapping", {})
             except Exception:
@@ -471,7 +476,7 @@ def get_analysis_results(
                 residue_mapping = {}
                 if os.path.exists(config_path):
                     try:
-                        with open(config_path, "r") as cf:
+                        with open_project_file(analysis.project, config_path, "r") as cf:
                             config = json.load(cf)
                             residue_mapping = config.get("residue_mapping", {})
                     except Exception:
@@ -491,7 +496,7 @@ def get_analysis_results(
     if not analysis.results_path or not os.path.exists(analysis.results_path):
         return {"status": analysis.status, "results": None}
         
-    with open(analysis.results_path, "r") as f:
+    with open_project_file(analysis.project, analysis.results_path, "r") as f:
         results = json.load(f)
         
     config_name = "cpmg_config.json" if analysis.analysis_type.upper() == "CPMG" else "config.json"
@@ -499,7 +504,7 @@ def get_analysis_results(
     residue_mapping = {}
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as cf:
+            with open_project_file(analysis.project, config_path, "r") as cf:
                 config = json.load(cf)
                 residue_mapping = config.get("residue_mapping", {})
         except Exception:
@@ -697,7 +702,7 @@ def run_cest_analysis(
         require_project_dir(project, ctx, PathCapability.WRITE, db=db)
 
     # Setup run directory
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    run_dir = authorized_run_dir(analysis, "cest_fitting")
     if ctx is not None:
         run_dir = authorize_or_http(ctx, run_dir, PathCapability.WRITE, db=db).str_path
     os.makedirs(run_dir, exist_ok=True)
@@ -706,13 +711,13 @@ def run_cest_analysis(
     config_path = os.path.join(run_dir, "config.json")
     existing_config = {}
     if os.path.exists(config_path):
-        with open(config_path, "r") as f:
+        with open_project_file(analysis.project, config_path, "r") as f:
             existing_config = json.load(f)
     
     # Merge new fit parameters into config
-    existing_config = merge_chemex_config(existing_config, request)
+    existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
     
-    with open(config_path, "w") as f:
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(existing_config, f, indent=2)
 
     import uuid
@@ -744,7 +749,7 @@ def run_cest_analysis(
 
     # Initialize / clear log for the new run
     try:
-        with open(analysis.log_path, "w") as f:
+        with open_project_file(analysis.project, analysis.log_path, "w") as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] CEST analysis queued: {analysis.name} (UUID: {analysis.analysis_uuid})\n")
     except Exception:
         pass
@@ -804,7 +809,7 @@ def stop_cest_analysis(
     # Append stop message to log if possible
     if analysis.log_path and os.path.exists(analysis.log_path):
         try:
-            with open(analysis.log_path, "a") as f:
+            with open_project_file(analysis.project, analysis.log_path, "a") as f:
                 f.write(f"\n\n{'=' * 60}\n")
                 f.write(f"ANALYSIS CANCELLED BY USER AT: {datetime.utcnow().isoformat()}\n")
                 f.write(f"{'=' * 60}\n")
@@ -826,7 +831,7 @@ def get_cest_logs(
     progress_file = os.path.join(os.path.dirname(analysis.log_path), "progress.json")
     if os.path.exists(progress_file):
         try:
-            with open(progress_file, "r", encoding="utf-8") as pf:
+            with open_project_file(analysis.project, progress_file, "r", encoding="utf-8") as pf:
                 progress_data = json.load(pf)
         except Exception:
             pass
@@ -837,7 +842,7 @@ def get_cest_logs(
     try:
         file_size = os.path.getsize(analysis.log_path)
         if file_size > 500 * 1024:
-            with open(analysis.log_path, "rb") as f:
+            with open_project_file(analysis.project, analysis.log_path, "rb") as f:
                 f.seek(-250 * 1024, os.SEEK_END)
                 raw = f.read()
                 first_nl = raw.find(b"\n")
@@ -845,7 +850,7 @@ def get_cest_logs(
                     raw = raw[first_nl + 1 :]
                 logs = "[... earlier log lines truncated for performance ...]\n" + raw.decode("utf-8", errors="replace")
         else:
-            with open(analysis.log_path, "r", errors="replace") as f:
+            with open_project_file(analysis.project, analysis.log_path, "r", errors="replace") as f:
                 logs = f.read()
     except Exception:
         logs = ""
@@ -859,13 +864,13 @@ def get_cest_config(
 ):
     """Return the saved CEST configuration."""
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    run_dir = authorized_run_dir(analysis, "cest_fitting")
     config_path = os.path.join(run_dir, "config.json")
 
     if not os.path.exists(config_path):
         return {"config": None, "has_backup": False}
 
-    with open(config_path, "r") as f:
+    with open_project_file(analysis.project, config_path, "r") as f:
         config = json.load(f)
     
     output_bak = os.path.join(run_dir, "Output_bak")
@@ -927,7 +932,7 @@ def _get_analysis_run_metadata(analysis: models.Analysis) -> Dict[str, Any]:
     results_path = analysis.results_path or os.path.join(run_dir, "results.json")
     if os.path.exists(results_path):
         try:
-            with open(results_path, "r") as rf:
+            with open_project_file(analysis.project, results_path, "r") as rf:
                 res_data = json.load(rf)
                 chi2_red = res_data.get("global", {}).get("chi2_red")
                 residues = res_data.get("residues", {})
@@ -1103,16 +1108,15 @@ def save_cest_config(
 ):
     """Save CEST configuration without running."""
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
-    os.makedirs(run_dir, exist_ok=True)
+    run_dir = authorized_run_dir(analysis, "cest_fitting", PathCapability.WRITE, create=True)
 
     config_path = os.path.join(run_dir, "config.json")
     existing_config = {}
     if os.path.exists(config_path):
-        with open(config_path, "r") as f:
+        with open_project_file(analysis.project, config_path, "r") as f:
             existing_config = json.load(f)
 
-    existing_config = merge_chemex_config(existing_config, request)
+    existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
 
     # Offset masks (Pick CEST) → filter_planes of each experiment TOML (written below).
     sync_masks_into_experiments(existing_config)
@@ -1124,36 +1128,18 @@ def save_cest_config(
         or existing_config.get("excluded_residues", [])
         or []
     )
-    experiments_dir = existing_config.get("experiments_dir") or os.path.join(run_dir, "experiments")
     gen_exps = existing_config.get("generatedExperiments", [])
 
-    if isinstance(gen_exps, list) and os.path.exists(experiments_dir):
-        updated_exps = []
-        for exp in gen_exps:
-            if not isinstance(exp, dict):
-                continue
-            toml_content = exp.get("toml_content", "")
-            exp_path = exp.get("path") or os.path.join(experiments_dir, exp.get("filename", ""))
-
-            if not toml_content and os.path.exists(exp_path):
-                try:
-                    with open(exp_path, "r") as f:
-                        toml_content = f.read()
-                except Exception:
-                    pass
-
+    if isinstance(gen_exps, list) and os.path.isdir(os.path.join(run_dir, "experiments")):
+        updated_exps = [exp for exp in gen_exps if isinstance(exp, dict)]
+        for i, exp in enumerate(updated_exps):
+            toml_content = read_experiment_toml(exp, run_dir, i)
             if toml_content:
-                new_toml = _update_experiment_toml_exclusions(toml_content, excluded_res)
-                exp["toml_content"] = new_toml
-                try:
-                    with open(exp_path, "w") as f:
-                        f.write(new_toml)
-                except Exception:
-                    pass
-            updated_exps.append(exp)
+                exp["toml_content"] = _update_experiment_toml_exclusions(toml_content, excluded_res)
+        write_experiment_tomls(updated_exps, run_dir)
         existing_config["generatedExperiments"] = updated_exps
 
-    with open(config_path, "w") as f:
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(existing_config, f, indent=2)
 
     params = json.loads(analysis.parameters) if analysis.parameters else {}
@@ -1176,7 +1162,7 @@ def restore_cest_analysis(
 ):
     """Restore the last backed-up CEST results."""
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    run_dir = authorized_run_dir(analysis, "cest_fitting")
     
     output_dir = os.path.join(run_dir, "Output")
     output_bak = os.path.join(run_dir, "Output_bak")
@@ -2096,13 +2082,13 @@ def get_cest_profiles(
     Returns profile data for each residue for the Pick CEST interface.
     """
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    run_dir = authorized_run_dir(analysis, "cest_fitting")
     config_path = os.path.join(run_dir, "config.json")
 
     if not os.path.exists(config_path):
         return {"profiles": []}
 
-    with open(config_path, "r") as f:
+    with open_project_file(analysis.project, config_path, "r") as f:
         config = json.load(f)
 
     data_files = config.get("data_files", {})
@@ -2114,14 +2100,14 @@ def get_cest_profiles(
         else:
             residue_name, b1_label = key, "unknown"
 
-        if not os.path.exists(filepath):
+        if not data_file_allowed(filepath, run_dir) or not os.path.exists(filepath):
             continue
 
         try:
             offsets = []
             intensities = []
             uncertainties = []
-            with open(filepath, "r") as f:
+            with open_project_file(project, filepath, "r") as f:
                 for line in f:
                     line = line.strip()
                     if not line or line.startswith("#"):
@@ -2151,12 +2137,13 @@ def get_cest_profiles(
                 "uncertainties": uncertainties,
                 "filepath": filepath,
             })
-        except Exception as e:
+        except Exception:
+            logger.warning("Unreadable CEST profile %s", filepath, exc_info=True)
             if residue_name not in grouped_profiles:
                 grouped_profiles[residue_name] = []
             grouped_profiles[residue_name].append({
                 "b1": b1_label,
-                "error": str(e),
+                "error": "Could not read this profile",
                 "filepath": filepath,
             })
 
@@ -2177,21 +2164,6 @@ def get_cest_profiles(
 
 # 15N gyromagnetic ratio relative to 1H
 GAMMA_N15_RATIO = 0.10136  # γ(15N) / γ(1H)
-
-
-def _parse_f3list(path: str) -> list:
-    """Parse f3list file (ppm values, one per line)."""
-    values = []
-    with open(path, "r") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            try:
-                values.append(float(line))
-            except ValueError:
-                pass
-    return values
 
 
 @router.post("/{analysis_uuid}/cest/generate")
@@ -2224,7 +2196,7 @@ def generate_cest_files(
                 if val:
                     authorize_or_http(ctx, val, PathCapability.READ, base_dir=project.local_directory_path, db=db)
 
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    run_dir = authorized_run_dir(analysis, "cest_fitting", PathCapability.WRITE)
     data_dir = os.path.join(run_dir, "data")
     experiments_dir = os.path.join(run_dir, "experiments")
     os.makedirs(data_dir, exist_ok=True)
@@ -2240,7 +2212,7 @@ def generate_cest_files(
     existing_cfg_temp = {}
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as f:
+            with open_project_file(analysis.project, config_path, "r") as f:
                 existing_cfg_temp = json.load(f)
         except Exception:
             pass
@@ -2305,7 +2277,7 @@ def generate_cest_files(
         else:
             block_settings["filter_offsets"] = [[0.0, float(b1)]]
 
-        exp_filename = f"{module_name}_{b1_label}.toml"
+        exp_filename = validate_clean_child_name(f"{module_name}_{b1_label}.toml")
         exp_path = os.path.join(experiments_dir, exp_filename)
         
         try:
@@ -2347,7 +2319,7 @@ def generate_cest_files(
 
     existing_config = {}
     if os.path.exists(config_path):
-        with open(config_path, "r") as f:
+        with open_project_file(analysis.project, config_path, "r") as f:
             existing_config = json.load(f)
 
     existing_config["data_files"] = generated_data_files
@@ -2358,9 +2330,9 @@ def generate_cest_files(
     existing_config["metadata"] = metadata
     existing_config["hsqc_shifts"] = hsqc_shifts
     existing_config["use_height"] = bool(request.get("use_height", False))
-    write_experiment_tomls(sync_masks_into_experiments(existing_config))
+    write_experiment_tomls(sync_masks_into_experiments(existing_config), run_dir)
 
-    with open(config_path, "w") as f:
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(existing_config, f, indent=2)
 
 

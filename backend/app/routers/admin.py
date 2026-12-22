@@ -137,6 +137,15 @@ def update_user_status(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Cannot demote yourself from superuser status.",
             )
+        if bool(user.is_superuser) != user_update.is_superuser:
+            record_audit_event(
+                db,
+                event_type="user_promoted" if user_update.is_superuser else "user_demoted",
+                decision="mutated",
+                actor_user_id=current_user.id,
+                subject_user_id=user.id,
+                details={"is_superuser": user_update.is_superuser},
+            )
         user.is_superuser = user_update.is_superuser
 
     if user_update.is_active is not None:

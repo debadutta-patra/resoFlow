@@ -56,7 +56,8 @@ Options:
       --multi-user         Enable strict per-user path scoping (RESOFLOW_PATH_SCOPING_MODE=multi_user)
       --single-user        Use process-wide browse roots (RESOFLOW_PATH_SCOPING_MODE=single_user, default)
       --public-url URL     Public HTTPS origin when served behind a reverse proxy
-                           (e.g. https://resoflow.yourlab.edu); configures CORS & trusted hosts
+                           (e.g. https://resoflow.yourlab.edu); configures CORS & trusted
+                           hosts, and turns on --multi-user unless --single-user is given
       --cors-origins LIST  Comma-separated allowed CORS origins (optional)
       --trusted-hosts LIST Comma-separated allowed Host headers (optional)
       --disable-registration
@@ -67,6 +68,7 @@ Options:
                            Additional host directory the file explorer may browse,
                            beyond the data directory. Repeat for several. The bind
                            mount and backend setting are wired up for you.
+                           Add ":ro" to the path to mount it read-only.
                            Change later with: resoflow-browse-roots add|remove PATH
       --podman PATH        Path to Podman binary, directory, or static .tar.gz archive
                            (default: uses 'podman' in PATH or auto-detects bundled static Podman)
@@ -552,8 +554,8 @@ if [ "$IS_TTY" = true ]; then
             echo ""
             read -r -s -p "Confirm Admin Password: " pwd2
             echo ""
-            if [ -z "${pwd1}" ]; then
-                echo -e "${RED}Password cannot be empty.${NC}"
+            if [ "${#pwd1}" -lt 8 ]; then
+                echo -e "${RED}Use at least 8 characters.${NC}"
             elif [ "${pwd1}" != "${pwd2}" ]; then
                 echo -e "${RED}Passwords do not match. Please try again.${NC}"
             else
@@ -561,6 +563,28 @@ if [ "$IS_TTY" = true ]; then
             fi
         done
     fi
+fi
+
+# The app refuses shorter passwords; say so now rather than after the install.
+if [ -n "${ADMIN_PASSWORD}" ] && { [ "${#ADMIN_PASSWORD}" -lt 8 ] || [ "$(printf '%s' "${ADMIN_PASSWORD}" | wc -c)" -gt 72 ]; }; then
+    echo -e "${RED}Error: the administrator password must be 8 to 72 characters.${NC}" >&2
+    exit 1
+fi
+
+# A public URL means people who should not see each other's files, so it turns on
+# per-user path scoping unless --single-user was given.
+if [ -n "${PUBLIC_URL}" ] && [ "${PATH_SCOPING_GIVEN}" = false ]; then
+    PATH_SCOPING_MODE="multi_user"
+    PATH_SCOPING_GIVEN=true
+    echo -e "${YELLOW}--public-url enables multi-user path scoping. Users see no files until they are granted a directory.${NC}"
+elif [ -n "${PUBLIC_URL}" ] && [ "${PATH_SCOPING_MODE}" = "single_user" ]; then
+    echo -e "${YELLOW}Warning: --public-url with single-user mode lets every account browse all configured directories.${NC}"
+fi
+
+# On an update, report the mode the install already uses.
+if [ "${PATH_SCOPING_GIVEN}" = false ] && [ -f "${HOME}/.config/resoflow/resoflow.env" ]; then
+    EXISTING_MODE="$(sed -n 's/^RESOFLOW_PATH_SCOPING_MODE=//p' "${HOME}/.config/resoflow/resoflow.env" | tail -n 1)"
+    PATH_SCOPING_MODE="${EXISTING_MODE:-${PATH_SCOPING_MODE}}"
 fi
 
 # Expand and normalize DATA_DIR
@@ -681,6 +705,13 @@ if [ "${OS_TYPE}" = "Darwin" ]; then
     SELINUX_SETTING="false"
 fi
 
+# With the port on loopback only, whatever connects is this machine's own HTTPS
+# proxy, so the client address it reports can be believed.
+TRUST_LOCAL_PROXY="false"
+case "${BIND_HOST}" in
+    127.*|localhost|::1) TRUST_LOCAL_PROXY="true" ;;
+esac
+
 # Derive CORS_ORIGINS and RESOFLOW_TRUSTED_HOSTS if --public-url was provided
 DERIVED_CORS="${CUSTOM_CORS_ORIGINS}"
 DERIVED_TRUSTED_HOSTS="${CUSTOM_TRUSTED_HOSTS}"
@@ -701,6 +732,9 @@ if [ ! -f "${ENV_FILE}" ]; then
     SECRET_KEY="$(gen_secret 32)"
     PG_USER="resoflow"
     PG_DB="resoflow"
+    # A working day on a shared server; a full day on a personal machine.
+    TOKEN_MINUTES=1440
+    [ "${PATH_SCOPING_MODE}" = "multi_user" ] && TOKEN_MINUTES=480
 
     cat <<ENVEOF > "${ENV_FILE}"
 # resoFlow Runtime Environment Configuration
@@ -712,7 +746,7 @@ REDIS_PASSWORD=${REDIS_PASS}
 REDIS_URL=redis://:${REDIS_PASS}@127.0.0.1:6379/0
 SECRET_KEY=${SECRET_KEY}
 ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=1440
+ACCESS_TOKEN_EXPIRE_MINUTES=${TOKEN_MINUTES}
 RESOFLOW_ENABLE_API_DOCS=false
 PROJECTS_STORAGE_PATH=/data/projects
 RESOFLOW_PATH_SCOPING_MODE=${PATH_SCOPING_MODE}
@@ -724,6 +758,7 @@ RESOFLOW_CHEMEX_NATIVE_THREADS=auto
 RESOFLOW_SELINUX_MOUNT=${SELINUX_SETTING}
 RESOFLOW_ENABLE_STRUCTURE_VIEWER=true
 FORWARDED_ALLOW_IPS=127.0.0.1
+RESOFLOW_TRUST_LOCAL_PROXY=${TRUST_LOCAL_PROXY}
 RESOFLOW_AUTH_RATE_LIMIT_PER_MIN=30
 WEB_PORT=${WEB_PORT}
 API_PORT=${API_PORT}
@@ -746,6 +781,29 @@ else
             echo "${key}=${val}" >> "${ENV_FILE}"
         fi
     }
+    # Settings that newer releases rely on: added when missing, never overwritten.
+    add_env_var() {
+        grep -q "^$1=" "${ENV_FILE}" || update_env_var "$1" "$2"
+    }
+    # A hand-edited file may lack its final newline, and appending would join lines.
+    [ -z "$(tail -c 1 "${ENV_FILE}")" ] || echo "" >> "${ENV_FILE}"
+    if ! grep -q "^REDIS_PASSWORD=." "${ENV_FILE}"; then
+        CURRENT_REDIS_URL="$(sed -n 's/^REDIS_URL=//p' "${ENV_FILE}" | tail -n 1)"
+        case "${CURRENT_REDIS_URL}" in
+            ""|redis://127.0.0.1:6379*|redis://localhost:6379*)
+                REDIS_PASS="$(gen_secret 24)"
+                update_env_var "REDIS_PASSWORD" "${REDIS_PASS}"
+                update_env_var "REDIS_URL" "redis://:${REDIS_PASS}@127.0.0.1:6379/0"
+                ;;
+            *)
+                echo -e "${YELLOW}Warning: REDIS_URL is customised, so no Redis password was added.${NC}"
+                ;;
+        esac
+    fi
+    add_env_var "RESOFLOW_ENABLE_API_DOCS" "false"
+    add_env_var "FORWARDED_ALLOW_IPS" "127.0.0.1"
+    add_env_var "RESOFLOW_AUTH_RATE_LIMIT_PER_MIN" "30"
+    update_env_var "RESOFLOW_TRUST_LOCAL_PROXY" "${TRUST_LOCAL_PROXY}"
     update_env_var "RESOFLOW_HOST_DATA_ROOT" "${DATA_DIR}"
     update_env_var "RESOFLOW_SELINUX_MOUNT" "${SELINUX_SETTING}"
     update_env_var "RESOFLOW_ENABLE_STRUCTURE_VIEWER" "true"
@@ -759,6 +817,7 @@ else
     update_env_var "API_PORT" "${API_PORT}"
     update_env_var "PODMAN_BIN" "${PODMAN_BIN}"
     update_env_var "PODMAN_VERSION" "${PODMAN_VER}"
+    chmod 600 "${ENV_FILE}"
     echo -e "${GREEN}✓ Updated ${ENV_FILE}.${NC}"
 fi
 
@@ -900,6 +959,21 @@ else
     echo -e "${GREEN}✓ Systemd user units installed with customized ports, storage, and Podman binary (${PODMAN_BIN}).${NC}"
 fi
 
+# The units name Postgres and Redis by digest. An offline bundle can only carry
+# them by tag, so fall back to the tag where that is what the bundle loaded.
+if [ -d "${SCRIPT_DIR}/images" ]; then
+    for pinned in $(sed -n -E 's/.*(docker\.io[^ "}]*@sha256:[0-9a-f]+).*/\1/p' \
+        "${SCRIPT_DIR}/systemd/resoflow-postgres.service" "${SCRIPT_DIR}/systemd/resoflow-redis.service"); do
+        if ! "${PODMAN_BIN}" image exists "${pinned}" && "${PODMAN_BIN}" image exists "${pinned%@*}"; then
+            for unit in "${QUADLET_DIR}"/resoflow-*.container "${USER_SYSTEMD_DIR}"/resoflow-*.service "${SCRIPTS_DIR}/resoflow-service.sh"; do
+                [ -f "${unit}" ] || continue
+                sed "s|${pinned}|${pinned%@*}|g" "${unit}" > "${unit}.tmp" && cat "${unit}.tmp" > "${unit}"
+                rm -f "${unit}.tmp"
+            done
+        fi
+    done
+fi
+
 # 6b. Wire up any extra browse roots (bind mounts + backend setting together).
 if [ -f "${SCRIPT_DIR}/lib/browse_roots.sh" ]; then
     # shellcheck source=lib/browse_roots.sh
@@ -1026,12 +1100,14 @@ echo ""
 # 10. Bootstrap administrator account if requested
 if [ "${CREATE_ADMIN}" = "true" ] && [ -n "${ADMIN_EMAIL}" ] && [ -n "${ADMIN_PASSWORD}" ]; then
     echo -e "\n${BLUE}Configuring administrator account (${ADMIN_EMAIL})...${NC}"
+    # Passed by name, so the value stays out of the process list.
+    export ADMIN_PASSWORD
     ADMIN_BOOTSTRAP_OK=false
     ADMIN_BOOTSTRAP_OUTPUT=""
     for i in {1..15}; do
         if ADMIN_BOOTSTRAP_OUTPUT="$("${PODMAN_BIN}" exec -i \
             -e ADMIN_EMAIL="${ADMIN_EMAIL}" \
-            -e ADMIN_PASSWORD="${ADMIN_PASSWORD}" \
+            -e ADMIN_PASSWORD \
             -e ADMIN_NAME="${ADMIN_NAME}" \
             resoflow-api python - << 'PYEOF' 2>&1
 import os
@@ -1051,6 +1127,7 @@ try:
     hashed = security.get_password_hash(password)
     if user:
         user.hashed_password = hashed
+        user.token_version = int(user.token_version or 1) + 1
         user.full_name = full_name or user.full_name
         user.is_active = True
         user.is_superuser = True

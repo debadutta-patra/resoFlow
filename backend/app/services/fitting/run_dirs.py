@@ -12,9 +12,10 @@ import json
 import os
 from typing import Optional
 
-from ..path_auth import PathAuthContext, PathCapability, authorize_path
+from ..path_auth import PathAuthContext, PathCapability, assert_tree_confined, authorize_path
 from ..path_utils import to_container_path
 from .config_normalizer import normalize_chemex_config
+from .config_paths import confine_config_paths
 
 CHEMEX_ANALYSIS_TYPES = frozenset({"CEST", "15N-CEST", "CPMG", "EXCHANGE"})
 
@@ -51,7 +52,9 @@ def chemex_run_dir(
     run_dir = os.path.join(project_dir, subdir, analysis.analysis_uuid)
     ctx = auth_ctx or getattr(analysis, "_path_auth_ctx", None) or getattr(analysis.project, "_path_auth_ctx", None)
     if ctx is not None:
-        return authorize_path(ctx, run_dir, capability).str_path
+        run_dir = authorize_path(ctx, run_dir, capability).str_path
+        if ctx.is_multi_user and os.path.isdir(run_dir):
+            assert_tree_confined(run_dir, authorize_path(ctx, project_dir, capability).canonical_path)
     return run_dir
 
 
@@ -73,7 +76,7 @@ def load_chemex_config(analysis) -> dict:
         return {}
     try:
         with open(path, "r") as f:
-            return normalize_chemex_config(json.load(f))
+            return confine_config_paths(normalize_chemex_config(json.load(f)), os.path.dirname(path))
     except Exception:
         return {}
 

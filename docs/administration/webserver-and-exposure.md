@@ -17,9 +17,11 @@ graph LR
 Built-in web server protections:
 
 - **Single ingress port & internal auth:** only `resoflow-web` (`WEB_PORT`, default `8080`) is published on the host. PostgreSQL (`5432`) and Redis (`6379`, authenticated with `REDIS_PASSWORD`) are never published outside the Podman pod.
-- **Compression, CSP & security headers:** [Caddyfile](https://github.com/debadutta-patra/resoFlow/blob/main/containers/Caddyfile) enables `zstd`/`gzip` compression, caps request bodies at `105MB`, strips the `Server` header, sets `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, and `Permissions-Policy`, and forwards `X-Real-IP` / `X-Forwarded-*` to FastAPI.
-- **Proxy-aware API & non-spoofable rate limiting:** `resoflow-api` runs Uvicorn with `--proxy-headers --forwarded-allow-ips ${FORWARDED_ALLOW_IPS:-127.0.0.1}`, and `/auth/login` + `/auth/register` enforce a bounded per-IP sliding-window rate limit (`RESOFLOW_AUTH_RATE_LIMIT_PER_MIN`, default `30`/min) keyed on the proxy-verified client IP (never client-spoofable `X-Forwarded-For`).
-- **Session revocation & password policy:** passwords require 8–72 UTF-8 bytes; signing out (`POST /auth/logout`), resetting a user's password, or deactivating an account immediately revokes all previously issued JWTs via `users.token_version`.
+- **Compression, CSP & security headers:** [Caddyfile](https://github.com/debadutta-patra/resoFlow/blob/main/containers/Caddyfile) enables `zstd`/`gzip` compression, caps request bodies at `105MB`, strips the `Server` header, sets `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, and and `Permissions-Policy`.
+- **Login limits:** sign-in, registration and password changes are limited per client address (`RESOFLOW_AUTH_RATE_LIMIT_PER_MIN`, default `30`/min). Ten wrong passwords for one account within five minutes also block that account until the oldest is five minutes old, whichever addresses they came from. Unknown addresses take as long to refuse as wrong passwords, so timing does not reveal who has an account.
+- **Verified client addresses:** when the port is published on loopback only, `resoflow-web` believes the `X-Forwarded-For` sent by the HTTPS proxy on the same machine and passes the API one verified address. With `--lan` or `--bind` it ignores the header, because anyone could send it. The installer decides this through `RESOFLOW_TRUST_LOCAL_PROXY`.
+- **Reduced container privileges:** every container runs with `--cap-drop=ALL` and `no-new-privileges`. The databases and the web proxy get back only the few capabilities they need to start.
+- **Session revocation & password policy:** passwords require 8–72 UTF-8 bytes; signing out (`POST /auth/logout`), changing or resetting a user's password, or deactivating an account immediately revokes all previously issued JWTs via `users.token_version`.
 - **Minimal liveness probe & disabled public OpenAPI:** `GET /api/health` returns `{"status": "ok"}` without exposing internal configuration, and the installer sets `RESOFLOW_ENABLE_API_DOCS=false` to disable `/api/docs`, `/api/redoc`, and `/openapi.json` in production.
 - **Sandboxed compute & report rendering:** ephemeral ChemEx containers run with `--network=none --cap-drop=ALL --security-opt=no-new-privileges`, `.npz` loading uses `allow_pickle=False`, HTML report previews run in a script-disabled `<iframe>`, and WeasyPrint restricts URL fetching to embedded images and local report assets.
 - **Host header & registration controls:** `RESOFLOW_TRUSTED_HOSTS` restricts accepted `Host` headers, and `RESOFLOW_ALLOW_REGISTRATION=false` disables open self-registration.
@@ -97,7 +99,7 @@ Never publish `resoflow-web` directly on port 80/443 without TLS. Instead:
   --admin-password 'change-this-strong-password'
 ```
 
-What these flags configure in `~/.config/resoflow/resoflow.env`:
+`--public-url` turns on multi-user mode by itself; `--multi-user` is spelled out here for clarity. What these flags configure in `~/.config/resoflow/resoflow.env`:
 
 - `RESOFLOW_PATH_SCOPING_MODE=multi_user` — strict per-user filesystem isolation.
 - `CORS_ORIGINS=https://resoflow.yourlab.edu,http://localhost:8080,http://127.0.0.1:8080` — locks CORS to your domain.
@@ -137,6 +139,8 @@ sudo loginctl enable-linger resoflow
 
 Choose one of the following outer reverse proxies:
 
+Whichever you choose, it must run on the same machine as resoFlow and send the client's address in `X-Forwarded-For`. Caddy and Apache do this without configuration.
+
 === "Caddy (recommended — automatic Let's Encrypt HTTPS)"
 
     Install system Caddy (`sudo apt install caddy` or `sudo dnf install caddy`) and configure `/etc/caddy/Caddyfile`:
@@ -151,8 +155,6 @@ Choose one of the following outer reverse proxies:
 
         reverse_proxy 127.0.0.1:8080 {
             flush_interval -1
-            header_up X-Forwarded-Proto {scheme}
-            header_up X-Real-IP {remote_host}
         }
     }
     ```
@@ -275,11 +277,17 @@ curl --max-time 3 http://resoflow.yourlab.edu:8080/api/health
 
 ---
 
+## What this does not cover
+
+A resoFlow server still has known weaknesses: the worker holds the Podman socket, users have no resource limits, and there is no second factor. [Known security risks](security-risks.md) lists all of them with what to do about each. Read it before inviting users.
+
+---
+
 ## Production hardening checklist
 
 Before inviting users onto a shared or public resoFlow web server:
 
-- [ ] **`RESOFLOW_PATH_SCOPING_MODE=multi_user`** is set in `~/.config/resoflow/resoflow.env` and confirmed via `/api/capabilities`.
+- [ ] **`RESOFLOW_PATH_SCOPING_MODE=multi_user`** is set in `~/.config/resoflow/resoflow.env`, and a user without grants sees no files.
 - [ ] **`RESOFLOW_ENABLE_API_DOCS=false`** is set so `/api/docs`, `/api/redoc`, and `/openapi.json` are disabled on public deployments.
 - [ ] **`REDIS_PASSWORD`** is set in `~/.config/resoflow/resoflow.env` (`chmod 600`) and referenced in `REDIS_URL`.
 - [ ] **HTTPS / TLS** is enforced at the outer reverse proxy with HTTP → HTTPS redirect and HSTS.
@@ -288,5 +296,8 @@ Before inviting users onto a shared or public resoFlow web server:
 - [ ] **`RESOFLOW_TRUSTED_HOSTS`** lists only your public domain(s) plus `localhost,127.0.0.1`.
 - [ ] **Registration policy** is set (`RESOFLOW_ALLOW_REGISTRATION=false` for invite-only servers, or `true` with admin approval required).
 - [ ] **Auth rate limiting** is active (`RESOFLOW_AUTH_RATE_LIMIT_PER_MIN=30`, plus proxy-level rate limits for public deployments).
-- [ ] **Automated backups** are verified (`~/.local/share/resoflow/scripts/backup.sh` and backup timer active; see [Backup, restore and uninstall](backup-and-restore.md)).
+- [ ] **`RESOFLOW_LAUNCHER`** is unset or `podman`. The `local` launcher runs fits inside the worker, with no sandbox between users' jobs and the service account.
+- [ ] **Audit log** shows sign-ins with real client addresses, not the server's own. If they are all the same, the HTTPS proxy is not sending `X-Forwarded-For`.
+- [ ] **Backups** go to another machine or disk (`RESOFLOW_BACKUP_DIR`), include project files, and a restore has been tried (`~/.local/share/resoflow/scripts/backup.sh` and backup timer active; see [Backup, restore and uninstall](backup-and-restore.md)).
+- [ ] **[Known security risks](security-risks.md)** have been read and accepted by whoever is responsible for the server.
 - [ ] **Per-user grants** are provisioned and verified (see [Multi-user setup and management](multi-user-setup.md)).

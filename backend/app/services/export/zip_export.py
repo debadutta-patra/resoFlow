@@ -35,6 +35,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional, Set, Tuple, Union
 
 from ..fitting.chemex_output import parse_output_tree
+from ..fitting.config_paths import check_run_inputs, project_root_of
+from ..path_auth import open_beneath
 from ..reporting.formatting import format_with_error
 from ..reporting.kinetics import propagate_derived_kinetics
 from ..reporting.provenance import extract_report_provenance
@@ -298,6 +300,7 @@ def stream_analysis_zip(
     os.environ["SOURCE_DATE_EPOCH"] = "1767225600"
 
     a_path = Path(analysis_dir).resolve()
+    check_run_inputs(a_path)
     out_dir = a_path / "Output" if (a_path / "Output").is_dir() else a_path
     uuid_str = a_path.name
     short_uuid = uuid_str[:8]
@@ -473,7 +476,7 @@ def stream_analysis_zip(
         if stype == "bytes":
             h.update(data_or_path)
         else:
-            with open(data_or_path, "rb") as f_in:
+            with open_beneath(project_root_of(a_path), data_or_path, "rb") as f_in:
                 for chunk in iter(lambda: f_in.read(65536), b""):
                     h.update(chunk)
         rel_manifest_path = arch_path[len(root_folder) + 1:]
@@ -497,7 +500,7 @@ def stream_analysis_zip(
                     yield c
         else:
             with zf.open(zinfo, "w") as dest:
-                with open(data_or_path, "rb") as src:
+                with open_beneath(project_root_of(a_path), data_or_path, "rb") as src:
                     for chunk in iter(lambda: src.read(65536), b""):
                         dest.write(chunk)
                         c = streamer.pull()

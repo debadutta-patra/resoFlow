@@ -312,7 +312,10 @@ case "${COMMAND}" in
         exit 1
         ;;
     cli)
-        exec "${PODMAN_BIN}" exec -i resoflow-api python -m app.cli ${1+"$@"}
+        # A terminal lets commands prompt for a password without showing it.
+        TTY_FLAG=""
+        [ -t 0 ] && [ -t 1 ] && TTY_FLAG="-t"
+        exec "${PODMAN_BIN}" exec -i ${TTY_FLAG} resoflow-api python -m app.cli ${1+"$@"}
         ;;
     help|-h|--help) usage ;;
     *)

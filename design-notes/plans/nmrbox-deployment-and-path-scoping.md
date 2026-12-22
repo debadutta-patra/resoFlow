@@ -1,6 +1,6 @@
 # NMRbox deployment and per-user path scoping
 
-**Status:** Proposal. No implementation changes yet.
+**Status:** Implemented on `feat/per-user-path-scoping`, except the NMRbox integration itself (hosting, SSO, group sync), which waits on NMRbox support. The text below is the original design; [the runbook](nmrbox-operator-runbook.md) describes how the result is operated.
 
 ## Goal
 

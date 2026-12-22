@@ -1,3 +1,13 @@
+{
+    servers {
+        # Whose X-Forwarded-* headers to believe; web-entrypoint.sh sets this.
+        # The default is a documentation address nothing can connect from, so a
+        # directly reachable install trusts nobody.
+        trusted_proxies static {$RESOFLOW_TRUSTED_PROXIES:192.0.2.1/32}
+        trusted_proxies_strict
+    }
+}
+
 :{$WEB_PORT:8080} {
     root * /srv/dist
 
@@ -19,7 +29,9 @@
     @api path /api/* /auth/* /openapi.json /redoc*
     handle @api {
         reverse_proxy 127.0.0.1:{$API_PORT:8000} {
-            header_up X-Real-IP {remote_host}
+            # One address, already verified, so the API never parses a client's list.
+            header_up X-Real-IP {client_ip}
+            header_up X-Forwarded-For {client_ip}
         }
     }
 

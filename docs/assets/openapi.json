@@ -404,17 +404,6 @@
             ],
             "title": "Error Message"
           },
-          "log_path": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Log Path"
-          },
           "name": {
             "anyOf": [
               {
@@ -436,17 +425,6 @@
               }
             ],
             "title": "Parameters"
-          },
-          "results_path": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Results Path"
           },
           "status": {
             "anyOf": [
@@ -672,6 +650,7 @@
         "properties": {
           "file": {
             "contentMediaType": "application/octet-stream",
+            "format": "binary",
             "title": "File",
             "type": "string"
           }
@@ -683,8 +662,17 @@
         "type": "object"
       },
       "BrowseResponse": {
-        "description": "A directory listing together with the directory it was resolved from.\n\nThe resolved path has to be echoed back: when the client browses without\none, the server picks the default storage root, and the client would\notherwise have no way to aim follow-up calls (mkdir) at the directory\ncurrently on screen.",
         "properties": {
+          "can_create_here": {
+            "default": true,
+            "title": "Can Create Here",
+            "type": "boolean"
+          },
+          "can_create_project_here": {
+            "default": true,
+            "title": "Can Create Project Here",
+            "type": "boolean"
+          },
           "display_path": {
             "title": "Display Path",
             "type": "string"
@@ -1254,6 +1242,61 @@
           "total_spectra"
         ],
         "title": "DashboardStats",
+        "type": "object"
+      },
+      "EffectiveRootResponse": {
+        "properties": {
+          "can_host_projects": {
+            "title": "Can Host Projects",
+            "type": "boolean"
+          },
+          "capabilities": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Capabilities",
+            "type": "object"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "grant_uuids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Grant Uuids",
+            "type": "array"
+          },
+          "is_default_workspace": {
+            "title": "Is Default Workspace",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "root_kind": {
+            "title": "Root Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "root_kind",
+          "is_default_workspace",
+          "can_host_projects",
+          "capabilities"
+        ],
+        "title": "EffectiveRootResponse",
         "type": "object"
       },
       "EnrichedProject": {
@@ -2492,6 +2535,24 @@
         "title": "OneStateRequest",
         "type": "object"
       },
+      "OwnPasswordChange": {
+        "properties": {
+          "current_password": {
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "new_password",
+          "current_password"
+        ],
+        "title": "OwnPasswordChange",
+        "type": "object"
+      },
       "ParamSettingSchema": {
         "properties": {
           "bounds": {
@@ -2553,6 +2614,695 @@
           "name"
         ],
         "title": "ParamSettingSchema",
+        "type": "object"
+      },
+      "PathAuditEventResponse": {
+        "properties": {
+          "actor_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor User Id"
+          },
+          "capability": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Capability"
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Correlation Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "event_type": {
+            "title": "Event Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Path"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Reason"
+          },
+          "subject_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject User Id"
+          }
+        },
+        "required": [
+          "id",
+          "event_type",
+          "decision"
+        ],
+        "title": "PathAuditEventResponse",
+        "type": "object"
+      },
+      "PathGrantCreate": {
+        "properties": {
+          "allow_project_root": {
+            "default": false,
+            "title": "Allow Project Root",
+            "type": "boolean"
+          },
+          "can_browse": {
+            "default": true,
+            "title": "Can Browse",
+            "type": "boolean"
+          },
+          "can_create": {
+            "default": false,
+            "title": "Can Create",
+            "type": "boolean"
+          },
+          "can_delete": {
+            "default": false,
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_read": {
+            "default": true,
+            "title": "Can Read",
+            "type": "boolean"
+          },
+          "can_write": {
+            "default": false,
+            "title": "Can Write",
+            "type": "boolean"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "is_default_workspace": {
+            "default": false,
+            "title": "Is Default Workspace",
+            "type": "boolean"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Notes"
+          },
+          "root_kind": {
+            "default": "shared",
+            "title": "Root Kind",
+            "type": "string"
+          },
+          "root_path": {
+            "title": "Root Path",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "root_path"
+        ],
+        "title": "PathGrantCreate",
+        "type": "object"
+      },
+      "PathGrantResponse": {
+        "properties": {
+          "allow_project_root": {
+            "default": false,
+            "title": "Allow Project Root",
+            "type": "boolean"
+          },
+          "can_browse": {
+            "default": true,
+            "title": "Can Browse",
+            "type": "boolean"
+          },
+          "can_create": {
+            "default": false,
+            "title": "Can Create",
+            "type": "boolean"
+          },
+          "can_delete": {
+            "default": false,
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_read": {
+            "default": true,
+            "title": "Can Read",
+            "type": "boolean"
+          },
+          "can_write": {
+            "default": false,
+            "title": "Can Write",
+            "type": "boolean"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "grant_uuid": {
+            "title": "Grant Uuid",
+            "type": "string"
+          },
+          "granted_by_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Granted By User Id"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "group_name": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Group Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_default_workspace": {
+            "default": false,
+            "title": "Is Default Workspace",
+            "type": "boolean"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Notes"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "revoked_by_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked By User Id"
+          },
+          "root_kind": {
+            "default": "shared",
+            "title": "Root Kind",
+            "type": "string"
+          },
+          "root_path": {
+            "title": "Root Path",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "user_email": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "User Email"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "root_path",
+          "id",
+          "grant_uuid",
+          "is_active"
+        ],
+        "title": "PathGrantResponse",
+        "type": "object"
+      },
+      "PathGrantUpdate": {
+        "properties": {
+          "allow_project_root": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allow Project Root"
+          },
+          "can_browse": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Browse"
+          },
+          "can_create": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Create"
+          },
+          "can_delete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Delete"
+          },
+          "can_read": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Read"
+          },
+          "can_write": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Write"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "is_default_workspace": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Default Workspace"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Notes"
+          },
+          "root_kind": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Root Kind"
+          }
+        },
+        "title": "PathGrantUpdate",
+        "type": "object"
+      },
+      "PathGroupCreate": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Description"
+          },
+          "external_group_id": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "External Group Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PathGroupCreate",
+        "type": "object"
+      },
+      "PathGroupMemberInfo": {
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "PathGroupMemberInfo",
+        "type": "object"
+      },
+      "PathGroupResponse": {
+        "properties": {
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Description"
+          },
+          "external_group_id": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "External Group Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "members": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PathGroupMemberInfo"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PathGroupResponse",
         "type": "object"
       },
       "PeakFittingRequest": {
@@ -3458,11 +4208,31 @@
         "type": "object"
       },
       "RootInfo": {
-        "description": "A directory the explorer is permitted to serve.\n\nReturned so the client can offer quick access to them, and so a breadcrumb\ntrail can stop at the root rather than rendering parent segments that would\nbe refused on click.",
+        "description": "A directory the explorer is permitted to serve for the signed-in user.",
         "properties": {
+          "allow_project_root": {
+            "default": true,
+            "title": "Allow Project Root",
+            "type": "boolean"
+          },
+          "can_create": {
+            "default": true,
+            "title": "Can Create",
+            "type": "boolean"
+          },
+          "can_write": {
+            "default": true,
+            "title": "Can Write",
+            "type": "boolean"
+          },
           "display_path": {
             "title": "Display Path",
             "type": "string"
+          },
+          "is_default_workspace": {
+            "default": false,
+            "title": "Is Default Workspace",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -3470,6 +4240,11 @@
           },
           "path": {
             "title": "Path",
+            "type": "string"
+          },
+          "root_kind": {
+            "default": "shared",
+            "title": "Root Kind",
             "type": "string"
           }
         },
@@ -5386,6 +6161,17 @@
             "title": "Email",
             "type": "string"
           },
+          "external_principal": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "External Principal"
+          },
           "full_name": {
             "anyOf": [
               {
@@ -5551,6 +6337,23 @@
           }
         },
         "title": "UserPreferencesUpdate",
+        "type": "object"
+      },
+      "UserPrincipalUpdate": {
+        "properties": {
+          "external_principal": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "External Principal"
+          }
+        },
+        "title": "UserPrincipalUpdate",
         "type": "object"
       },
       "UserUpdate": {
@@ -6922,6 +7725,587 @@
         ]
       }
     },
+    "/api/admin/audit/paths": {
+      "get": {
+        "description": "Query the path authorization and grant lifecycle audit trail.",
+        "operationId": "list_path_audit_events_api_admin_audit_paths_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "event_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Event Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor User Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject User Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "decision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "title": "Decision"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PathAuditEventResponse"
+                  },
+                  "title": "Response List Path Audit Events Api Admin Audit Paths Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Path Audit Events",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/grants": {
+      "get": {
+        "description": "List path grants, optionally filtered by user, group, or active state.",
+        "operationId": "list_path_grants_api_admin_grants_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "User Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_inactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Inactive",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PathGrantResponse"
+                  },
+                  "title": "Response List Path Grants Api Admin Grants Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Path Grants",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "Create a new explicit path grant for a user or group.",
+        "operationId": "create_path_grant_api_admin_grants_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PathGrantCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathGrantResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Path Grant",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/grants/{grant_uuid}": {
+      "delete": {
+        "description": "Revoke an active path grant immediately (soft-revoke for audit history).",
+        "operationId": "revoke_path_grant_api_admin_grants__grant_uuid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grant_uuid",
+            "required": true,
+            "schema": {
+              "title": "Grant Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Path Grant",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "Update capabilities or lifecycle state on an existing path grant.",
+        "operationId": "update_path_grant_api_admin_grants__grant_uuid__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "grant_uuid",
+            "required": true,
+            "schema": {
+              "title": "Grant Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PathGrantUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathGrantResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Path Grant",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/groups": {
+      "get": {
+        "operationId": "list_path_groups_api_admin_groups_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PathGroupResponse"
+                  },
+                  "title": "Response List Path Groups Api Admin Groups Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Path Groups",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_path_group_api_admin_groups_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PathGroupCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathGroupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Path Group",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/groups/{group_id}": {
+      "delete": {
+        "operationId": "delete_path_group_api_admin_groups__group_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Path Group",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/groups/{group_id}/members/{user_id}": {
+      "delete": {
+        "operationId": "remove_group_member_api_admin_groups__group_id__members__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathGroupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Group Member",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "add_group_member_api_admin_groups__group_id__members__user_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "title": "Group Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PathGroupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Add Group Member",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/users": {
       "get": {
         "description": "Retrieve users. Only accessible by superusers.",
@@ -6987,7 +8371,7 @@
     },
     "/api/admin/users/{user_id}": {
       "delete": {
-        "description": "Delete a user. Only accessible by superusers.\nPrevents a superuser from deleting their own account.",
+        "description": "Delete a user. Only accessible by superusers.",
         "operationId": "delete_user_api_admin_users__user_id__delete",
         "parameters": [
           {
@@ -7021,6 +8405,58 @@
           }
         ],
         "summary": "Delete User",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/users/{user_id}/effective-roots": {
+      "get": {
+        "description": "Inspect the effective canonical roots currently authorized for a user.",
+        "operationId": "get_user_effective_roots_api_admin_users__user_id__effective_roots_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EffectiveRootResponse"
+                  },
+                  "title": "Response Get User Effective Roots Api Admin Users  User Id  Effective Roots Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get User Effective Roots",
         "tags": [
           "admin"
         ]
@@ -7084,9 +8520,67 @@
         ]
       }
     },
+    "/api/admin/users/{user_id}/principal": {
+      "patch": {
+        "description": "Set or clear a user's administrator-managed external principal mapping.",
+        "operationId": "update_user_principal_api_admin_users__user_id__principal_patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPrincipalUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update User Principal",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/users/{user_id}/status": {
       "put": {
-        "description": "Update a user's active or superuser status. Only accessible by superusers.\nPrevents a superuser from modifying their own superuser status to avoid lockout.",
+        "description": "Update a user's active or superuser status. Only accessible by superusers.",
         "operationId": "update_user_status_api_admin_users__user_id__status_put",
         "parameters": [
           {
@@ -7894,6 +9388,53 @@
         ]
       }
     },
+    "/api/auth/change-password": {
+      "post": {
+        "description": "Change your own password. Signs out every other session and returns a new token.",
+        "operationId": "change_own_password_api_auth_change_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnPasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Change Own Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "login_api_auth_login_post",
@@ -7930,6 +9471,26 @@
           }
         },
         "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "description": "Invalidate all active bearer tokens for the current user.",
+        "operationId": "logout_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Logout",
         "tags": [
           "auth"
         ]
@@ -8152,7 +9713,7 @@
     },
     "/api/fs/mkdir": {
       "post": {
-        "description": "Create a new directory at the specified path.",
+        "description": "Create a new directory inside an authorized writable directory.",
         "operationId": "create_directory_api_fs_mkdir_post",
         "requestBody": {
           "content": {
@@ -8245,6 +9806,7 @@
     },
     "/api/fs/validate-path": {
       "post": {
+        "description": "Check existence of a path strictly within the signed-in user's granted roots.\n\nReturns an identical ``exists=False`` response for denied and nonexistent\npaths so this endpoint cannot be used as a cross-user existence oracle.",
         "operationId": "validate_path_api_fs_validate_path_post",
         "requestBody": {
           "content": {
@@ -8287,6 +9849,23 @@
         "tags": [
           "filesystem"
         ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "description": "Lightweight liveness check for reverse proxies and uptime monitors.",
+        "operationId": "health_check_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health Check"
       }
     },
     "/api/projects": {
@@ -15907,7 +17486,7 @@
     },
     "/api/projects/{project_uuid}/spectra/{spectrum_uuid}/relaxation-times": {
       "get": {
-        "description": "Delay times of a pseudo-3D spectrum, one per plane, for the relaxation UI.\n\nThe list comes from the spectrum's vd/vc list, the same source the fit uses,\nso plane ``i`` here is plane ``i`` in the decay.",
+        "description": "Delay times of a pseudo-3D spectrum, one per plane, for the relaxation UI.",
         "operationId": "get_spectrum_relaxation_times_api_projects__project_uuid__spectra__spectrum_uuid__relaxation_times_get",
         "parameters": [
           {
@@ -17916,6 +19495,53 @@
         ]
       }
     },
+    "/auth/change-password": {
+      "post": {
+        "description": "Change your own password. Signs out every other session and returns a new token.",
+        "operationId": "change_own_password_auth_change_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnPasswordChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Change Own Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/auth/login": {
       "post": {
         "operationId": "login_auth_login_post",
@@ -17952,6 +19578,26 @@
           }
         },
         "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "description": "Invalidate all active bearer tokens for the current user.",
+        "operationId": "logout_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Logout",
         "tags": [
           "auth"
         ]

@@ -13,13 +13,14 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import getpass
 import json
 import logging
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import database, models
+from . import database, models, schemas
 from .services.path_auth import (
     NON_PROJECT_ROOT_KINDS,
     PathAuthError,
@@ -334,6 +335,15 @@ def cli_groups_cmd(args: argparse.Namespace) -> int:
         db.close()
 
 
+def _read_password() -> str:
+    if not sys.stdin.isatty():
+        return sys.stdin.readline().rstrip("\n")
+    first = getpass.getpass("Password: ")
+    if first != getpass.getpass("Repeat password: "):
+        raise SystemExit("Passwords do not match")
+    return first
+
+
 def cli_create_user(
     *,
     email: str,
@@ -345,6 +355,11 @@ def cli_create_user(
 ) -> int:
     from . import security
 
+    try:
+        schemas._validate_password_strength(password)
+    except ValueError as exc:
+        logger.error("%s", exc)
+        return 1
     db = next(database.get_db())
     try:
         cleaned_email = email.strip()
@@ -551,7 +566,12 @@ def main() -> None:
     users_sub = users_parser.add_subparsers(dest="users_action", required=True)
     u_create = users_sub.add_parser("create", help="Create a user account directly")
     u_create.add_argument("email", type=str)
-    u_create.add_argument("--password", type=str, required=True)
+    u_create.add_argument(
+        "--password",
+        type=str,
+        default=None,
+        help="Prompted for (or read from piped input) when omitted, which keeps it out of the process list",
+    )
     u_create.add_argument("--name", type=str, default=None)
     u_create.add_argument("--principal", type=str, default=None)
     u_create.add_argument("--superuser", action="store_true")
@@ -603,7 +623,7 @@ def main() -> None:
             sys.exit(
                 cli_create_user(
                     email=args.email,
-                    password=args.password,
+                    password=args.password or _read_password(),
                     full_name=args.name,
                     is_superuser=args.superuser,
                     is_active=not args.inactive,

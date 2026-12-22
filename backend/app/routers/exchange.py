@@ -23,9 +23,10 @@ from .deps import (
     get_project_spectra_or_400,
     require_project_dir,
 )
-from ..services.path_auth import PathCapability
+from ..services.path_auth import PathCapability, assert_tree_confined, copy_beneath, open_project_file
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
+from ..services.fitting.config_paths import confine_config_paths
 
 router = APIRouter(
     prefix="/api/projects/{project_uuid}/analysis/{analysis_uuid}/exchange",
@@ -48,6 +49,8 @@ def _get_exchange_run_dir(
     run_dir = os.path.join(container_project_dir, "exchange_fitting", analysis.analysis_uuid)
     if ctx is not None:
         run_dir = authorize_or_http(ctx, run_dir, capability).str_path
+        if ctx.is_multi_user and os.path.isdir(run_dir):
+            assert_tree_confined(run_dir, container_project_dir)
     if capability == PathCapability.WRITE:
         os.makedirs(run_dir, exist_ok=True)
     return run_dir
@@ -95,7 +98,7 @@ def generate_exchange_files(
     existing_cfg: Dict[str, Any] = {}
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as f:
+            with open_project_file(analysis.project, config_path, "r") as f:
                 existing_cfg = normalize_chemex_config(json.load(f))
         except Exception:
             pass
@@ -220,7 +223,7 @@ def generate_exchange_files(
                         continue
                     offsets, intensities, uncertainties = [], [], []
                     try:
-                        with open(fpath, "r") as f:
+                        with open_project_file(analysis.project, fpath, "r") as f:
                             for line in f:
                                 line = line.strip()
                                 if not line or line.startswith("#"):
@@ -393,9 +396,9 @@ def generate_exchange_files(
         "filter_planes": request.get("filter_planes") or existing_cfg.get("filter_planes", []),
         "rex_seed": existing_cfg.get("rex_seed"),
     }
-    write_experiment_tomls(sync_masks_into_experiments(cfg_to_save))
+    write_experiment_tomls(sync_masks_into_experiments(cfg_to_save), run_dir)
 
-    with open(config_path, "w") as f:
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(cfg_to_save, f, indent=2, default=str)
 
     # Sync parameters with Analysis model
@@ -430,7 +433,7 @@ def get_exchange_config(
     cfg_path = os.path.join(run_dir, "config.json")
     if os.path.exists(cfg_path):
         try:
-            with open(cfg_path, "r") as f:
+            with open_project_file(analysis.project, cfg_path, "r") as f:
                 return normalize_chemex_config(json.load(f))
         except Exception as e:
             logger.warning(f"Failed to read exchange config: {e}")
@@ -450,15 +453,15 @@ def update_exchange_config(
     existing_cfg = {}
     if os.path.exists(cfg_path):
         try:
-            with open(cfg_path, "r") as f:
+            with open_project_file(analysis.project, cfg_path, "r") as f:
                 existing_cfg = json.load(f)
         except Exception:
             pass
 
-    existing_cfg = merge_chemex_config(existing_cfg, request)
+    existing_cfg = confine_config_paths(merge_chemex_config(existing_cfg, request), run_dir)
     # Offset masks (Pick CEST) → filter_planes of each CEST experiment TOML.
-    write_experiment_tomls(sync_masks_into_experiments(existing_cfg))
-    with open(cfg_path, "w") as f:
+    write_experiment_tomls(sync_masks_into_experiments(existing_cfg), run_dir)
+    with open_project_file(analysis.project, cfg_path, "w") as f:
         json.dump(existing_cfg, f, indent=2, default=str)
 
     params_blob = json.loads(analysis.parameters) if analysis.parameters else {}
@@ -480,7 +483,7 @@ def get_exchange_profiles(
     cfg_path = os.path.join(run_dir, "config.json")
     if os.path.exists(cfg_path):
         try:
-            with open(cfg_path, "r") as f:
+            with open_project_file(analysis.project, cfg_path, "r") as f:
                 cfg = json.load(f)
             return {
                 "cest_profiles": cfg.get("cest_profiles", []),
@@ -514,13 +517,13 @@ def run_exchange_analysis(
     existing_config = {}
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as f:
+            with open_project_file(analysis.project, config_path, "r") as f:
                 existing_config = json.load(f)
         except Exception:
             pass
 
-    existing_config = merge_chemex_config(existing_config, request)
-    with open(config_path, "w") as f:
+    existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(existing_config, f, indent=2, default=str)
 
     task_id = str(uuid.uuid4())
@@ -541,7 +544,7 @@ def run_exchange_analysis(
     _backup_output_directory(run_dir)
 
     try:
-        with open(log_path, "w") as f:
+        with open_project_file(analysis.project, log_path, "w") as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Exchange analysis queued: {analysis.name} (UUID: {analysis.analysis_uuid})\n")
     except Exception:
         pass
@@ -598,7 +601,7 @@ def get_exchange_logs(
     progress_path = os.path.join(run_dir, "progress.json")
     if os.path.exists(progress_path):
         try:
-            with open(progress_path, "r", encoding="utf-8") as pf:
+            with open_project_file(analysis.project, progress_path, "r", encoding="utf-8") as pf:
                 progress = json.load(pf)
         except Exception:
             progress = None
@@ -606,7 +609,7 @@ def get_exchange_logs(
     logs = ""
     if os.path.exists(log_path):
         try:
-            with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+            with open_project_file(analysis.project, log_path, "r", encoding="utf-8", errors="replace") as f:
                 logs = f.read()
         except Exception as e:
             logs = f"Error reading log file: {e}"
@@ -632,10 +635,10 @@ def restore_exchange_backup(
     if os.path.exists(output_bak):
         if os.path.exists(output_cur):
             shutil.rmtree(output_cur, ignore_errors=True)
-        shutil.copytree(output_bak, output_cur)
+        copy_beneath(run_dir, output_bak, output_cur)
 
     if os.path.exists(results_bak):
-        shutil.copy2(results_bak, results_cur)
+        copy_beneath(run_dir, results_bak, results_cur)
         analysis.results_path = results_cur
 
     analysis.status = "COMPLETED"

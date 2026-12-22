@@ -54,6 +54,9 @@ Notes:
   Give host paths, as your shell sees them. The mount into the containers and
   the backend setting are derived and kept in sync for you.
 
+  Add ":ro" to a path to mount it read-only, for data resoFlow should never
+  write to: resoflow-browse-roots add /mnt/spectrometer:ro
+
   Directories inside the project data directory are already browsable and are
   skipped. Paths containing spaces are rejected: they cannot be expressed in
   the container unit files.

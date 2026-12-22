@@ -186,6 +186,8 @@ class TestPlotExport:
         mock_analysis.analysis_type = "CEST"
         mock_analysis.results_path = str(fixture_dir)
         mock_analysis.project = mock_project
+        # A MagicMock invents this attribute, which would read as a multi-user account.
+        mock_analysis._path_auth_ctx = mock_project._path_auth_ctx = None
         mock_analysis.chemex_image_digest = None
 
         response = _render_or_serve_plots_zip(mock_analysis, palette="emerald_green", style="publication")

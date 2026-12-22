@@ -23,6 +23,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from .. import models, database, security
 from ..features import structure_viewer_enabled
 from ..services.path_auth import (
+    open_project_file,
     PathAuthError,
     PathCapability,
     authorize_child_path,
@@ -266,7 +267,7 @@ async def upload_structure_file(
         except PathAuthError as exc:
             raise_for_path_error(exc)
     else:
-        with open(fpath, "wb") as f:
+        with open_project_file(project, fpath, "wb") as f:
             f.write(content)
     
     stat = os.stat(fpath)
@@ -373,7 +374,7 @@ def fetch_structure_file(
         except PathAuthError as exc:
             raise_for_path_error(exc)
     else:
-        with open(fpath, "wb") as handle:
+        with open_project_file(project, fpath, "wb") as handle:
             handle.write(content)
 
     stat = os.stat(fpath)

@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from .. import models
-from .path_auth import PathAuthContext, PathCapability, authorize_path
+from .path_auth import PathAuthContext, PathCapability, assert_tree_confined, authorize_path
 
 
 def get_analysis_run_dir(
@@ -39,7 +39,11 @@ def get_analysis_run_dir(
 
     ctx = auth_ctx or getattr(analysis, "_path_auth_ctx", None) or getattr(project, "_path_auth_ctx", None)
     if ctx is not None:
-        return authorize_path(ctx, candidate, capability).str_path
+        run_dir = authorize_path(ctx, candidate, capability).str_path
+        if ctx.is_multi_user and os.path.isdir(run_dir):
+            project_dir = authorize_path(ctx, project.local_directory_path, capability).canonical_path
+            assert_tree_confined(run_dir, project_dir)
+        return run_dir
     return candidate
 
 

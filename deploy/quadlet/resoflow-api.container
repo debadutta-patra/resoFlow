@@ -6,6 +6,8 @@ Wants=resoflow-postgres.service resoflow-redis.service
 [Container]
 ContainerName=resoflow-api
 Pod=resoflow.pod
+DropCapability=ALL
+NoNewPrivileges=true
 Image=localhost/resoflow-api:latest
 Pull=never
 User=0:0

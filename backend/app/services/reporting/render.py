@@ -18,6 +18,7 @@ from markupsafe import Markup
 import numpy as np
 import pypdf
 import weasyprint
+from weasyprint.urls import URLFetcher
 
 from .model import ReportModel, ResidueRecord, StepReportModel, is_param_excluded
 from .formatting import format_with_error, SOURCE_SUPERSCRIPTS_HTML, format_subscript_html
@@ -1182,25 +1183,29 @@ def render_weasy_html(
     return template.render(**ctx)
 
 
-def _make_safe_url_fetcher(allowed_root: Path):
-    """Restrict WeasyPrint URL fetches to embedded image data URIs and files under allowed_root."""
-    root_resolved = allowed_root.resolve()
+class _SafeURLFetcher(URLFetcher):
+    """Restrict WeasyPrint URL fetches to embedded image data URIs and files under one directory."""
 
-    def _safe_fetcher(url: str, *args: Any, **kwargs: Any):
+    def __init__(self, allowed_root: Path):
+        super().__init__(allowed_protocols=("data", "file"), allow_redirects=False)
+        self._allowed_root = allowed_root.resolve()
+
+    def fetch(self, url: str, headers: Any = None):
         parsed = urlparse(url)
         scheme = (parsed.scheme or "").lower()
         if scheme == "data":
-            if url.lower().startswith("data:image/"):
-                return weasyprint.default_url_fetcher(url, *args, **kwargs)
-            raise ValueError("Blocked non-image data URI in PDF renderer")
-        if scheme == "file":
-            target = Path(unquote(parsed.path)).resolve()
-            if target == root_resolved or root_resolved in target.parents:
-                return weasyprint.default_url_fetcher(url, *args, **kwargs)
-            raise ValueError("Blocked file URI outside allowed static directory")
-        raise ValueError(f"Blocked external URL scheme '{scheme}' in PDF renderer")
+            if not url.lower().startswith("data:image/"):
+                raise ValueError("Blocked non-image data URI in PDF renderer")
+        elif scheme == "file":
+            if not Path(unquote(parsed.path)).resolve().is_relative_to(self._allowed_root):
+                raise ValueError("Blocked file URI outside allowed static directory")
+        else:
+            raise ValueError(f"Blocked external URL scheme '{scheme}' in PDF renderer")
+        return super().fetch(url, headers)
 
-    return _safe_fetcher
+
+def _make_safe_url_fetcher(allowed_root: Path) -> URLFetcher:
+    return _SafeURLFetcher(allowed_root)
 
 
 def render_weasy_pdf(

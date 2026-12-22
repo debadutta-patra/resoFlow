@@ -22,7 +22,8 @@ from ..services.inspection.cest_sources import (
     normalize_masks,
     time_t1_by_label,
 )
-from ..services.path_auth import PathCapability
+from ..services.path_auth import PathCapability, open_project_file
+from ..services.fitting.config_paths import confine_config_paths
 from ..services.path_utils import to_container_path
 from .deps import authorize_or_http, get_analysis, require_project_dir
 
@@ -56,8 +57,8 @@ def _analysis_config(analysis: models.Analysis) -> dict:
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="No generated experiments yet")
     try:
-        with open(path, "r") as f:
-            return json.load(f)
+        with open_project_file(analysis.project, path, "r") as f:
+            return confine_config_paths(json.load(f), os.path.dirname(path))
     except (OSError, ValueError):
         logger.exception("Unreadable analysis config for %s", analysis.analysis_uuid)
         raise HTTPException(status_code=500, detail="Unreadable analysis config. Please check server logs.")

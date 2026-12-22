@@ -6,6 +6,7 @@ from typing import Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ..services.path_auth import open_project_file, validate_clean_child_name
 from .. import models
 from ..services.analysis_paths import locate_analysis_run_dir
 from .deps import get_analysis
@@ -45,10 +46,11 @@ def download_statistics_plots(
         "bootstrapns": "BootstrapNS",
         "mcmc": "MCMC",
     }
-    dir_name = method_dir_map.get(method_name.lower(), method_name)
+    dir_name = validate_clean_child_name(method_dir_map.get(method_name.lower(), method_name))
 
     candidates = []
     if step_name:
+        validate_clean_child_name(step_name)
         candidates.append(run_dir / step_name / "Statistics" / dir_name / "plots.pdf")
         candidates.append(run_dir / "Output" / step_name / "Statistics" / dir_name / "plots.pdf")
     candidates.extend([
@@ -127,7 +129,7 @@ def _get_step_deterministic_values(analysis: models.Analysis, step_name: Optiona
     # Fallback to results.json if fitted.toml was not found (e.g. native relaxation analysis)
     if analysis.results_path and os.path.exists(analysis.results_path):
         try:
-            with open(analysis.results_path, "r", encoding="utf-8") as f:
+            with open_project_file(analysis.project, analysis.results_path, "r", encoding="utf-8") as f:
                 res_data = json.load(f)
             atype = (analysis.analysis_type or "").upper()
             rate_name = "HETNOE" if atype == "HETNOE" else atype

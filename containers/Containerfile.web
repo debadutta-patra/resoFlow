@@ -31,6 +31,7 @@ FROM ${CADDY_IMAGE}
 LABEL io.resoflow.managed="true" \
       io.resoflow.component="web"
 COPY containers/Caddyfile /etc/caddy/Caddyfile
+COPY containers/web-entrypoint.sh /usr/local/bin/web-entrypoint.sh
 COPY --from=builder /app/dist /srv/dist
 COPY --from=docs /src/site /srv/docs
 
@@ -40,3 +41,6 @@ EXPOSE 8080
 # The check is a liveness probe: the SPA shell is served from disk.
 HEALTHCHECK --interval=10s --timeout=3s --retries=3 --start-period=10s \
     CMD wget -q -O /dev/null "http://127.0.0.1:${WEB_PORT:-8080}/" || exit 1
+
+ENTRYPOINT ["/usr/local/bin/web-entrypoint.sh"]
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

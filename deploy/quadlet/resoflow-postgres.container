@@ -6,6 +6,9 @@ Requires=resoflow-pod.service resoflow-pgdata-volume.service
 [Container]
 ContainerName=resoflow-postgres
 Pod=resoflow.pod
+DropCapability=ALL
+AddCapability=CHOWN DAC_OVERRIDE FOWNER SETGID SETUID
+NoNewPrivileges=true
 Image=docker.io/library/postgres:16-alpine@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
 Volume=resoflow-pgdata.volume:/var/lib/postgresql/data:Z
 EnvironmentFile=%h/.config/resoflow/resoflow.env

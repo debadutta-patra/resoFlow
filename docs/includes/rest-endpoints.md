@@ -1,15 +1,27 @@
 Every route the OpenAPI schema exports, grouped by tag. 🔒 marks a route that
 requires a bearer token.
 
-183 operations in 18 groups: admin 4, analysis 53, analysis-report 22, auth 4, capabilities 1, chemex 13, cpmg-analysis 11, dashboard-and-runs 3, exchange_fitting 11, experiments 2, filesystem 4, inspection 2, other 1, peak-fitting 11, projects 13, spectral-density 5, structure 21, users 2.
+200 operations in 18 groups: admin 16, analysis 53, analysis-report 22, auth 8, capabilities 1, chemex 13, cpmg-analysis 11, dashboard-and-runs 3, exchange_fitting 11, experiments 2, filesystem 4, inspection 2, other 2, peak-fitting 11, projects 13, spectral-density 5, structure 21, users 2.
 
 ## admin
 
 | Method | Path | Summary | |
 | --- | --- | --- | --- |
+| `GET` | `/api/admin/audit/paths` | List Path Audit Events | 🔒 |
+| `GET` | `/api/admin/grants` | List Path Grants | 🔒 |
+| `POST` | `/api/admin/grants` | Create Path Grant | 🔒 |
+| `DELETE` | `/api/admin/grants/{grant_uuid}` | Revoke Path Grant | 🔒 |
+| `PATCH` | `/api/admin/grants/{grant_uuid}` | Update Path Grant | 🔒 |
+| `GET` | `/api/admin/groups` | List Path Groups | 🔒 |
+| `POST` | `/api/admin/groups` | Create Path Group | 🔒 |
+| `DELETE` | `/api/admin/groups/{group_id}` | Delete Path Group | 🔒 |
+| `DELETE` | `/api/admin/groups/{group_id}/members/{user_id}` | Remove Group Member | 🔒 |
+| `POST` | `/api/admin/groups/{group_id}/members/{user_id}` | Add Group Member | 🔒 |
 | `GET` | `/api/admin/users` | Read Users | 🔒 |
 | `DELETE` | `/api/admin/users/{user_id}` | Delete User | 🔒 |
+| `GET` | `/api/admin/users/{user_id}/effective-roots` | Get User Effective Roots | 🔒 |
 | `PUT` | `/api/admin/users/{user_id}/password` | Change User Password | 🔒 |
+| `PATCH` | `/api/admin/users/{user_id}/principal` | Update User Principal | 🔒 |
 | `PUT` | `/api/admin/users/{user_id}/status` | Update User Status | 🔒 |
 
 ## analysis
@@ -101,9 +113,13 @@ requires a bearer token.
 
 | Method | Path | Summary | |
 | --- | --- | --- | --- |
+| `POST` | `/api/auth/change-password` | Change Own Password | 🔒 |
 | `POST` | `/api/auth/login` | Login |  |
+| `POST` | `/api/auth/logout` | Logout | 🔒 |
 | `POST` | `/api/auth/register` | Register |  |
+| `POST` | `/auth/change-password` | Change Own Password | 🔒 |
 | `POST` | `/auth/login` | Login |  |
+| `POST` | `/auth/logout` | Logout | 🔒 |
 | `POST` | `/auth/register` | Register |  |
 
 ## capabilities
@@ -198,6 +214,7 @@ requires a bearer token.
 | Method | Path | Summary | |
 | --- | --- | --- | --- |
 | `GET` | `/` | Read Root |  |
+| `GET` | `/api/health` | Health Check |  |
 
 ## peak-fitting
 

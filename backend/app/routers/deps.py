@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import uuid
 from typing import Iterable, List, Optional, Union
 
@@ -15,6 +16,7 @@ from ..services.path_auth import (
     PathAuthContext,
     PathAuthError,
     PathCapability,
+    assert_tree_confined,
     authorize_existing_path,
     authorize_path,
     build_path_auth_context,
@@ -123,6 +125,30 @@ def require_project_dir(
         must_exist=must_exist,
         db=db,
     )
+
+
+def authorized_run_dir(
+    analysis: models.Analysis,
+    folder: str,
+    capability: PathCapability = PathCapability.READ,
+    *,
+    create: bool = False,
+    db: Optional[Session] = None,
+) -> str:
+    """``<project>/<folder>/<analysis_uuid>``, authorized and free of symlinks leading outside."""
+    project = analysis.project
+    run_dir = os.path.join(project.local_directory_path or "", folder, analysis.analysis_uuid)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        project_dir = require_project_dir(project, ctx, capability, db=db)
+        authorized = authorize_or_http(ctx, run_dir, capability, db=db)
+        if ctx.is_multi_user:
+            run_dir = authorized.str_path
+            if os.path.isdir(run_dir):
+                assert_tree_confined(run_dir, project_dir.canonical_path)
+    if create:
+        os.makedirs(run_dir, exist_ok=True)
+    return run_dir
 
 
 def get_project_spectra_or_400(

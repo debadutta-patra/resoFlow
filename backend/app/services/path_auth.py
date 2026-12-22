@@ -19,10 +19,13 @@ Design invariants:
 
 from __future__ import annotations
 
+import errno
+import fcntl
 import logging
 import os
 import re
 import shutil
+import stat
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
@@ -518,6 +521,10 @@ def authorize_analysis_task(
         authorize_path(ctx, analysis.results_path, cap, base_dir=project.local_directory_path, db=db)
     if analysis.log_path:
         authorize_path(ctx, analysis.log_path, cap, base_dir=project.local_directory_path, db=db)
+    if ctx.is_multi_user and analysis.analysis_uuid:
+        project_dir = authorize_path(ctx, project.local_directory_path, cap, db=db).canonical_path
+        for run_dir in project_dir.glob(f"*_fitting/{analysis.analysis_uuid}"):
+            assert_tree_confined(run_dir, project_dir)
 
     if spectrum_ids is not None:
         req_ids = list(dict.fromkeys(int(s) for s in spectrum_ids))
@@ -996,13 +1003,141 @@ def authorize_child_path(
 # ---------------------------------------------------------------------------
 
 
+def _fd_real_path(fd: int) -> Path:
+    """The path the kernel actually opened, whatever symlinks were swapped meanwhile."""
+    if hasattr(fcntl, "F_GETPATH"):  # macOS
+        raw = fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024))
+        return Path(os.fsdecode(raw.rstrip(b"\0")))
+    try:
+        return Path(os.readlink(f"/proc/self/fd/{fd}"))
+    except OSError as exc:
+        raise PathUnavailableError(internal_reason="fd_path_unverifiable") from exc
+
+
 def _open_dir_fd_nofollow(directory: Path) -> int:
-    flags = os.O_RDONLY
-    if hasattr(os, "O_DIRECTORY"):
-        flags |= os.O_DIRECTORY
-    if hasattr(os, "O_NOFOLLOW"):
-        flags |= os.O_NOFOLLOW
-    return os.open(str(directory), flags)
+    """Open an already-canonical directory and prove no component was swapped for a symlink.
+
+    ``O_NOFOLLOW`` guards only the last component, so the opened descriptor's real path is
+    compared with the authorized one.
+    """
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(str(directory), flags)
+    try:
+        if _fd_real_path(fd) != Path(directory):
+            raise PathAccessDeniedError(internal_reason="directory_changed_during_open")
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _open_canonical(canonical: Path, mode: str) -> int:
+    """Open a canonical regular file relative to its verified parent directory.
+
+    A write never truncates before the descriptor is known to be a regular file.
+    """
+    flags = getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    if mode == "r":
+        flags |= os.O_RDONLY
+    else:
+        flags |= os.O_WRONLY | os.O_CREAT | (os.O_APPEND if mode == "a" else 0)
+    dir_fd = _open_dir_fd_nofollow(canonical.parent)
+    try:
+        try:
+            fd = os.open(canonical.name, flags, 0o644, dir_fd=dir_fd)
+        except OSError as exc:
+            if exc.errno in (errno.ELOOP, errno.ENXIO):
+                raise PathAccessDeniedError(internal_reason="leaf_is_link_or_pipe") from exc
+            raise
+    finally:
+        os.close(dir_fd)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise PathAccessDeniedError(internal_reason="not_a_regular_file")
+        if mode == "w":
+            os.ftruncate(fd, 0)
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _split_mode(mode: str) -> tuple[str, bool]:
+    base = mode.replace("b", "").replace("t", "")
+    if base not in ("r", "w", "a"):
+        raise ValueError(f"Unsupported file mode {mode!r}")
+    return base, "b" in mode
+
+
+def open_beneath(
+    root: Union[Path, str],
+    path: Union[Path, str],
+    mode: str = "r",
+    *,
+    encoding: Optional[str] = None,
+    errors: Optional[str] = None,
+) -> IO[Any]:
+    """``open()`` for a file that must really live below ``root`` (symlinks out are denied)."""
+    base, binary = _split_mode(mode)
+    root_real = Path(root).resolve()
+    canonical = Path(path).resolve()
+    if canonical == root_real or not canonical.is_relative_to(root_real):
+        raise PathAccessDeniedError(internal_reason="file_outside_directory")
+    fd = _open_canonical(canonical, base)
+    if binary:
+        return os.fdopen(fd, mode)
+    return os.fdopen(fd, mode, encoding=encoding, errors=errors)
+
+
+def open_project_file(
+    project: models.Project,
+    path: Union[Path, str],
+    mode: str = "r",
+    *,
+    encoding: Optional[str] = None,
+    errors: Optional[str] = None,
+) -> IO[Any]:
+    """``open()`` for a file of ``project`` (configs, logs, results).
+
+    With a multi-user context bound to the project, the path is authorized and must lie below
+    the project directory. Without one (single-user mode) it is a plain ``open``.
+    """
+    ctx: Optional[PathAuthContext] = getattr(project, "_path_auth_ctx", None)
+    if ctx is None or not ctx.is_multi_user:
+        return open(path, mode, encoding=encoding, errors=errors)
+    capability = PathCapability.READ if _split_mode(mode)[0] == "r" else PathCapability.WRITE
+    root = authorize_path(ctx, project.local_directory_path, capability).canonical_path
+    canonical = authorize_path(ctx, path, capability).canonical_path
+    return open_beneath(root, canonical, mode, encoding=encoding, errors=errors)
+
+
+def assert_tree_confined(directory: Union[Path, str], root: Union[Path, str]) -> None:
+    """Deny if ``directory`` or any symlink below it leads outside ``root``.
+
+    Run folders are readable by parsers, ChemEx and the exporters, all of which follow links.
+    """
+    root_real = Path(root).resolve()
+    if not Path(directory).resolve().is_relative_to(root_real):
+        raise PathAccessDeniedError(internal_reason="directory_outside_project")
+    for parent, dirs, files in os.walk(directory):
+        for name in dirs + files:
+            entry = os.path.join(parent, name)
+            if os.path.islink(entry) and not Path(entry).resolve().is_relative_to(root_real):
+                logger.warning("Symlink %s leads outside %s", entry, root_real)
+                raise PathAccessDeniedError(internal_reason="symlink_outside_project")
+
+
+def copy_beneath(root: Union[Path, str], src: Union[Path, str], dst: Union[Path, str]) -> None:
+    """Copy a file or directory tree with both ends confined to ``root``."""
+    src_p, dst_p = Path(src), Path(dst)
+    if src_p.is_dir():
+        assert_tree_confined(src_p, root)
+        dst_p.mkdir(parents=True, exist_ok=True)
+        for child in src_p.iterdir():
+            copy_beneath(root, child, dst_p / child.name)
+        return
+    with open_beneath(root, src_p, "rb") as fin, open_beneath(root, dst_p, "wb") as fout:
+        shutil.copyfileobj(fin, fout)
 
 
 def safe_mkdir(
@@ -1069,15 +1204,8 @@ def safe_open_read(
         db=db,
         enforce_roots_in_single_user=enforce_roots_in_single_user,
     )
-    parent = auth.canonical_path.parent
-    leaf = auth.canonical_path.name
-    open_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
-        dir_fd = _open_dir_fd_nofollow(parent)
-        try:
-            fd = os.open(leaf, open_flags, dir_fd=dir_fd)
-        finally:
-            os.close(dir_fd)
+        fd = _open_canonical(auth.canonical_path, "r")
     except PermissionError:
         raise PathUnavailableError(internal_reason="os_open_read_permission_denied")
 
@@ -1097,17 +1225,10 @@ def safe_open_write(
 ) -> IO[Any]:
     """Open an authorized file for writing with O_NOFOLLOW to prevent symlink overwrites."""
     auth = authorize_path(ctx, raw_path, PathCapability.WRITE, db=db)
-    parent = auth.canonical_path.parent
-    leaf = auth.canonical_path.name
-    if not parent.is_dir():
+    if not auth.canonical_path.parent.is_dir():
         raise PathInvalidError("Parent directory does not exist")
-    open_flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
     try:
-        dir_fd = _open_dir_fd_nofollow(parent)
-        try:
-            fd = os.open(leaf, open_flags, 0o644, dir_fd=dir_fd)
-        finally:
-            os.close(dir_fd)
+        fd = _open_canonical(auth.canonical_path, "w")
     except PermissionError:
         raise PathUnavailableError(internal_reason="os_open_write_permission_denied")
 
@@ -1176,8 +1297,11 @@ def safe_delete_tree(
     if auth.canonical_path.is_symlink():
         raise PathAccessDeniedError(internal_reason="refusing_rmtree_on_symlink")
 
+    dir_fd = _open_dir_fd_nofollow(auth.canonical_path.parent)
     try:
-        shutil.rmtree(auth.canonical_path)
+        shutil.rmtree(auth.canonical_path.name, dir_fd=dir_fd)
         return True
     except PermissionError:
         raise PathUnavailableError(internal_reason="os_rmtree_permission_denied")
+    finally:
+        os.close(dir_fd)

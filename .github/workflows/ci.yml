@@ -4,6 +4,9 @@ on:
   push:
     branches: [main, "feat/**"]
   pull_request:
+  schedule:
+    # Mondays: advisories appear without anything here changing.
+    - cron: "0 5 * * 1"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -48,6 +51,33 @@ jobs:
         working-directory: backend
         continue-on-error: true
         run: uv run pytest -m slow -q
+
+  audit:
+    name: Known vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      # CVE-2026-137940 (pillow) has no fixed release yet; drop it from the list
+      # once one exists.
+      - name: Python packages
+        working-directory: backend
+        run: |
+          uv export --frozen --no-emit-project --no-hashes > "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.10.1 -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --ignore-vuln CVE-2026-137940
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: npm packages
+        if: always()
+        working-directory: frontend
+        run: npm audit --audit-level=moderate
 
   frontend:
     name: Frontend checks

@@ -6,6 +6,9 @@ Requires=resoflow-pod.service resoflow-redisdata-volume.service
 [Container]
 ContainerName=resoflow-redis
 Pod=resoflow.pod
+DropCapability=ALL
+AddCapability=CHOWN DAC_OVERRIDE FOWNER SETGID SETUID
+NoNewPrivileges=true
 Image=docker.io/library/redis:7-alpine@sha256:1db42ccef14898aa29bae778452d567534b59c107129cbc1163fb552de184d3c
 Volume=resoflow-redisdata.volume:/data:Z
 EnvironmentFile=%h/.config/resoflow/resoflow.env

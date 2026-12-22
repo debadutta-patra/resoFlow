@@ -53,6 +53,6 @@ Generated experiment and data files are rebuilt from the spectra and the analysi
 | --- | --- |
 | `~/.local/share/resoflow/projects` | Default data directory (chosen at install) |
 | `~/.config/resoflow/resoflow.env` | Configuration and secrets |
-| `~/.local/share/resoflow/backups` | Nightly database dumps, kept 14 days |
+| `~/.local/share/resoflow/backups` | Nightly backups of the database and settings, kept 14 days |
 | `~/.local/share/resoflow/scripts` | `resoflow-ctl.sh`, `backup.sh`, `browse-roots.sh` |
 | `~/.local/share/resoflow/logs` | Service logs on macOS |

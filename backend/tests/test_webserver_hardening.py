@@ -43,11 +43,13 @@ def web_client(tmp_path: Path, monkeypatch):
     app.dependency_overrides[database.get_db] = _override_get_db
     monkeypatch.setattr(database, "get_db", _override_get_db)
     auth_router._RATE_BUCKETS.clear()
+    auth_router._FAILURE_BUCKETS.clear()
 
     try:
         yield TestClient(app), TestingSession
     finally:
         auth_router._RATE_BUCKETS.clear()
+        auth_router._FAILURE_BUCKETS.clear()
         app.dependency_overrides.pop(database.get_db, None)
 
 
@@ -240,6 +242,10 @@ def test_report_html_escaping_and_safe_weasyprint_fetcher(tmp_path: Path):
     with pytest.raises(ValueError):
         fetcher("data:text/html,<script>alert(1)</script>")
 
+    (allowed_dir / "style.css").write_text("body{}", encoding="utf-8")
+    assert fetcher(f"file://{allowed_dir}/style.css").read() == b"body{}"
+    assert fetcher("data:image/png;base64,AAAA").read() == bytes(3)
+
 
 def test_statistics_engine_rejects_pickled_npz(tmp_path: Path):
     method_dir = tmp_path / "MonteCarlo"
@@ -277,3 +283,106 @@ def test_export_token_domain_separation_and_type_enforcement():
     forged = f"{payload_str.encode('utf-8').hex()}.{raw_sig}"
     ok_forged, _, _, _ = zip_export.verify_export_token_with_user(forged, "proj-1", "an-1")
     assert ok_forged is False
+
+
+def _add_user(Session, email: str, password: str, **kwargs) -> int:
+    s = Session()
+    try:
+        user = models.User(
+            email=email, hashed_password=security.get_password_hash(password), is_active=True, **kwargs
+        )
+        s.add(user)
+        s.commit()
+        return user.id
+    finally:
+        s.close()
+
+
+def _login(client, email: str, password: str):
+    return client.post("/auth/login", data={"username": email, "password": password})
+
+
+def test_failed_logins_are_limited_per_account(web_client, monkeypatch):
+    client, Session = web_client
+    monkeypatch.setenv("RESOFLOW_AUTH_RATE_LIMIT_PER_MIN", "1000")
+    _add_user(Session, "alice@lab.edu", "alice-password")
+    _add_user(Session, "bob@lab.edu", "bob-password")
+    for _ in range(auth_router._MAX_ACCOUNT_FAILURES):
+        assert _login(client, "alice@lab.edu", "wrong").status_code == 400
+    assert _login(client, "alice@lab.edu", "alice-password").status_code == 429
+    assert _login(client, "bob@lab.edu", "bob-password").status_code == 200
+
+
+def test_successful_login_clears_earlier_failures(web_client, monkeypatch):
+    client, Session = web_client
+    monkeypatch.setenv("RESOFLOW_AUTH_RATE_LIMIT_PER_MIN", "1000")
+    _add_user(Session, "alice@lab.edu", "alice-password")
+    for _ in range(3):
+        for _ in range(auth_router._MAX_ACCOUNT_FAILURES - 1):
+            assert _login(client, "alice@lab.edu", "wrong").status_code == 400
+        assert _login(client, "alice@lab.edu", "alice-password").status_code == 200
+
+
+def test_unknown_email_costs_a_password_check(web_client, monkeypatch):
+    client, _ = web_client
+    checked = []
+    real = security.verify_password
+    monkeypatch.setattr(security, "verify_password", lambda p, h: checked.append(h) or real(p, h))
+    assert _login(client, "nobody@lab.edu", "whatever").status_code == 400
+    assert len(checked) == 1 and checked[0].startswith("$2")
+
+
+def test_change_own_password(web_client):
+    client, Session = web_client
+    _add_user(Session, "alice@lab.edu", "alice-password")
+    old = {"Authorization": f"Bearer {_login(client, 'alice@lab.edu', 'alice-password').json()['access_token']}"}
+    url = "/auth/change-password"
+
+    wrong = client.post(url, json={"current_password": "nope", "new_password": "another-password"}, headers=old)
+    assert wrong.status_code == 400
+    weak = client.post(url, json={"current_password": "alice-password", "new_password": "short"}, headers=old)
+    assert weak.status_code == 422
+    done = client.post(
+        url, json={"current_password": "alice-password", "new_password": "another-password"}, headers=old
+    )
+    assert done.status_code == 200
+    new = {"Authorization": f"Bearer {done.json()['access_token']}"}
+    assert client.get("/api/users/me/dashboard", headers=old).status_code == 401
+    assert client.get("/api/users/me/dashboard", headers=new).status_code == 200
+    assert _login(client, "alice@lab.edu", "alice-password").status_code == 400
+    assert _login(client, "alice@lab.edu", "another-password").status_code == 200
+
+
+def test_account_events_are_audited(web_client):
+    client, Session = web_client
+    _add_user(Session, "admin@lab.edu", "admin-password", is_superuser=True)
+    alice = _add_user(Session, "alice@lab.edu", "alice-password")
+    _login(client, "typed-my-password-here", "x")
+    _login(client, "alice@lab.edu", "wrong")
+    token = _login(client, "admin@lab.edu", "admin-password").json()["access_token"]
+    for flag in (True, True, False):
+        client.put(
+            f"/api/admin/users/{alice}/status",
+            json={"is_superuser": flag},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+    s = Session()
+    try:
+        events = s.query(models.PathAuditEvent).order_by(models.PathAuditEvent.id).all()
+        assert [(e.event_type, e.reason) for e in events] == [
+            ("login_failed", "unknown_account"),
+            ("login_failed", "wrong_password"),
+            ("login_succeeded", None),
+            ("user_promoted", None),
+            ("user_demoted", None),
+        ]
+        assert "typed-my-password-here" not in json.dumps([[e.path, e.details] for e in events])
+    finally:
+        s.close()
+
+
+def test_cli_create_user_rejects_a_weak_password(web_client):
+    rc = cli_create_user(
+        email="x@lab.edu", password="short", full_name=None, is_superuser=False, is_active=True, principal=None
+    )
+    assert rc == 1

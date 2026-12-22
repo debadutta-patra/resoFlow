@@ -13,6 +13,7 @@ from ..celery_app import celery_app
 from ..services.log_parser import extract_failure_reason, extract_current_step
 from ..services.fitting.chemex_runner import is_chemex_container_running
 from ..services.path_auth import (
+    open_project_file,
     PathAuthContext,
     PathAuthError,
     PathCapability,
@@ -128,7 +129,7 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
             pid_file = os.path.join(run_dir, "chemex.pid")
             if _can_read_path(auth_ctx, pid_file):
                 try:
-                    with open(pid_file, "r") as pf:
+                    with open_project_file(analysis.project, pid_file, "r") as pf:
                         pid = int(pf.read().strip())
                     os.kill(pid, 0)
                     # Process is alive, keep RUNNING
@@ -152,7 +153,7 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
         # 1f. Check if job finished successfully in the log before worker process terminated
         if _can_read_path(auth_ctx, analysis.log_path):
             try:
-                with open(analysis.log_path, "r") as lf:
+                with open_project_file(analysis.project, analysis.log_path, "r") as lf:
                     log_content = lf.read()
                 if "Completed at:" in log_content:
                     analysis.status = "COMPLETED"
@@ -197,7 +198,7 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
 
         if _can_read_path(auth_ctx, job.log_path):
             try:
-                with open(job.log_path, "r", encoding="utf-8", errors="replace") as f:
+                with open_project_file(job.project, job.log_path, "r", encoding="utf-8", errors="replace") as f:
                     log_text = f.read()
                 if "FITTING COMPLETE" in log_text or "Final results saved to" in log_text:
                     job.status = "COMPLETED"
@@ -230,7 +231,7 @@ def _get_analysis_reduced_chi2(analysis: models.Analysis, auth_ctx: Optional[Pat
     if not _can_read_path(auth_ctx, analysis.results_path):
         return None
     try:
-        with open(analysis.results_path, "r") as f:
+        with open_project_file(analysis.project, analysis.results_path, "r") as f:
             data = json.load(f)
         if "global" in data and "chi2_red" in data["global"]:
             return float(data["global"]["chi2_red"])
@@ -256,7 +257,7 @@ def _get_analysis_fit_mode(analysis: models.Analysis, auth_ctx: Optional[PathAut
             pass
     if _can_read_path(auth_ctx, analysis.results_path):
         try:
-            with open(analysis.results_path, "r") as f:
+            with open_project_file(analysis.project, analysis.results_path, "r") as f:
                 data = json.load(f)
             if "fit_mode" in data:
                 return str(data["fit_mode"]).capitalize()
@@ -603,7 +604,7 @@ def cancel_user_run(
         if analysis.log_path and os.path.exists(analysis.log_path):
             try:
                 authorize_path(auth_ctx, analysis.log_path, PathCapability.WRITE, db=db)
-                with open(analysis.log_path, "a") as f:
+                with open_project_file(analysis.project, analysis.log_path, "a") as f:
                     f.write(f"\n\n{'=' * 60}\nCANCELLED BY USER AT: {datetime.now().isoformat()}\n{'=' * 60}\n")
             except (PathAuthError, Exception):
                 pass

@@ -22,13 +22,21 @@ from .chemex_runner import run_chemex_job, get_chemex_image_info
 from .chemex_jobs import build_fit_spec
 from ..path_utils import to_container_path, resolve_existing_path
 from .config_normalizer import merge_chemex_config, normalize_chemex_config
+from ..path_auth import open_beneath, open_project_file
+from .config_paths import (
+    check_experiment_toml,
+    check_run_inputs,
+    confine_config_paths,
+    experiment_filename,
+    read_experiment_toml,
+)
 
 logger = logging.getLogger(__name__)
 
 
 def _write_toml(path: str, content: str):
     """Write raw TOML string content to a file."""
-    with open(path, "w") as f:
+    with open_beneath(os.path.dirname(os.path.dirname(path)), path, "w") as f:
         f.write(content)
 
 
@@ -36,7 +44,8 @@ def _setup_exchange_directory(run_dir: str, config: dict) -> dict:
     """
     Create the ChemEx directory structure and write all config files for Combined Exchange.
     """
-    config = normalize_chemex_config(config)
+    config = confine_config_paths(normalize_chemex_config(config), run_dir)
+    check_run_inputs(run_dir)
     experiments_dir = os.path.join(run_dir, "Experiments")
     experiments_dir_lower = os.path.join(run_dir, "experiments")
     parameters_dir = os.path.join(run_dir, "Parameters")
@@ -70,17 +79,10 @@ def _setup_exchange_directory(run_dir: str, config: dict) -> dict:
                             pass
 
         for i, exp_entry in enumerate(generated_experiments):
-            fname = exp_entry.get("filename") if isinstance(exp_entry, dict) else f"exp_{i}.toml"
-            exp_toml = exp_entry.get("toml_content", "") if isinstance(exp_entry, dict) else str(exp_entry)
-            if not exp_toml and isinstance(exp_entry, dict) and exp_entry.get("path"):
-                p = resolve_existing_path(exp_entry["path"], run_dir) or exp_entry["path"]
-                if os.path.exists(p):
-                    try:
-                        with open(p, "r") as f:
-                            exp_toml = f.read()
-                    except Exception:
-                        pass
+            fname = experiment_filename(exp_entry, i)
+            exp_toml = read_experiment_toml(exp_entry, run_dir, i) if isinstance(exp_entry, dict) else str(exp_entry)
             exp_toml = _update_experiment_toml_exclusions(exp_toml, excluded_residues)
+            check_experiment_toml(exp_toml, run_dir)
             _write_toml(os.path.join(experiments_dir, fname), exp_toml)
             _write_toml(os.path.join(experiments_dir_lower, fname), exp_toml)
     else:
@@ -176,6 +178,7 @@ def run_exchange_analysis_task(self, analysis_uuid: str, config: dict):
 
         try:
             auth_ctx = authorize_analysis_task(db, analysis, require_write=True, task_id=task_id)
+            analysis.project._path_auth_ctx = auth_ctx
             for df_path in (config.get("data_files") or {}).values():
                 if df_path:
                     authorize_path(
@@ -197,6 +200,7 @@ def run_exchange_analysis_task(self, analysis_uuid: str, config: dict):
         container_project_dir = to_container_path(project.local_directory_path) or project.local_directory_path
         run_dir = os.path.join(container_project_dir, "exchange_fitting", analysis.analysis_uuid)
         os.makedirs(run_dir, exist_ok=True)
+        check_run_inputs(run_dir)
 
         # Merge existing config if present
         cfg_path = os.path.join(run_dir, "config.json")
@@ -204,7 +208,7 @@ def run_exchange_analysis_task(self, analysis_uuid: str, config: dict):
             cfg_path = os.path.join(run_dir, "exchange_config.json")
         if os.path.exists(cfg_path):
             try:
-                with open(cfg_path, "r") as f:
+                with open_project_file(analysis.project, cfg_path, "r") as f:
                     saved_cfg = json.load(f)
                     config = merge_chemex_config(saved_cfg, config)
             except Exception:
@@ -234,7 +238,7 @@ def run_exchange_analysis_task(self, analysis_uuid: str, config: dict):
         analysis.results_path = results_path
         db.commit()
 
-        with open(log_path, "w") as log_file:
+        with open_project_file(analysis.project, log_path, "w") as log_file:
             log_file.write(f"Exchange (Combined CEST+CPMG) Analysis Started: {datetime.now().isoformat()}\n")
             if analysis.chemex_image_digest:
                 log_file.write(f"ChemEx Image Digest: {analysis.chemex_image_digest}\n")
@@ -263,7 +267,7 @@ def run_exchange_analysis_task(self, analysis_uuid: str, config: dict):
         if return_code != 0:
             raise RuntimeError(f"ChemEx exited with return code {return_code}. Check logs.")
 
-        with open(log_path, "a") as log_file:
+        with open_project_file(analysis.project, log_path, "a") as log_file:
             log_file.write(f"\n{'=' * 60}\n")
             log_file.write(f"Completed at: {datetime.now().isoformat()}\n")
 
@@ -301,7 +305,7 @@ def run_exchange_analysis_task(self, analysis_uuid: str, config: dict):
         analysis.error_message = str(e)
         if analysis.log_path:
             try:
-                with open(analysis.log_path, "a") as f:
+                with open_project_file(analysis.project, analysis.log_path, "a") as f:
                     f.write(f"\n\nERROR: {str(e)}\n")
             except Exception:
                 pass

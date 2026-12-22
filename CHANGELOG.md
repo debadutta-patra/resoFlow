@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Change your own password from the key icon in the top bar. Other sessions are signed out.
+- The audit log records sign-ins, failed sign-ins, password changes and changes to administrator rights.
+- Directories can be mounted read-only: `--extra-browse-root PATH:ro`.
+- Backups include the settings file, can go to another disk (`RESOFLOW_BACKUP_DIR`) and can include project files (`RESOFLOW_BACKUP_PROJECTS`).
+
+### Security
+
+- In multi-user mode, a ChemEx configuration could name data files, output folders or experiment paths outside the project and so read or write another user's files. Every such path is now confined to the project, as are links inside run folders.
+- Ten wrong passwords in five minutes block an account, whatever addresses they come from. Refusing an unknown email takes as long as refusing a wrong password.
+- The login limit counted everyone behind an HTTPS proxy as one address. The proxy's client address is now used when the port is on loopback only.
+- All containers drop their capabilities and cannot gain privileges. Postgres and Redis are pinned by digest everywhere.
+- `--public-url` turns on multi-user mode. Re-running the installer adds security settings that older installs lack.
+- Dependencies with known vulnerabilities are updated, and CI checks for new ones.
+
+### Fixed
+
+- The API health check requested a page the installer turns off, so the container was reported unhealthy.
+- With two or more extra directories, host paths under them were not translated to container paths.
+- On macOS, Redis ran without the password its clients were given.
+
 ## 2026.12.0 — 2026-12-11
 
 First release with a version number, in the calendar scheme resoFlow now shares with ChemEx.

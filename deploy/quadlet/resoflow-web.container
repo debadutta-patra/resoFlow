@@ -6,6 +6,9 @@ Wants=resoflow-api.service
 [Container]
 ContainerName=resoflow-web
 Pod=resoflow.pod
+DropCapability=ALL
+AddCapability=NET_BIND_SERVICE
+NoNewPrivileges=true
 Image=localhost/resoflow-web:latest
 Pull=never
 EnvironmentFile=%h/.config/resoflow/resoflow.env

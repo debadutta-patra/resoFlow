@@ -1,13 +1,15 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useUserRuns } from '../context/RunsContext';
 import { ThemeToggle } from './ThemeToggle';
 import HelpLink from './HelpLink';
+import ChangePasswordModal from './ChangePasswordModal';
 import { RunsPanel } from './dashboard/RunsPanel';
 import { 
   Atom, 
   LogOut, 
+  KeyRound,
   LayoutDashboard, 
   ShieldCheck,
   Activity,
@@ -21,6 +23,7 @@ const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const flyoutRef = useRef<HTMLDivElement>(null);
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
 
   const isActive = (path: string) => location.pathname === path;
 
@@ -142,6 +145,15 @@ const Navbar: React.FC = () => {
             </div>
             
             <button
+              onClick={() => setIsPasswordOpen(true)}
+              title="Change password"
+              aria-label="Change password"
+              className="text-slate-900 dark:text-slate-200 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
+            >
+              <KeyRound className="w-5 h-5" />
+            </button>
+
+            <button
               onClick={logout}
               title="Sign Out"
               className="text-slate-900 dark:text-slate-200 hover:text-red-500 dark:hover:text-red-400 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
@@ -151,6 +163,7 @@ const Navbar: React.FC = () => {
           </div>
         </div>
       </div>
+      {isPasswordOpen && <ChangePasswordModal onClose={() => setIsPasswordOpen(false)} />}
     </nav>
   );
 };

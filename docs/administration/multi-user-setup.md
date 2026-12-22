@@ -57,7 +57,7 @@ Signed in as the `resoflow` service account:
   --multi-user \
   --data-dir /srv/resoflow/workspaces \
   --extra-browse-root /srv/resoflow/shared \
-  --extra-browse-root /srv/resoflow/public \
+  --extra-browse-root /srv/resoflow/public:ro \
   --admin-email admin@yourlab.edu \
   --admin-password 'change-this-strong-password' \
   --admin-name "Lab Admin"
@@ -65,16 +65,18 @@ Signed in as the `resoflow` service account:
 
 !!! note "Mounts vs. grants"
     In a containerized deployment, `--data-dir` and `--extra-browse-root` (or `resoflow browse-roots add <host-path>`) bind-mount host directories into the `api` and `worker` containers (for example `/srv/resoflow/workspaces` → `/data/projects`, `/srv/resoflow/shared` → `/data/extra/shared`).
-    In `multi_user` mode, **a bind mount only makes a directory visible to the container** — no user can access it until an administrator creates a `PathGrant` for that user or group.
+    In `multi_user` mode, **a bind mount only makes a directory visible to the container** — no user can access it until an administrator creates a `PathGrant` for that user or group. End a path with `:ro` to mount it read-only, so no grant can allow writing there.
 
 Add `--public-url https://resoflow.yourlab.edu` and `--disable-registration` if this server will be exposed behind an HTTPS reverse proxy (see [Web server and network exposure](webserver-and-exposure.md)).
 
 ### 3. Verify multi-user mode is active
 
 ```bash
-curl -s http://127.0.0.1:8080/api/health
-# {"status":"ok","path_scoping_mode":"multi_user"}
+grep RESOFLOW_PATH_SCOPING_MODE ~/.config/resoflow/resoflow.env
+# RESOFLOW_PATH_SCOPING_MODE=multi_user
 ```
+
+`/api/health` deliberately does not report the mode, because anyone can read it. To see it at work, sign in as a user without grants: the file browser lists nothing.
 
 ---
 
@@ -123,9 +125,10 @@ Administrators manage accounts either in the **Admin Console** (shield icon in t
 ```bash
 resoflow cli users create alice@yourlab.edu \
   --name "Alice Chen" \
-  --password 'temporary-strong-password' \
   --principal alice_unix
 ```
+
+The command asks for the password. In a script, pipe it in; `--password` also works but shows it in the process list. Users change it themselves with the key icon in the top bar.
 
 Add `--superuser` for an administrator account, or `--inactive` to create it disabled.
 
@@ -144,7 +147,7 @@ You can also edit a user's principal from **Admin Console → Users → Principa
 From **Admin Console → Users**:
 
 - **Activate / Deactivate:** Deactivating an account immediately blocks JWT authentication, pending signed export tokens, and queued Celery tasks owned by that user, and writes a `user_deactivated` audit event.
-- **Password:** Resets a user's password immediately.
+- **Password:** Resets a user's password immediately and signs them out everywhere.
 - **Make Admin / Revoke Admin:** Grants or removes control-plane admin access (admins cannot demote, deactivate, or delete themselves).
 - **Delete:** Permanently removes the account and records `user_deleted` in the audit log.
 
@@ -251,7 +254,7 @@ Revocation is immediate: subsequent API calls, unredeemed signed download tokens
 
 ## Auditing
 
-Every grant creation, update, revocation, group membership change, principal change, user deactivation/deletion, and multi-user path denial is written to `path_audit_events`.
+Every sign-in, failed sign-in and password change (with the client address), administrator promotion and demotion, grant creation, update, revocation, group membership change, principal change, user deactivation/deletion, and multi-user path denial is written to `path_audit_events`.
 
 - **UI:** open **Admin Console → Audit Log** and filter by decision (`All`, `Denials only`, `Mutations only`).
 - **API:** `GET /api/admin/audit/paths` (superuser JWT required; supports `event_type`, `actor_user_id`, `subject_user_id`, `decision`, `limit`, `offset`).

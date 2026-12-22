@@ -18,6 +18,18 @@ from .base import JobHandle, JobState, Launcher, Resources, find_engine_result
 logger = logging.getLogger(__name__)
 
 
+# The engine only reads its job directory: it has no use for the service's credentials.
+_SECRET_ENV = frozenset({
+    "SECRET_KEY",
+    "DATABASE_URL",
+    "REDIS_URL",
+    "REDIS_PASSWORD",
+    "POSTGRES_PASSWORD",
+    "CELERY_BROKER_URL",
+    "CELERY_RESULT_BACKEND",
+})
+
+
 class LocalLauncher(Launcher):
     """Executes ChemEx jobs as direct subprocesses with new session / process group isolation."""
 
@@ -31,7 +43,7 @@ class LocalLauncher(Launcher):
         if not job_json_file.exists():
             spec.to_file(job_json_file)
 
-        env = os.environ.copy()
+        env = {k: v for k, v in os.environ.items() if k not in _SECRET_ENV}
         env["TERM"] = "dumb"
         env.setdefault("MPLBACKEND", "Agg")
 

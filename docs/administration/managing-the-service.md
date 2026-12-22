@@ -22,7 +22,7 @@ Four containers carry a liveness check, which `resoflow status` shows as `(healt
 
 | Container | Check |
 | --- | --- |
-| `resoflow-api` | requests `/api/docs` on port 8000 |
+| `resoflow-api` | requests `/api/health` on `API_PORT` |
 | `resoflow-web` | requests the web interface on the installed `WEB_PORT` |
 | `resoflow-postgres` | `pg_isready` |
 | `resoflow-redis` | `redis-cli ping` |

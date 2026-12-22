@@ -317,7 +317,7 @@ def test_reconcile_orphaned_runs_with_old_created_at_does_not_fail(client_and_db
     db.close()
 
 
-def test_ingest_results_task_aborts_if_container_is_running(client_and_db) -> None:
+def test_ingest_results_task_aborts_if_container_is_running(client_and_db, tmp_path) -> None:
     """Ensure ingest_results_task safely aborts without modifying DB if ChemEx container is active."""
     from app.services.results_bundle.tasks import ingest_results_task
 
@@ -337,6 +337,7 @@ def test_ingest_results_task_aborts_if_container_is_running(client_and_db) -> No
         project_uuid="proj-container-1",
         name="Container Project",
         user_id=user.id,
+        local_directory_path=str(tmp_path),
     )
     db.add(project)
     db.commit()

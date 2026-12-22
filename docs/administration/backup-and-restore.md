@@ -1,17 +1,30 @@
 # Backup, restore and uninstall
 
-The installer schedules a nightly Postgres dump at 02:00 (`resoflow-backup.timer` on Linux/WSL, `org.resoflow.backup` on macOS), writing to:
+The installer schedules a nightly backup at 02:00 (`resoflow-backup.timer` on Linux/WSL, `org.resoflow.backup` on macOS). By default it saves the database and the settings file:
 
 ```
 ~/.local/share/resoflow/backups/resoflow_backup_<YYYYmmdd_HHMMSS>.sql.gz
+~/.local/share/resoflow/backups/resoflow_env_<YYYYmmdd_HHMMSS>.env
 ```
 
-Dumps older than **14 days are pruned automatically**, so copy anything you want to keep long-term elsewhere. Note that the backup covers **the database only** — projects, spectra, and ChemEx output trees live in your data directory and must be archived separately:
+Backups older than **14 days are removed automatically**. The settings file holds `SECRET_KEY` and the database password, so store it as carefully as the live one.
+
+Two settings in `~/.config/resoflow/resoflow.env` make this a full backup:
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `RESOFLOW_BACKUP_DIR` | `~/.local/share/resoflow/backups` | Where backups go. Use another disk or a mounted share: the default is lost together with the machine. |
+| `RESOFLOW_BACKUP_PROJECTS` | `false` | Set to `true` to also save the data directory (projects, spectra, ChemEx output) as dated snapshots in `projects/`. Needs `rsync`. Unchanged files are hard-linked to the previous snapshot, so only changes take space, but the first one is as large as the data directory. |
+
+Directories added with `--extra-browse-root` are not included. After changing these, run a backup once and check the result:
 
 ```bash
-DATA_DIR=$(grep '^RESOFLOW_HOST_DATA_ROOT=' ~/.config/resoflow/resoflow.env | cut -d= -f2)
-tar -czf "resoflow-projects-$(date +%F).tar.gz" -C "$DATA_DIR" .
+~/.local/share/resoflow/scripts/backup.sh
 ```
+
+If the database is not running, or the dump fails, the script exits with an error and leaves no partial file. `systemctl --user status resoflow-backup.service` shows the last result.
+
+To restore project files, stop resoFlow and copy a snapshot back with `rsync -a <snapshot>/ <data directory>/`.
 
 To restore a database dump into a running deployment:
 
