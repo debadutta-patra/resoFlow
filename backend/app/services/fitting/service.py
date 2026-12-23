@@ -283,13 +283,36 @@ def fit_cluster_task(self, cluster_data: dict, fit_input_dict: dict, job_id: int
     """Celery task to fit a single cluster."""
     import logging
     import os
-    
-    # 1. Setup logging for this task
+    from ..path_auth import PathAuthError, PathCapability, authorize_job_task, authorize_path
+
     db = SessionLocal()
     job = db.query(models.Job).filter(models.Job.id == job_id).first()
+    task_id = self.request.id if self.request else None
+
+    if job is not None:
+        try:
+            auth_ctx = authorize_job_task(db, job, require_write=True, task_id=task_id)
+            for p_key in ("spectrum_path", "peaklist_path"):
+                val = fit_input_dict.get(p_key)
+                if val:
+                    authorize_path(
+                        auth_ctx,
+                        str(val),
+                        PathCapability.READ,
+                        base_dir=job.project.local_directory_path if job.project else None,
+                        db=db,
+                    )
+        except PathAuthError as exc:
+            job.status = "FAILED"
+            job.error_message = exc.user_message
+            db.commit()
+            db.close()
+            raise PermissionError(exc.user_message)
+
     log_file = job.log_path if job else None
-    
+
     logger = logging.getLogger(f"job_{job_id}")
+    file_handler = None
     if log_file:
         file_handler = logging.FileHandler(log_file)
         file_handler.setFormatter(logging.Formatter('%(asctime)s - %(levelname)s - %(message)s'))
@@ -387,16 +410,32 @@ def fit_cluster_task(self, cluster_data: dict, fit_input_dict: dict, job_id: int
             db.commit()
         raise e
     finally:
+        if file_handler is not None:
+            try:
+                logger.removeHandler(file_handler)
+                file_handler.close()
+            except Exception:
+                pass
         db.close()
 
 @shared_task
 def compile_results_task(results_list, job_id: int):
     """Callback task to compile all cluster results and save to JSON."""
+    from ..path_auth import PathAuthError, authorize_job_task
+
     db = SessionLocal()
     try:
         job = db.query(models.Job).filter(models.Job.id == job_id).first()
         if not job:
             return
+
+        try:
+            auth_ctx = authorize_job_task(db, job, require_write=True)
+        except PathAuthError as exc:
+            job.status = "FAILED"
+            job.error_message = exc.user_message
+            db.commit()
+            return {"status": "failed", "error": exc.user_message}
             
         logger = logging.getLogger(f"job_{job_id}")
         logger.info("==========================================")

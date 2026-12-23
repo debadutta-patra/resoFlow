@@ -1308,7 +1308,9 @@ class LoadData(Peaklist):
             self.df = pd.read_csv(self.peaklist_path, sep="\t")  # comment="#")
 
         else:
-            self.df = pd.read_pickle(self.peaklist_path)
+            raise ValueError(
+                f"Unsupported peaklist format '{self.peaklist_path.suffix}'. Expected '.csv' or '.tab'."
+            )
 
         self._thres = threshold_otsu(self.data[0])
 

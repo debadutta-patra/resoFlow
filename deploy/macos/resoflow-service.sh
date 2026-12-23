@@ -57,7 +57,7 @@ start_pod() {
             IFS=';'
             for pair in ${RESOFLOW_EXTRA_MOUNTS}; do
                 [ -n "${pair}" ] || continue
-                EXTRA_MOUNT_ARGS+=("-v" "${pair%%:*}:${pair#*:}")
+                EXTRA_MOUNT_ARGS+=("-v" "${pair}")
             done
             IFS="${OLD_IFS}"
         fi
@@ -66,22 +66,31 @@ start_pod() {
         podman volume exists resoflow-pgdata 2>/dev/null || podman volume create resoflow-pgdata >/dev/null
         podman volume exists resoflow-redisdata 2>/dev/null || podman volume create resoflow-redisdata >/dev/null
 
+        # The same reduced privileges as the Linux units.
+        HARDEN=(--cap-drop=ALL --security-opt=no-new-privileges)
+        DB_CAPS=(--cap-add=CHOWN --cap-add=DAC_OVERRIDE --cap-add=FOWNER --cap-add=SETGID --cap-add=SETUID)
+
         # Create pod with published web port
         podman pod create --name resoflow -p "127.0.0.1:${WEB_PORT}:${WEB_PORT}"
 
         # Start PostgreSQL
         podman run -d --name resoflow-postgres --pod resoflow --restart always \
+            "${HARDEN[@]}" "${DB_CAPS[@]}" \
             --env-file "${ENV_FILE}" \
             -v resoflow-pgdata:/var/lib/postgresql/data:Z \
-            docker.io/library/postgres:16-alpine
+            "${POSTGRES_IMAGE:-docker.io/library/postgres:16-alpine@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571}"
 
         # Start Redis
         podman run -d --name resoflow-redis --pod resoflow --restart always \
+            "${HARDEN[@]}" "${DB_CAPS[@]}" \
+            --env-file "${ENV_FILE}" \
             -v resoflow-redisdata:/data:Z \
-            docker.io/library/redis:7-alpine redis-server --appendonly yes
+            "${REDIS_IMAGE:-docker.io/library/redis:7-alpine@sha256:1db42ccef14898aa29bae778452d567534b59c107129cbc1163fb552de184d3c}" \
+            sh -c 'exec redis-server --appendonly yes ${REDIS_PASSWORD:+--requirepass "$REDIS_PASSWORD"}'
 
         # Start API (Wait for PostgreSQL)
         podman run -d --name resoflow-api --pod resoflow --restart always \
+            "${HARDEN[@]}" \
             --env-file "${ENV_FILE}" \
             -v "${DATA_DIR}:/data/projects" \
             ${EXTRA_MOUNT_ARGS[@]+"${EXTRA_MOUNT_ARGS[@]}"} \
@@ -91,6 +100,7 @@ start_pod() {
         # Start Celery Worker (mount Podman socket for ChemEx container execution)
         PODMAN_SOCK="$(podman info --format '{{.Host.RemoteSocket.Path}}' 2>/dev/null || echo '/run/user/1000/podman/podman.sock')"
         podman run -d --name resoflow-worker --pod resoflow --restart always \
+            "${HARDEN[@]}" \
             --env-file "${ENV_FILE}" \
             --env CONTAINER_HOST=unix:///run/podman/podman.sock \
             -v "${DATA_DIR}:/data/projects" \
@@ -100,6 +110,7 @@ start_pod() {
 
         # Start Web Proxy (Caddy)
         podman run -d --name resoflow-web --pod resoflow --restart always \
+            "${HARDEN[@]}" --cap-add=NET_BIND_SERVICE \
             --env-file "${ENV_FILE}" \
             localhost/resoflow-web:latest
     fi

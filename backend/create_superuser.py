@@ -10,7 +10,7 @@ if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
 try:
-    from app import models, security
+    from app import models, schemas, security
     from app.database import SessionLocal
 except ImportError as e:
     print(f"Error importing app modules: {e}")
@@ -32,12 +32,20 @@ def create_or_update_superuser(
         print("Error: Password cannot be empty.", file=sys.stderr)
         return False
 
+    try:
+        schemas._validate_password_strength(password)
+    except ValueError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return False
+
     hashed_password = security.get_password_hash(password)
     db = SessionLocal()
     try:
         existing = db.query(models.User).filter(models.User.email == email).first()
         if existing:
             existing.hashed_password = hashed_password
+            # Signs out any session opened with the old password.
+            existing.token_version = int(existing.token_version or 1) + 1
             if full_name:
                 existing.full_name = full_name
             existing.is_active = True

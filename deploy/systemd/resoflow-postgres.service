@@ -14,7 +14,7 @@ Type=notify
 NotifyAccess=all
 ExecStop=-/usr/bin/podman rm -v -f -i resoflow-postgres
 ExecStopPost=-/usr/bin/podman rm -v -f -i resoflow-postgres
-ExecStart=/usr/bin/podman run --name resoflow-postgres --replace --rm --cgroups=split --sdnotify=conmon -d -v resoflow-pgdata:/var/lib/postgresql/data:Z --env-file %h/.config/resoflow/resoflow.env --health-cmd pg_isready --health-interval 5s --health-retries 5 --health-timeout 5s --pod resoflow docker.io/library/postgres:16-alpine
+ExecStart=/usr/bin/podman run --name resoflow-postgres --cap-drop=ALL --security-opt=no-new-privileges --cap-add=CHOWN --cap-add=DAC_OVERRIDE --cap-add=FOWNER --cap-add=SETGID --cap-add=SETUID --replace --rm --cgroups=split --sdnotify=conmon -d -v resoflow-pgdata:/var/lib/postgresql/data:Z --env-file %h/.config/resoflow/resoflow.env --health-cmd pg_isready --health-interval 5s --health-retries 5 --health-timeout 5s --pod resoflow docker.io/library/postgres:16-alpine@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
 
 [Install]
 WantedBy=default.target

@@ -21,13 +21,22 @@ from .cest_tasks import _update_experiment_toml_exclusions, _backup_output_direc
 from .chemex_runner import run_chemex_job, get_chemex_image_info
 from .chemex_jobs import build_fit_spec
 from .config_normalizer import normalize_chemex_config
+from ..path_auth import open_beneath, open_project_file
+from .config_paths import (
+    check_experiment_toml,
+    check_run_inputs,
+    confine_config_paths,
+    experiment_filename,
+    output_component,
+    read_experiment_toml,
+)
 
 logger = logging.getLogger(__name__)
 
 
 def _write_toml(path: str, content: str):
     """Write raw TOML string content to a file."""
-    with open(path, "w") as f:
+    with open_beneath(os.path.dirname(os.path.dirname(path)), path, "w") as f:
         f.write(content)
 
 
@@ -35,7 +44,8 @@ def _setup_cpmg_directory(run_dir: str, config: dict):
     """
     Create the ChemEx directory structure and write all config files for CPMG.
     """
-    config = normalize_chemex_config(config)
+    config = confine_config_paths(normalize_chemex_config(config), run_dir)
+    check_run_inputs(run_dir)
     experiments_dir = os.path.join(run_dir, "experiments")
     experiments_dir_cap = os.path.join(run_dir, "Experiments")
     parameters_dir = os.path.join(run_dir, "Parameters")
@@ -59,15 +69,10 @@ def _setup_cpmg_directory(run_dir: str, config: dict):
     generated_experiments = config.get("generatedExperiments", []) or config.get("experiments", [])
     if isinstance(generated_experiments, list) and len(generated_experiments) > 0:
         for i, exp_entry in enumerate(generated_experiments):
-            fname = exp_entry.get("filename") if isinstance(exp_entry, dict) else f"exp_{i}.toml"
-            exp_toml = exp_entry.get("toml_content", "") if isinstance(exp_entry, dict) else str(exp_entry)
-            if not exp_toml and isinstance(exp_entry, dict) and exp_entry.get("path") and os.path.exists(exp_entry["path"]):
-                try:
-                    with open(exp_entry["path"], "r") as f:
-                        exp_toml = f.read()
-                except Exception:
-                    pass
+            fname = experiment_filename(exp_entry, i)
+            exp_toml = read_experiment_toml(exp_entry, run_dir, i) if isinstance(exp_entry, dict) else str(exp_entry)
             exp_toml = _update_experiment_toml_exclusions(exp_toml, excluded_residues)
+            check_experiment_toml(exp_toml, run_dir)
             _write_toml(os.path.join(experiments_dir, fname), exp_toml)
             _write_toml(os.path.join(experiments_dir_cap, fname), exp_toml)
     else:
@@ -147,11 +152,35 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
         logger.error(f"CPMG Analysis {analysis_uuid} not found")
         return
 
+    task_id = self.request.id if self.request else None
+    from ..path_auth import PathAuthError, PathCapability, authorize_analysis_task, authorize_path
+
+    try:
+        auth_ctx = authorize_analysis_task(db, analysis, require_write=True, task_id=task_id)
+        analysis.project._path_auth_ctx = auth_ctx
+        for df_path in (config.get("data_files") or {}).values():
+            if df_path:
+                authorize_path(
+                    auth_ctx,
+                    str(df_path),
+                    PathCapability.READ,
+                    base_dir=analysis.project.local_directory_path,
+                    db=db,
+                )
+    except PathAuthError as exc:
+        logger.warning("CPMG task %s denied: %s", analysis_uuid, exc.internal_reason)
+        analysis.status = "FAILED"
+        analysis.error_message = exc.user_message
+        analysis.completed_at = datetime.utcnow()
+        db.commit()
+        db.close()
+        return
+
     analysis.status = "RUNNING"
     analysis.cancel_requested = False
     analysis.completed_at = None
     analysis.error_message = None
-    analysis.celery_task_id = self.request.id if self.request else None
+    analysis.celery_task_id = task_id
     
     # Record ChemEx container image digest and version
     digest, ver = get_chemex_image_info()
@@ -168,6 +197,7 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
             project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid
         )
         os.makedirs(run_dir, exist_ok=True)
+        check_run_inputs(run_dir)
 
         log_path = os.path.join(run_dir, "chemex.log")
         results_path = os.path.join(run_dir, "results.json")
@@ -197,7 +227,7 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
             residues_to_fit = [None]
 
         # Initialize log file
-        with open(log_path, "w") as log_file:
+        with open_project_file(analysis.project, log_path, "w") as log_file:
             log_file.write(f"CPMG Analysis Started: {datetime.now().isoformat()}\n")
             log_file.write(f"Fit Mode: {fit_mode.upper()}\n")
             if analysis.chemex_image_digest:
@@ -212,10 +242,10 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
 
             if fit_mode == "individual" and residue:
                 run_config["include"] = [residue]
-                output_dir = os.path.join(dirs["output_dir"], residue)
+                output_dir = os.path.join(dirs["output_dir"], output_component(residue))
                 os.makedirs(output_dir, exist_ok=True)
 
-                with open(log_path, "a") as log_file:
+                with open_project_file(analysis.project, log_path, "a") as log_file:
                     log_file.write(f"\n--- Fitting Residue {idx+1}/{len(residues_to_fit)}: {residue} ---\n")
 
             run_spec = build_fit_spec(dirs, run_config, job_dir=run_dir)
@@ -242,7 +272,7 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
             if return_code != 0 and fit_mode == "global":
                 raise RuntimeError(f"ChemEx exited with return code {return_code}. Check logs.")
 
-        with open(log_path, "a") as log_file:
+        with open_project_file(analysis.project, log_path, "a") as log_file:
             log_file.write(f"\n{'=' * 60}\n")
             log_file.write(f"Completed at: {datetime.now().isoformat()}\n")
 
@@ -278,7 +308,7 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
         analysis.error_message = str(e)
         if analysis.log_path:
             try:
-                with open(analysis.log_path, "a") as f:
+                with open_project_file(analysis.project, analysis.log_path, "a") as f:
                     f.write(f"\n\nERROR: {str(e)}\n")
             except Exception:
                 pass

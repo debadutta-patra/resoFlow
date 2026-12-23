@@ -11,6 +11,10 @@ import {
   crumbTarget,
   nextNavigableIndex,
   firstNavigableIndex,
+  recentsStorageKey,
+  filterRecentsByRoots,
+  rootKindBadge,
+  canConfirmDirectory,
   type FileItem,
   type RootInfo,
 } from './fileBrowser';
@@ -235,6 +239,50 @@ describe('fileBrowser', () => {
     it('rebuilds absolute paths when there is no root', () => {
       const crumb = buildBreadcrumb('/srv/other/place', roots)!;
       expect(crumbTarget(crumb, 1)).toBe('/srv/other');
+    });
+  });
+
+  describe('per-user path scoping helpers', () => {
+    it('scopes recents storage keys by user id', () => {
+      expect(recentsStorageKey(42)).toBe('resoflow.fileBrowser.recentPaths.42');
+      expect(recentsStorageKey(null)).toBe('resoflow.fileBrowser.recentPaths');
+    });
+
+    it('drops recents outside currently granted roots', () => {
+      const roots: RootInfo[] = [
+        { name: 'ws', path: '/home/alice/ws', display_path: '/home/alice/ws' },
+      ];
+      const recents: RootInfo[] = [
+        { name: 'sub', path: '/home/alice/ws/proj1', display_path: '/home/alice/ws/proj1' },
+        { name: 'bob', path: '/home/bob/ws/proj2', display_path: '/home/bob/ws/proj2' },
+        { name: 'prefix', path: '/home/alice/ws_other', display_path: '/home/alice/ws_other' },
+      ];
+      expect(filterRecentsByRoots(recents, roots).map(r => r.name)).toEqual(['sub']);
+    });
+
+    it('formats root kind badges and guards project_root confirmation', () => {
+      expect(
+        rootKindBadge({
+          name: 'public',
+          path: '/public',
+          display_path: '/public',
+          root_kind: 'public',
+          can_write: false,
+        })
+      ).toEqual({ label: 'Public · RO', isReadOnly: true });
+      expect(
+        rootKindBadge({
+          name: 'ws',
+          path: '/ws',
+          display_path: '/ws',
+          root_kind: 'workspace',
+          is_default_workspace: true,
+          can_write: true,
+        })
+      ).toEqual({ label: 'Workspace', isReadOnly: false });
+      expect(canConfirmDirectory('browse', false)).toBe(true);
+      expect(canConfirmDirectory('project_root', false)).toBe(false);
+      expect(canConfirmDirectory('project_root', true)).toBe(true);
     });
   });
 });

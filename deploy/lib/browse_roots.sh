@@ -77,27 +77,44 @@ br_container_path() {
     printf '%s' "${candidate}"
 }
 
-# --- mount list (persisted as host:container;host:container) --------------
+# --- mount list (persisted as host:container[:ro];...) --------------------
 
 br_mounts_get() {
     br_env_get "${BR_MOUNTS_KEY}"
 }
 
-# Print current mounts one "host container" pair per line.
+# Print current mounts one "host container options" line each, where options are
+# the volume flags: "z", or "ro,z" for a read-only mount.
 br_mounts_each() {
-    local raw pair
+    local raw pair rest
     raw="$(br_mounts_get)"
     [ -n "${raw}" ] || return 0
     local IFS=';'
     for pair in ${raw}; do
         [ -n "${pair}" ] || continue
-        printf '%s %s\n' "${pair%%:*}" "${pair#*:}"
+        rest="${pair#*:}"
+        case "${rest}" in
+            *:ro) printf '%s %s ro,z\n' "${pair%%:*}" "${rest%:ro}" ;;
+            *) printf '%s %s z\n' "${pair%%:*}" "${rest}" ;;
+        esac
     done
 }
 
-# Add a host directory. Echoes a status word: added | exists | covered | missing
+# The stored form of one line from br_mounts_each.
+br_mount_entry() {
+    case "$3" in
+        ro,z) printf '%s:%s:ro;' "$1" "$2" ;;
+        *) printf '%s:%s;' "$1" "$2" ;;
+    esac
+}
+
+# Add a host directory; a ":ro" suffix mounts it read-only. Echoes a status
+# word: added | exists | covered | missing | whitespace
 br_mounts_add() {
-    local host_path="$1" data_dir="${2:-}"
+    local host_path="$1" data_dir="${2:-}" suffix=""
+    case "${host_path}" in
+        *:ro) suffix=":ro"; host_path="${host_path%:ro}" ;;
+    esac
     host_path="$(br_normalize_host_path "${host_path}")"
 
     if [ ! -d "${host_path}" ]; then
@@ -112,15 +129,15 @@ br_mounts_add() {
             ;;
     esac
 
-    local existing_host existing_cont used="" pairs=""
-    while read -r existing_host existing_cont; do
+    local existing_host existing_cont existing_opts used="" pairs=""
+    while read -r existing_host existing_cont existing_opts; do
         [ -n "${existing_host}" ] || continue
         if [ "${existing_host}" = "${host_path}" ]; then
             printf 'exists'
             return 0
         fi
         used="${used} ${existing_cont}"
-        pairs="${pairs}${existing_host}:${existing_cont};"
+        pairs="${pairs}$(br_mount_entry "${existing_host}" "${existing_cont}" "${existing_opts}")"
     done <<EOF
 $(br_mounts_each)
 EOF
@@ -134,23 +151,23 @@ EOF
 
     local container_path
     container_path="$(br_container_path "${host_path}" "${used}")"
-    br_env_set "${BR_MOUNTS_KEY}" "${pairs}${host_path}:${container_path}"
+    br_env_set "${BR_MOUNTS_KEY}" "${pairs}${host_path}:${container_path}${suffix}"
     printf 'added'
 }
 
 # Remove a host directory. Echoes: removed | absent
 br_mounts_remove() {
-    local target="$1"
+    local target="${1%:ro}"
     target="$(br_normalize_host_path "${target}")"
 
-    local h c pairs="" found=false
-    while read -r h c; do
+    local h c o pairs="" found=false
+    while read -r h c o; do
         [ -n "${h}" ] || continue
         if [ "${h}" = "${target}" ]; then
             found=true
             continue
         fi
-        pairs="${pairs}${h}:${c};"
+        pairs="${pairs}$(br_mount_entry "${h}" "${c}" "${o}")"
     done <<EOF
 $(br_mounts_each)
 EOF
@@ -171,10 +188,10 @@ br_patch_quadlet_unit() {
     local unit="$1"
     [ -f "${unit}" ] || return 0
 
-    local h c inserts=""
-    while read -r h c; do
+    local h c o inserts=""
+    while read -r h c o; do
         [ -n "${h}" ] || continue
-        inserts="${inserts}Volume=${h}:${c}:z\n"
+        inserts="${inserts}Volume=${h}:${c}:${o}\n"
     done <<EOF
 $(br_mounts_each)
 EOF
@@ -194,17 +211,17 @@ br_patch_systemd_unit() {
     local unit="$1"
     [ -f "${unit}" ] || return 0
 
-    local h c flags=""
-    while read -r h c; do
+    local h c o flags=""
+    while read -r h c o; do
         [ -n "${h}" ] || continue
-        flags="${flags} -v ${h}:${c}:z"
+        flags="${flags} -v ${h}:${c}:${o}"
     done <<EOF
 $(br_mounts_each)
 EOF
 
     awk -v flags="${flags}" '
         /^ExecStart=/ {
-            gsub(/ -v [^ ]+:\/data\/extra\/[^ ]+:z/, "")
+            gsub(/ -v [^ ]+:\/data\/extra\/[^ ]+/, "")
             if (flags != "") {
                 sub(/-v [^ ]+:\/data\/projects:z/, "&" flags)
             }
@@ -218,8 +235,8 @@ EOF
 # Derive RESOFLOW_EXTRA_BROWSE_ROOTS from the mount list and patch every unit
 # file that exists. Safe to call repeatedly.
 br_sync() {
-    local h c roots=""
-    while read -r h c; do
+    local h c o roots=""
+    while read -r h c o; do
         [ -n "${h}" ] || continue
         if [ -n "${roots}" ]; then roots="${roots}:${c}"; else roots="${c}"; fi
     done <<EOF
@@ -236,10 +253,11 @@ EOF
 
 # Human-readable listing of the configured extra roots.
 br_list() {
-    local h c any=false
-    while read -r h c; do
+    local h c o any=false
+    while read -r h c o; do
         [ -n "${h}" ] || continue
         any=true
+        case "${o}" in ro*) h="${h} (read-only)" ;; esac
         printf '  %s\n      seen by resoFlow as %s\n' "${h}" "${c}"
     done <<EOF
 $(br_mounts_each)

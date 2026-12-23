@@ -548,7 +548,7 @@ def load_replicates_or_fallback(
     # 1. Try loading existing .npz
     if npz_file.is_file():
         try:
-            with np.load(npz_file, allow_pickle=True) as data:
+            with np.load(npz_file, allow_pickle=False) as data:
                 if is_mcmc and "chains" in data:
                     chains = data["chains"]
                     p_names = [str(x) for x in data["parameter_names"]]

@@ -14,6 +14,17 @@ import logging
 from .. import models, schemas, database, security
 
 logger = logging.getLogger(__name__)
+from ..services.path_auth import (
+    PathAuthContext,
+    PathAuthError,
+    PathCapability,
+    authorize_path,
+    build_path_auth_context,
+    copy_beneath,
+    open_project_file,
+    safe_delete_tree,
+    validate_clean_child_name,
+)
 from ..services.path_utils import resolve_existing_path
 from ..services.fitting.relaxation import (
     get_relaxation_times,
@@ -23,13 +34,23 @@ from ..services.fitting.relaxation import (
 )
 from ..services.fitting.relaxation_tasks import run_relaxation_analysis_task
 from ..services.fitting.sdm_runner import NOE_THRESHOLD_UNSET, stored_noe_threshold
-from .deps import get_project, get_analysis
+from .deps import (
+    authorized_run_dir,
+    authorize_or_http,
+    bind_auth_context,
+    get_project,
+    get_analysis,
+    get_project_spectra_or_400,
+    raise_for_path_error,
+    require_project_dir,
+)
 from ..celery_app import celery_app
 from ..services.fitting.cest_report import generate_cest_pdf_report
 from ..services.fitting.cest_tasks import _update_experiment_toml_exclusions
 from ..services.inspection.cest_sources import sync_masks_into_experiments, write_experiment_tomls
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
+from ..services.fitting.config_paths import confine_config_paths, read_experiment_toml, data_file_allowed
 from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config
 from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse, Response
 from ..services.reporting.model import build_report_model
@@ -151,28 +172,28 @@ def continue_from_run(
     db.refresh(new_analysis)
 
     new_run_dir = _locate_analysis_run_dir(new_analysis)
+    project_dir = analysis.project.local_directory_path
     new_run_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Copy Experiments and Data
     if (source_dir / "Experiments").exists():
-        shutil.copytree(source_dir / "Experiments", new_run_dir / "Experiments", dirs_exist_ok=True)
+        copy_beneath(project_dir, source_dir / "Experiments", new_run_dir / "Experiments")
     if (source_dir / "Data").exists():
-        shutil.copytree(source_dir / "Data", new_run_dir / "Data", dirs_exist_ok=True)
+        copy_beneath(project_dir, source_dir / "Data", new_run_dir / "Data")
 
     # 2. Copy Methods
     if (source_dir / "Methods").exists():
-        shutil.copytree(source_dir / "Methods", new_run_dir / "Methods", dirs_exist_ok=True)
+        copy_beneath(project_dir, source_dir / "Methods", new_run_dir / "Methods")
 
     # 3. Parameters: copy restart.toml as parameters.toml
     new_param_dir = new_run_dir / "Parameters"
     new_param_dir.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(restart_toml, new_param_dir / "parameters.toml")
+    copy_beneath(project_dir, restart_toml, new_param_dir / "parameters.toml")
 
     # 4. Copy config.json if exists
     if (source_dir / "config.json").exists():
         try:
-            cfg_text = (source_dir / "config.json").read_text(encoding="utf-8")
-            (new_run_dir / "config.json").write_text(cfg_text, encoding="utf-8")
+            copy_beneath(project_dir, source_dir / "config.json", new_run_dir / "config.json")
         except Exception:
             pass
 
@@ -184,8 +205,15 @@ def update_analysis_spectra(
     analysis: models.Analysis = Depends(get_analysis),
     db: Session = Depends(database.get_db)
 ):
-    
-    spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(spectrum_ids)).all()
+    spectra = get_project_spectra_or_400(db, analysis.project_id, spectrum_ids)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        base_dir = analysis.project.local_directory_path if analysis.project else None
+        for spec in spectra:
+            for f in ("file_path", "results_json_path", "vdlist_path", "vclist_path", "f3list_path"):
+                val = getattr(spec, f, None)
+                if val:
+                    authorize_or_http(ctx, val, PathCapability.READ, base_dir=base_dir, db=db)
     analysis.spectra = spectra
     db.commit()
     return {"message": "Analysis spectra updated"}
@@ -196,10 +224,19 @@ def run_analysis(
     analysis: models.Analysis = Depends(get_analysis),
     db: Session = Depends(database.get_db)
 ):
-    
-    spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(request.spectrum_ids)).all()
+    spectra = get_project_spectra_or_400(db, analysis.project_id, request.spectrum_ids)
     if not spectra:
         raise HTTPException(status_code=400, detail="No valid spectra selected")
+
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(analysis.project, ctx, PathCapability.WRITE, db=db)
+        base_dir = analysis.project.local_directory_path
+        for spec in spectra:
+            for f in ("file_path", "results_json_path", "vdlist_path", "vclist_path", "f3list_path"):
+                val = getattr(spec, f, None)
+                if val:
+                    authorize_or_http(ctx, val, PathCapability.READ, base_dir=base_dir, db=db)
 
     # Link spectra to analysis
     analysis.spectra = spectra
@@ -271,7 +308,7 @@ def run_analysis(
 
     # Initialize / clear log
     try:
-        with open(analysis.log_path, "w") as f:
+        with open_project_file(analysis.project, analysis.log_path, "w") as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Analysis queued: {analysis.name} (UUID: {analysis.analysis_uuid})\n")
     except Exception:
         pass
@@ -304,7 +341,13 @@ def get_analysis_logs(
     analysis: models.Analysis = Depends(get_analysis),
 ):
     """Return live log content, status, error message, and progress state for the analysis."""
-    log_file = resolve_existing_path(analysis.log_path) if analysis.log_path else None
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    log_file = None
+    if analysis.log_path:
+        if ctx is not None:
+            log_file = authorize_or_http(ctx, analysis.log_path, PathCapability.READ).str_path
+        else:
+            log_file = resolve_existing_path(analysis.log_path)
     progress_data = None
 
     # Check progress.json from log dir or run dir
@@ -317,7 +360,7 @@ def get_analysis_logs(
         p_file = os.path.join(c_dir, "progress.json")
         if os.path.exists(p_file):
             try:
-                with open(p_file, "r", encoding="utf-8") as pf:
+                with open_project_file(analysis.project, p_file, "r", encoding="utf-8") as pf:
                     progress_data = json.load(pf)
                 break
             except Exception:
@@ -337,7 +380,7 @@ def get_analysis_logs(
     try:
         file_size = os.path.getsize(log_file)
         if file_size > 500 * 1024:
-            with open(log_file, "rb") as f:
+            with open_project_file(analysis.project, log_file, "rb") as f:
                 f.seek(-250 * 1024, os.SEEK_END)
                 raw = f.read()
                 first_nl = raw.find(b"\n")
@@ -345,7 +388,7 @@ def get_analysis_logs(
                     raw = raw[first_nl + 1 :]
                 logs = "[... earlier log lines truncated for performance ...]\n" + raw.decode("utf-8", errors="replace")
         else:
-            with open(log_file, "r", errors="replace") as f:
+            with open_project_file(analysis.project, log_file, "r", errors="replace") as f:
                 logs = f.read()
     except Exception:
         logs = ""
@@ -395,7 +438,7 @@ def get_analysis_results(
         residue_mapping = {}
         if os.path.exists(config_path):
             try:
-                with open(config_path, "r") as cf:
+                with open_project_file(analysis.project, config_path, "r") as cf:
                     config = json.load(cf)
                     residue_mapping = config.get("residue_mapping", {})
             except Exception:
@@ -433,7 +476,7 @@ def get_analysis_results(
                 residue_mapping = {}
                 if os.path.exists(config_path):
                     try:
-                        with open(config_path, "r") as cf:
+                        with open_project_file(analysis.project, config_path, "r") as cf:
                             config = json.load(cf)
                             residue_mapping = config.get("residue_mapping", {})
                     except Exception:
@@ -453,7 +496,7 @@ def get_analysis_results(
     if not analysis.results_path or not os.path.exists(analysis.results_path):
         return {"status": analysis.status, "results": None}
         
-    with open(analysis.results_path, "r") as f:
+    with open_project_file(analysis.project, analysis.results_path, "r") as f:
         results = json.load(f)
         
     config_name = "cpmg_config.json" if analysis.analysis_type.upper() == "CPMG" else "config.json"
@@ -461,7 +504,7 @@ def get_analysis_results(
     residue_mapping = {}
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as cf:
+            with open_project_file(analysis.project, config_path, "r") as cf:
                 config = json.load(cf)
                 residue_mapping = config.get("residue_mapping", {})
         except Exception:
@@ -551,12 +594,17 @@ def delete_analysis(
     analysis: models.Analysis = Depends(get_analysis),
     db: Session = Depends(database.get_db)
 ):
-    
-    # Optional: Delete the results directory if it exists
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
     folder_name = f"{analysis.analysis_type.lower()}_fitting"
     run_dir = os.path.join(project.local_directory_path, folder_name, analysis.analysis_uuid)
-    if os.path.exists(run_dir):
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.DELETE, db=db)
+        try:
+            safe_delete_tree(ctx, run_dir, within_dir=project.local_directory_path, db=db)
+        except PathAuthError as exc:
+            raise_for_path_error(exc)
+    elif os.path.exists(run_dir):
         import shutil
         try:
             shutil.rmtree(run_dir)
@@ -572,11 +620,18 @@ def restore_analysis(
     analysis: models.Analysis = Depends(get_analysis),
     db: Session = Depends(database.get_db)
 ):
-    
     if not analysis.results_path:
         raise HTTPException(status_code=400, detail="No results path defined for this analysis")
-        
+
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        authorize_or_http(ctx, analysis.results_path, PathCapability.WRITE, db=db)
+        if analysis.log_path:
+            authorize_or_http(ctx, analysis.log_path, PathCapability.WRITE, db=db)
+
     bak_path = analysis.results_path.replace(".json", "_bak.json")
+    if ctx is not None:
+        authorize_or_http(ctx, bak_path, PathCapability.WRITE, db=db)
     if not os.path.exists(bak_path):
         raise HTTPException(status_code=404, detail="Backup file not found")
         
@@ -642,22 +697,27 @@ def run_cest_analysis(
         raise HTTPException(status_code=400, detail="This endpoint is only for 15N-CEST analyses")
 
     project = analysis.project
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
 
     # Setup run directory
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    run_dir = authorized_run_dir(analysis, "cest_fitting")
+    if ctx is not None:
+        run_dir = authorize_or_http(ctx, run_dir, PathCapability.WRITE, db=db).str_path
     os.makedirs(run_dir, exist_ok=True)
 
     # Update config for later retrieval (merging with existing data config)
     config_path = os.path.join(run_dir, "config.json")
     existing_config = {}
     if os.path.exists(config_path):
-        with open(config_path, "r") as f:
+        with open_project_file(analysis.project, config_path, "r") as f:
             existing_config = json.load(f)
     
     # Merge new fit parameters into config
-    existing_config = merge_chemex_config(existing_config, request)
+    existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
     
-    with open(config_path, "w") as f:
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(existing_config, f, indent=2)
 
     import uuid
@@ -689,7 +749,7 @@ def run_cest_analysis(
 
     # Initialize / clear log for the new run
     try:
-        with open(analysis.log_path, "w") as f:
+        with open_project_file(analysis.project, analysis.log_path, "w") as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] CEST analysis queued: {analysis.name} (UUID: {analysis.analysis_uuid})\n")
     except Exception:
         pass
@@ -749,7 +809,7 @@ def stop_cest_analysis(
     # Append stop message to log if possible
     if analysis.log_path and os.path.exists(analysis.log_path):
         try:
-            with open(analysis.log_path, "a") as f:
+            with open_project_file(analysis.project, analysis.log_path, "a") as f:
                 f.write(f"\n\n{'=' * 60}\n")
                 f.write(f"ANALYSIS CANCELLED BY USER AT: {datetime.utcnow().isoformat()}\n")
                 f.write(f"{'=' * 60}\n")
@@ -771,7 +831,7 @@ def get_cest_logs(
     progress_file = os.path.join(os.path.dirname(analysis.log_path), "progress.json")
     if os.path.exists(progress_file):
         try:
-            with open(progress_file, "r", encoding="utf-8") as pf:
+            with open_project_file(analysis.project, progress_file, "r", encoding="utf-8") as pf:
                 progress_data = json.load(pf)
         except Exception:
             pass
@@ -782,7 +842,7 @@ def get_cest_logs(
     try:
         file_size = os.path.getsize(analysis.log_path)
         if file_size > 500 * 1024:
-            with open(analysis.log_path, "rb") as f:
+            with open_project_file(analysis.project, analysis.log_path, "rb") as f:
                 f.seek(-250 * 1024, os.SEEK_END)
                 raw = f.read()
                 first_nl = raw.find(b"\n")
@@ -790,7 +850,7 @@ def get_cest_logs(
                     raw = raw[first_nl + 1 :]
                 logs = "[... earlier log lines truncated for performance ...]\n" + raw.decode("utf-8", errors="replace")
         else:
-            with open(analysis.log_path, "r", errors="replace") as f:
+            with open_project_file(analysis.project, analysis.log_path, "r", errors="replace") as f:
                 logs = f.read()
     except Exception:
         logs = ""
@@ -804,13 +864,13 @@ def get_cest_config(
 ):
     """Return the saved CEST configuration."""
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    run_dir = authorized_run_dir(analysis, "cest_fitting")
     config_path = os.path.join(run_dir, "config.json")
 
     if not os.path.exists(config_path):
         return {"config": None, "has_backup": False}
 
-    with open(config_path, "r") as f:
+    with open_project_file(analysis.project, config_path, "r") as f:
         config = json.load(f)
     
     output_bak = os.path.join(run_dir, "Output_bak")
@@ -872,7 +932,7 @@ def _get_analysis_run_metadata(analysis: models.Analysis) -> Dict[str, Any]:
     results_path = analysis.results_path or os.path.join(run_dir, "results.json")
     if os.path.exists(results_path):
         try:
-            with open(results_path, "r") as rf:
+            with open_project_file(analysis.project, results_path, "r") as rf:
                 res_data = json.load(rf)
                 chi2_red = res_data.get("global", {}).get("chi2_red")
                 residues = res_data.get("residues", {})
@@ -1048,16 +1108,15 @@ def save_cest_config(
 ):
     """Save CEST configuration without running."""
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
-    os.makedirs(run_dir, exist_ok=True)
+    run_dir = authorized_run_dir(analysis, "cest_fitting", PathCapability.WRITE, create=True)
 
     config_path = os.path.join(run_dir, "config.json")
     existing_config = {}
     if os.path.exists(config_path):
-        with open(config_path, "r") as f:
+        with open_project_file(analysis.project, config_path, "r") as f:
             existing_config = json.load(f)
 
-    existing_config = merge_chemex_config(existing_config, request)
+    existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
 
     # Offset masks (Pick CEST) → filter_planes of each experiment TOML (written below).
     sync_masks_into_experiments(existing_config)
@@ -1069,36 +1128,18 @@ def save_cest_config(
         or existing_config.get("excluded_residues", [])
         or []
     )
-    experiments_dir = existing_config.get("experiments_dir") or os.path.join(run_dir, "experiments")
     gen_exps = existing_config.get("generatedExperiments", [])
 
-    if isinstance(gen_exps, list) and os.path.exists(experiments_dir):
-        updated_exps = []
-        for exp in gen_exps:
-            if not isinstance(exp, dict):
-                continue
-            toml_content = exp.get("toml_content", "")
-            exp_path = exp.get("path") or os.path.join(experiments_dir, exp.get("filename", ""))
-
-            if not toml_content and os.path.exists(exp_path):
-                try:
-                    with open(exp_path, "r") as f:
-                        toml_content = f.read()
-                except Exception:
-                    pass
-
+    if isinstance(gen_exps, list) and os.path.isdir(os.path.join(run_dir, "experiments")):
+        updated_exps = [exp for exp in gen_exps if isinstance(exp, dict)]
+        for i, exp in enumerate(updated_exps):
+            toml_content = read_experiment_toml(exp, run_dir, i)
             if toml_content:
-                new_toml = _update_experiment_toml_exclusions(toml_content, excluded_res)
-                exp["toml_content"] = new_toml
-                try:
-                    with open(exp_path, "w") as f:
-                        f.write(new_toml)
-                except Exception:
-                    pass
-            updated_exps.append(exp)
+                exp["toml_content"] = _update_experiment_toml_exclusions(toml_content, excluded_res)
+        write_experiment_tomls(updated_exps, run_dir)
         existing_config["generatedExperiments"] = updated_exps
 
-    with open(config_path, "w") as f:
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(existing_config, f, indent=2)
 
     params = json.loads(analysis.parameters) if analysis.parameters else {}
@@ -1121,7 +1162,7 @@ def restore_cest_analysis(
 ):
     """Restore the last backed-up CEST results."""
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    run_dir = authorized_run_dir(analysis, "cest_fitting")
     
     output_dir = os.path.join(run_dir, "Output")
     output_bak = os.path.join(run_dir, "Output_bak")
@@ -1344,6 +1385,7 @@ def _trigger_pdf_async(
         style=style,
         options=req_options,
     )
+    _register_async_export_task(task.id, analysis.analysis_uuid)
     token_opts = {"style": style, "type": "report"}
     if palette:
         token_opts["palette"] = palette
@@ -1367,7 +1409,21 @@ def _trigger_pdf_async(
     }
 
 
-def _poll_pdf_status(task_id: str) -> Dict[str, Any]:
+_ASYNC_EXPORT_TASKS: Dict[str, str] = {}
+_MAX_TRACKED_EXPORT_TASKS = 2000
+
+
+def _register_async_export_task(task_id: str, analysis_uuid: str) -> None:
+    if len(_ASYNC_EXPORT_TASKS) >= _MAX_TRACKED_EXPORT_TASKS:
+        # Evict oldest entry (dict preserves insertion order in Python 3.7+)
+        _ASYNC_EXPORT_TASKS.pop(next(iter(_ASYNC_EXPORT_TASKS)), None)
+    _ASYNC_EXPORT_TASKS[task_id] = analysis_uuid
+
+
+def _poll_pdf_status(task_id: str, analysis_uuid: str) -> Dict[str, Any]:
+    owner_uuid = _ASYNC_EXPORT_TASKS.get(task_id)
+    if owner_uuid is None or owner_uuid != analysis_uuid:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Export task not found")
     res = celery_app.AsyncResult(task_id)
     if res.state == "SUCCESS":
         return {"status": "SUCCESS", "ready": True, "result": res.result}
@@ -1409,6 +1465,7 @@ def _trigger_plots_export_async(
         style=style,
         options=req_options,
     )
+    _register_async_export_task(task.id, analysis.analysis_uuid)
     token_opts = {"style": style, "type": "plots", "palette": chosen_palette}
 
     token = generate_export_token(
@@ -1479,26 +1536,46 @@ def _get_analysis_for_standalone_report(
     db: Session,
     current_user: Optional[models.User] = None,
     token: Optional[str] = None,
+    expected_type: Optional[str] = None,
 ) -> models.Analysis:
+    from ..features import is_multi_user_path_scoping
+    from ..services.export.zip_export import verify_export_token_with_user
+
     analysis = db.query(models.Analysis).filter(
         models.Analysis.analysis_uuid == analysis_uuid
     ).first()
     if not analysis:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found")
 
+    project = analysis.project
+    acting_user: Optional[models.User] = None
+
     if token:
-        valid, _, err = verify_export_token(token, analysis.project.project_uuid, analysis_uuid)
+        valid, _, token_user_id, err = verify_export_token_with_user(
+            token, project.project_uuid, analysis_uuid, expected_type=expected_type
+        )
         if not valid:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=err)
-        return analysis
-
-    if not current_user:
+        if token_user_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token subject")
+        acting_user = db.query(models.User).filter(models.User.id == token_user_id).first()
+        if not acting_user or not acting_user.is_active:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is inactive")
+    elif current_user:
+        acting_user = current_user
+    else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
 
-    project = analysis.project
-    if project.user_id != current_user.id and not current_user.is_superuser:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+    if is_multi_user_path_scoping():
+        if project.user_id != acting_user.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+    else:
+        if project.user_id != acting_user.id and not acting_user.is_superuser:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
 
+    ctx = build_path_auth_context(db, acting_user)
+    bind_auth_context(analysis, ctx)
+    require_project_dir(project, ctx, PathCapability.READ, db=db)
     return analysis
 
 
@@ -1584,7 +1661,7 @@ def check_report_pdf_status(
     analysis: models.Analysis = Depends(get_analysis),
 ):
     """Poll Celery task status for asynchronous report generation."""
-    return _poll_pdf_status(task_id)
+    return _poll_pdf_status(task_id, analysis.analysis_uuid)
 
 
 @router.get("/{analysis_uuid}/report/download")
@@ -1602,6 +1679,7 @@ def download_report_pdf(
         db=db,
         current_user=current_user,
         token=token,
+        expected_type="report",
     )
     return _render_or_serve_pdf(analysis, palette=palette)
 
@@ -1630,7 +1708,7 @@ def check_plots_export_status(
     analysis: models.Analysis = Depends(get_analysis),
 ):
     """Poll Celery task status for asynchronous plot export."""
-    return _poll_pdf_status(task_id)
+    return _poll_pdf_status(task_id, analysis.analysis_uuid)
 
 
 @router.get("/{analysis_uuid}/export/plots/download")
@@ -1649,6 +1727,7 @@ def download_plots_export(
         db=db,
         current_user=current_user,
         token=token,
+        expected_type="plots",
     )
     return _render_or_serve_plots_zip(analysis, palette=palette, style=style)
 
@@ -1738,7 +1817,7 @@ def check_standalone_report_status(
 ):
     """Standalone GET /analysis/{uuid}/report/status/{task_id}."""
     _get_analysis_for_standalone_report(analysis_uuid, db, current_user)
-    return _poll_pdf_status(task_id)
+    return _poll_pdf_status(task_id, analysis_uuid)
 
 
 @analysis_report_router.get("/{analysis_uuid}/report/download")
@@ -1750,7 +1829,9 @@ def download_standalone_report(
     current_user: Optional[models.User] = Depends(security.get_optional_current_user),
 ):
     """Standalone GET /analysis/{uuid}/report/download."""
-    analysis = _get_analysis_for_standalone_report(analysis_uuid, db, current_user, token)
+    analysis = _get_analysis_for_standalone_report(
+        analysis_uuid, db, current_user, token, expected_type="report"
+    )
     return _render_or_serve_pdf(analysis, palette=palette)
 
 
@@ -1778,7 +1859,7 @@ def check_standalone_plots_export_status(
 ):
     """Standalone GET /analysis/{uuid}/export/plots/status/{task_id}."""
     _get_analysis_for_standalone_report(analysis_uuid, db, current_user)
-    return _poll_pdf_status(task_id)
+    return _poll_pdf_status(task_id, analysis_uuid)
 
 
 @analysis_report_router.get("/{analysis_uuid}/export/plots/download")
@@ -1792,7 +1873,9 @@ def download_standalone_plots_export(
     current_user: Optional[models.User] = Depends(security.get_optional_current_user),
 ):
     """Standalone GET /analysis/{uuid}/export/plots/download."""
-    analysis = _get_analysis_for_standalone_report(analysis_uuid, db, current_user, token)
+    analysis = _get_analysis_for_standalone_report(
+        analysis_uuid, db, current_user, token, expected_type="plots"
+    )
     return _render_or_serve_plots_zip(analysis, palette=palette, style=style)
 
 
@@ -1840,30 +1923,46 @@ def export_analysis_zip(
     Stream a deterministic ZIP archive of the analysis direct to disk.
     Supports short-lived signed tokens as well as direct session authentication.
     """
-    from ..services.export.zip_export import verify_export_token, stream_analysis_zip
+    from ..features import is_multi_user_path_scoping
+    from ..services.export.zip_export import verify_export_token_with_user, stream_analysis_zip
     import re
 
-    # Verify authorization via token or current_user
+    acting_user: Optional[models.User] = None
     if token:
-        valid, token_opts, err_msg = verify_export_token(token, project_uuid, analysis_uuid)
+        valid, token_opts, token_user_id, err_msg = verify_export_token_with_user(
+            token, project_uuid, analysis_uuid
+        )
         if not valid:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=err_msg)
+        if token_user_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token subject")
+        acting_user = db.query(models.User).filter(models.User.id == token_user_id).first()
+        if not acting_user or not acting_user.is_active:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is inactive")
         if token_opts:
             include_data = token_opts.get("include_data", include_data)
             include_plots = token_opts.get("include_plots", include_plots)
             include_statistics = token_opts.get("include_statistics", include_statistics)
             style = token_opts.get("style", style)
     elif current_user:
-        # Check permissions through project lookup
-        project = db.query(models.Project).filter(models.Project.project_uuid == project_uuid).first()
-        if not project or (project.user_id != current_user.id and not current_user.is_superuser):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+        acting_user = current_user
     else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication token required")
 
-    # Fetch analysis record
+    project = db.query(models.Project).filter(models.Project.project_uuid == project_uuid).first()
+    if not project:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+    if is_multi_user_path_scoping():
+        if project.user_id != acting_user.id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+    else:
+        if project.user_id != acting_user.id and not acting_user.is_superuser:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not enough permissions")
+
+    # Fetch analysis record strictly scoped to project
     analysis = db.query(models.Analysis).filter(
-        models.Analysis.analysis_uuid == analysis_uuid
+        models.Analysis.analysis_uuid == analysis_uuid,
+        models.Analysis.project_id == project.id,
     ).first()
     if not analysis:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found")
@@ -1874,11 +1973,17 @@ def export_analysis_zip(
             detail=f"Analysis export requires status COMPLETED (current status: {analysis.status})",
         )
 
-    project = analysis.project
+    ctx = build_path_auth_context(db, acting_user)
     is_cpmg = analysis.analysis_type.upper() == "CPMG"
     is_exchange = analysis.analysis_type.upper() == "EXCHANGE"
     folder_name = "exchange_fitting" if is_exchange else ("cpmg_fitting" if is_cpmg else "cest_fitting")
-    run_dir = os.path.join(project.local_directory_path, folder_name, analysis.analysis_uuid)
+    run_dir = authorize_or_http(
+        ctx,
+        os.path.join(project.local_directory_path, folder_name, analysis.analysis_uuid),
+        PathCapability.READ,
+        must_exist=True,
+        db=db,
+    ).str_path
 
     clean_name = re.sub(r"[^A-Za-z0-9_-]", "_", analysis.name.strip()).lower()
     short_uuid = analysis.analysis_uuid[:8]
@@ -1977,13 +2082,13 @@ def get_cest_profiles(
     Returns profile data for each residue for the Pick CEST interface.
     """
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    run_dir = authorized_run_dir(analysis, "cest_fitting")
     config_path = os.path.join(run_dir, "config.json")
 
     if not os.path.exists(config_path):
         return {"profiles": []}
 
-    with open(config_path, "r") as f:
+    with open_project_file(analysis.project, config_path, "r") as f:
         config = json.load(f)
 
     data_files = config.get("data_files", {})
@@ -1995,14 +2100,14 @@ def get_cest_profiles(
         else:
             residue_name, b1_label = key, "unknown"
 
-        if not os.path.exists(filepath):
+        if not data_file_allowed(filepath, run_dir) or not os.path.exists(filepath):
             continue
 
         try:
             offsets = []
             intensities = []
             uncertainties = []
-            with open(filepath, "r") as f:
+            with open_project_file(project, filepath, "r") as f:
                 for line in f:
                     line = line.strip()
                     if not line or line.startswith("#"):
@@ -2032,12 +2137,13 @@ def get_cest_profiles(
                 "uncertainties": uncertainties,
                 "filepath": filepath,
             })
-        except Exception as e:
+        except Exception:
+            logger.warning("Unreadable CEST profile %s", filepath, exc_info=True)
             if residue_name not in grouped_profiles:
                 grouped_profiles[residue_name] = []
             grouped_profiles[residue_name].append({
                 "b1": b1_label,
-                "error": str(e),
+                "error": "Could not read this profile",
                 "filepath": filepath,
             })
 
@@ -2060,21 +2166,6 @@ def get_cest_profiles(
 GAMMA_N15_RATIO = 0.10136  # γ(15N) / γ(1H)
 
 
-def _parse_f3list(path: str) -> list:
-    """Parse f3list file (ppm values, one per line)."""
-    values = []
-    with open(path, "r") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            try:
-                values.append(float(line))
-            except ValueError:
-                pass
-    return values
-
-
 @router.post("/{analysis_uuid}/cest/generate")
 def generate_cest_files(
     request: dict,
@@ -2090,15 +2181,26 @@ def generate_cest_files(
         raise HTTPException(status_code=400, detail="No spectra selected")
 
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cest_fitting", analysis.analysis_uuid)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
+
+    spectra = get_project_spectra_or_400(db, analysis.project_id, spectrum_ids)
+    if not spectra:
+        raise HTTPException(status_code=404, detail="No spectra found")
+
+    if ctx is not None:
+        for spec in spectra:
+            for f in ("file_path", "results_json_path", "f3list_path"):
+                val = getattr(spec, f, None)
+                if val:
+                    authorize_or_http(ctx, val, PathCapability.READ, base_dir=project.local_directory_path, db=db)
+
+    run_dir = authorized_run_dir(analysis, "cest_fitting", PathCapability.WRITE)
     data_dir = os.path.join(run_dir, "data")
     experiments_dir = os.path.join(run_dir, "experiments")
     os.makedirs(data_dir, exist_ok=True)
     os.makedirs(experiments_dir, exist_ok=True)
-
-    spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(spectrum_ids)).all()
-    if not spectra:
-        raise HTTPException(status_code=404, detail="No spectra found")
 
     generated_data_files = {}
     experiment_tomls = []
@@ -2110,7 +2212,7 @@ def generate_cest_files(
     existing_cfg_temp = {}
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as f:
+            with open_project_file(analysis.project, config_path, "r") as f:
                 existing_cfg_temp = json.load(f)
         except Exception:
             pass
@@ -2175,7 +2277,7 @@ def generate_cest_files(
         else:
             block_settings["filter_offsets"] = [[0.0, float(b1)]]
 
-        exp_filename = f"{module_name}_{b1_label}.toml"
+        exp_filename = validate_clean_child_name(f"{module_name}_{b1_label}.toml")
         exp_path = os.path.join(experiments_dir, exp_filename)
         
         try:
@@ -2217,7 +2319,7 @@ def generate_cest_files(
 
     existing_config = {}
     if os.path.exists(config_path):
-        with open(config_path, "r") as f:
+        with open_project_file(analysis.project, config_path, "r") as f:
             existing_config = json.load(f)
 
     existing_config["data_files"] = generated_data_files
@@ -2228,9 +2330,9 @@ def generate_cest_files(
     existing_config["metadata"] = metadata
     existing_config["hsqc_shifts"] = hsqc_shifts
     existing_config["use_height"] = bool(request.get("use_height", False))
-    write_experiment_tomls(sync_masks_into_experiments(existing_config))
+    write_experiment_tomls(sync_masks_into_experiments(existing_config), run_dir)
 
-    with open(config_path, "w") as f:
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(existing_config, f, indent=2)
 
 

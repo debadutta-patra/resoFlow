@@ -24,7 +24,13 @@ For scripted/unattended installs on any platform, pass CLI flags:
 | `--api-port PORT` | Override the internal backend API port explicitly. |
 | `--lan` | Allow access over local network (binds to `0.0.0.0` instead of `127.0.0.1`). |
 | `--bind IP` | Bind IP address for Web UI (default `127.0.0.1`). |
-| `--extra-browse-root PATH` | Additional host directory the file browser may reach, beyond the data directory. Repeat for several. Sets up the container bind mount and the backend setting together. See [Extra browsable directories](browse-roots.md). |
+| `--multi-user` | Enable strict per-user path scoping (`RESOFLOW_PATH_SCOPING_MODE=multi_user`). See [Multi-user setup and management](multi-user-setup.md). |
+| `--single-user` | Explicitly use single-user process-wide roots (`RESOFLOW_PATH_SCOPING_MODE=single_user`, default). |
+| `--public-url URL` | Public HTTPS origin when served behind a reverse proxy (e.g. `https://resoflow.yourlab.edu`); derives `CORS_ORIGINS` and `RESOFLOW_TRUSTED_HOSTS`, and turns on `--multi-user` unless `--single-user` is given. See [Web server and network exposure](webserver-and-exposure.md). |
+| `--cors-origins LIST` | Comma-separated allowed CORS origins (overrides `--public-url` default). |
+| `--trusted-hosts LIST` | Comma-separated allowed `Host` headers (overrides `--public-url` default). |
+| `--disable-registration` | Set `RESOFLOW_ALLOW_REGISTRATION=false` (admin-created accounts only). |
+| `--extra-browse-root PATH` | Additional host directory the file browser may reach, beyond the data directory. Repeat for several. Add `:ro` to the path to mount it read-only. Sets up the container bind mount and the backend setting together. See [Extra browsable directories](browse-roots.md). |
 | `-d`, `--data-dir PATH` | Host directory for project/spectra storage (default `~/.local/share/resoflow/projects`). |
 | `--podman PATH` | Path to Podman binary, directory, or static `.tar.gz` archive (default: uses `podman` in `$PATH` or auto-detects bundled Podman). |
 | `--use-bundled-podman` | Extract and use the bundled static Podman archive from the offline distribution bundle. |
@@ -33,7 +39,7 @@ For scripted/unattended installs on any platform, pass CLI flags:
 | `--keep-images N` | Superseded images kept per component as rollback points (default `1`). Same as `RESOFLOW_KEEP_IMAGES`. |
 | `--no-image-cleanup` | Leave superseded images on disk. Same as `RESOFLOW_IMAGE_CLEANUP=0`. |
 | `--admin-email EMAIL` | Initial administrator account email. |
-| `--admin-password PWD` | Initial administrator account password. |
+| `--admin-password PWD` | Initial administrator account password, 8 to 72 characters. |
 | `--admin-name NAME` | Initial administrator full name (default `Administrator`). |
 | `--skip-admin` / `--no-admin` | Don't create an admin account during install. |
 | `-y`, `--non-interactive` | Run unattended, using flags/defaults instead of prompting. |

@@ -76,3 +76,13 @@ def test_path_utils_projects_extra_swap(tmp_path, monkeypatch):
     assert found is not None
     assert Path(found).name == "target.ft2"
 
+
+
+def test_extra_mounts_reads_the_installer_format(monkeypatch):
+    from app.services.path_utils import get_extra_mount_pairs
+
+    monkeypatch.setenv("RESOFLOW_EXTRA_MOUNTS", "/mnt/a:/data/extra/a:ro;/mnt/b:/data/extra/b;")
+    assert [(str(h), str(c)) for h, c in get_extra_mount_pairs()] == [
+        ("/mnt/a", "/data/extra/a"),
+        ("/mnt/b", "/data/extra/b"),
+    ]

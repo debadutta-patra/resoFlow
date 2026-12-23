@@ -14,7 +14,7 @@ Type=notify
 NotifyAccess=all
 ExecStop=-/usr/bin/podman rm -v -f -i resoflow-redis
 ExecStopPost=-/usr/bin/podman rm -v -f -i resoflow-redis
-ExecStart=/usr/bin/podman run --name resoflow-redis --replace --rm --cgroups=split --sdnotify=conmon -d -v resoflow-redisdata:/data:Z --health-cmd "redis-cli ping || exit 1" --health-interval 5s --health-retries 5 --health-timeout 5s --pod resoflow docker.io/library/redis:7-alpine
+ExecStart=/usr/bin/podman run --name resoflow-redis --cap-drop=ALL --security-opt=no-new-privileges --cap-add=CHOWN --cap-add=DAC_OVERRIDE --cap-add=FOWNER --cap-add=SETGID --cap-add=SETUID --replace --rm --cgroups=split --sdnotify=conmon -d --env-file %h/.config/resoflow/resoflow.env -v resoflow-redisdata:/data:Z --health-cmd "sh -c 'if [ -n \"$REDIS_PASSWORD\" ]; then REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping; else redis-cli ping; fi' || exit 1" --health-interval 5s --health-retries 5 --health-timeout 5s --pod resoflow docker.io/library/redis:7-alpine@sha256:1db42ccef14898aa29bae778452d567534b59c107129cbc1163fb552de184d3c sh -c 'if [ -n "$REDIS_PASSWORD" ]; then exec redis-server --requirepass "$REDIS_PASSWORD"; else exec redis-server; fi'
 
 [Install]
 WantedBy=default.target

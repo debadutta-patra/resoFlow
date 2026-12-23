@@ -1449,9 +1449,7 @@ class TestFrontendUrlsMatchRoutes(TestSpectralDensityApi):
         found = re.findall(r"`(/api/[^`]*)`", source)
         self.assertTrue(found, "no API URLs found in the manager")
 
-        registered = {
-            r.path for r in app.routes if getattr(r, "path", "").startswith("/api/")
-        }
+        registered = set(app.openapi()["paths"])
 
         for raw in found:
             # ${expr} -> the route's own parameter placeholder

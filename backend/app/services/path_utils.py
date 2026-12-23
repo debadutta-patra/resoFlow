@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 from typing import Optional, Union
 
@@ -10,14 +11,17 @@ def get_container_data_root() -> Optional[str]:
 
 def get_extra_mount_pairs() -> list[tuple[Path, Path]]:
     """
-    Parse RESOFLOW_EXTRA_MOUNTS (e.g. host_path:container_path, ...) into list of (host_p, container_p).
+    Parse RESOFLOW_EXTRA_MOUNTS into (host, container) pairs.
+
+    The installer writes ``host:container[:ro]`` entries separated by ``;``.
+    Commas and whitespace separate entries too.
     """
     raw = os.getenv("RESOFLOW_EXTRA_MOUNTS")
     if not raw:
         return []
     pairs: list[tuple[Path, Path]] = []
-    tokens = [t.strip() for part in raw.split(",") for t in part.split() if t.strip()]
-    for token in tokens:
+    for token in re.split(r"[;,\s]+", raw):
+        token = token.removesuffix(":ro")
         if ":" in token:
             h, c = token.split(":", 1)
             if h.strip() and c.strip():
@@ -26,6 +30,50 @@ def get_extra_mount_pairs() -> list[tuple[Path, Path]]:
                 except Exception:
                     pass
     return pairs
+
+def translate_host_to_container_strict(path: Union[Path, str, None]) -> Optional[str]:
+    """Deterministic host-to-container translation without heuristic root swapping.
+
+    Unlike ``to_container_path``/``find_existing_path``, this helper never probes
+    unrelated mount roots (such as swapping ``/data/projects`` and ``/data/extra``)
+    and never falls back to ``base_dir / basename``. It maps only configured
+    ``RESOFLOW_HOST_DATA_ROOT -> RESOFLOW_CONTAINER_DATA_ROOT`` and
+    ``RESOFLOW_EXTRA_MOUNTS`` pairs, returning the resolved canonical path in
+    this runtime environment.
+    """
+    if not path:
+        return None
+    path_str = str(path).strip()
+    if not path_str:
+        return None
+
+    candidate = Path(path_str)
+    host_root = get_host_data_root()
+    container_root = get_container_data_root()
+
+    if host_root and container_root:
+        host_root_p = Path(host_root).resolve()
+        container_root_p = Path(container_root).resolve()
+        try:
+            # First check lexical containment (without resolving host symlinks
+            # that may not exist inside the container), then resolve the mapped
+            # container path so container-visible symlinks are canonicalized.
+            norm_candidate = Path(os.path.normpath(path_str))
+            rel = norm_candidate.relative_to(host_root_p)
+            return str((container_root_p / rel).resolve())
+        except ValueError:
+            pass
+
+    for host_p, container_p in get_extra_mount_pairs():
+        try:
+            norm_candidate = Path(os.path.normpath(path_str))
+            rel = norm_candidate.relative_to(host_p)
+            return str((container_p / rel).resolve())
+        except ValueError:
+            pass
+
+    return str(candidate.resolve())
+
 
 def to_container_path(path: Union[Path, str, None]) -> Optional[str]:
     """

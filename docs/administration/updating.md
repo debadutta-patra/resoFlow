@@ -9,7 +9,7 @@ There is no update script and no image registry: every resoFlow image is local (
 systemctl --user start resoflow-backup.service     # Linux / WSL equivalent
 ```
 
-This dumps **Postgres only**. Copy your project data directory separately — see [Backing up and restoring](backup-and-restore.md).
+This saves the database and settings. Project files are included only if you have turned that on — see [Backing up and restoring](backup-and-restore.md).
 
 ## 2. Standard update (from source)
 
@@ -43,7 +43,7 @@ Then:
                             # add --lan if the install was originally LAN-bound
 ```
 
-Your `SECRET_KEY` and Postgres password are preserved (they're only generated when `resoflow.env` doesn't exist), so existing logins and the database keep working. Note that re-running the installer refreshes only `WEB_PORT`, `API_PORT`, `RESOFLOW_HOST_DATA_ROOT`, and `RESOFLOW_SELINUX_MOUNT` — **new** configuration keys introduced by a release are not back-filled, so after a major update compare your `~/.config/resoflow/resoflow.env` against the template block in `deploy/install.sh` and add anything missing by hand. Any manual edits you made to installed unit files are overwritten.
+Your `SECRET_KEY` and Postgres password are preserved (they're only generated when `resoflow.env` doesn't exist), so existing logins and the database keep working. Security settings that older installs lack are added without touching values you have set (listed in [Configuration](configuration.md)). Other new settings use their defaults until you add them. Any manual edits you made to installed unit files are overwritten.
 
 ## 4. Air-gapped update
 

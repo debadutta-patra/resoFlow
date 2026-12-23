@@ -96,7 +96,17 @@ def _prune(run_dir: Path) -> None:
         shutil.rmtree(d, ignore_errors=True)
 
 
-def queue_test_run(run_dir: Path, *, method_toml: str, parameter_toml: Optional[str], model: str, residue: str, experiments: Optional[list]) -> dict[str, Any]:
+def queue_test_run(
+    run_dir: Path,
+    *,
+    method_toml: str,
+    parameter_toml: Optional[str],
+    model: str,
+    residue: str,
+    experiments: Optional[list],
+    analysis_uuid: Optional[str] = None,
+    owner_user_id: Optional[int] = None,
+) -> dict[str, Any]:
     """Validate the reduction, record a queued status and dispatch the Celery task."""
     test_method = make_test_method(method_toml, residue)
     test_id = uuid.uuid4().hex[:12]
@@ -111,7 +121,10 @@ def queue_test_run(run_dir: Path, *, method_toml: str, parameter_toml: Optional[
     }
     write_status(run_dir, test_id, status)
     _prune(run_dir)
-    run_test_fit_task.apply_async(args=[str(run_dir), test_id, test_method, parameter_toml, model, residue, experiments])
+    run_test_fit_task.apply_async(
+        args=[str(run_dir), test_id, test_method, parameter_toml, model, residue, experiments],
+        kwargs={"analysis_uuid": analysis_uuid, "owner_user_id": owner_user_id},
+    )
     return status
 
 
@@ -191,5 +204,46 @@ def _with_evaluations(target: Path, method: str, model: str, experiments: Option
 
 
 @celery_app.task(name="app.services.fitting.test_run.run_test_fit_task")
-def run_test_fit_task(run_dir: str, test_id: str, test_method: str, parameter_toml: Optional[str], model: str, residue: str, experiments: Optional[list]) -> dict[str, Any]:
-    return execute_test_run(Path(run_dir), test_id, test_method, parameter_toml, model, residue, experiments)
+def run_test_fit_task(
+    run_dir: str,
+    test_id: str,
+    test_method: str,
+    parameter_toml: Optional[str],
+    model: str,
+    residue: str,
+    experiments: Optional[list],
+    analysis_uuid: Optional[str] = None,
+    owner_user_id: Optional[int] = None,
+) -> dict[str, Any]:
+    from ... import database, models
+    from ...features import is_multi_user_path_scoping
+    from ..path_auth import (
+        PathAuthError,
+        PathCapability,
+        authorize_analysis_task,
+        authorize_path,
+        build_worker_auth_context,
+    )
+
+    resolved_run_dir = Path(run_dir)
+    if is_multi_user_path_scoping() or analysis_uuid is not None or owner_user_id is not None:
+        db = next(database.get_db())
+        try:
+            if analysis_uuid:
+                analysis = db.query(models.Analysis).filter(
+                    models.Analysis.analysis_uuid == analysis_uuid
+                ).first()
+                if not analysis:
+                    return {"test_id": test_id, "state": "failed", "error": "Analysis not found"}
+                ctx = authorize_analysis_task(
+                    db, analysis, require_write=True, expected_owner_id=owner_user_id
+                )
+            else:
+                ctx = build_worker_auth_context(db, owner_user_id)
+            resolved_run_dir = authorize_path(ctx, run_dir, PathCapability.WRITE, db=db).canonical_path
+        except PathAuthError as exc:
+            return {"test_id": test_id, "state": "failed", "error": exc.user_message}
+        finally:
+            db.close()
+
+    return execute_test_run(resolved_run_dir, test_id, test_method, parameter_toml, model, residue, experiments)

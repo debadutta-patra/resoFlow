@@ -9,8 +9,10 @@ Administrators manage accounts in the **Admin Console**, reached from the shield
 ## Who can see what
 
 - Each project belongs to the user who created it, and appears only in that user's dashboard and project list.
-- Every project request is checked for ownership on the server. A superuser may open any project by its address.
-- The file browser is limited to the data directory and the configured extra directories, whoever is signed in. See [Extra browsable directories](browse-roots.md).
+- Every project request is checked for ownership on the server.
+  - In `single_user` mode (`RESOFLOW_PATH_SCOPING_MODE=single_user`, default for workstation installs), a superuser may open any project by its address and the file browser serves the process-wide data directory plus configured extra directories (see [Extra browsable directories](browse-roots.md)).
+  - In `multi_user` mode (`RESOFLOW_PATH_SCOPING_MODE=multi_user`), every user can browse, read, write, create projects in, import from, analyze, export, or delete **only** directories explicitly granted to their account or a path group they belong to. Superusers are strictly control-plane administrators (managing users, principals, path grants, groups, and audit logs in the **Admin Console** or via `python -m app.cli`) and have **no** dataplane bypass to another user's projects or ungranted directories.
+- Revoking a path grant or deactivating a user takes effect immediately on subsequent API requests, signed export downloads, and queued Celery tasks.
 
 ## Sessions
 

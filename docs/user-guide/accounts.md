@@ -10,9 +10,13 @@ Every resoFlow user has an account. New accounts stay inactive until an administ
 
 ## Signing in
 
-Sign in with your email address and password. Sessions last 24 hours by default (`ACCESS_TOKEN_EXPIRE_MINUTES`), after which you sign in again.
+Sign in with your email address and password. A session lasts as long as your administrator set it to, usually 8 or 24 hours, after which you sign in again. After ten wrong passwords in five minutes, wait a few minutes before trying again.
 
 Use the theme toggle in the top corner to switch between light and dark mode. The choice is remembered per browser.
+
+## Changing your password
+
+Choose the key icon in the top bar. Enter your current password and a new one of at least 8 characters. Your other sessions are signed out; the one you are using stays signed in.
 
 !!! example "Screenshot placeholder · `accounts-sign-in`"
     The sign-in page with the **Create an account** link and the theme toggle visible.
@@ -26,7 +30,7 @@ Administrators (superusers) see an **Admin Console** link, a shield icon, on the
 | --- | --- |
 | **Activate** / **Deactivate** | Approve a pending account, or revoke access. Deactivation applies on the user's next request, not only at their next sign-in. |
 | **Make Admin** / **Revoke Admin** | Grant or remove superuser rights. |
-| **Password** | Set a new password for the user. |
+| **Password** | Set a new password for the user and sign them out everywhere. |
 | **Delete** | Remove the account permanently. |
 
 You cannot change your own superuser status, deactivate yourself or delete yourself, so an administrator cannot lock themselves out.

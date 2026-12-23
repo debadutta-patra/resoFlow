@@ -98,6 +98,8 @@ def test_fit_exponential_decay():
 def test_preflight_validation_missing_delay_list(tmp_path):
     db = MagicMock()
     analysis = MagicMock()
+    # A MagicMock invents this attribute, which would read as a multi-user account.
+    analysis._path_auth_ctx = analysis.project._path_auth_ctx = None
     analysis.analysis_type = "R1"
     analysis.parameters = "{}"
 

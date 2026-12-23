@@ -18,6 +18,13 @@ from typing import Iterable, Optional
 
 from resoflow.chemex_api.spec import FitJobSpec
 
+from .config_paths import (
+    check_experiment_toml,
+    check_run_inputs,
+    experiment_filename,
+    read_experiment_toml,
+)
+
 
 def _link_or_copy(src: Path, dest: Path) -> None:
     try:
@@ -91,24 +98,15 @@ def _stage_configured_experiments(run_dir: Path, target: Path, experiments: list
     """Write exactly the experiments a run would use (the saved config's generatedExperiments).
 
     The run task clears Experiments/ and writes these, so stale files left in the run
-    directory by earlier generations must not be validated. Only base file names are used,
-    and a saved ``path`` is read only if it lies inside the run directory.
+    directory by earlier generations must not be validated. A saved ``path`` is never read:
+    an entry without inline TOML comes from the run's own experiment folders.
     """
     dest = target / "Experiments"
     dest.mkdir(parents=True, exist_ok=True)
     _alias(target / "experiments", "Experiments")
-    root = run_dir.resolve()
     for i, entry in enumerate(experiments):
-        if isinstance(entry, dict):
-            name = Path(str(entry.get("filename") or f"exp_{i}.toml")).name
-            text = entry.get("toml_content") or ""
-            if not text and entry.get("path"):
-                src = Path(str(entry["path"]))
-                src = (src if src.is_absolute() else run_dir / src).resolve()
-                if src.is_file() and (src == root or root in src.parents):
-                    text = src.read_text(encoding="utf-8")
-        else:
-            name, text = f"exp_{i}.toml", str(entry)
+        name = experiment_filename(entry, i)
+        text = read_experiment_toml(entry, run_dir, i) if isinstance(entry, dict) else str(entry)
         if text.strip():
             (dest / name).write_text(text, encoding="utf-8")
     return dest
@@ -137,6 +135,7 @@ def stage_validation_workspace(
     src = run_dir if run_dir is not None and run_dir.is_dir() else None
 
     if src is not None:
+        check_run_inputs(src)
         _stage_data(src, target)
     if src and experiments:
         exp_dir = _stage_configured_experiments(src, target, experiments)
@@ -148,6 +147,10 @@ def stage_validation_workspace(
         if src and stage_methods
         else _mkdirs(target, "Methods")
     )
+
+    if src is not None:
+        for f in exp_dir.glob("*.toml"):
+            check_experiment_toml(f.read_text(encoding="utf-8"), src)
 
     experiment_files = [f"Experiments/{f.name}" for f in sorted(exp_dir.glob("*.toml"))]
 

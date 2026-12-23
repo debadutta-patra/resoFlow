@@ -4,8 +4,11 @@ analysis' generated profiles; nothing is written)."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 from typing import Any, Optional
+
+logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -19,8 +22,10 @@ from ..services.inspection.cest_sources import (
     normalize_masks,
     time_t1_by_label,
 )
+from ..services.path_auth import PathCapability, open_project_file
+from ..services.fitting.config_paths import confine_config_paths
 from ..services.path_utils import to_container_path
-from .deps import get_analysis
+from .deps import authorize_or_http, get_analysis, require_project_dir
 
 router = APIRouter(
     prefix="/api/projects/{project_uuid}/analysis/{analysis_uuid}/inspection",
@@ -40,17 +45,23 @@ def _analysis_config(analysis: models.Analysis) -> dict:
     loc = _CONFIG_LOCATIONS.get(analysis.analysis_type)
     if not loc:
         raise HTTPException(status_code=400, detail=f"No CEST inspection for analysis type {analysis.analysis_type}")
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(analysis.project, ctx, PathCapability.READ)
     project_dir = analysis.project.local_directory_path
     if analysis.analysis_type == "EXCHANGE":
         project_dir = to_container_path(project_dir) or project_dir
     path = os.path.join(project_dir, loc[0], analysis.analysis_uuid, loc[1])
+    if ctx is not None:
+        path = authorize_or_http(ctx, path, PathCapability.READ).str_path
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="No generated experiments yet")
     try:
-        with open(path, "r") as f:
-            return json.load(f)
-    except (OSError, ValueError) as e:
-        raise HTTPException(status_code=500, detail=f"Unreadable analysis config: {e}")
+        with open_project_file(analysis.project, path, "r") as f:
+            return confine_config_paths(json.load(f), os.path.dirname(path))
+    except (OSError, ValueError):
+        logger.exception("Unreadable analysis config for %s", analysis.analysis_uuid)
+        raise HTTPException(status_code=500, detail="Unreadable analysis config. Please check server logs.")
 
 
 class OneStateRequest(BaseModel):

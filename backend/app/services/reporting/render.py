@@ -6,16 +6,19 @@ Implements Phase D of the WeasyPrint reporting migration per docs/reporting/weas
 
 from __future__ import annotations
 
+import html
 import io
 import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
+from urllib.parse import unquote, urlparse
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape, StrictUndefined
 from markupsafe import Markup
 import numpy as np
 import pypdf
 import weasyprint
+from weasyprint.urls import URLFetcher
 
 from .model import ReportModel, ResidueRecord, StepReportModel, is_param_excluded
 from .formatting import format_with_error, SOURCE_SUPERSCRIPTS_HTML, format_subscript_html
@@ -282,7 +285,7 @@ def _rate_html(record: Any, attr: str, param_name: str) -> str:
 
     parts = []
     for field_label, resolved in entries:
-        mhz = field_label.upper().replace("MHZ", "").strip()
+        mhz = html.escape(field_label.upper().replace("MHZ", "").strip(), quote=True)
         value = format_with_error(resolved, style="html", include_unit=False)
         parts.append(
             f'<span class="rate-field">{value}'
@@ -1180,6 +1183,31 @@ def render_weasy_html(
     return template.render(**ctx)
 
 
+class _SafeURLFetcher(URLFetcher):
+    """Restrict WeasyPrint URL fetches to embedded image data URIs and files under one directory."""
+
+    def __init__(self, allowed_root: Path):
+        super().__init__(allowed_protocols=("data", "file"), allow_redirects=False)
+        self._allowed_root = allowed_root.resolve()
+
+    def fetch(self, url: str, headers: Any = None):
+        parsed = urlparse(url)
+        scheme = (parsed.scheme or "").lower()
+        if scheme == "data":
+            if not url.lower().startswith("data:image/"):
+                raise ValueError("Blocked non-image data URI in PDF renderer")
+        elif scheme == "file":
+            if not Path(unquote(parsed.path)).resolve().is_relative_to(self._allowed_root):
+                raise ValueError("Blocked file URI outside allowed static directory")
+        else:
+            raise ValueError(f"Blocked external URL scheme '{scheme}' in PDF renderer")
+        return super().fetch(url, headers)
+
+
+def _make_safe_url_fetcher(allowed_root: Path) -> URLFetcher:
+    return _SafeURLFetcher(allowed_root)
+
+
 def render_weasy_pdf(
     template_name: str,
     context: Dict[str, Any],
@@ -1187,13 +1215,17 @@ def render_weasy_pdf(
     static_dir: Optional[Path] = None,
 ) -> bytes:
     """Render a Jinja2 template directly to PDF bytes via WeasyPrint."""
-    s_dir = static_dir or STATIC_DIR
+    s_dir = (static_dir or STATIC_DIR).resolve()
     ctx = dict(context)
-    ctx["static_dir"] = str(s_dir.resolve())
+    ctx["static_dir"] = str(s_dir)
     ctx.setdefault("css_content", "")
     html_str = render_weasy_html(template_name, ctx, template_dir=template_dir)
-    html = weasyprint.HTML(string=html_str, base_url=str(s_dir.resolve()))
-    return html.write_pdf()
+    html_doc = weasyprint.HTML(
+        string=html_str,
+        base_url=str(s_dir),
+        url_fetcher=_make_safe_url_fetcher(s_dir),
+    )
+    return html_doc.write_pdf()
 
 
 def render_html(

@@ -1,9 +1,38 @@
+{
+    servers {
+        # Whose X-Forwarded-* headers to believe; web-entrypoint.sh sets this.
+        # The default is a documentation address nothing can connect from, so a
+        # directly reachable install trusts nobody.
+        trusted_proxies static {$RESOFLOW_TRUSTED_PROXIES:192.0.2.1/32}
+        trusted_proxies_strict
+    }
+}
+
 :{$WEB_PORT:8080} {
     root * /srv/dist
 
+    encode zstd gzip
+
+    request_body {
+        max_size 105MB
+    }
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+        -Server
+    }
+
     @api path /api/* /auth/* /openapi.json /redoc*
     handle @api {
-        reverse_proxy 127.0.0.1:{$API_PORT:8000}
+        reverse_proxy 127.0.0.1:{$API_PORT:8000} {
+            # One address, already verified, so the API never parses a client's list.
+            header_up X-Real-IP {client_ip}
+            header_up X-Forwarded-For {client_ip}
+        }
     }
 
     # In-app documentation: the site built from docs/ (see Containerfile.web).

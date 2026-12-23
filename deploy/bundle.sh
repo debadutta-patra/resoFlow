@@ -152,6 +152,12 @@ REDIS_IMAGE="${REDIS_IMAGE:-docker.io/library/redis:7-alpine}"
 # 5. Export Container Images
 echo -e "\n${BLUE}[3/5] Exporting container images to ${BUNDLE_DIR}/images/ (this may take a few minutes)...${NC}"
 
+# Pull by digest, then tag: an archive cannot carry a digest reference.
+for pinned in "${POSTGRES_IMAGE}" "${REDIS_IMAGE}"; do
+    podman image exists "${pinned}" || podman pull "${pinned}"
+    podman tag "${pinned}" "${pinned%@*}"
+done
+
 IMAGES_TO_SAVE=(
     "localhost/resoflow-api:latest"
     "localhost/resoflow-worker:latest"

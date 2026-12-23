@@ -24,7 +24,9 @@ import json
 import logging
 import os
 import re
+import secrets
 import shutil
+import threading
 import time
 import zipfile
 from dataclasses import asdict
@@ -33,6 +35,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Generator, List, Optional, Set, Tuple, Union
 
 from ..fitting.chemex_output import parse_output_tree
+from ..fitting.config_paths import check_run_inputs, project_root_of
+from ..path_auth import open_beneath
 from ..reporting.formatting import format_with_error
 from ..reporting.kinetics import propagate_derived_kinetics
 from ..reporting.provenance import extract_report_provenance
@@ -45,8 +49,26 @@ logger = logging.getLogger(__name__)
 # Fixed deterministic timestamp for archive reproducibility
 DETERMINISTIC_DATETIME: Tuple[int, int, int, int, int, int] = (2026, 1, 1, 0, 0, 0)
 
-# In-memory single-use token consumption registry
-_CONSUMED_TOKENS: Set[str] = set()
+# Expiration-indexed single-use token registry (jti/token -> exp epoch).
+# Only expired entries are pruned so active tokens cannot be replayed by flooding.
+_CONSUMED_LOCK = threading.Lock()
+_CONSUMED_TOKENS: Dict[str, int] = {}
+_EXPORT_KEY_PURPOSE = b"resoflow:export-token:v1"
+
+
+def _export_signing_key() -> bytes:
+    """Derive a domain-separated HMAC key from SECRET_KEY for export tokens."""
+    return hmac.new(
+        SECRET_KEY.encode("utf-8"),
+        _EXPORT_KEY_PURPOSE,
+        hashlib.sha256,
+    ).digest()
+
+
+def _prune_expired_consumed_locked(now: int) -> None:
+    expired = [k for k, exp in _CONSUMED_TOKENS.items() if exp < now]
+    for k in expired:
+        _CONSUMED_TOKENS.pop(k, None)
 
 
 def generate_export_token(
@@ -57,7 +79,7 @@ def generate_export_token(
     validity_seconds: int = 60,
 ) -> str:
     """
-    Generate a short-lived (60s) HMAC-signed single-use download token.
+    Generate a short-lived HMAC-signed single-use download token.
     """
     expires_at = int(time.time()) + validity_seconds
     payload_dict = {
@@ -65,17 +87,72 @@ def generate_export_token(
         "a": analysis_uuid,
         "u": user_id,
         "exp": expires_at,
+        "jti": secrets.token_hex(16),
         "opt": options or {},
     }
     payload_str = json.dumps(payload_dict, sort_keys=True)
     sig = hmac.new(
-        SECRET_KEY.encode("utf-8"),
+        _export_signing_key(),
         payload_str.encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()
     # Combine payload (hex-encoded) with signature
     token = f"{payload_str.encode('utf-8').hex()}.{sig}"
     return token
+
+
+def verify_export_token_with_user(
+    token: str,
+    project_uuid: str,
+    analysis_uuid: str,
+    expected_type: Optional[str] = None,
+) -> Tuple[bool, Optional[Dict[str, Any]], Optional[int], str]:
+    """
+    Verify signature, expiration, optional token type, and single-use state of an export token.
+    Returns (is_valid, options_dict, user_id, error_message).
+    """
+    if not token or "." not in token:
+        return False, None, None, "Invalid token format"
+
+    try:
+        hex_payload, sig = token.split(".", 1)
+        payload_str = bytes.fromhex(hex_payload).decode("utf-8")
+        expected_sig = hmac.new(
+            _export_signing_key(),
+            payload_str.encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+
+        if not hmac.compare_digest(sig, expected_sig):
+            return False, None, None, "Invalid token signature"
+
+        payload = json.loads(payload_str)
+        if payload.get("p") != project_uuid or payload.get("a") != analysis_uuid:
+            return False, None, None, "Token does not match requested project/analysis"
+
+        now = int(time.time())
+        exp = int(payload.get("exp", 0))
+        if exp < now:
+            return False, None, None, "Token has expired"
+
+        opts = payload.get("opt") or {}
+        if expected_type is not None:
+            token_type = opts.get("type")
+            if token_type is not None and token_type != expected_type:
+                return False, None, None, "Token is not valid for this export type"
+
+        token_id = str(payload.get("jti") or token)
+        with _CONSUMED_LOCK:
+            _prune_expired_consumed_locked(now)
+            if token_id in _CONSUMED_TOKENS:
+                return False, None, None, "Token already used (single-use)"
+            _CONSUMED_TOKENS[token_id] = exp
+
+        raw_uid = payload.get("u")
+        user_id = int(raw_uid) if raw_uid is not None else None
+        return True, opts, user_id, ""
+    except Exception:
+        return False, None, None, "Token verification failed"
 
 
 def verify_export_token(
@@ -87,41 +164,8 @@ def verify_export_token(
     Verify signature, expiration, and single-use state of an export token.
     Returns (is_valid, options_dict, error_message).
     """
-    if not token or "." not in token:
-        return False, None, "Invalid token format"
-
-    if token in _CONSUMED_TOKENS:
-        return False, None, "Token already used (single-use)"
-
-    try:
-        hex_payload, sig = token.split(".", 1)
-        payload_str = bytes.fromhex(hex_payload).decode("utf-8")
-        expected_sig = hmac.new(
-            SECRET_KEY.encode("utf-8"),
-            payload_str.encode("utf-8"),
-            hashlib.sha256,
-        ).hexdigest()
-
-        if not hmac.compare_digest(sig, expected_sig):
-            return False, None, "Invalid token signature"
-
-        payload = json.loads(payload_str)
-        if payload.get("p") != project_uuid or payload.get("a") != analysis_uuid:
-            return False, None, "Token does not match requested project/analysis"
-
-        now = int(time.time())
-        if payload.get("exp", 0) < now:
-            return False, None, "Token has expired"
-
-        # Mark token consumed
-        _CONSUMED_TOKENS.add(token)
-        # Limit set size to avoid memory growth
-        if len(_CONSUMED_TOKENS) > 5000:
-            _CONSUMED_TOKENS.clear()
-
-        return True, payload.get("opt", {}), ""
-    except Exception as exc:
-        return False, None, f"Token verification error: {str(exc)}"
+    valid, opts, _, err = verify_export_token_with_user(token, project_uuid, analysis_uuid)
+    return valid, opts, err
 
 
 class ChunkedZipStreamer:
@@ -256,6 +300,7 @@ def stream_analysis_zip(
     os.environ["SOURCE_DATE_EPOCH"] = "1767225600"
 
     a_path = Path(analysis_dir).resolve()
+    check_run_inputs(a_path)
     out_dir = a_path / "Output" if (a_path / "Output").is_dir() else a_path
     uuid_str = a_path.name
     short_uuid = uuid_str[:8]
@@ -431,7 +476,7 @@ def stream_analysis_zip(
         if stype == "bytes":
             h.update(data_or_path)
         else:
-            with open(data_or_path, "rb") as f_in:
+            with open_beneath(project_root_of(a_path), data_or_path, "rb") as f_in:
                 for chunk in iter(lambda: f_in.read(65536), b""):
                     h.update(chunk)
         rel_manifest_path = arch_path[len(root_folder) + 1:]
@@ -455,7 +500,7 @@ def stream_analysis_zip(
                     yield c
         else:
             with zf.open(zinfo, "w") as dest:
-                with open(data_or_path, "rb") as src:
+                with open_beneath(project_root_of(a_path), data_or_path, "rb") as src:
                     for chunk in iter(lambda: src.read(65536), b""):
                         dest.write(chunk)
                         c = streamer.pull()

@@ -4,8 +4,11 @@ from ..services.fitting.experiments.cpmg_builder import build_cpmg_experiment
 
 import os
 import json
+import logging
 import math
 import subprocess
+
+logger = logging.getLogger(__name__)
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 from datetime import datetime, timezone
@@ -26,9 +29,17 @@ from ..services.fitting.cpmg_reduction import (
 )
 from ..services.fitting.cpmg_diagnostics import evaluate_cpmg_identifiability
 from ..services.fitting.spin_system import SpinSystemKey
-from .deps import get_analysis
+from .deps import (
+    authorized_run_dir,
+    authorize_or_http,
+    get_analysis,
+    get_project_spectra_or_400,
+    require_project_dir,
+)
+from ..services.path_auth import PathCapability, open_project_file
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
+from ..services.fitting.config_paths import confine_config_paths
 
 router = APIRouter(
     prefix="/api/projects/{project_uuid}/analysis",
@@ -43,11 +54,14 @@ def get_cpmg_config(
     current_user: models.User = Depends(security.get_current_user),
 ):
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.READ)
+    run_dir = authorized_run_dir(analysis, "cpmg_fitting")
     config_path = os.path.join(run_dir, "cpmg_config.json")
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as f:
+            with open_project_file(analysis.project, config_path, "r") as f:
                 data = json.load(f)
             return {"config": normalize_chemex_config(data), "has_backup": analysis.has_backup}
         except Exception:
@@ -62,18 +76,20 @@ def save_cpmg_config(
     current_user: models.User = Depends(security.get_current_user),
 ):
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
-    os.makedirs(run_dir, exist_ok=True)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE)
+    run_dir = authorized_run_dir(analysis, "cpmg_fitting", PathCapability.WRITE, create=True)
     config_path = os.path.join(run_dir, "cpmg_config.json")
     existing_config = {}
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as f:
+            with open_project_file(analysis.project, config_path, "r") as f:
                 existing_config = json.load(f)
         except Exception:
             pass
-    merged = merge_chemex_config(existing_config, request)
-    with open(config_path, "w") as f:
+    merged = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(merged, f, indent=2)
     return {"status": "saved"}
 
@@ -93,21 +109,32 @@ def generate_cpmg_files(
         raise HTTPException(status_code=400, detail="No spectra selected")
 
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
+
+    spectra = get_project_spectra_or_400(db, analysis.project_id, spectrum_ids)
+    if not spectra:
+        raise HTTPException(status_code=404, detail="No spectra found")
+
+    if ctx is not None:
+        for spec in spectra:
+            for f in ("file_path", "results_json_path", "vdlist_path", "vclist_path"):
+                val = getattr(spec, f, None)
+                if val:
+                    authorize_or_http(ctx, val, PathCapability.READ, base_dir=project.local_directory_path, db=db)
+
+    run_dir = authorized_run_dir(analysis, "cpmg_fitting", PathCapability.WRITE)
     data_dir = os.path.join(run_dir, "data")
     experiments_dir = os.path.join(run_dir, "experiments")
     os.makedirs(data_dir, exist_ok=True)
     os.makedirs(experiments_dir, exist_ok=True)
 
-    spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(spectrum_ids)).all()
-    if not spectra:
-        raise HTTPException(status_code=404, detail="No spectra found")
-
     config_path = os.path.join(run_dir, "cpmg_config.json")
     existing_cfg_temp = {}
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as f:
+            with open_project_file(analysis.project, config_path, "r") as f:
                 existing_cfg_temp = normalize_chemex_config(json.load(f))
         except Exception:
             pass
@@ -211,7 +238,7 @@ def generate_cpmg_files(
         "spectrum_ids": spectrum_ids,
     })
 
-    with open(config_path, "w") as f:
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(existing_cfg_temp, f, indent=2)
 
 
@@ -239,11 +266,14 @@ def get_cpmg_profiles(
     Retrieve calculated dispersion profiles for the inspection tab.
     """
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.READ)
+    run_dir = authorized_run_dir(analysis, "cpmg_fitting")
     config_path = os.path.join(run_dir, "cpmg_config.json")
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as f:
+            with open_project_file(analysis.project, config_path, "r") as f:
                 cfg = json.load(f)
             if "profiles" in cfg:
                 return {"profiles": cfg["profiles"]}
@@ -261,14 +291,17 @@ def get_cpmg_diagnostics(
     Calculate identifiability diagnostics for CPMG fitting results.
     """
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.READ)
+    run_dir = authorized_run_dir(analysis, "cpmg_fitting")
     results_path = os.path.join(run_dir, "results.json")
 
     if not os.path.exists(results_path):
         return {"warnings": [], "regimes": {}, "fast_exchange_count": 0, "total_residues": 0}
 
     try:
-        with open(results_path, "r") as f:
+        with open_project_file(analysis.project, results_path, "r") as f:
             res_data = json.load(f)
         global_params = res_data.get("global_parameters", {})
         residue_params = res_data.get("residues", {})
@@ -285,15 +318,20 @@ def get_cpmg_logs(
     current_user: models.User = Depends(security.get_current_user),
 ):
     """Return the live log content and progress state from the ChemEx CPMG run."""
+    ctx = getattr(analysis, "_path_auth_ctx", None)
     db.refresh(analysis)
-    if not analysis.log_path or not os.path.exists(analysis.log_path):
+    if not analysis.log_path:
+        return {"logs": "", "status": analysis.status if analysis else "PENDING", "progress": None}
+    if ctx is not None:
+        authorize_or_http(ctx, analysis.log_path, PathCapability.READ, db=db)
+    if not os.path.exists(analysis.log_path):
         return {"logs": "", "status": analysis.status if analysis else "PENDING", "progress": None}
 
     progress_data = None
     progress_file = os.path.join(os.path.dirname(analysis.log_path), "progress.json")
     if os.path.exists(progress_file):
         try:
-            with open(progress_file, "r", encoding="utf-8") as pf:
+            with open_project_file(analysis.project, progress_file, "r", encoding="utf-8") as pf:
                 progress_data = json.load(pf)
         except Exception:
             pass
@@ -304,7 +342,7 @@ def get_cpmg_logs(
     try:
         file_size = os.path.getsize(analysis.log_path)
         if file_size > 500 * 1024:
-            with open(analysis.log_path, "rb") as f:
+            with open_project_file(analysis.project, analysis.log_path, "rb") as f:
                 f.seek(-250 * 1024, os.SEEK_END)
                 raw = f.read()
                 first_nl = raw.find(b"\n")
@@ -312,7 +350,7 @@ def get_cpmg_logs(
                     raw = raw[first_nl + 1 :]
                 logs = "[... earlier log lines truncated for performance ...]\n" + raw.decode("utf-8", errors="replace")
         else:
-            with open(analysis.log_path, "r", errors="replace") as f:
+            with open_project_file(analysis.project, analysis.log_path, "r", errors="replace") as f:
                 logs = f.read()
     except Exception:
         logs = ""
@@ -348,20 +386,22 @@ def run_cpmg_analysis(
     import uuid
 
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
-    os.makedirs(run_dir, exist_ok=True)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
+    run_dir = authorized_run_dir(analysis, "cpmg_fitting", PathCapability.WRITE, create=True)
 
     config_path = os.path.join(run_dir, "cpmg_config.json")
     existing_config = {}
     if os.path.exists(config_path):
         try:
-            with open(config_path, "r") as f:
+            with open_project_file(analysis.project, config_path, "r") as f:
                 existing_config = json.load(f)
         except Exception:
             pass
 
-    existing_config = merge_chemex_config(existing_config, request)
-    with open(config_path, "w") as f:
+    existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
+    with open_project_file(analysis.project, config_path, "w") as f:
         json.dump(existing_config, f, indent=2)
 
     # Clean up stale progress.json from prior run
@@ -390,7 +430,7 @@ def run_cpmg_analysis(
 
     # Initialize / clear log for the new run
     try:
-        with open(analysis.log_path, "w") as f:
+        with open_project_file(analysis.project, analysis.log_path, "w") as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] CPMG analysis queued: {analysis.name} (UUID: {analysis.analysis_uuid})\n")
     except Exception:
         pass
@@ -451,7 +491,7 @@ def stop_cpmg_analysis(
 
     if analysis.log_path and os.path.exists(analysis.log_path):
         try:
-            with open(analysis.log_path, "a") as f:
+            with open_project_file(analysis.project, analysis.log_path, "a") as f:
                 f.write(f"\n\n{'=' * 60}\n")
                 f.write(f"ANALYSIS CANCELLED BY USER AT: {datetime.utcnow().isoformat()}\n")
                 f.write(f"{'=' * 60}\n")
@@ -469,7 +509,10 @@ def restore_cpmg_analysis(
 ):
     """Restore the last backed-up CPMG results."""
     project = analysis.project
-    run_dir = os.path.join(project.local_directory_path, "cpmg_fitting", analysis.analysis_uuid)
+    ctx = getattr(analysis, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
+    run_dir = authorized_run_dir(analysis, "cpmg_fitting")
     
     output_dir = os.path.join(run_dir, "Output")
     output_bak = os.path.join(run_dir, "Output_bak")
@@ -516,7 +559,8 @@ def restore_cpmg_analysis(
         db.commit()
         
         return {"message": "Results restored from backup"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Restore failed: {str(e)}")
+    except Exception:
+        logger.exception("Restore failed for analysis %s", analysis.analysis_uuid)
+        raise HTTPException(status_code=500, detail="Restore failed. Please check server logs.")
 
 

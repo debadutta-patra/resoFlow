@@ -51,6 +51,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const logout = () => {
+    const activeToken = localStorage.getItem('token');
+    if (activeToken) {
+      api.post('/auth/logout').catch(() => {});
+    }
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
@@ -77,3 +81,5 @@ export const useAuth = () => {
   }
   return context;
 };
+
+export const useOptionalAuth = () => useContext(AuthContext) ?? null;

@@ -1,8 +1,11 @@
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 from . import models, database
+from .services.path_auth import PathAuthError
 from .routers import (
     auth,
     dashboard,
@@ -25,13 +28,28 @@ from .routers import (
 
 database.init_db()
 
+def _api_docs_enabled() -> bool:
+    raw = os.environ.get("RESOFLOW_ENABLE_API_DOCS", "true").strip().lower()
+    return raw not in ("0", "false", "no", "off")
+
+
+_docs_enabled = _api_docs_enabled()
+
 # The documentation site is served at /docs (see containers/Caddyfile), so the
-# interactive API reference lives under the API prefix instead.
+# interactive API reference lives under the API prefix instead. In public
+# deployments, set RESOFLOW_ENABLE_API_DOCS=false to disable OpenAPI/Swagger UI.
 app = FastAPI(
     title="NMR Relaxation Platform API",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
+    docs_url="/api/docs" if _docs_enabled else None,
+    redoc_url="/api/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
 )
+
+
+@app.exception_handler(PathAuthError)
+def handle_path_auth_error(_request: Request, exc: PathAuthError):
+    """Translate any uncaught domain PathAuthError into a neutral HTTP response."""
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.user_message})
 
 # In production the SPA and API are served from the same origin via the
 # Caddy reverse proxy, so CORS is dev-only in practice. CORS_ORIGINS lets a
@@ -48,9 +66,17 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
+
+# Optional Host-header allow-list for public web deployments (comma-separated,
+# e.g. RESOFLOW_TRUSTED_HOSTS=resoflow.yourlab.edu,localhost,127.0.0.1).
+_trusted_hosts_raw = os.environ.get("RESOFLOW_TRUSTED_HOSTS", "").strip()
+if _trusted_hosts_raw:
+    _trusted_hosts = [h.strip() for h in _trusted_hosts_raw.split(",") if h.strip()]
+    if _trusted_hosts:
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=_trusted_hosts)
 
 app.include_router(auth.router)
 app.include_router(auth.router, prefix="/api")
@@ -77,3 +103,9 @@ app.include_router(structure.router)
 @app.get("/")
 def read_root():
     return {"message": "Welcome to NMR Relaxation Platform API"}
+
+
+@app.get("/api/health")
+def health_check():
+    """Lightweight liveness check for reverse proxies and uptime monitors."""
+    return {"status": "ok"}

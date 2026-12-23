@@ -32,7 +32,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, onClose
       setLocalPath('');
       onSuccess();
     } catch (err: any) {
-      if (err.response?.status === 400 && err.response?.data?.detail) {
+      if ((err.response?.status === 400 || err.response?.status === 403) && err.response?.data?.detail) {
         setError(err.response.data.detail);
       } else {
         setError('Failed to create project. Please try again.');
@@ -137,6 +137,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, onClose
         isOpen={isFileBrowserOpen}
         onClose={() => setIsFileBrowserOpen(false)}
         selectType="directory"
+        purpose="project_root"
         onSelect={(path) => {
           setLocalPath(path);
           setIsFileBrowserOpen(false);

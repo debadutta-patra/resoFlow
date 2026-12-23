@@ -709,7 +709,7 @@ const AnalysisReport: React.FC = () => {
             srcDoc={htmlContent}
             title={`${analysis?.name || 'Analysis'} HTML Report`}
             className="w-full h-full border-0 bg-white"
-            sandbox="allow-same-origin allow-scripts allow-popups"
+            sandbox="allow-same-origin allow-modals allow-popups"
           />
         ) : (
           <div className="w-full h-full overflow-auto p-6 bg-slate-900 text-slate-100 font-mono text-xs">

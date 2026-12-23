@@ -12,8 +12,10 @@ import json
 import os
 from typing import Optional
 
+from ..path_auth import PathAuthContext, PathCapability, assert_tree_confined, authorize_path
 from ..path_utils import to_container_path
 from .config_normalizer import normalize_chemex_config
+from .config_paths import confine_config_paths
 
 CHEMEX_ANALYSIS_TYPES = frozenset({"CEST", "15N-CEST", "CPMG", "EXCHANGE"})
 
@@ -34,7 +36,12 @@ def is_chemex_analysis_type(analysis_type: Optional[str]) -> bool:
     return (analysis_type or "").upper() in CHEMEX_ANALYSIS_TYPES
 
 
-def chemex_run_dir(analysis) -> str:
+def chemex_run_dir(
+    analysis,
+    *,
+    auth_ctx: Optional[PathAuthContext] = None,
+    capability: PathCapability = PathCapability.READ,
+) -> str:
     """Return the run directory for a CEST / CPMG / EXCHANGE analysis (not created)."""
     a_type = (analysis.analysis_type or "CEST").upper()
     subdir = _SUBDIR_BY_TYPE.get(a_type, "cest_fitting")
@@ -42,7 +49,13 @@ def chemex_run_dir(analysis) -> str:
     if a_type == "EXCHANGE":
         # Mirrors routers/exchange._get_exchange_run_dir
         project_dir = to_container_path(project_dir) or project_dir
-    return os.path.join(project_dir, subdir, analysis.analysis_uuid)
+    run_dir = os.path.join(project_dir, subdir, analysis.analysis_uuid)
+    ctx = auth_ctx or getattr(analysis, "_path_auth_ctx", None) or getattr(analysis.project, "_path_auth_ctx", None)
+    if ctx is not None:
+        run_dir = authorize_path(ctx, run_dir, capability).str_path
+        if ctx.is_multi_user and os.path.isdir(run_dir):
+            assert_tree_confined(run_dir, authorize_path(ctx, project_dir, capability).canonical_path)
+    return run_dir
 
 
 def chemex_config_path(analysis) -> str:
@@ -63,7 +76,7 @@ def load_chemex_config(analysis) -> dict:
         return {}
     try:
         with open(path, "r") as f:
-            return normalize_chemex_config(json.load(f))
+            return confine_config_paths(normalize_chemex_config(json.load(f)), os.path.dirname(path))
     except Exception:
         return {}
 

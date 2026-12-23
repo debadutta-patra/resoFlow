@@ -55,8 +55,9 @@ from ..services.fitting.sdm_sources import (
     validate_field_consistency,
 )
 from ..services.sdm.schemas import R2Provenance, RexSource, SpectralDensityCreate
+from ..services.path_auth import PathCapability, open_project_file
 from ..services.path_utils import resolve_existing_path
-from .deps import get_analysis, get_project
+from .deps import authorize_or_http, get_analysis, get_project, require_project_dir
 
 router = APIRouter(
     prefix="/api/projects/{project_uuid}/analysis", tags=["spectral-density"]
@@ -130,19 +131,18 @@ def _excluded_residues(analysis: models.Analysis) -> List[str]:
 
 
 def _read_results(analysis: models.Analysis) -> Optional[Dict[str, Any]]:
-    """Load results.json and apply the current exclusion list.
-
-    Exclusions are applied on read rather than baked in at run time, so
-    toggling a residue updates the summary immediately without a re-run.
-    Per-residue J values are independent solves and never change; only the
-    aggregates that are defined across residues do.
-    """
+    """Load results.json and apply the current exclusion list."""
+    ctx = getattr(analysis, "_path_auth_ctx", None) or getattr(analysis.project, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(analysis.project, ctx, PathCapability.READ)
     path = resolve_existing_path(analysis.results_path) if analysis.results_path else None
     if not path or not os.path.exists(path):
         path = os.path.join(sdm_run_dir(analysis), "results.json")
+    if ctx is not None:
+        path = authorize_or_http(ctx, path, PathCapability.READ).str_path
     if not os.path.exists(path):
         return None
-    with open(path, "r", encoding="utf-8") as handle:
+    with open_project_file(analysis.project, path, "r", encoding="utf-8") as handle:
         payload = json.load(handle)
     return apply_exclusions(
         payload, _excluded_residues(analysis), stored_noe_threshold(analysis)
@@ -302,6 +302,10 @@ def run_spectral_density(
     analysis.status = "RUNNING"
     analysis.error_message = None
     db.commit()
+
+    ctx = getattr(project, "_path_auth_ctx", None)
+    if ctx is not None:
+        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
 
     try:
         if payload.rex_source == RexSource.MULTI_FIELD:

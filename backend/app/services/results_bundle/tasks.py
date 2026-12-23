@@ -51,6 +51,11 @@ def ingest_results_task(self, analysis_uuid: str) -> Dict[str, Any]:
         if not analysis:
             raise ValueError(f"Analysis {analysis_uuid} not found")
 
+        from ..path_auth import authorize_analysis_task
+
+        task_id = self.request.id if self.request else None
+        authorize_analysis_task(db, analysis, require_write=True, task_id=task_id)
+
         # Guard: do not ingest if ChemEx container is actively running
         from ..fitting.chemex_runner import is_chemex_container_running
         if is_chemex_container_running(analysis_uuid):
@@ -130,6 +135,11 @@ def prebuild_artifacts_task(self, analysis_uuid: str) -> Dict[str, Any]:
         ).first()
         if not analysis:
             raise ValueError(f"Analysis {analysis_uuid} not found")
+
+        from ..path_auth import authorize_analysis_task
+
+        task_id = self.request.id if self.request else None
+        authorize_analysis_task(db, analysis, require_write=True, task_id=task_id)
 
         run_dir = _resolve_run_dir(analysis)
         if not is_bundle_valid(run_dir):

@@ -1,5 +1,6 @@
+import re
 from datetime import datetime
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 from typing import Dict, List, Optional
 from .services.fitting.method_emitter import U64Seed
 from .services.structure.view_spec import SavedView, ViewSpec
@@ -11,6 +12,19 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     email: Optional[str] = None
 
+_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_BYTES = 72
+
+
+def _validate_password_strength(value: str) -> str:
+    if not isinstance(value, str) or len(value) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters long.")
+    if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
+        raise ValueError(f"Password must be at most {MAX_PASSWORD_BYTES} bytes long.")
+    return value
+
+
 # Users
 class UserBase(BaseModel):
     email: str
@@ -19,10 +33,119 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     password: str
 
+    @field_validator("email")
+    @classmethod
+    def _validate_email(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        if not _EMAIL_RE.match(cleaned):
+            raise ValueError("Please provide a valid email address.")
+        return cleaned
+
+    @field_validator("password")
+    @classmethod
+    def _validate_password(cls, value: str) -> str:
+        return _validate_password_strength(value)
+
 class User(UserBase):
     id: int
     is_active: bool
     is_superuser: bool
+    external_principal: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+class UserPrincipalUpdate(BaseModel):
+    external_principal: Optional[str] = None
+
+class PathGrantBase(BaseModel):
+    root_path: str
+    display_name: Optional[str] = None
+    root_kind: str = "shared"  # workspace | home | archive | scratch | shared | public
+    can_browse: bool = True
+    can_read: bool = True
+    can_create: bool = False
+    can_write: bool = False
+    can_delete: bool = False
+    allow_project_root: bool = False
+    is_default_workspace: bool = False
+    expires_at: Optional[datetime] = None
+    notes: Optional[str] = None
+
+class PathGrantCreate(PathGrantBase):
+    user_id: Optional[int] = None
+    group_id: Optional[int] = None
+
+class PathGrantUpdate(BaseModel):
+    display_name: Optional[str] = None
+    root_kind: Optional[str] = None
+    can_browse: Optional[bool] = None
+    can_read: Optional[bool] = None
+    can_create: Optional[bool] = None
+    can_write: Optional[bool] = None
+    can_delete: Optional[bool] = None
+    allow_project_root: Optional[bool] = None
+    is_default_workspace: Optional[bool] = None
+    is_active: Optional[bool] = None
+    expires_at: Optional[datetime] = None
+    notes: Optional[str] = None
+
+class PathGrantResponse(PathGrantBase):
+    id: int
+    grant_uuid: str
+    user_id: Optional[int] = None
+    group_id: Optional[int] = None
+    user_email: Optional[str] = None
+    group_name: Optional[str] = None
+    is_active: bool
+    granted_by_user_id: Optional[int] = None
+    revoked_by_user_id: Optional[int] = None
+    revoked_at: Optional[datetime] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+class EffectiveRootResponse(BaseModel):
+    path: str
+    display_name: Optional[str] = None
+    root_kind: str
+    is_default_workspace: bool
+    can_host_projects: bool
+    capabilities: Dict[str, bool]
+    grant_uuids: List[str] = []
+
+class PathGroupCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    external_group_id: Optional[str] = None
+
+class PathGroupMemberInfo(BaseModel):
+    id: int
+    email: str
+    full_name: Optional[str] = None
+
+class PathGroupResponse(BaseModel):
+    id: int
+    name: str
+    description: Optional[str] = None
+    external_group_id: Optional[str] = None
+    created_at: Optional[datetime] = None
+    members: List[PathGroupMemberInfo] = []
+
+class PathAuditEventResponse(BaseModel):
+    id: int
+    created_at: Optional[datetime] = None
+    actor_user_id: Optional[int] = None
+    subject_user_id: Optional[int] = None
+    event_type: str
+    path: Optional[str] = None
+    capability: Optional[str] = None
+    decision: str
+    reason: Optional[str] = None
+    correlation_id: Optional[str] = None
+    details: Optional[dict] = None
 
     class Config:
         from_attributes = True
@@ -33,6 +156,14 @@ class UserUpdate(BaseModel):
 
 class UserPasswordUpdate(BaseModel):
     new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def _validate_new_password(cls, value: str) -> str:
+        return _validate_password_strength(value)
+
+class OwnPasswordChange(UserPasswordUpdate):
+    current_password: str
 
 # Projects
 class ProjectBase(BaseModel):
@@ -369,8 +500,6 @@ class AnalysisUpdate(BaseModel):
     status: Optional[str] = None
     parameters: Optional[str] = None
     use_height: Optional[bool] = None
-    results_path: Optional[str] = None
-    log_path: Optional[str] = None
     error_message: Optional[str] = None
     completed_at: Optional[datetime] = None
 

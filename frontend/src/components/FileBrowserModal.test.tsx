@@ -178,4 +178,50 @@ describe('FileBrowserModal keyboard handling', () => {
     fireEvent.keyDown(filter, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('hides New Folder action and disables project selection in read-only roots', async () => {
+    get.mockResolvedValue({
+      data: {
+        path: '/public',
+        display_path: '/public',
+        items: [],
+        roots: [
+          {
+            name: 'public',
+            path: '/public',
+            display_path: '/public',
+            root_kind: 'public',
+            can_create: false,
+            can_write: false,
+            allow_project_root: false,
+          },
+        ],
+        can_create_here: false,
+        can_create_project_here: false,
+      },
+    });
+    renderModal({ selectType: 'directory', purpose: 'project_root' });
+    await screen.findByText(/Read-only or non-workspace directory/i);
+
+    expect(screen.queryByTitle('New Folder')).toBeNull();
+    const selectBtn = screen.getByText('Select').closest('button') as HTMLButtonElement;
+    expect(selectBtn.disabled).toBe(true);
+  });
+
+  it('shows a clear message when the account has no granted roots', async () => {
+    get.mockResolvedValue({
+      data: {
+        path: '',
+        display_path: '',
+        items: [],
+        roots: [],
+        can_create_here: false,
+        can_create_project_here: false,
+      },
+    });
+    renderModal({ selectType: 'directory' });
+    expect(
+      await screen.findByText(/No directories are currently granted to this account/i)
+    ).toBeTruthy();
+  });
 });

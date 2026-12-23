@@ -168,6 +168,26 @@ def run_relaxation_analysis_task(self, analysis_uuid: str, spectrum_ids: list, w
         logger.error(f"Analysis {analysis_uuid} not found")
         return
 
+    task_id = self.request.id if self.request else None
+    from ..path_auth import PathAuthError, authorize_analysis_task
+
+    try:
+        authorize_analysis_task(
+            db,
+            analysis,
+            require_write=True,
+            spectrum_ids=spectrum_ids,
+            task_id=task_id,
+        )
+    except PathAuthError as exc:
+        logger.warning("Relaxation task %s denied: %s", analysis_uuid, exc.internal_reason)
+        analysis.status = "FAILED"
+        analysis.error_message = exc.user_message
+        analysis.completed_at = datetime.utcnow()
+        db.commit()
+        db.close()
+        return
+
     analysis.status = "RUNNING"
     analysis.error_message = None
     db.commit()
@@ -246,7 +266,14 @@ def run_relaxation_analysis_task(self, analysis_uuid: str, spectrum_ids: list, w
 
     try:
         results = []
-        spectra = db.query(models.Spectrum).filter(models.Spectrum.id.in_(spectrum_ids)).all()
+        spectra = (
+            db.query(models.Spectrum)
+            .filter(
+                models.Spectrum.project_id == analysis.project_id,
+                models.Spectrum.id.in_(spectrum_ids),
+            )
+            .all()
+        )
         if not spectra:
             raise ValueError("No valid spectra found for analysis.")
         

@@ -15,6 +15,8 @@ import re
 import tomllib
 from typing import Any, Iterable, Optional
 
+from ..fitting.config_paths import experiment_filename
+from ..path_auth import open_beneath
 from .cest_one_state import CestExperimentInput
 
 DEFAULT_TIME_T1 = 0.5
@@ -193,13 +195,19 @@ def sync_masks_into_experiments(cfg: dict) -> list[dict]:
     return exps
 
 
-def write_experiment_tomls(exps: list[dict]) -> None:
-    """Write generated TOML back to the experiment files (generated output, never raw data)."""
-    for exp in exps:
-        path = exp.get("path") if isinstance(exp, dict) else None
-        if path and exp.get("toml_content") and os.path.isdir(os.path.dirname(path)) and path.endswith(".toml"):
-            try:
-                with open(path, "w") as f:
-                    f.write(exp["toml_content"])
-            except OSError:
-                pass
+def write_experiment_tomls(exps: list[dict], run_dir: str) -> None:
+    """Write generated TOML to ``<run_dir>/experiments`` (generated output, never raw data).
+
+    Only the bare file name of an entry is used; its ``path`` comes back from the browser.
+    """
+    exp_dir = os.path.join(run_dir, "experiments")
+    if not os.path.isdir(exp_dir):
+        return
+    for i, exp in enumerate(exps):
+        if not isinstance(exp, dict) or not exp.get("toml_content"):
+            continue
+        try:
+            with open_beneath(run_dir, os.path.join(exp_dir, experiment_filename(exp, i)), "w") as f:
+                f.write(exp["toml_content"])
+        except OSError:
+            pass
