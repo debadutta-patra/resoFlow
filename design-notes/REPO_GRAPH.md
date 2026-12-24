@@ -281,6 +281,7 @@ graph TD
 | Module | Exports | Depends on | Consumed by |
 |---|---|---|---|
 | `service.py` | `dispatch_fitting_job`, `fit_cluster_task`, `compile_results_task`, `preview_clusters`, `recluster_peaks`, `export_clusters_pdf` | `io`, `fitting`, `lineshapes`, `json_sync` | `routers/peak_fitting` |
+| `job_liveness.py` | `PeakFitTaskProbe` (does Celery still hold tasks of a job), `is_quiet` | `celery_app`, `service` | `routers/dashboard` |
 | `io.py` | `Peaklist`, `PeaklistFormat`, `Pseudo3D`, `StrucEl` | `utils`, `fitting`, nmrglue | `service`, `plotting` |
 | `fitting.py` / `lineshapes.py` | lineshape models, `make_mask`, fit drivers | `constants` | `service`, `io` |
 | `chemex_runner.py` | `run_chemex_job`, `cancel_chemex_job`, `is_chemex_container_running`, `reap_orphaned_chemex_containers`, `get_chemex_image_info` | `path_utils`, podman CLI/socket | `cest_tasks`, `cpmg_tasks`, `celery_app`, `dashboard` |
