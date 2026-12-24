@@ -32,6 +32,7 @@
 - The API health check requested a page the installer turns off, so the container was reported unhealthy.
 - With two or more extra directories, host paths under them were not translated to container paths.
 - On macOS, Redis ran without the password its clients were given.
+- A peak fit that took longer than three minutes was shown as failed while it was still running. It is now failed only after ten minutes without progress, and only if the worker has no task left for it.
 
 ## 2026.12.0 — 2026-12-11
 

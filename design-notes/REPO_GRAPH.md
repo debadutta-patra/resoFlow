@@ -281,6 +281,7 @@ graph TD
 | Module | Exports | Depends on | Consumed by |
 |---|---|---|---|
 | `service.py` | `dispatch_fitting_job`, `fit_cluster_task`, `compile_results_task`, `preview_clusters`, `recluster_peaks`, `export_clusters_pdf` | `io`, `fitting`, `lineshapes`, `json_sync` | `routers/peak_fitting` |
+| `job_liveness.py` | `PeakFitTaskProbe` (does Celery still hold tasks of a job), `is_quiet` | `celery_app`, `service` | `routers/dashboard` |
 | `io.py` | `Peaklist`, `PeaklistFormat`, `Pseudo3D`, `StrucEl` | `utils`, `fitting`, nmrglue | `service`, `plotting` |
 | `fitting.py` / `lineshapes.py` | lineshape models, `make_mask`, fit drivers | `constants` | `service`, `io` |
 | `cluster_surfaces.py` | `cluster_surface`, `cluster_misfits`, `spectrum_noise`: data, model and residuals of a saved fit, rebuilt from `peak_fitting` JSON and the spectrum | `io`, `fitting`, `lineshapes`, nmrglue | `routers/peak_fitting`, `service` |
