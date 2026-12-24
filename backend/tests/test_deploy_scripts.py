@@ -263,6 +263,14 @@ def test_build_script_builds_the_other_images_without_nmrpipe(machine, tmp_path)
     assert len(built) == 6 and not any("nmrpipe" in line for line in built)
 
 
+def test_image_builds_outlast_a_short_network_problem():
+    """uv gives up after three quick tries by default, which ended whole builds."""
+    for path in (REPO_ROOT / "containers").glob("Containerfile.*"):
+        for stage in re.split(r"^FROM ", path.read_text(), flags=re.MULTILINE):
+            before, uses_uv, _ = stage.partition("uv sync" if "uv sync" in stage else "uv pip")
+            assert not uses_uv or "UV_HTTP_RETRIES=10" in before, path.name
+
+
 def test_viewer_and_server_are_the_same_spex():
     images = (REPO_ROOT / "containers/images.env").read_text()
     commit = re.search(r"^SPEX_COMMIT=([0-9a-f]{40})$", images, re.MULTILINE)[1]

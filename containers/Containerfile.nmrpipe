@@ -16,7 +16,8 @@ WORKDIR /download
 RUN set -eu; \
     for f in install.com binval.com s.tZ NMRPipeX.tZ; do \
         echo "Downloading ${f}"; \
-        curl -fsSL --proto '=https' --retry 3 -o "${f}" "${NMRPIPE_URL}${f}"; \
+        curl -fsSL --proto '=https' --retry 10 --retry-all-errors --connect-timeout 30 \
+            --speed-limit 1000 --speed-time 60 -o "${f}" "${NMRPIPE_URL}${f}"; \
     done; \
     if [ -n "${NMRPIPE_SHA256SUMS}" ]; then \
         printf '%s\n' "${NMRPIPE_SHA256SUMS}" | tr ',' '\n' | sha256sum --check --strict - || { \

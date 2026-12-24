@@ -9,7 +9,7 @@ WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json* ./
 # spex's viewer is installed from here, not from npm.
 COPY frontend/vendor ./vendor
-RUN npm ci
+RUN npm ci --fetch-retries=10 --fetch-timeout=60000
 COPY frontend/ ./
 RUN npm run build
 
@@ -22,6 +22,9 @@ FROM ${UV_IMAGE} AS docs
 LABEL io.resoflow.managed="true" \
       io.resoflow.component="web-docs-builder"
 WORKDIR /src
+# A stalled download is given up after a minute and tried again. With uv's own three
+# tries, a short network problem ends the whole build.
+ENV UV_HTTP_TIMEOUT=60 UV_HTTP_RETRIES=10
 COPY scripts/docs/pyproject.toml scripts/docs/uv.lock scripts/docs/
 RUN uv sync --frozen --project scripts/docs
 COPY zensical.toml CHANGELOG.md ./

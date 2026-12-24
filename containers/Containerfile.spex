@@ -10,8 +10,14 @@ ARG SPEX_COMMIT
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 # Fetching by full commit id is also the integrity check.
-RUN git init -q . && git fetch -q --depth 1 "${SPEX_REPO}" "${SPEX_COMMIT}" && git checkout -q FETCH_HEAD \
+RUN git init -q . \
+    && for wait in 5 15 30 60 0; do \
+        git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 fetch -q --depth 1 "${SPEX_REPO}" "${SPEX_COMMIT}" && break; \
+        sleep "${wait}"; \
+    done \
+    && git checkout -q FETCH_HEAD \
     && test "$(git rev-parse HEAD)" = "${SPEX_COMMIT}"
+ENV CARGO_NET_RETRY=10
 RUN cargo build --release --locked -p spex-server && install -D target/release/spex-server /out/spex-server \
     && install -m 644 -D LICENSE* -t /out/licenses/
 
