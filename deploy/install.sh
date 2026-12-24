@@ -1146,8 +1146,10 @@ echo -e "\n${BLUE}[5/5] Verifying service readiness...${NC}"
 echo -n "  Waiting for web interface (http://127.0.0.1:${WEB_PORT})..."
 
 READY=false
-for i in {1..35}; do
-    if curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${WEB_PORT}" 2>/dev/null | grep -qE "200|301|302|404"; then
+# Asks the API through the web server: the web page alone answers while the API
+# still prepares its database, and signing in then fails.
+for i in {1..60}; do
+    if curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${WEB_PORT}/api/capabilities" 2>/dev/null | grep -qE "^[234]"; then
         READY=true
         break
     fi

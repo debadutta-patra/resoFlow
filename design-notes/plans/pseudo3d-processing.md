@@ -1,6 +1,6 @@
 # Pseudo-3D spectrum processing with NMRPipe
 
-**Status:** phase 1 (backend) done on `feat/pseudo3d-processing`, off by default; phase 2 (page) done as described in §5.6, except for an R2 data set tried in the browser; phase 3 done as described in §5.7, except for its gate: no fresh install was tried, the flag stays off, and spex has no tag yet · **Date:** 2026-12-24 (fifth version, with the decisions of §8)
+**Status:** phase 1 (backend) done on `feat/pseudo3d-processing`, off by default; phases 2 and 3 done as described in §5.6 and §5.7. Tried with recorded CEST, CPMG, R1 and R2 data, and on a fresh install with its own Podman storage. Open: spex has no tagged release, and the flag stays off (§5.7) · **Date:** 2026-12-24 (fifth version, with the decisions of §8)
 **spex reviewed at:** `ae71444` (`main`) · **resoFlow reviewed at:** `0c0dc38` (`main`, same content as `7d37c86`)
 
 **resoFlow can start now; no spex change blocks it.** Since the fourth version (`621ebec`), spex has rebuilt its conversion page. That settles the carrier question: the form can now take carriers from `O1/BF1`, which reproduces the existing spectrum of experiment 10 exactly. The other requests to spex are still open: no tagged release, no documented provider, no switches for single features, and the phasing sliders still count a phase twice (§4).

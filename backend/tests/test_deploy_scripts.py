@@ -143,6 +143,19 @@ def test_read_only_browse_root_survives_an_update(machine, tmp_path):
         assert "gone" not in unit
 
 
+def test_install_waits_for_the_api_behind_the_web_page(machine, tmp_path):
+    (tmp_path / "bin/curl").write_text(
+        """#!/bin/sh
+echo "$@" >> "$HOME/curl.log"
+case "$*" in *api/capabilities*) ;; *) echo 200; exit ;; esac
+[ "$(wc -l < "$HOME/curl.log")" -gt 3 ] && echo 200 || echo 502
+"""
+    )
+    install = (DEPLOY / "install.sh", "-y", "--skip-admin", "--mode", "systemd")
+    assert "installed and running" in machine(*install).stdout
+    assert len((machine.home / "curl.log").read_text().splitlines()) == 4
+
+
 def test_every_unit_drops_privileges():
     for name in ("api", "worker", "web", "postgres", "redis"):
         systemd = (DEPLOY / f"systemd/resoflow-{name}.service").read_text()

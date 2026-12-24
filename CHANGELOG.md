@@ -21,6 +21,7 @@
 
 ### Fixed
 
+- The installer reported success while the API was still preparing its database. It and `resoflow restart` now wait for the API before they remove old images.
 - The API health check requested a page the installer turns off, so the container was reported unhealthy.
 - With two or more extra directories, host paths under them were not translated to container paths.
 - On macOS, Redis ran without the password its clients were given.

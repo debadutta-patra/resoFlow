@@ -181,7 +181,7 @@ restart_cleanup() {
         0|no|false|off) return 0 ;;
     esac
     load_image_cleanup || return 0
-    if ! wait_for_web; then
+    if ! wait_for_web 60; then
         echo -e "${YELLOW}Web interface did not answer; leaving superseded images in place.${NC}"
         return 0
     fi
@@ -221,9 +221,10 @@ do_restart() {
 wait_for_web() {
     command -v curl > /dev/null 2>&1 || return 0
     local i
-    for i in $(seq 1 20); do
-        if curl -s -o /dev/null -w "%{http_code}" "http://${BIND_HINT}:${WEB_PORT}" 2>/dev/null \
-            | grep -qE "200|301|302|404"; then
+    # The API behind the web server, which answers later than the page itself.
+    for i in $(seq 1 "${1:-20}"); do
+        if curl -s -o /dev/null -w "%{http_code}" "http://${BIND_HINT}:${WEB_PORT}/api/capabilities" 2>/dev/null \
+            | grep -qE "^[234]"; then
             return 0
         fi
         sleep 1
