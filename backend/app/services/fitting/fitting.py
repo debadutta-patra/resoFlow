@@ -697,6 +697,17 @@ class Config:
     fit_method: str = "leastsq"
 
 
+# Solvers that work on the residual vector; lmfit derives sound errors from their Jacobian.
+JACOBIAN_METHODS = ("leastsq", "least_squares")
+
+# One solver step has to suit amplitudes of about 1e6 and widths of about 1.
+SOLVER_OPTIONS = {
+    "least_squares": {"x_scale": "jac"},
+    # lmfit stops the fit at its own limit of evaluations, long before maxiter.
+    "nelder": {"options": {"adaptive": True, "maxiter": 10**7}},
+}
+
+
 @dataclass
 class FitPeaksInput:
     """input data for the fit_peaks function"""
@@ -966,7 +977,13 @@ def perform_initial_lineshape_fit_on_cluster_of_peaks(
     uc_dics = fit_peak_cluster_input.uc_dics
 
     out = mod.fit(
-        peak_slices, XY=XY_slices, params=p_guess, weights=weights, method=fit_method
+        peak_slices,
+        XY=XY_slices,
+        params=p_guess,
+        weights=weights,
+        method=fit_method,
+        fit_kws=SOLVER_OPTIONS.get(fit_method),
+        calc_covar=fit_method in JACOBIAN_METHODS,
     )
 
     if verbose:
@@ -1001,6 +1018,40 @@ def perform_initial_lineshape_fit_on_cluster_of_peaks(
     )
 
 
+def set_errors_from_jacobian(out: ModelResult) -> None:
+    """Set the standard errors of a fit made by a solver that has no Jacobian.
+
+    lmfit estimates them from a numerical Hessian, which fails or is several times too small
+    for parameters of such different sizes. This is the estimate `leastsq` makes. The errors
+    stay None where the data do not determine the parameters.
+    """
+    params = out.params.copy()
+    for param in params.values():
+        param.set(min=-np.inf, max=np.inf)
+    columns = []
+    for name in out.var_names:
+        value = params[name].value
+        # Positions and widths are in points. The model is linear in the amplitude.
+        step = 1e-4 * max(1.0, abs(value)) if name.endswith("amplitude") else 1e-4
+        params[name].value = value + step
+        above = out.model.eval(params, **out.userkws)
+        params[name].value = value - step
+        below = out.model.eval(params, **out.userkws)
+        params[name].value = value
+        columns.append((above - below) / (2 * step) * out.weights)
+        out.params[name].stderr = None
+    jacobian = np.array(columns).T
+    if not np.isfinite(jacobian).all():
+        return
+    scale = np.linalg.norm(jacobian, axis=0)
+    if not scale.all() or np.linalg.matrix_rank(jacobian / scale) < len(columns):
+        return
+    scaled = jacobian / scale
+    variances = np.diag(np.linalg.inv(scaled.T @ scaled)) * out.redchi / scale**2
+    for name, variance in zip(out.var_names, variances):
+        out.params[name].stderr = float(np.sqrt(variance))
+
+
 def refit_peak_cluster_with_constraints(
     fit_input: FitPeakClusterInput, fit_result: FitPeaksResult
 ):
@@ -1011,7 +1062,10 @@ def refit_peak_cluster_with_constraints(
             data=d,
             params=fit_result.out.params,
             weights=fit_result.weights,
+            method=fit_input.fit_method,
         )
+        if fit_input.fit_method not in JACOBIAN_METHODS:
+            set_errors_from_jacobian(fit_result.out)
         # The next plane reuses this ModelResult, so its statistics must be read now.
         statistics = plane_fit_statistics(fit_result.out, fit_input.args)
         for peak in unpack_fitted_parameters_for_lineshape(
@@ -1150,7 +1204,7 @@ def prepare_group_of_peaks_for_fitting(clustid, group, fit_peaks_input: FitPeaks
         peak_slices=peak_slices,
         XY_slices=XY_slices,
         weights=weights,
-        fit_method=Config.fit_method,
+        fit_method=fit_peaks_input.config.fit_method,
         first_plane_data=first_plane_data,
         uc_dics=fit_peaks_input.args.uc_dics,
         min_x=min_x,

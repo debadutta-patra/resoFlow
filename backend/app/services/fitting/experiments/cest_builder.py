@@ -222,7 +222,7 @@ def build_cest_experiment(
         for i, plane in enumerate(planes):
             offset = plane_offsets[i]
             intensity = plane.get(val_field, 0.0)
-            uncertainty = plane.get(err_field, 0.0)
+            uncertainty = plane.get(err_field) or 0.0  # null when the fit gave no error
             if uncertainty == 0.0:
                 uncertainty = abs(intensity) * 0.01
             lines.append(f"  {offset:12.3e}   {intensity:15.7e}  {uncertainty:13.7e}")

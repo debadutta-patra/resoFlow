@@ -29,9 +29,25 @@ Open a spectrum from the project's **Spectra** tab. Its pages are **General Info
 | --- | --- |
 | **Peaklist Format** | NMRPipe, Sparky, Analysis v2, Analysis v3, CSV |
 | **Lineshape** | Pseudo-Voigt (default), Gaussian, Lorentzian, Voigt, PV × PV (an independent pseudo-Voigt along each axis) |
-| **Algorithm** | Levenberg–Marquardt (default), Trust Region Reflective, Nelder–Mead, Powell |
+| **Algorithm** | **L-M** (Levenberg–Marquardt, default), **Trust** (Trust Region Reflective), **Nelder** (Nelder–Mead), **Powell**. See [Choosing an algorithm](#choosing-an-algorithm). |
 | **Clustering** | **Auto** groups overlapping peaks for joint fitting, using a Disk, Square or Rectangle structuring element. **Mask** clusters strictly by contour connectivity. |
 | **Advanced** | Manual noise level, maximum cluster size, parameters held fixed (fraction, sigma, centre), and the number of worker processes |
+
+### Choosing an algorithm
+
+The algorithm is used for the first fit of a cluster, which finds the shapes from all planes together, and for the fit of each plane. All four minimise the same χ², so they give nearly the same heights and amplitudes when they converge.
+
+| Algorithm | When to use it |
+| --- | --- |
+| **L-M** | The normal choice. It is the fastest. |
+| **Trust** | A check on L-M. It is about as fast and gives the same result. |
+| **Powell** | When L-M stops at a poor fit. It does not use slopes and is several times slower. |
+| **Nelder** | Only for small clusters, with fraction, sigma and centre held fixed. It is by far the slowest. |
+
+!!! warning "Nelder–Mead with free shapes"
+    When fraction, sigma and centre are free to change between planes, Nelder–Mead can lose a peak in a weak plane or a crowded cluster and return a meaningless amplitude, without an error message. Use another algorithm, or check the misfit of every plane.
+
+The errors of height and amplitude are calculated in the same way for every algorithm, from how strongly the model responds to each parameter. When the data do not determine all parameters, no error is given. This is always the case for the Voigt lineshape.
 
 ## Running a fit
 
@@ -98,6 +114,9 @@ Below it, the height and the misfit of the peak are plotted over all planes. Cli
 
 !!! note "Fits made with an older version"
     Older versions saved the χ² of the last plane for every plane. For such a fit the χ² is not shown; run the fit again to get it. Heights and amplitudes are not affected.
+
+!!! note "Algorithm of older fits"
+    Older versions always fitted with Levenberg–Marquardt, whatever algorithm was chosen, but showed the chosen one in the results. Run such a fit again to use the algorithm you chose.
 
 !!! example "Screenshot placeholder · `peak-fitting-results`"
     The results table beside the 3D view of a cluster, after a completed fit.

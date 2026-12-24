@@ -285,6 +285,10 @@ class SpectrumDataResponse(BaseModel):
     auto_base_level_sigma: Optional[float] = None
 
 # Peak Fitting
+# lmfit runs a method it does not know as Nelder-Mead, so only these may pass.
+FitMethod = Literal["leastsq", "least_squares", "nelder", "powell"]
+
+
 class PeakFittingRequest(BaseModel):
     peaks: Optional[List[dict]] = None
     peaklist_format: str = "pipe"  # pipe, sparky, a2, a3, csv
@@ -292,7 +296,7 @@ class PeakFittingRequest(BaseModel):
     x_radius_ppm: float = 0.04
     y_radius_ppm: float = 0.4
     lineshape: str = "PV"  # PV, G, L, V, PV_PV
-    fit_method: str = "leastsq"  # leastsq, least_squares, nelder, powell
+    fit_method: FitMethod = "leastsq"
     clustering_method: str = "auto"  # auto, mask
     struc_el: str = "disk"  # disk, square, rectangle
     struc_size: List[int] = [3]
@@ -345,7 +349,7 @@ class SingleClusterFitRequest(BaseModel):
     x_radius_ppm: float = 0.04
     y_radius_ppm: float = 0.4
     lineshape: str = "PV"
-    fit_method: str = "leastsq"
+    fit_method: FitMethod = "leastsq"
     clustering_method: str = "auto"
     struc_el: str = "disk"
     struc_size: List[int] = [3]
