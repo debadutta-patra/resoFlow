@@ -8,13 +8,16 @@ import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from lmfit.minimizer import Minimizer
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import database, models, security
 from app.main import app
-from app.services.fitting import cluster_surfaces
+from app.services.fitting import cluster_surfaces, service
+from app.services.fitting.experiments.cest_builder import build_cest_experiment
+from app.services.fitting.experiments.cpmg_builder import build_cpmg_experiment
 from app.services.fitting.fitting import (
     Config,
     FitPeaksArgs,
@@ -62,7 +65,7 @@ def spectrum_path(tmp_path_factory):
     return str(path)
 
 
-def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV):
+def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV, method="leastsq"):
     spectrum = cluster_surfaces.read_planes(path)
     peaks = _ensure_derived_columns(
         pd.DataFrame([
@@ -75,7 +78,7 @@ def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV):
     )
     args = FitPeaksArgs(noise=25 * NOISE, uc_dics={}, lineshape=lineshape, to_fix=list(to_fix),
                         noise_sigma=cluster_surfaces.spectrum_noise(spectrum.data))
-    fit_input = FitPeaksInput(args=args, data=spectrum.data, config=Config(), plane_numbers=list(range(SHAPE[0])))
+    fit_input = FitPeaksInput(args=args, data=spectrum.data, config=Config(method), plane_numbers=list(range(SHAPE[0])))
     df = rename_columns_for_compatibility(
         fit_cluster_of_peaks(prepare_group_of_peaks_for_fitting(3, peaks, fit_input))
     )
@@ -153,6 +156,121 @@ def test_flat_results_are_read_too():
     rows = [{"clustid": 1, "plane": 0}, {"clustid": 1, "plane": 1}]
     assert cluster_surfaces.flatten_results(rows) == rows
     assert list(cluster_surfaces.group_by_cluster(rows)[1]) == [0, 1]
+
+
+def _values(rows, field):
+    return [row[field] for row in sorted(rows, key=lambda r: (r["assignment"], r["plane"]))]
+
+
+class TestAlgorithms:
+    """The algorithm chosen in the form is the one that runs, and its results can be used."""
+
+    OTHERS = ["least_squares", "nelder", "powell"]
+
+    @pytest.fixture()
+    def used(self, monkeypatch):
+        """Methods given to lmfit, one per minimisation."""
+        methods = []
+        minimize = Minimizer.minimize
+
+        def spy(self, method="leastsq", **kwargs):
+            methods.append(method)
+            return minimize(self, method=method, **kwargs)
+
+        monkeypatch.setattr(Minimizer, "minimize", spy)
+        return methods
+
+    @pytest.fixture()
+    def peaklist(self, spectrum_path, tmp_path, monkeypatch):
+        engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        models.Base.metadata.create_all(bind=engine)
+        monkeypatch.setattr(service, "SessionLocal", sessionmaker(bind=engine))
+        spectrum = cluster_surfaces.read_planes(spectrum_path)
+        rows = [f"{name} {spectrum.uc_f1.ppm(y)} {spectrum.uc_f2.ppm(x)}" for name, x, y in PEAKS]
+        path = tmp_path / "peaks.list"
+        path.write_text("\n".join(["Assignment w1 w2", *rows]) + "\n")
+        return str(path)
+
+    @pytest.mark.parametrize("method", ["leastsq", *OTHERS])
+    def test_full_fit_uses_the_method_in_every_plane(self, spectrum_path, peaklist, used, method):
+        spectrum = cluster_surfaces.read_planes(spectrum_path)
+        peaks = [
+            {"INDEX": i, "ASS": name, "CLUSTID": 3, "MEMCNT": 2,
+             "X_PPM": spectrum.uc_f2.ppm(x), "Y_PPM": spectrum.uc_f1.ppm(y),
+             "X_RADIUS_PPM": 0.8, "Y_RADIUS_PPM": 3.0}
+            for i, (name, x, y) in enumerate(PEAKS)
+        ]
+        rows = service.fit_cluster_task(
+            {"CLUSTID": 3, "peaks": results_to_serializable(_ensure_derived_columns(pd.DataFrame(peaks), spectrum))},
+            {
+                "spectrum_path": spectrum_path, "peaklist_path": peaklist, "peaklist_format": "sparky",
+                "plane_numbers": list(range(SHAPE[0])), "config": {"fit_method": method},
+                "args": {"noise": 25 * NOISE, "noise_sigma": NOISE, "lineshape": "PV", "dims": [0, 1, 2],
+                         "to_fix": ["fraction", "sigma", "center"]},
+            },
+            0,
+        )
+        assert used == [method] * (1 + SHAPE[0])  # shapes from all planes, then each plane
+        assert {row["fit_method"] for row in rows} == {method}
+
+    @pytest.mark.parametrize("method", ["leastsq", *OTHERS])
+    def test_single_cluster_fit_uses_the_method(self, spectrum_path, peaklist, used, method):
+        result = service.fit_single_cluster(
+            spectrum_path, peaklist, cluster_id=1, peaklist_format="sparky",
+            x_radius_ppm=0.8, y_radius_ppm=3.0, fit_method=method,
+        )
+        assert used == [method] * 2
+        assert result["fit_stats"]["redchi"] == pytest.approx(1.0, abs=0.35)
+
+    @pytest.mark.parametrize("method", OTHERS)
+    def test_results_and_errors_agree_with_leastsq(self, spectrum_path, method):
+        expected, rows = _fit(spectrum_path), _fit(spectrum_path, method=method)
+        for field in ("amp", "height", "amp_err", "height_err"):
+            assert _values(rows, field) == pytest.approx(_values(expected, field), rel=0.05), field
+
+    # Nelder-Mead is left out: it can lose the peak when everything is free.
+    @pytest.mark.parametrize("method", ["least_squares", "powell"])
+    def test_free_shapes_agree_with_leastsq(self, spectrum_path, method):
+        expected, rows = _fit(spectrum_path, ()), _fit(spectrum_path, (), method=method)
+        assert _values(rows, "redchi") == pytest.approx(_values(expected, "redchi"), rel=0.01)
+        assert _values(rows, "amp_err") == pytest.approx(_values(expected, "amp_err"), rel=0.05)
+
+    def test_trust_region_does_not_stop_early(self, spectrum_path):
+        """Without scaled steps it ends far from the minimum for a Voigt shape."""
+        expected = _fit(spectrum_path, lineshape=Lineshape.V)
+        rows = _fit(spectrum_path, lineshape=Lineshape.V, method="least_squares")
+        assert _values(rows, "redchi") == pytest.approx(_values(expected, "redchi"), rel=0.01)
+
+    @pytest.mark.parametrize("method", ["leastsq", *OTHERS])
+    def test_errors_that_cannot_be_estimated_are_missing(self, spectrum_path, method):
+        """The Voigt model ignores some of its parameters, so the fit has no covariance."""
+        rows = _fit(spectrum_path, lineshape=Lineshape.V, method=method)
+        assert _values(rows, "amp_err") == [None] * 2 * SHAPE[0]
+
+
+class TestMissingErrors:
+    """A plane whose fit gave no error gets the default uncertainty of the experiment."""
+
+    @pytest.fixture()
+    def spectrum(self, tmp_path):
+        planes = [{"plane": i, "amp": 100.0, "amp_err": error} for i, error in enumerate([None, 5.0, None])]
+        peak = {"assignment": "10ALA", "res_num": 10, "res_name": "ALA", "center_y_ppm": 118.0, "planes": planes}
+        (tmp_path / "fit.json").write_text(json.dumps({"results": [peak]}))
+        (tmp_path / "fq3list").write_text("117\n118\n")
+        (tmp_path / "vclist").write_text("0\n1\n4\n")
+        return SimpleNamespace(id=1, name="S", b0=600.0, b1=25.0, carrier=118.0, t_relax=0.04, vdlist_path=None,
+                               results_json_path=str(tmp_path / "fit.json"),
+                               f3list_path=str(tmp_path / "fq3list"), vclist_path=str(tmp_path / "vclist"))
+
+    @pytest.mark.parametrize("build, module, default", [
+        (build_cest_experiment, "cest_15n", 1.0),
+        (build_cpmg_experiment, "cpmg_15n_ip", 2.0),
+    ])
+    def test_input_files_are_written(self, spectrum, tmp_path, build, module, default):
+        build({"module_name": module}, spectrum, str(tmp_path / "data"), str(tmp_path / "exp" / "e.toml"), [], [])
+        lines = [f.read_text().splitlines() for f in (tmp_path / "data").iterdir()]
+        errors = [float(line.split()[-1]) for line in lines[0] if not line.startswith("#")]
+        assert errors == [default, 5.0, default]
 
 
 class TestPlaneAxis:
@@ -242,6 +360,13 @@ class TestApi:
         assert surface["misfit"] == pytest.approx(body["misfits"]["3"][DISTORTED])
         assert len(surface["model"]) == len(surface["y_ppm"])
         assert len(surface["model"][0]) == len(surface["x_ppm"])
+
+    def test_unknown_algorithm_is_refused(self, api):
+        fitting = api.base.removesuffix("/results")
+        for path in ("fit-cluster", "run"):
+            reply = api.client.post(f"{fitting}/{path}", headers=api.headers["owner"],
+                                    json={"cluster_id": 3, "fit_method": "cobyla"})
+            assert reply.status_code == 422, path
 
     def test_unknown_cluster_or_plane(self, api):
         for path in ("clusters/9/planes/0", "clusters/3/planes/5", "clusters/3/planes/-1"):

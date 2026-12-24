@@ -1909,6 +1909,12 @@
           },
           "fit_method": {
             "default": "leastsq",
+            "enum": [
+              "leastsq",
+              "least_squares",
+              "nelder",
+              "powell"
+            ],
             "title": "Fit Method",
             "type": "string"
           },
@@ -3909,6 +3915,12 @@
           },
           "fit_method": {
             "default": "leastsq",
+            "enum": [
+              "leastsq",
+              "least_squares",
+              "nelder",
+              "powell"
+            ],
             "title": "Fit Method",
             "type": "string"
           },
@@ -6102,6 +6114,12 @@
           },
           "fit_method": {
             "default": "leastsq",
+            "enum": [
+              "leastsq",
+              "least_squares",
+              "nelder",
+              "powell"
+            ],
             "title": "Fit Method",
             "type": "string"
           },

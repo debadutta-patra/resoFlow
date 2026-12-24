@@ -98,6 +98,13 @@ def build_cpmg_experiment(
     with open(spectrum.results_json_path, "r") as f:
         fit_data = json.load(f)
 
+    def plane_error(plane: dict) -> float:
+        error = plane.get(err_field)
+        if error is None:  # not in the file, or the fit gave none
+            value = plane.get(val_field, 0.0)
+            error = 0.02 * value if value else 1.0
+        return float(error)
+
     items_to_process = []
     if "results" in fit_data and isinstance(fit_data["results"], list):
         for peak in fit_data["results"]:
@@ -112,7 +119,7 @@ def build_cpmg_experiment(
                 planes = [peak]
             sorted_planes = sorted(planes, key=lambda p: p.get("plane", 0))
             plane_intensities = [float(p.get(val_field, 0.0)) for p in sorted_planes]
-            plane_errors = [float(p.get(err_field, 0.02 * p.get(val_field, 0.0) if p.get(val_field, 0.0) else 1.0)) for p in sorted_planes]
+            plane_errors = [plane_error(p) for p in sorted_planes]
             cs_val = float(peak.get("center_x_ppm" if is_1h else "center_y_ppm") or peak.get("X_PPM" if is_1h else "Y_PPM") or peak.get("cs") or 0.0)
             items_to_process.append((res_raw, plane_intensities, plane_errors, cs_val, res_num, res_name))
     elif "peak_fits" in fit_data and isinstance(fit_data["peak_fits"], dict):
@@ -121,7 +128,7 @@ def build_cpmg_experiment(
             plane_vals = p_entry.get("values_by_plane", {})
             plane_keys = sorted(plane_vals.keys(), key=lambda k: int(k) if k.isdigit() else k)
             plane_intensities = [float(plane_vals[k].get(val_field, 0.0)) for k in plane_keys]
-            plane_errors = [float(plane_vals[k].get(err_field, 0.02 * plane_vals[k].get(val_field, 0.0) if plane_vals[k].get(val_field, 0.0) else 1.0)) for k in plane_keys]
+            plane_errors = [plane_error(plane_vals[k]) for k in plane_keys]
             cs_val = float(p_entry.get("center_x_ppm" if is_1h else "center_y_ppm") or p_entry.get("X_PPM" if is_1h else "Y_PPM") or 0.0)
             items_to_process.append((res_raw, plane_intensities, plane_errors, cs_val, None, None))
 
