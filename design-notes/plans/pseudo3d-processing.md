@@ -1,6 +1,6 @@
 # Pseudo-3D spectrum processing with NMRPipe
 
-**Status:** phase 1 (backend) done on `feat/pseudo3d-processing`, off by default; phases 2 and 3 done as described in §5.6 and §5.7. Tried with recorded CEST, CPMG, R1 and R2 data, and on a fresh install with its own Podman storage. Open: spex has no tagged release, and the flag stays off (§5.7) · **Date:** 2026-12-24 (fifth version, with the decisions of §8)
+**Status:** phase 1 (backend) done on `feat/pseudo3d-processing`, off by default; phases 2 and 3 done as described in §5.6 and §5.7. Tried with all 339 recorded local 3D sets (§5.8), and on a fresh install with its own Podman storage. Open: spex has no tagged release, and the flag stays off (§5.7) · **Date:** 2026-12-24 (fifth version, with the decisions of §8)
 **spex reviewed at:** `ae71444` (`main`) · **resoFlow reviewed at:** `0c0dc38` (`main`, same content as `7d37c86`)
 
 **resoFlow can start now; no spex change blocks it.** Since the fourth version (`621ebec`), spex has rebuilt its conversion page. That settles the carrier question: the form can now take carriers from `O1/BF1`, which reproduces the existing spectrum of experiment 10 exactly. The other requests to spex are still open: no tagged release, no documented provider, no switches for single features, and the phasing sliders still count a phase twice (§4).
@@ -88,7 +88,9 @@ None of these blocks the first resoFlow phases. Items 1 to 4 were raised in the 
 2. **Phasing sliders that start again after a run.** After Execute the slider keeps its 85° although the new data already contains it. The next small move, to 86°, changed the form from 120° to 206°. spex copies this from nmrDraw on purpose, so an option for the host, or a reset after a run from the form, would be enough.
 3. **The provider as a documented way to embed.** `docs/EMBEDDING.md` describes only `HttpDataProvider` as it is. Useful additions: a paragraph and a test in `e2e/host` for a host that runs jobs itself, and the types `ProcParams`, `ConversionSpec`, `JobRequest`, `JobEvent` and `JobHandle` exported from `@spex/viewer`. Without them the interface may change unnoticed.
 4. **A way to switch off single features.** The viewer knows only "may save" and "may run jobs". resoFlow allows runs from the form but not the script editor, 1D trial or Auto (NMRPipe). They are refused with a message, but still shown as available.
-5. **Small information leak.** For a path outside the data folder, the server answers "not found" when its parent folder does not exist and "forbidden" when it does, so a user can find out which folders exist. No content is exposed. One answer for both would close it.
+5. **Transform flags from the parameters.** The processing form leaves `FT -alt` off for States-TPPI data (`FnMODE` 5, which the conversion names "Complex") and `FT -neg` off where TopSpin has `REVERSE = yes`. Both give a good-looking spectrum with wrong shifts. resoFlow sets them itself (§5.8).
+6. **Odd increments.** An indirect axis with an odd number of increments makes NMRPipe wait forever in echo/anti-echo mode. spex could leave the last one out, or refuse it.
+7. **Small information leak.** For a path outside the data folder, the server answers "not found" when its parent folder does not exist and "forbidden" when it does, so a user can find out which folders exist. No content is exposed. One answer for both would close it.
 
 ### Handled in resoFlow
 
@@ -197,6 +199,16 @@ The result side shows the spectrum in spex's viewer, the log, and the scripts (r
 - `start` generates and checks both scripts at creation; the worker then queues the processing itself after the conversion. If a check fails, the run waits for its user with the reason. The page sends one create request per experiment.
 - Reports and archives get their records from the database (`records.py`), because ChemEx run folders know nothing of the raw data.
 - The installer option is `--with-nmrpipe`. The flag stays off without it: the image is a 230 MB download from another site, which an install should not start unasked.
+
+### 5.8 What the recorded data showed
+
+All 339 local 3D sets went through the module on copies: 104 series sets end in a spectrum, 2 CEST sets are refused as non-uniformly sampled, and the other 233 are refused because they are not a series. Then each kind of experiment was compared with another one of the same sample by the position of its peaks. That found three faults no exit code or picture shows:
+
+- **States-TPPI** (9 hetNOE sets): peaks off by half the 15N width without `FT -alt`.
+- **`REVERSE = yes`** in TopSpin's `pdata/1` (2 CPMG sets with another version of the pulse program): peaks mirrored about the 15N carrier without `FT -neg`. No other series set has this mark, and no other one is mirrored.
+- **Odd number of increments** (9 sets stopped early): in echo/anti-echo mode NMRPipe waits for the missing half without end. The last increment is now left out, with a note on the form, and odd numbers are refused.
+
+`acquisition.py` reads the first two from the raw data and sets the form's starting values. Values taken from another run keep its phases but get these two flags as their own data needs them.
 
 ## 6. Phases
 

@@ -33,7 +33,12 @@ def _parameters(title: str, **values: object) -> str:
 
 
 def write_pseudo3d(
-    folder: Path, planes: int = 4, lists: dict[str, str] | None = None, **acqus: object
+    folder: Path,
+    planes: int = 4,
+    lists: dict[str, str] | None = None,
+    states_tppi: bool = False,
+    mirrored: bool = False,
+    **acqus: object,
 ) -> Path:
     """One peak whose height falls from plane to plane. The series is the inner loop."""
     folder.mkdir(parents=True, exist_ok=True)
@@ -48,19 +53,30 @@ def write_pseudo3d(
         "BF1": 60.8238, "NUC1": "<15N>", "O1": 7178.21, "SFO1": 60.83097821, "SW_h": 1800.0,
     }  # fmt: skip
     (folder / "acqu2s").write_text(_parameters("acqu2s", FnMODE=1, TD=planes, **nitrogen))
-    (folder / "acqu3s").write_text(_parameters("acqu3s", FnMODE=4, TD=2 * INCREMENTS, **nitrogen))
+    mode = 5 if states_tppi else 4
+    (folder / "acqu3s").write_text(
+        _parameters("acqu3s", FnMODE=mode, TD=2 * INCREMENTS, **nitrogen)
+    )
     for name, text in (lists or {}).items():
         (folder / name).write_text(text)
+
+    processed = folder / "pdata" / "1"
+    processed.mkdir(parents=True, exist_ok=True)
+    (processed / "proc3s").write_text(
+        _parameters("proc3s", REVERSE="yes" if mirrored else "no")
+    )
 
     t2 = np.arange(POINTS) / 8000.0
     direct_fid = np.exp((2j * np.pi * 900.0 - 60.0) * t2)
     rng = np.random.default_rng(1)
     rows = []
+    offset = -300.0 if mirrored else 300.0
     for increment in range(INCREMENTS):
         t1 = increment / 1800.0
+        sign = -1 if states_tppi and increment % 2 else 1
         for part in (np.cos, np.sin):
             for plane in range(planes):
-                height = 1e6 * part(2 * np.pi * 300.0 * t1) * np.exp(-30 * t1 - 0.4 * plane)
+                height = sign * 1e6 * part(2 * np.pi * offset * t1) * np.exp(-30 * t1 - 0.4 * plane)
                 noise = rng.normal(0, 2e3, (2, POINTS))
                 fid = height * direct_fid + noise[0] + 1j * noise[1]
                 rows.append(np.stack([fid.real, fid.imag], axis=1).ravel())

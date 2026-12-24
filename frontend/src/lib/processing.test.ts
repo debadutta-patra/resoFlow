@@ -111,6 +111,11 @@ describe('conversion form', () => {
       'dims.2.t',
     ]);
     expect(conversionProblems({ ...conversionForm(), scale: 0 })).toHaveProperty('scale');
+    // Half a complex point. A series may well have an odd number of planes.
+    expect(Object.keys(conversionProblems(updateDim(conversionForm(), 2, { n: 31 })))).toEqual([
+      'dims.2.n',
+    ]);
+    expect(conversionProblems(updateDim(conversionForm(), 1, { n: 3, t: 3 }))).toEqual({});
   });
 });
 

@@ -136,6 +136,34 @@ def test_known_peak_comes_out_where_it_should(real):
     assert heights / heights[0] == pytest.approx(np.exp(-0.4 * np.arange(4)), abs=0.02)
 
 
+@needs_image
+def test_the_peak_does_not_depend_on_how_the_axis_was_recorded(real):
+    """States-TPPI needs ``FT -alt`` and a mirrored axis ``-neg``; spex sets neither."""
+
+    def peak(run, mode="Complex"):
+        form = real.call("POST", f"/{run}/conversion-defaults", 200, calibration="h2o")
+        assert form["dims"][2]["mode"] == "Complex"
+        form["dims"][2]["mode"] = mode
+        real.call("POST", f"/{run}/convert", 202, conversion=form)
+        _finished(real, run)
+        values = real.call("GET", f"/{run}/processing-defaults")
+        real.call("POST", f"/{run}/process", 202, processing=values)
+        _finished(real, run)
+        _, data = ng.pipe.read(str(real.folder(run) / "spectrum.ft2"))
+        return np.unravel_index(np.argmax(np.abs(data)), data.shape)
+
+    import nmrglue as ng
+
+    alternating = str(write_pseudo3d(real.source.parent / "30", states_tppi=True))
+    mirrored = str(write_pseudo3d(real.source.parent / "31", mirrored=True))
+    both = str(write_pseudo3d(real.source.parent / "32", states_tppi=True, mirrored=True))
+    expected = peak(real.create())
+    assert peak(real.create(source_path=alternating)) == expected
+    assert peak(real.create(source_path=alternating), "States-TPPI") == expected
+    assert peak(real.create(source_path=mirrored)) == expected
+    assert peak(real.create(source_path=both)) == expected
+
+
 def test_spex_refuses_shell_text_in_every_value(tmp_path):
     """Second line of defence: the same values sent to spex past resoFlow's own patterns."""
     write_pseudo3d(tmp_path)

@@ -43,10 +43,17 @@ from ..path_auth import (
     open_beneath,
     safe_delete_tree,
 )
-from . import CITATION, reuse
+from . import CITATION, acquisition, reuse
 from .errors import ProcessingError
 from .lists import SPECTRUM_FIELD, Pairing, SeriesList, list_kind, pair_with_planes, parse_list
-from .recipe import FID_TEMPLATE, RECIPE_VERSION, Carriers, ConversionForm, ProcessingForm
+from .recipe import (
+    FID_TEMPLATE,
+    PAIRED_MODES,
+    RECIPE_VERSION,
+    Carriers,
+    ConversionForm,
+    ProcessingForm,
+)
 from .spex_server import SpexServer
 from .staging import stage_raw_data
 
@@ -167,7 +174,13 @@ def create_run(
             spex_version=version,
             recipe={
                 "version": RECIPE_VERSION,
-                "source": {"path": source_path, "files": files},
+                "source": {
+                    "path": source_path,
+                    "files": files,
+                    "reversed": acquisition.recorded_reversed(
+                        ctx, Path(source_path), run_dir, db=db
+                    ),
+                },
                 "carriers": carriers.model_dump(),
                 **({"values_from": values} if values else {}),
             },
@@ -200,7 +213,8 @@ def start_with_reused_values(
         except ValidationError as exc:
             raise ProcessingError(str(exc.errors()[0]["msg"]).removeprefix("Value error, "))
         warnings = prepare_conversion(run, ctx, form, carriers)
-        _set_processing(run, ctx, ProcessingForm(**values["processing"]))
+        processing = reuse.processing_for(values, run.recipe["reuse"]["flags"])
+        _set_processing(run, ctx, ProcessingForm(**processing))
     except ProcessingError as exc:
         db.rollback()
         run.error_message = str(exc)
@@ -230,20 +244,41 @@ def conversion_defaults(
     _require_open(run)
     with SpexServer(run_directory(run, ctx)) as spex:
         form = spex.inspect_conversion(carriers.calibration, carriers.temperature)
-    values = run.recipe.get("values_from")
-    return reuse.apply_to(form, values, carriers.model_dump()) if values else form
+    if values := run.recipe.get("values_from"):
+        form = reuse.apply_to(form, values, carriers.model_dump())
+    return _complete_pairs(form)
+
+
+def _complete_pairs(form: Dict[str, Any]) -> Dict[str, Any]:
+    """Leave out a last increment without its second half, as an early stop leaves it.
+
+    Only for the outer loop: in the inner one, every plane would have to be cut.
+    """
+    x, y, z = form["dims"]
+    if z["mode"] not in PAIRED_MODES or z["n"] % 2 == 0 or z["n"] < 3:
+        return form
+    n = z["n"] - 1
+    note = (
+        f"The indirect axis has {z['n']} increments. The last one lacks its second half and "
+        "is left out."
+    )
+    dims = [x, y, {**z, "n": n, "t": min(z["t"], n // 2)}]
+    return {**form, "dims": dims, "notes": [*form["notes"], note]}
 
 
 def processing_defaults(run: models.ProcessingRun, ctx: PathAuthContext) -> Dict[str, Any]:
     """spex's form for the converted data, filled in like NMRPipe's ``basicFT2.com``.
 
-    A run that takes its values from another one starts with those.
+    A run that takes its values from another one starts with those. Whether the indirect axis
+    is mirrored or has its halves swapped follows from how the data was recorded.
     """
     _require_converted(run)
+    flags = run.recipe.get("reuse", {}).get("flags", {})
     if values := run.recipe.get("values_from"):
-        return values["processing"]
+        return reuse.processing_for(values, flags)
     with SpexServer(run_directory(run, ctx)) as spex:
-        return spex.processing_defaults(FID_TEMPLATE.removeprefix("./"))
+        form = spex.processing_defaults(FID_TEMPLATE.removeprefix("./"))
+    return acquisition.with_flags(form, **flags)
 
 
 # --- submit -----------------------------------------------------------------------------
@@ -282,12 +317,14 @@ def prepare_conversion(
         script = spex.conversion_script(form.to_spex())
         read = spex.inspect_conversion(carriers.calibration, carriers.temperature)
         run.spex_version = spex.version
+    is_reversed = run.recipe["source"].get("reversed", False)
+    flags = acquisition.transform_flags(run_dir, form, is_reversed)
     _update_recipe(
         run,
         carriers=carriers.model_dump(),
         conversion=form.model_dump(),
         planes=form.planes,
-        reuse=reuse.reusable_values(read, form),
+        reuse=reuse.reusable_values(read, form, flags),
         processing=None,
         scripts={"fid.com": script},
     )

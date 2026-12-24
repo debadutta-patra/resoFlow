@@ -31,6 +31,9 @@ RECIPE_VERSION = 1
 FID_TEMPLATE = "./fid/test%03d.fid"
 FT_TEMPLATE = "ft/test%03d.ft2"
 
+# Two increments make one complex point.
+PAIRED_MODES = ("Complex", "States", "States-TPPI", "Echo-AntiEcho", "Rance-Kay")
+
 Word = Annotated[str, Field(max_length=32, pattern=r"^[A-Za-z0-9+\-.% ]*$")]
 Label = Annotated[str, Field(min_length=1, max_length=16, pattern=r"^[A-Za-z0-9_+\-]+$")]
 Finite = Annotated[float, Field(allow_inf_nan=False)]
@@ -100,6 +103,16 @@ class ConversionForm(_Form):
         if sum(axis.mode == "Real" for axis in self.dims[1:]) != 1:
             raise ValueError(
                 "One of the Y and Z axes must be the series (mode Real), and only one."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _increments_in_pairs(self) -> "ConversionForm":
+        # NMRPipe waits forever for the second half of an echo/anti-echo pair.
+        if any(axis.mode in PAIRED_MODES and axis.n % 2 for axis in self.dims[1:]):
+            raise ValueError(
+                "The indirect axis needs an even number of recorded points: two make one "
+                "complex point."
             )
         return self
 

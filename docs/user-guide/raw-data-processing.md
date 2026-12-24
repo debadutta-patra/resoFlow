@@ -99,7 +99,9 @@ An experiment is refused if its two dimensions were recorded with other nuclei. 
 | --- | --- |
 | No **Process Raw Data** button | The feature is off. Ask your administrator. |
 | Every peak has a positive and a negative half | The phase is about 90° off. See [Correcting the phase](#correcting-the-phase). |
-| Peaks appear twice, or mirrored about the centre | The acquisition mode of the indirect dimension is wrong. Convert again. |
+| All peaks are shifted by half the ¹⁵N width | **Swap the halves** under **More for Y** does not fit the data. resoFlow sets it from the recorded acquisition mode (`FnMODE`). Change it and process again. |
+| All peaks are mirrored about the centre of the ¹⁵N axis | **Reverse the spectrum** under **More for Y** does not fit the data. resoFlow sets it from TopSpin's `REVERSE` in `pdata/1`. Change it and process again. |
+| Every peak appears twice | The acquisition mode of the indirect dimension is wrong. Convert again. |
 | "No plane has a clear peak" | Check the order of the loops, the acquisition mode and the carriers, then convert again. |
 | "These sizes describe … bytes, but ser has only …" | The experiment was stopped early. Reduce **Planes**, or the points of the indirect dimension if the series is the inner loop. |
 | "Planes without any signal or noise" | As above: these planes were not recorded. |

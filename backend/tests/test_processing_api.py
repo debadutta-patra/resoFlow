@@ -35,7 +35,7 @@ from app.services.processing.tasks import run_processing_stage_task
 from tests.bruker_pseudo3d import write_pseudo3d
 from tests.processing_forms import CONVERSION, PROCESSING
 from tests.test_path_scoping_matrix import multi_user_env  # noqa: F401
-from tests.test_processing_values import _write_spectrum
+from tests.test_processing_values import _with, _write_spectrum
 
 PLANES = 4
 
@@ -593,6 +593,44 @@ def test_another_experiment_takes_over_what_was_set_by_hand(env, monkeypatch):
     assert env.call("GET", f"/{run}/processing-defaults", 200)["x"]["p0"] == "35.0"
 
 
+@pytest.mark.parametrize("turned", ["source", "other"])
+@pytest.mark.parametrize("recorded, flag", [("states_tppi", "alt"), ("mirrored", "neg")])
+def test_the_transform_follows_the_data_not_the_values_taken_over(env, recorded, flag, turned):
+    """hetNOE is often States-TPPI, R1 echo/anti-echo. Wrong, every peak has another shift."""
+
+    folders = {
+        name: str(write_pseudo3d(env.source.parent / name, **{recorded: name == turned}))
+        for name in ("source", "other")
+    }
+    source = env.create(source_path=folders["source"])
+    env.convert(source)
+    env.work()
+    y = env.call("GET", f"/{source}/processing-defaults", 200)["y"]
+    assert y["ft"] == {**PROCESSING["y"]["ft"], flag: turned == "source"}
+    env.process(source, y={**y, "p0": "90"})
+    env.work()
+
+    for name in folders:
+        run = env.create(source_path=folders[name], values_from=source, start=True)
+        env.work()
+        started = env.call("GET", f"/{run}")["recipe"]["processing"]["y"]
+        assert (started["ft"][flag], started["p0"]) == (turned == name, "90")
+        assert env.call("GET", f"/{run}/processing-defaults", 200)["y"] == started
+
+
+def test_an_increment_without_its_second_half_is_left_out(env, monkeypatch):
+    """What an early stop leaves. NMRPipe would wait for the missing half forever."""
+    odd = _with(_with(CONVERSION, ("dims", 2, "n"), 31), ("dims", 2, "t"), 15)
+    monkeypatch.setattr(FakeSpex, "form", odd)
+    run = env.create()
+    form = env.call("POST", f"/{run}/conversion-defaults", 200, calibration="h2o")
+    assert (form["dims"][2]["n"], form["dims"][2]["t"]) == (30, 15)
+    assert "31 increments" in form["notes"][-1]
+    env.call("POST", f"/{run}/convert", 422, conversion=odd)
+    warnings = env.call("POST", f"/{run}/convert", 202, conversion=form)["warnings"]
+    assert "The rest is left out" in warnings[0]
+
+
 def test_started_with_values_it_runs_through(env, monkeypatch):
     source = _source(env)
     folder = _second(env, monkeypatch)
@@ -665,7 +703,7 @@ def test_experiments_recorded_beside_a_run(env):
         write_pseudo3d(archive / name, planes=PLANES)
     other = (archive / "9" / "acqus").read_text()
     (archive / "9" / "acqus").write_text(other.replace("##$PULPROG= <", "##$PULPROG= <other_"))
-    (archive / "20" / "pdata" / "1").mkdir(parents=True)
+    (archive / "20" / "pdata" / "1").mkdir(parents=True, exist_ok=True)
     (archive / "20" / "pdata" / "1" / "title").write_text("CEST 50 Hz\nsecond line\n")
     (archive / "1").mkdir()
     run = env.create()

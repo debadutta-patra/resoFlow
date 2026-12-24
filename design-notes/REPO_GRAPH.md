@@ -332,6 +332,7 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `runs.py` | `create_run`, `prepare_conversion`, `prepare_processing`, `submit`, `finish`, `cancel`, `register`, `delete_run`, `read_log` — states change by guarded `UPDATE` on `celery_task_id` | the modules here, `path_auth`, `json_sync` | `routers/processing`, `tasks` |
 | `staging.py` / `lists.py` / `checks.py` | `stage_raw_data`; `parse_list`, `pair_with_planes`; `check_fids`, `check_spectrum` | `path_auth`, nmrglue | `runs`, `tasks` |
 | `reuse.py` | `reusable_values` (hand edits = used form minus spex's defaults), `snapshot`, `apply_to`, `related_experiments` | `path_auth` | `runs`, `routers/processing` |
+| `acquisition.py` | `recorded_reversed` (TopSpin `REVERSE`), `transform_flags` (`FT -neg`/`-alt` for the indirect axis), `with_flags` | `path_auth`, `recipe` | `runs`, `reuse` |
 | `records.py` | `spectra_processing(db, analysis, run_dir)`: per spectrum values, versions, scripts; part of the report's render key | `models`, `path_auth` | `routers/{analysis,sdm}`, `reporting/tasks`, `results_bundle/tasks` |
 | `tasks.py` / `engine.py` | `run_processing_stage_task` (queue `processing`; writes the scripts from the DB); `run_script`, `Stopped` (one throwaway NMRPipe container per script) | podman CLI/socket, `path_utils` | `celery_app` |
 

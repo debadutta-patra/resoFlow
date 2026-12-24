@@ -4,7 +4,7 @@ NMR relaxation/exchange analysis. React SPA → FastAPI → Celery → ChemEx en
 ## Map
 `backend/app/`: `main.py` API · `celery_app.py` worker (queues chemex/peakfit/stats/processing) · `models.py` User/Project/Spectrum/Job/Analysis/PathGroup/PathGrant/PathAuditEvent/ProcessingRun · `security.py` JWT (`token_version` revocation)
 `routers/` HTTP only, `deps.py` = ownership + `PathAuthContext` fetchers · `services/` fitting (`config_paths.py` confines ChemEx configs), reporting, export, `path_auth`, `path_utils`, `json_sync`
-`services/processing/`: raw Bruker → spectrum: `runs.py` (state) · `recipe.py` (allowed form values) · `spex_server.py` (spex writes and checks scripts and serves the viewer, in the API) · `reuse.py` (values of one run for others) · `records.py` (for reports) · `engine.py` (NMRPipe container) · `tasks.py`
+`services/processing/`: raw Bruker → spectrum: `runs.py` (state) · `recipe.py` (allowed form values) · `spex_server.py` (spex writes and checks scripts and serves the viewer, in the API) · `reuse.py` (values of one run for others) · `acquisition.py` (transform flags the raw data asks for) · `records.py` (for reports) · `engine.py` (NMRPipe container) · `tasks.py`
 `services/structure/`: `view_spec.py` (versioned ViewSpec + migration) · `mapping.py` · `metrics.py` · `exporters/` (payload → pymol/chimerax/csv/bfactor/bundle, `colors.py`, `camera.py`, `palettes.py`)
 `frontend/src/`: `pages/` · `components/` (`*AnalysisManager.tsx` orchestrate) · `components/{structure,processing}/` · `lib/` pure logic + TOML codecs + `viewSpec`/`structureViewer`/`legend` · `context/` state · `plugins/` experiments
 `containers/` images+Caddy · `deploy/` installers · `backend/migrations/` Alembic · `.github/workflows/ci.yml`

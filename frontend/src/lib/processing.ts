@@ -243,11 +243,16 @@ const WORD = /^[A-Za-z0-9+\-.% ]{0,32}$/;
 
 const isCount = (value: number): boolean => Number.isInteger(value) && value > 0;
 
+const UNPAIRED_MODES = ['Real', 'TPPI', 'Sequential'];
+
 export function conversionProblems(form: ConversionForm): Problems {
   const problems: Problems = {};
   form.dims.forEach((dim, i) => {
     const at = (field: string) => `dims.${i}.${field}`;
     if (!isCount(dim.n)) problems[at('n')] = 'Enter a whole number of points.';
+    else if (i > 0 && !UNPAIRED_MODES.includes(dim.mode) && dim.n % 2) {
+      problems[at('n')] = 'Enter an even number: two make one complex point.';
+    }
     if (!isCount(dim.t)) problems[at('t')] = 'Enter a whole number of points.';
     else if (isCount(dim.n) && dim.t > dim.n) {
       problems[at('t')] = 'Cannot be more than the recorded points.';

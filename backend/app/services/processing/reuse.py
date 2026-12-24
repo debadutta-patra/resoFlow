@@ -35,6 +35,7 @@ from ..path_auth import (
     authorize_existing_path,
     safe_open_read,
 )
+from .acquisition import with_flags
 from .errors import ProcessingError
 from .recipe import ConversionForm
 
@@ -55,7 +56,9 @@ def _axes(form: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return {"x": form["dims"][0], "indirect": form["dims"][3 - series], "series": form["dims"][series]}
 
 
-def reusable_values(read: Dict[str, Any], used: ConversionForm) -> Dict[str, Any]:
+def reusable_values(
+    read: Dict[str, Any], used: ConversionForm, flags: Dict[str, bool]
+) -> Dict[str, Any]:
     """What differs between the form as ``read`` from the data and as it was ``used``."""
     form = used.model_dump()
     axes, read_axes = _axes(form), _axes(read)
@@ -74,7 +77,7 @@ def reusable_values(read: Dict[str, Any], used: ConversionForm) -> Dict[str, Any
     }
     if _series_index(form["dims"]) != _series_index(read["dims"]):
         edits["series_index"] = _series_index(form["dims"])
-    return {"nuclei": _nuclei(read), "edits": edits}
+    return {"nuclei": _nuclei(read), "edits": edits, "flags": flags}
 
 
 def _nuclei(form: Dict[str, Any]) -> List[str]:
@@ -102,6 +105,16 @@ def snapshot(source: models.ProcessingRun) -> Dict[str, Any]:
         "processing": source.recipe["processing"],
         **source.recipe["reuse"],
     }
+
+
+def processing_for(values: Dict[str, Any], flags: Dict[str, bool]) -> Dict[str, Any]:
+    """The other run's processing form.
+
+    A flag of the transform is turned around where the two were not recorded alike.
+    """
+    form = values["processing"]
+    theirs, used = values.get("flags", flags), form["y"]["ft"]
+    return with_flags(form, **{k: used[k] != (flags[k] != theirs[k]) for k in flags})
 
 
 def apply_to(

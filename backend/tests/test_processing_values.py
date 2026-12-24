@@ -107,6 +107,7 @@ def test_conversion_needs_exactly_one_series_axis_and_no_nus():
         _with(CONVERSION, ("dims", 2, "mode"), "Real"),
         {**CONVERSION, "nus": {"rows": [[1]]}},
         {**CONVERSION, "dims": CONVERSION["dims"][:2]},
+        _with(CONVERSION, ("dims", 2, "n"), 31),  # half a complex point
         _with(CONVERSION, ("dims", 0, "swHz"), float("nan")),
     ):
         with pytest.raises(ValidationError):
