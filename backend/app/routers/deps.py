@@ -240,3 +240,22 @@ def get_analysis(
     ctx = getattr(project, "_path_auth_ctx", None) or build_path_auth_context(db, current_user)
     bind_auth_context(analysis, ctx)
     return analysis
+
+
+def get_processing_run(
+    run_uuid: str,
+    project: models.Project = Depends(get_project),
+    db: Session = Depends(database.get_db),
+) -> models.ProcessingRun:
+    """Fetch a processing run of a project the caller owns."""
+    run = (
+        db.query(models.ProcessingRun)
+        .filter(
+            models.ProcessingRun.run_uuid == run_uuid,
+            models.ProcessingRun.project_id == project.id,
+        )
+        .first()
+    )
+    if run is None:
+        raise HTTPException(status_code=404, detail="Processing run not found")
+    return run

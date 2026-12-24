@@ -23,6 +23,8 @@ describe('docsPageForPath', () => {
     ['/projects/p1', 'user-guide/projects-and-spectra'],
     ['/projects/p1/spectra/s1', 'user-guide/peak-fitting'],
     ['/projects/p1/structure', 'user-guide/structure-viewer'],
+    ['/projects/p1/processing', 'user-guide/raw-data-processing'],
+    ['/projects/p1/processing/r1', 'user-guide/raw-data-processing'],
     ['/projects/p1/analysis/a1/report', 'user-guide/reports-and-export'],
     ['/projects/p1/analysis/a1', 'user-guide/'],
   ])('%s → %s', (path, page) => {

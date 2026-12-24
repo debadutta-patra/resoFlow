@@ -33,7 +33,7 @@ uv run uvicorn app.main:app --reload
 
 # Worker (separate terminal)
 cd backend
-uv run celery -A app.celery_app worker --loglevel=info -Q chemex,peakfit,stats,celery
+uv run celery -A app.celery_app worker --loglevel=info -Q chemex,peakfit,stats,processing,celery
 
 # Web app (separate terminal)
 cd frontend

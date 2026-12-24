@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from . import models, database
+from .services.processing.errors import ProcessingError
 from .services.path_auth import PathAuthError
 from .routers import (
     auth,
@@ -24,6 +25,8 @@ from .routers import (
     chemex,
     inspection,
     structure,
+    processing,
+    processing_viewer,
 )
 
 database.init_db()
@@ -50,6 +53,12 @@ app = FastAPI(
 def handle_path_auth_error(_request: Request, exc: PathAuthError):
     """Translate any uncaught domain PathAuthError into a neutral HTTP response."""
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.user_message})
+
+
+@app.exception_handler(ProcessingError)
+def handle_processing_error(_request: Request, exc: ProcessingError):
+    return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
+
 
 # In production the SPA and API are served from the same origin via the
 # Caddy reverse proxy, so CORS is dev-only in practice. CORS_ORIGINS lets a
@@ -99,6 +108,8 @@ app.include_router(sdm.router)
 app.include_router(capabilities.router)
 app.include_router(chemex.router)
 app.include_router(structure.router)
+app.include_router(processing.router)
+app.include_router(processing_viewer.router)
 
 @app.get("/")
 def read_root():

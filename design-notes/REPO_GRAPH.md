@@ -36,6 +36,7 @@ Queue split (`app/celery_app.py` → `task_routes`):
 |---|---|
 | `chemex` | `cest_tasks.run_cest_analysis_task`, `cpmg_tasks.run_cpmg_analysis_task`, `exchange_tasks.run_exchange_analysis_task`, `test_run.run_test_fit_task` |
 | `peakfit` | `service.fit_cluster_task`, `service.compile_results_task` |
+| `processing` | `processing.tasks.run_processing_stage_task` |
 | `stats` | `relaxation_tasks.run_relaxation_analysis_task`, `reporting.tasks.generate_report_pdf_task`, `reporting.tasks.export_plots_zip_task`, `results_bundle.tasks.ingest_results_task`, `results_bundle.tasks.prebuild_artifacts_task` |
 
 ### 1.2 Backend module imports
@@ -61,6 +62,7 @@ graph TD
         r_exp["routers/experiments"]
         r_admin["routers/admin"]
         r_struct["routers/structure"]
+        r_proc["routers/processing"]
         deps["routers/deps.py"]
     end
     subgraph Core
@@ -103,6 +105,12 @@ graph TD
         smet["metrics.py (metric catalogue)"]
         sexp["exporters/ (payload · pymol · chimerax · csv · bfactor · bundle)"]
     end
+    subgraph Processing["services/processing"]
+        pruns["runs.py (run state · registration)"]
+        precipe["recipe.py + lists.py + staging.py + checks.py"]
+        pspex["spex_server.py (spex-server per request)"]
+        ptask["tasks.py + engine.py (NMRPipe container)"]
+    end
     subgraph Shared
         pa["services/path_auth.py (grants · audit)"]
         pu["services/path_utils.py"]
@@ -116,7 +124,10 @@ graph TD
     plotexp["services/export/plot_export.py"]
 
     main --> r_auth & r_proj & r_dash & r_fs & r_pf & r_an & r_cpmg & r_exp & r_admin
-    main --> r_struct & r_ansub & r_exch & r_chemex & r_insp & r_sdm & r_cap
+    main --> r_struct & r_ansub & r_exch & r_chemex & r_insp & r_sdm & r_cap & r_proc
+    r_proc --> pruns & precipe & deps
+    pruns --> pspex & precipe & pa
+    celery --> ptask --> pruns & pa
     r_struct --> smap & smet & svspec & sexp & deps
     smap --> spin & pu
     sexp --> smap & smet & svspec
@@ -178,6 +189,7 @@ graph TD
     rep["pages/AnalysisReport"]
     adm["pages/AdminDashboard"]
     sview["pages/StructureViewer"]
+    proc["pages/ProcessingRuns · ProcessingRun"]
 
     am["components/AnalysisManager (relaxation)"]
     cest["components/CestAnalysisManager"]
@@ -219,6 +231,9 @@ graph TD
     app --> sview --> sui
     sui --> vspec & scol & sside & api
     sui -.-> molstar["molstar 5.x<br/>(lazy chunk)"]
+    app --> proc --> procui["components/processing/*<br/>forms · log · SpectrumPanel"] --> api
+    procui --> proclib["lib/processing · spexProvider"]
+    procui -.-> spexv["@spex/viewer (vendored)<br/>(lazy chunk)"]
 ```
 
 ---
@@ -257,7 +272,9 @@ graph TD
 | `chemex.py` | `/api/chemex/models`; `/api/projects/{p}/analysis/{a}/chemex`; `/api/projects/{p}/analysis/{a}/methods/validate` | model catalog (auth); **`/methods/validate` = the single ChemEx-backed method validation** (errors with step/field/span, per-step resolved roles, per-axis search) with `/chemex/validate` as its run-pre-flight alias; `/parameters/inspect`, `/step-timings`, `/last-run-method` (all ownership-checked via `deps.get_analysis`) | `chemex_workspace`, `method_resolution`, `resoflow.chemex_api.roles` / `.session` |
 | `admin.py` | `/api/admin` | `/users` list/status (admin changes audited)/password (revokes JWTs)/principal/effective-roots/delete, `/grants`, `/groups`, `/audit/paths` (superuser control plane only) | `security`, `models`, `path_auth` |
 | `structure.py` | `/api/projects/{p}/structure` | files (list/chunked upload ≤100 MB/download/delete/fetch by RCSB or UniProt id), `/files/{name}/chains` (chains **and models**), `/sources`, `/metrics`, `/mapping`, `/auto-offset`, `/settings` (ViewSpec + saved views), `/export/{pymol,chimerax,csv,bfactor,bundle}` | `services/structure/*`, `features.structure_viewer_enabled`, `path_auth` |
-| `deps.py` | `get_project`, `get_spectrum`, `get_analysis`, `bind_auth_context`, `authorize_or_http`, `authorized_run_dir`, `require_project_dir` | `models`, `security`, `database`, `path_auth` (no superuser dataplane override in `multi_user`) | **every** resource router |
+| `processing.py` | `/api/projects/{p}/processing` | runs (list/create/get/delete), `/{run}/conversion-defaults`, `/convert`, `/processing-defaults`, `/process`, `/cancel`, `/log`, `/scripts` (read-only), `/register`, `/related-experiments`; create takes `values_from` + `start` | `services/processing/{runs,reuse}`, `features.processing_enabled` |
+| `processing_viewer.py` | `/api/projects/{p}/processing/{run}/viewer/api/v1` | the reads spex's viewer needs, nothing else: `/health`, `/spectra/open` (`spectrum.ft2` only), `/spectra/{id}` + `/plane`, `/slice1d`, `/header`, `/projection`; one short-lived spex per request | `services/processing/{runs,spex_server}` |
+| `deps.py` | `get_project`, `get_spectrum`, `get_analysis`, `get_processing_run`, `bind_auth_context`, `authorize_or_http`, `authorized_run_dir`, `require_project_dir` | `models`, `security`, `database`, `path_auth` (no superuser dataplane override in `multi_user`) | **every** resource router |
 
 ### 2.3 Fitting services (`backend/app/services/fitting/`)
 
@@ -304,7 +321,21 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 | `exporters/legend.py` | `build_legend_png` | matplotlib | `bundle` |
 | `exporters/templates/` | `pymol.pml.j2`, `chimerax.cxc.j2` | Jinja2 | `pymol`, `chimerax` |
 
-### 2.5 Reporting & export
+### 2.5 Raw spectrum processing (`backend/app/services/processing/`)
+
+Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404s when off. Plan: `design-notes/plans/pseudo3d-processing.md`.
+
+| Module | Exports | Depends on | Consumed by |
+|---|---|---|---|
+| `recipe.py` | `Carriers`, `ConversionForm`, `ProcessingForm` (every field a client may send; unknown fields refused) | pydantic | `runs`, `schemas` |
+| `spex_server.py` | `SpexServer` (starts `spex-server` on loopback with a token for one request, root = the run folder), `spex_binary` | the `spex-server` binary | `runs`, `routers/processing_viewer` (API only, never the worker) |
+| `runs.py` | `create_run`, `prepare_conversion`, `prepare_processing`, `submit`, `finish`, `cancel`, `register`, `delete_run`, `read_log` — states change by guarded `UPDATE` on `celery_task_id` | the modules here, `path_auth`, `json_sync` | `routers/processing`, `tasks` |
+| `staging.py` / `lists.py` / `checks.py` | `stage_raw_data`; `parse_list`, `pair_with_planes`; `check_fids`, `check_spectrum` | `path_auth`, nmrglue | `runs`, `tasks` |
+| `reuse.py` | `reusable_values` (hand edits = used form minus spex's defaults), `snapshot`, `apply_to`, `related_experiments` | `path_auth` | `runs`, `routers/processing` |
+| `records.py` | `spectra_processing(db, analysis, run_dir)`: per spectrum values, versions, scripts; part of the report's render key | `models`, `path_auth` | `routers/{analysis,sdm}`, `reporting/tasks`, `results_bundle/tasks` |
+| `tasks.py` / `engine.py` | `run_processing_stage_task` (queue `processing`; writes the scripts from the DB); `run_script`, `Stopped` (one throwaway NMRPipe container per script) | podman CLI/socket, `path_utils` | `celery_app` |
+
+### 2.6 Reporting & export
 
 | Module | Exports | Depends on | Consumed by |
 |---|---|---|---|
@@ -319,7 +350,7 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 | `export/zip_export.py` | `stream_analysis_zip`, `generate_export_token`, `verify_export_token_with_user`, `ChunkedZipStreamer` | `chemex_output`, `uncertainty`, `kinetics`, `report_generator`, domain-separated HMAC subkey (`jti` + `expected_type`) | `routers/analysis` |
 | `export/plot_export.py` | `export_all_plots_zip` | `figures`, `model`, `plot_styles` | `routers/analysis` |
 
-### 2.6 Shared backend utilities
+### 2.7 Shared backend utilities
 
 | Module | Exports | Notes |
 |---|---|---|
@@ -334,7 +365,7 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 | `services/cleanup.py` | stale artifact cleanup | — |
 | `resoflow/progress/` | `install`, `uninstall`, `chemex_build`, `verify` | In-process ChemEx progress shim injected into the container run |
 
-### 2.7 Frontend modules
+### 2.8 Frontend modules
 
 | Module | Exports | Depends on | Consumed by |
 |---|---|---|---|
@@ -366,6 +397,11 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 | `components/structure/{MappingControls,ColorControls,ViewControls,SavedViews,ExportMenu}.tsx` | Mapping (numbering/chain/model/offset), colour, representation/scene, saved views, exports | `lib/viewSpec`, `lib/structureExport`, `api` | orchestrator |
 | `components/structure/{ColorBarLegend,StatusLegend,ResidueHoverCard}.tsx` | Colour bar (also composited into PNG exports), state legend, hover/selection card | `lib/legend`, `lib/structureViewer` | orchestrator / 3D |
 | `hooks/useStructureViewer.ts` | View state: loads/saves the ViewSpec, reconciles the saved file against the listing, chains+models, main and comparison mappings, auto-offset | `api`, `lib/viewSpec`, `lib/structureViewer` | structure components |
+| `pages/ProcessingRuns.tsx`, `pages/ProcessingRun.tsx` | Raw data processing (`/projects/:p/processing[/:run]`): run list; one run with three form steps beside spectrum, log and scripts | `components/processing/*`, `hooks/useProcessingRun` | `App.tsx` |
+| `components/processing/{ConvertStep,ProcessStep,RegisterForm}.tsx` | The three forms (values only, no script editing); `ConversionFields`/`ProcessingFields` draw them, `fields.tsx` holds the inputs | `lib/processing`, `api` | run page |
+| `components/processing/{NewRunDialog,BatchDialog}.tsx` | Start one run (optionally with another run's values) or several, one request each | `lib/processing`, `api` | runs page, run page |
+| `components/processing/SpectrumPanel.tsx` | `@spex/viewer` (vendored, lazy chunk): display and phasing only; a phase goes back into the form | `lib/spexProvider`, `lib/processing` | run page |
+| `lib/spexProvider.ts` | `RunSpectrumProvider`: the viewer's calls → `/viewer/api/v1` with resoFlow's login; jobs and file writes refused. The only file that knows spex's calls | `api`, `@spex/viewer` | `SpectrumPanel` |
 | `lib/viewSpec.ts` | `ViewSpec` types, `DEFAULT_VIEW_SPEC`, `normalizeViewSpec` (lenient), `settingsFromViewSpec`/`viewSpecFromSettings`, `setSection`, `cloneViewSpec`, `reconcileStructureFile`, `structureBasename` | `lib/structureViewer` | hook, components |
 | `lib/structureViewer.ts` | Types + the **single colour resolver**: `resolveTransform`, `resolveColorRange`, `resolveColorSpec`, `resolvePalette`, `resolveMagnitudeRange`, `buildBarSeries`, `statusColor`, `residuesAboveThreshold`, `typeMismatches` | — | every structure view, mirrors `exporters/colors.py` |
 | `lib/legend.ts` / `lib/sequenceTrack.ts` / `lib/structureExport.ts` | Legend layout+canvas drawing; track cells from the chain range; POST export helpers | `lib/structureViewer`, `api` | components |
@@ -386,6 +422,7 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 | **Saved ChemEx analysis config** | `config_normalizer.py` | Canonical keys `parameter_config`, `parameter_toml`, `method_config`, `method_toml`, `fit_mode` (+ `rawOverride` inside configs); legacy aliases (`parameterConfig`, `parameters_toml`, `methodConfig`, `fitMode`) are read, never required. Files on disk keep their original keys until next save |
 | **DB ↔ on-disk project index** | `services/json_sync.py` | `<project>/project.json` is the portable mirror enabling project import/export |
 | **Signed download tokens** | `export/zip_export.py` | Domain-separated HMAC subkey derived from `SECRET_KEY`, random `jti`, expiration-pruned single-use registry, `expected_type` check; report/ZIP routes are the only token-authenticated surface |
+| **Form values → NMRPipe scripts** | `services/processing/`, `containers/Containerfile.{spex,nmrpipe}` | Values pass resoFlow's patterns and spex's own checks; script text comes only from spex, is stored in the DB and runs without network in `resoflow-nmrpipe`. That image is built from the official download and never shipped |
 | **Third-party scientific stack** | `chemex==2026.9.2` (pinned), nmrglue, lmfit | ChemEx interface is TOML in / `Output/` tree out — parsed only by `chemex_output/`; `.npz` loads use `allow_pickle=False` |
 | **ViewSpec ↔ export colour** | `exporters/colors.py` mirrors `frontend/src/lib/structureViewer.ts` | The same range/palette rules on both sides; golden files (`backend/tests/golden/structure_export/`) pin the emitted scripts, so a change to one side fails loudly |
 | **Script output ↔ external programs** | `exporters/{pymol,chimerax}.py` | Literal values only (one line per residue, no runtime data); smoke tests run the real `pymol`/`chimerax` when installed, golden files otherwise |
@@ -405,6 +442,7 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 | Statistics / uncertainty | `test_statistics_engine`, `test_statistics_parser`, `test_statistics_endpoints`, `test_uncertainty_resolver`, `test_kinetics_propagation` |
 | Reporting / export | `test_report_model`, `test_weasyprint_reporting`, `test_figures`, `test_plot_export`, `test_zip_export`, `test_formatting` (golden: `fixtures/golden_reports/`) |
 | Security / scoping | `test_fs_security`, `test_dashboard_scoping`, `test_concurrency_pg`, `test_project_import`, `test_path_scoping_matrix`, `test_path_scoping_enforcement`, `test_path_scoping_worker`, `test_webserver_hardening` (accounts, limits, audit), `test_chemex_config_paths` |
+| Raw spectrum processing | `test_processing_values` (forms, lists, checks), `test_processing_api` (flow, reuse and batch with stand-ins, both scoping modes), `test_processing_records` (reports, archive), `test_processing_nmrpipe` (marker `nmrpipe`: real spex and NMRPipe, crafted data files; skipped when they are missing) |
 | Deployment | `test_deploy_scripts` (installer upgrade, mounts, units, backup; stubbed podman/systemd) |
 | Exchange / inspection / SDM | `test_exchange_router`, `test_cest_inspection`, `test_cpmg_screening`, `test_sdm_api`, `test_sdm_mapping`, `test_sdm_multifield` |
 | Results bundle | `test_ingest_atomic`, `test_bundle_equivalence`, `test_lazy_migration`, `test_no_reparse_on_get`, `test_report_bundle_cache` |

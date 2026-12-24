@@ -7,6 +7,8 @@ LABEL io.resoflow.managed="true" \
       io.resoflow.component="web-builder"
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json* ./
+# spex's viewer is installed from here, not from npm.
+COPY frontend/vendor ./vendor
 RUN npm ci
 COPY frontend/ ./
 RUN npm run build

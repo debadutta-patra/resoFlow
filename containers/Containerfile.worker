@@ -12,4 +12,4 @@ COPY backend/alembic.ini /app/alembic.ini
 COPY backend/migrations /app/migrations
 COPY resoflow /app/resoflow
 
-CMD ["celery", "-A", "app.celery_app", "worker", "--loglevel=info", "-Q", "chemex,peakfit,stats,celery"]
+CMD ["celery", "-A", "app.celery_app", "worker", "--loglevel=info", "-Q", "chemex,peakfit,stats,processing,celery"]

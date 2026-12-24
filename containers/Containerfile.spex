@@ -1,0 +1,24 @@
+# spex-server: writes and checks the NMRPipe scripts of the processing module.
+# Built from the pinned commit; only the binary goes into the API and worker images.
+ARG RUST_IMAGE=docker.io/library/rust:1.100.1-slim-trixie@sha256:997d77b94b731f0a9fb2ece9f9f7619dd524f7239b141e6d5d6b39ef1b218a1b
+
+FROM ${RUST_IMAGE} AS builder
+LABEL io.resoflow.managed="true" \
+      io.resoflow.component="spex-builder"
+ARG SPEX_REPO=https://github.com/debadutta-patra/spex
+ARG SPEX_COMMIT
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+# Fetching by full commit id is also the integrity check.
+RUN git init -q . && git fetch -q --depth 1 "${SPEX_REPO}" "${SPEX_COMMIT}" && git checkout -q FETCH_HEAD \
+    && test "$(git rev-parse HEAD)" = "${SPEX_COMMIT}"
+RUN cargo build --release --locked -p spex-server && install -D target/release/spex-server /out/spex-server \
+    && install -m 644 -D LICENSE* -t /out/licenses/
+
+FROM scratch
+ARG SPEX_COMMIT
+LABEL io.resoflow.managed="true" \
+      io.resoflow.component="spex" \
+      io.resoflow.spex_commit="${SPEX_COMMIT}"
+COPY --from=builder /out/spex-server /spex-server
+COPY --from=builder /out/licenses /licenses

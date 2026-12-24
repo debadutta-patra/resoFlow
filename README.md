@@ -32,7 +32,7 @@ Requirements: rootless Podman 3.4 or later, `curl`, `openssl`, and about 2–3 G
 ```bash
 grep "^$USER:" /etc/subuid                 # rootless Podman needs a subuid range
 systemctl --user is-system-running         # "running" or "degraded" is fine
-./containers/build.sh                      # builds the five images locally
+./containers/build.sh                      # builds the images locally
 ./deploy/install.sh                        # prompts, then starts the pod
 resoflow status                            # service, containers, and whether the UI answers
 ```
@@ -53,7 +53,7 @@ Web on <http://localhost:5173>, API reference on <http://localhost:8000/api/docs
 
 ```bash
 cd backend && uv sync && uv run uvicorn app.main:app --reload
-cd backend && uv run celery -A app.celery_app worker -Q chemex,peakfit,stats,celery
+cd backend && uv run celery -A app.celery_app worker -Q chemex,peakfit,stats,processing,celery
 cd frontend && npm install && npm run dev
 ```
 

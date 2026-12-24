@@ -1,7 +1,7 @@
 Every route the OpenAPI schema exports, grouped by tag. 🔒 marks a route that
 requires a bearer token.
 
-200 operations in 18 groups: admin 16, analysis 53, analysis-report 22, auth 8, capabilities 1, chemex 13, cpmg-analysis 11, dashboard-and-runs 3, exchange_fitting 11, experiments 2, filesystem 4, inspection 2, other 2, peak-fitting 11, projects 13, spectral-density 5, structure 21, users 2.
+219 operations in 19 groups: admin 16, analysis 53, analysis-report 22, auth 8, capabilities 1, chemex 13, cpmg-analysis 11, dashboard-and-runs 3, exchange_fitting 11, experiments 2, filesystem 4, inspection 2, other 2, peak-fitting 11, processing 19, projects 13, spectral-density 5, structure 21, users 2.
 
 ## admin
 
@@ -231,6 +231,30 @@ requires a bearer token.
 | `POST` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/restore` | Restore Fitting | 🔒 |
 | `GET` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/results` | Get Fitting Results | 🔒 |
 | `POST` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/run` | Run Fitting | 🔒 |
+
+## processing
+
+| Method | Path | Summary | |
+| --- | --- | --- | --- |
+| `GET` | `/api/projects/{project_uuid}/processing` | List Processing Runs | 🔒 |
+| `POST` | `/api/projects/{project_uuid}/processing` | Create Processing Run | 🔒 |
+| `DELETE` | `/api/projects/{project_uuid}/processing/{run_uuid}` | Delete Processing Run | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/processing/{run_uuid}` | Get Run | 🔒 |
+| `POST` | `/api/projects/{project_uuid}/processing/{run_uuid}/cancel` | Cancel Processing Run | 🔒 |
+| `POST` | `/api/projects/{project_uuid}/processing/{run_uuid}/conversion-defaults` | Get Conversion Defaults | 🔒 |
+| `POST` | `/api/projects/{project_uuid}/processing/{run_uuid}/convert` | Convert Raw Data | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/processing/{run_uuid}/log` | Get Processing Log | 🔒 |
+| `POST` | `/api/projects/{project_uuid}/processing/{run_uuid}/process` | Process Converted Data | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/processing/{run_uuid}/processing-defaults` | Get Processing Defaults | 🔒 |
+| `POST` | `/api/projects/{project_uuid}/processing/{run_uuid}/register` | Register Processed Spectrum | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/processing/{run_uuid}/related-experiments` | Get Related Experiments | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/processing/{run_uuid}/scripts` | Get Processing Scripts | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/health` | Get Viewer Health | 🔒 |
+| `POST` | `/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/open` | Open Processed Spectrum | 🔒 |
+| `DELETE` | `/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/{spectrum_id}` | Close Processed Spectrum | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/{spectrum_id}` | Get Processed Spectrum | 🔒 |
+| `POST` | `/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/{spectrum_id}/projection` | Project Processed Spectrum | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/{spectrum_id}/{part}` | Read Processed Spectrum | 🔒 |
 
 ## projects
 

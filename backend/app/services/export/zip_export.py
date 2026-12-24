@@ -39,6 +39,7 @@ from ..fitting.config_paths import check_run_inputs, project_root_of
 from ..path_auth import open_beneath
 from ..reporting.formatting import format_with_error
 from ..reporting.kinetics import propagate_derived_kinetics
+from ..processing import CITATION
 from ..reporting.provenance import extract_report_provenance
 from ..reporting.report_generator import generate_modern_pdf_report
 from ..reporting.uncertainty import UncertaintyResolver, UncertaintySource, ParameterStatus
@@ -267,6 +268,8 @@ CONTENTS & DIRECTORY STRUCTURE:
 • fitted_parameters.csv  : All fitted, fixed, and derived parameters with uncertainties.
 • fitted_parameters.json : Structured machine-readable export with full provenance.
 • derived_kinetics.csv   : k_AB, k_BA, tau_B, and tau_A with covariance-aware error.
+• spectra_processing.json: How NMRPipe made the spectra: values, scripts and versions
+                           (only for spectra processed from raw data in resoFlow).
 • inputs/                : Exact copies of experiment, parameter, and method TOML files.
 • chemex_output/         : Unmodified ChemEx calculation tree (curves, plots, logs).
 • statistics/            : Monte Carlo / Bootstrap replicates (.npz), 1D/2D grid arrays.
@@ -291,6 +294,7 @@ def stream_analysis_zip(
     style: str = "publication",
     chemex_image_digest: Optional[str] = None,
     fixed_timestamp: Optional[str] = None,
+    spectra_processing: Optional[List[Dict[str, Any]]] = None,
 ) -> Generator[bytes, None, None]:
     """
     Stream a deterministic ZIP archive of an analysis without buffering in memory.
@@ -336,6 +340,7 @@ def stream_analysis_zip(
         style=style,
         chemex_image_digest=chemex_image_digest,
         fixed_timestamp=ts_iso,
+        spectra_processing=spectra_processing,
     )
     pdf_bytes = pdf_buffer.getvalue()
 
@@ -380,6 +385,13 @@ def stream_analysis_zip(
     archive_entries.append((f"{root_folder}/fitted_parameters.csv", "bytes", csv_params_str.encode("utf-8")))
     archive_entries.append((f"{root_folder}/fitted_parameters.json", "bytes", json_params_str.encode("utf-8")))
     archive_entries.append((f"{root_folder}/derived_kinetics.csv", "bytes", csv_kinetics_str.encode("utf-8")))
+
+    # How spectra processed in resoFlow were made: values, scripts and versions
+    if spectra_processing:
+        document = json.dumps({"citation": CITATION, "spectra": spectra_processing}, indent=2)
+        archive_entries.append(
+            (f"{root_folder}/spectra_processing.json", "bytes", document.encode("utf-8"))
+        )
 
     # Input TOML files
     input_search_dirs = [

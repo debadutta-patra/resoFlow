@@ -27,6 +27,14 @@ Every variable resoFlow reads, with its default. In an installed deployment they
 | `RESOFLOW_ENABLE_STRUCTURE_VIEWER` | `false` (installer sets `true`) | Structure viewer |
 | `RESOFLOW_ENABLE_EXPERIMENTAL_SDM_REX` | `false` | Experimental exchange correction in spectral density mapping |
 
+## Raw spectrum processing
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `RESOFLOW_ENABLE_PROCESSING` | `false` | Processing of raw Bruker data. See [Raw spectrum processing](../administration/nmr-processing.md) |
+| `RESOFLOW_NMRPIPE_IMAGE` | `localhost/resoflow-nmrpipe:latest` | Image that runs NMRPipe |
+| `RESOFLOW_SPEX_SERVER` | `spex-server` on the path | The spex program that writes and checks the scripts. Included in the API image |
+
 ## ChemEx execution
 
 | Variable | Default | Purpose |

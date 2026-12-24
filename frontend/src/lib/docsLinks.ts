@@ -26,6 +26,7 @@ export function docsPageForPath(pathname: string): string {
   if (path.startsWith('/admin')) return 'administration/users-and-approvals';
   if (path.startsWith('/login') || path.startsWith('/register')) return 'user-guide/accounts';
   if (/^\/projects\/[^/]+\/structure/.test(path)) return 'user-guide/structure-viewer';
+  if (/^\/projects\/[^/]+\/processing/.test(path)) return 'user-guide/raw-data-processing';
   if (/^\/projects\/[^/]+\/spectra\//.test(path)) return 'user-guide/peak-fitting';
   if (/^\/projects\/[^/]+\/analysis\/[^/]+\/report/.test(path)) return 'user-guide/reports-and-export';
   if (/^\/projects\/[^/]+\/analysis\//.test(path)) return 'user-guide/';

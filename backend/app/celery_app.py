@@ -21,6 +21,7 @@ celery_app = Celery(
         "app.services.fitting.test_run",
         "app.services.reporting.tasks",
         "app.services.results_bundle.tasks",
+        "app.services.processing.tasks",
     ]  # Ensure tasks are discovered
 )
 
@@ -48,6 +49,7 @@ celery_app.conf.task_routes = {
     "app.services.reporting.tasks.export_plots_zip_task": {"queue": "stats"},
     "app.services.results_bundle.tasks.ingest_results_task": {"queue": "stats"},
     "app.services.results_bundle.tasks.prebuild_artifacts_task": {"queue": "stats"},
+    "app.services.processing.tasks.run_processing_stage_task": {"queue": "processing"},
 }
 
 @worker_process_init.connect

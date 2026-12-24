@@ -20,6 +20,7 @@ This page lists the weaknesses that remain in resoFlow, so that whoever runs a s
 | **All containers share one network and one settings file.** The web and database containers also receive `SECRET_KEY`, and any container in the pod can connect to Postgres and Redis if it has their passwords. | Medium | None without changing the deployment. |
 | **Files can be swapped between check and use.** Run folders are checked for links leading outside the project before they are read, but some parsers then open files by name. Someone who can write to the folder at that exact moment could redirect a read. | Low | Do not give users write access on the host to directories that resoFlow serves. |
 | **Single-user mode does not separate accounts.** The file browser is limited to the configured directories, but other routes accept any path the service can read, apart from a list of sensitive files. | High if shared | Use `--multi-user` whenever more than one person has an account. |
+| **Raw data are read by NMRPipe and spex.** Both parse files that users supply. spex runs inside the API container, without its settings or passwords; the viewer reaches it only through resoFlow, for one finished run at a time and read-only. NMRPipe runs in a container without network that sees one run folder. Applies only with `RESOFLOW_ENABLE_PROCESSING=true`. | Low | Leave the feature off if you do not need it. |
 
 ## Accounts and sessions
 
@@ -57,6 +58,7 @@ This page lists the weaknesses that remain in resoFlow, so that whoever runs a s
 | --- | --- | --- |
 | **Pillow has an open vulnerability, CVE-2026-137940.** No fixed version existed on 22 December 2026. resoFlow does not open images with it directly; Matplotlib, Bokeh and others depend on it. CI skips this one advisory. | Low | Update when a fix is released, and remove the exception in `.github/workflows/ci.yml`. |
 | **Security updates need a rebuild.** Base images are pinned, so fixes arrive only when the pins are updated and the images are built again. CI checks Python and npm packages weekly, but not the images. | Medium | Rebuild regularly. See [Updating resoFlow](updating.md). |
+| **NMRPipe is downloaded when its image is built.** The build compares the files with checksums in `containers/images.env`, which were taken from the same site, so they show later changes but not a problem that existed then. | Low | Do not empty `NMRPIPE_SHA256SUMS`. |
 | **CI uses third-party actions by version tag**, which their owners can move. | Low | Pin them to a commit. |
 
 ## Not yet tested

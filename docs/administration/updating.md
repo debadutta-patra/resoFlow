@@ -78,7 +78,7 @@ Check the API logs specifically: if a migration fails, uvicorn never starts and 
 
 | Step | What it sweeps |
 |---|---|
-| `./containers/build.sh` | after all five images build, never on a partial failure |
+| `./containers/build.sh` | after all images build, never on a partial failure |
 | `resoflow restart` | once the web interface answers — this is where the containers finally let go of the previous `:latest` |
 | `./deploy/install.sh` | after the health check passes |
 

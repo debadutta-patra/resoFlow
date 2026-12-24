@@ -45,6 +45,7 @@ See [Execution backends](execution-backends.md).
 | Variable | Code default | Installer sets | Effect |
 | --- | --- | --- | --- |
 | `RESOFLOW_ENABLE_STRUCTURE_VIEWER` | `false` | `true` | Shows the **Structure** tab and enables the structure API. When off, the API returns 404 for structure endpoints. |
+| `RESOFLOW_ENABLE_PROCESSING` | `false` | `false` | **Experimental.** Enables processing of raw Bruker data with NMRPipe. Needs an extra image. See [Raw spectrum processing](nmr-processing.md). |
 | `RESOFLOW_ENABLE_EXPERIMENTAL_SDM_REX` | `false` | not set | Allows the experimental chemical-exchange correction in spectral density mapping. Every result derived from it is marked **Experimental** in the API, CSV and PDF. |
 
 Flags accept `1`, `true`, `yes` or `on`. They are read on each request, so a restart is enough to change them; no rebuild is needed. Stored data, such as structure files and viewer settings, is kept when a flag is turned off.

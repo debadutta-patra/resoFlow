@@ -99,6 +99,15 @@ const ProjectDetails: React.FC = () => {
     fetchProjectDetails();
   }, [projectUuid]);
 
+  const [processingEnabled, setProcessingEnabled] = useState(false);
+  useEffect(() => {
+    // Absent means "off": an older server, or an installation without NMRPipe.
+    api
+      .get('/api/capabilities')
+      .then((res) => setProcessingEnabled(Boolean(res.data?.features?.processing)))
+      .catch(() => setProcessingEnabled(false));
+  }, []);
+
   const fetchProjectDetails = async () => {
     try {
       setIsLoading(true);
@@ -393,14 +402,25 @@ const ProjectDetails: React.FC = () => {
 
                       <div className="flex justify-between items-center mb-6">
                           <h3 className="text-lg font-medium text-slate-900 dark:text-white">Project Spectra</h3>
-                          <button
-                            type="button"
-                            onClick={() => setIsFileBrowserOpen(true)}
-                            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center shadow-sm"
-                          >
-                            <Folder className="w-4 h-4 mr-2" />
-                            Add Spectrum
-                          </button>
+                          <div className="flex flex-wrap justify-end gap-2">
+                            {processingEnabled && (
+                              <Link
+                                to={`/projects/${projectUuid}/processing`}
+                                className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg transition-colors flex items-center shadow-sm"
+                              >
+                                <Settings className="w-4 h-4 mr-2" />
+                                Process Raw Data
+                              </Link>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setIsFileBrowserOpen(true)}
+                              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-colors flex items-center shadow-sm"
+                            >
+                              <Folder className="w-4 h-4 mr-2" />
+                              Add Spectrum
+                            </button>
+                          </div>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">

@@ -2,10 +2,11 @@
 NMR relaxation/exchange analysis. React SPA → FastAPI → Celery → ChemEx engine (a `local` child process or an ephemeral Podman container, chosen by a launcher). Detail: `design-notes/REPO_GRAPH.md`.
 
 ## Map
-`backend/app/`: `main.py` API · `celery_app.py` worker (queues chemex/peakfit/stats) · `models.py` User/Project/Spectrum/Job/Analysis/PathGroup/PathGrant/PathAuditEvent · `security.py` JWT (`token_version` revocation)
+`backend/app/`: `main.py` API · `celery_app.py` worker (queues chemex/peakfit/stats/processing) · `models.py` User/Project/Spectrum/Job/Analysis/PathGroup/PathGrant/PathAuditEvent/ProcessingRun · `security.py` JWT (`token_version` revocation)
 `routers/` HTTP only, `deps.py` = ownership + `PathAuthContext` fetchers · `services/` fitting (`config_paths.py` confines ChemEx configs), reporting, export, `path_auth`, `path_utils`, `json_sync`
+`services/processing/`: raw Bruker → spectrum: `runs.py` (state) · `recipe.py` (allowed form values) · `spex_server.py` (spex writes and checks scripts and serves the viewer, in the API) · `reuse.py` (values of one run for others) · `records.py` (for reports) · `engine.py` (NMRPipe container) · `tasks.py`
 `services/structure/`: `view_spec.py` (versioned ViewSpec + migration) · `mapping.py` · `metrics.py` · `exporters/` (payload → pymol/chimerax/csv/bfactor/bundle, `colors.py`, `camera.py`, `palettes.py`)
-`frontend/src/`: `pages/` · `components/` (`*AnalysisManager.tsx` orchestrate) · `components/structure/` · `lib/` pure logic + TOML codecs + `viewSpec`/`structureViewer`/`legend` · `context/` state · `plugins/` experiments
+`frontend/src/`: `pages/` · `components/` (`*AnalysisManager.tsx` orchestrate) · `components/{structure,processing}/` · `lib/` pure logic + TOML codecs + `viewSpec`/`structureViewer`/`legend` · `context/` state · `plugins/` experiments
 `containers/` images+Caddy · `deploy/` installers · `backend/migrations/` Alembic · `.github/workflows/ci.yml`
 
 ## Stack
@@ -17,7 +18,7 @@ Node 24 + **npm**: React 19 TS, Vite, Tailwind, Plotly, axios, Vitest, **molstar
 ./start_apps.sh   # ./dev.sh streams logs; ./stop_apps.sh [--all]
 cd backend;  uv sync; uv run alembic upgrade head; uv run pytest
              uv run uvicorn app.main:app --reload
-             uv run celery -A app.celery_app worker -Q chemex,peakfit,stats,celery
+             uv run celery -A app.celery_app worker -Q chemex,peakfit,stats,processing,celery
 cd frontend; npm run dev  # also: lint, test (vitest), build
 
 uv run --project scripts/docs zensical build --strict   # docs site; then scripts/docs/check_links.py
@@ -37,6 +38,7 @@ Deployed stack: `./containers/build.sh && resoflow restart` (Podman; `restart` r
 - User-supplied ChemEx configs go through `confine_config_paths` on save, load and run; open project files with `open_project_file`/`open_beneath` and run dirs with `authorized_run_dir`, never plain `open`.
 - Account events (sign-in, password, admin rights) are audited with `record_audit_event`; anything that changes a password bumps `token_version`.
 - Every pod container drops all capabilities; only `web-entrypoint.sh` decides whether proxy headers are trusted. Unit changes go in `deploy/quadlet`, `deploy/systemd` **and** `deploy/macos` (`test_deploy_scripts.py`).
+- Processing scripts are written by spex from form values and stored in the DB; never accept, edit or run script text from a client or from the run folder. `frontend/vendor/` spex viewer and the server in `containers/images.env` are the same commit. NMRPipe is downloaded at image build: never add it to the source, the bundle or a registry.
 - No per-user resource limits: a deliberate choice, do not add them. Accepted risks live in `docs/administration/security-risks.md`; update it when one is added or fixed.
 - Dual-write DB + `project.json` (`json_sync.py`); results at `<project>/{cest,cpmg}_fitting/<uuid>/Output`.
 - Uncertainty precedence GRID→RESAMPLED→COVARIANCE→NONE, via `UncertaintyResolver`.

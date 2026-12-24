@@ -5,15 +5,21 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 KEEP_IMAGES="${RESOFLOW_KEEP_IMAGES:-1}"
+WITH_NMRPIPE=false
+ONLY_NMRPIPE=false
 
 usage() {
     cat << 'EOF'
 Usage: ./containers/build.sh [OPTIONS]
 
-Build the five resoFlow container images, then reclaim the disk the builds
+Build the six resoFlow container images, then reclaim the disk the builds
 they replace were holding.
 
 Options:
+      --nmrpipe      Also build the image that processes raw spectra. This
+                     downloads NMRPipe (about 230 MB) from its official site,
+                     www.ibbr.umd.edu/nmrpipe
+      --only-nmrpipe Build that image and none of the others
       --keep N       Superseded builds to keep per image (default: 1)
       --no-cleanup   Build only; leave superseded images on disk
   -h, --help         Show this message
@@ -26,6 +32,8 @@ EOF
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --keep)       KEEP_IMAGES="${2:-1}"; shift 2 ;;
+        --nmrpipe)    WITH_NMRPIPE=true; shift ;;
+        --only-nmrpipe) WITH_NMRPIPE=true; ONLY_NMRPIPE=true; shift ;;
         --no-cleanup) RESOFLOW_IMAGE_CLEANUP=0; shift ;;
         -h|--help)    usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
@@ -79,9 +87,12 @@ echo " Building resoFlow Container Images (tag: ${GIT_TAG}) "
 echo "=========================================================="
 
 cd "${ROOT_DIR}"
+BUILT=0
+
+if [[ "${ONLY_NMRPIPE}" == false ]]; then
 
 # 1. Base scientific image
-echo -e "\n--> [1/5] Building resoflow-base..."
+echo -e "\n--> [1/6] Building resoflow-base..."
 "${PODMAN}" build --format docker \
     --build-arg UV_IMAGE="${UV_IMAGE}" \
     --build-arg PYTHON_IMAGE="${PYTHON_IMAGE}" \
@@ -90,24 +101,34 @@ echo -e "\n--> [1/5] Building resoflow-base..."
     -t "localhost/resoflow-base:latest" \
     .
 
-# 2. API image
-echo -e "\n--> [2/5] Building resoflow-api..."
+# 2. spex, whose server program goes into the API image
+echo -e "\n--> [2/6] Building resoflow-spex..."
+"${PODMAN}" build --format docker \
+    --build-arg RUST_IMAGE="${RUST_IMAGE}" \
+    --build-arg SPEX_COMMIT="${SPEX_COMMIT}" \
+    -f containers/Containerfile.spex \
+    -t "localhost/resoflow-spex:${GIT_TAG}" \
+    -t "localhost/resoflow-spex:latest" \
+    .
+
+# 3. API image
+echo -e "\n--> [3/6] Building resoflow-api..."
 "${PODMAN}" build --format docker \
     -f containers/Containerfile.api \
     -t "localhost/resoflow-api:${GIT_TAG}" \
     -t "localhost/resoflow-api:latest" \
     .
 
-# 3. Celery Worker image
-echo -e "\n--> [3/5] Building resoflow-worker..."
+# 4. Celery Worker image
+echo -e "\n--> [4/6] Building resoflow-worker..."
 "${PODMAN}" build --format docker \
     -f containers/Containerfile.worker \
     -t "localhost/resoflow-worker:${GIT_TAG}" \
     -t "localhost/resoflow-worker:latest" \
     .
 
-# 4. ChemEx per-job image
-echo -e "\n--> [4/5] Building resoflow-chemex..."
+# 5. ChemEx per-job image
+echo -e "\n--> [5/6] Building resoflow-chemex..."
 "${PODMAN}" build --format docker \
     --build-arg UV_IMAGE="${UV_IMAGE}" \
     --build-arg PYTHON_IMAGE="${PYTHON_IMAGE}" \
@@ -117,8 +138,8 @@ echo -e "\n--> [4/5] Building resoflow-chemex..."
     -t "localhost/resoflow-chemex:latest" \
     .
 
-# 5. Web Frontend image
-echo -e "\n--> [5/5] Building resoflow-web..."
+# 6. Web Frontend image
+echo -e "\n--> [6/6] Building resoflow-web..."
 "${PODMAN}" build --format docker \
     --build-arg NODE_IMAGE="${NODE_IMAGE}" \
     --build-arg CADDY_IMAGE="${CADDY_IMAGE}" \
@@ -128,8 +149,25 @@ echo -e "\n--> [5/5] Building resoflow-web..."
     -t "localhost/resoflow-web:latest" \
     .
 
+BUILT=6
+fi
+
+# Optional: NMRPipe for processing raw spectra. Downloaded while building, never
+# part of the source, the offline bundle or a registry.
+if [[ "${WITH_NMRPIPE}" == true ]]; then
+    BUILT=$((BUILT + 1))
+    echo -e "\n--> [extra] Building resoflow-nmrpipe (downloads NMRPipe from its official site)..."
+    "${PODMAN}" build --format docker \
+        --build-arg DEBIAN_IMAGE="${DEBIAN_IMAGE}" \
+        --build-arg NMRPIPE_SHA256SUMS="${NMRPIPE_SHA256SUMS}" \
+        -f containers/Containerfile.nmrpipe \
+        -t "localhost/resoflow-nmrpipe:${GIT_TAG}" \
+        -t "localhost/resoflow-nmrpipe:latest" \
+        .
+fi
+
 echo -e "\n=========================================================="
-echo " All 5 resoFlow images built successfully! "
+echo " resoFlow images built successfully: ${BUILT} "
 echo "=========================================================="
 
 # Only now, with every build finished, are the images this run replaced safe
