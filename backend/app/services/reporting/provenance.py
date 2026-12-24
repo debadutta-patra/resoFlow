@@ -86,6 +86,9 @@ class ReportProvenance:
     uncertainty_sources_used: List[str]
     has_statistics_runs: bool
     warnings: List[str] = field(default_factory=list)
+    # Spectra that resoFlow processed from raw data (services/processing/records.py). Comes
+    # from the database, so whoever renders the report sets it.
+    spectra: List[Dict[str, Any]] = field(default_factory=list)
 
 
 def extract_report_provenance(

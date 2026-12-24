@@ -452,6 +452,77 @@
         "title": "AnalysisUpdate",
         "type": "object"
       },
+      "Apodization": {
+        "additionalProperties": false,
+        "properties": {
+          "c": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "C"
+          },
+          "elb": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Elb",
+            "type": "string"
+          },
+          "glb": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Glb",
+            "type": "string"
+          },
+          "goff": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Goff",
+            "type": "string"
+          },
+          "q1": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Q1",
+            "type": "string"
+          },
+          "q2": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Q2",
+            "type": "string"
+          },
+          "q3": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Q3",
+            "type": "string"
+          },
+          "window": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window",
+          "q1",
+          "q2",
+          "q3",
+          "elb",
+          "glb",
+          "goff"
+        ],
+        "title": "Apodization",
+        "type": "object"
+      },
       "AutoOffsetRequest": {
         "properties": {
           "analysis_uuid": {
@@ -526,6 +597,26 @@
           "report"
         ],
         "title": "AutoOffsetResponse",
+        "type": "object"
+      },
+      "Baseline": {
+        "additionalProperties": false,
+        "properties": {
+          "ord": {
+            "anyOf": [
+              {
+                "maximum": 20.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ord"
+          }
+        },
+        "title": "Baseline",
         "type": "object"
       },
       "Body_login_api_auth_login_post": {
@@ -705,6 +796,46 @@
         "title": "BrowseResponse",
         "type": "object"
       },
+      "BrukerOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "bigEndian": {
+            "title": "Bigendian",
+            "type": "boolean"
+          },
+          "digitalFilter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DigitalFilter"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dmx": {
+            "default": false,
+            "title": "Dmx",
+            "type": "boolean"
+          },
+          "float64": {
+            "default": false,
+            "title": "Float64",
+            "type": "boolean"
+          },
+          "vendor": {
+            "const": "bruker",
+            "default": "bruker",
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bigEndian"
+        ],
+        "title": "BrukerOptions",
+        "type": "object"
+      },
       "CameraSpec": {
         "description": "A Mol* camera pose. Best-effort: used for saved views and exports.",
         "properties": {
@@ -747,6 +878,36 @@
           }
         },
         "title": "CameraSpec",
+        "type": "object"
+      },
+      "Carriers": {
+        "additionalProperties": false,
+        "description": "Where the carrier positions come from.\n\n``h2o``: from the water signal at the sample temperature; without a temperature here, the\none recorded with the data. ``o1``: from ``O1/BF1``.",
+        "properties": {
+          "calibration": {
+            "default": "h2o",
+            "enum": [
+              "h2o",
+              "o1"
+            ],
+            "title": "Calibration",
+            "type": "string"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 400.0,
+                "exclusiveMinimum": 200.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          }
+        },
+        "title": "Carriers",
         "type": "object"
       },
       "ChemexInspectRequest": {
@@ -1066,6 +1227,137 @@
         "title": "ConstantsInput",
         "type": "object"
       },
+      "ConversionAxis": {
+        "additionalProperties": false,
+        "properties": {
+          "carPpm": {
+            "title": "Carppm",
+            "type": "number"
+          },
+          "label": {
+            "maxLength": 16,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_+\\-]+$",
+            "title": "Label",
+            "type": "string"
+          },
+          "mode": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Mode",
+            "type": "string"
+          },
+          "n": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 16777216.0,
+            "title": "N",
+            "type": "integer"
+          },
+          "obsMhz": {
+            "title": "Obsmhz",
+            "type": "number"
+          },
+          "swHz": {
+            "title": "Swhz",
+            "type": "number"
+          },
+          "t": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 16777216.0,
+            "title": "T",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "t",
+          "mode",
+          "swHz",
+          "obsMhz",
+          "carPpm",
+          "label"
+        ],
+        "title": "ConversionAxis",
+        "type": "object"
+      },
+      "ConversionForm": {
+        "additionalProperties": false,
+        "description": "spex's ``ConversionSpec`` for uniformly sampled Bruker data with a series axis.",
+        "properties": {
+          "aq2d": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Aq2D",
+            "type": "string"
+          },
+          "choices": {
+            "title": "Choices"
+          },
+          "dims": {
+            "items": {
+              "$ref": "#/components/schemas/ConversionAxis"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Dims",
+            "type": "array"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "notes": {
+            "title": "Notes"
+          },
+          "nus": {
+            "title": "Nus",
+            "type": "null"
+          },
+          "options": {
+            "$ref": "#/components/schemas/BrukerOptions"
+          },
+          "output": {
+            "title": "Output"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Scale"
+          },
+          "tauList": {
+            "title": "Taulist"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "vendor": {
+            "const": "bruker",
+            "default": "bruker",
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dims",
+          "aq2d",
+          "options"
+        ],
+        "title": "ConversionForm",
+        "type": "object"
+      },
       "CpmgExperimentIn": {
         "properties": {
           "b0": {
@@ -1242,6 +1534,36 @@
           "total_spectra"
         ],
         "title": "DashboardStats",
+        "type": "object"
+      },
+      "DigitalFilter": {
+        "additionalProperties": false,
+        "properties": {
+          "decim": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Decim",
+            "type": "string"
+          },
+          "dspfvs": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Dspfvs",
+            "type": "string"
+          },
+          "grpdly": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Grpdly",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decim",
+          "dspfvs",
+          "grpdly"
+        ],
+        "title": "DigitalFilter",
         "type": "object"
       },
       "EffectiveRootResponse": {
@@ -1649,6 +1971,28 @@
         "title": "FileItem",
         "type": "object"
       },
+      "FourierTransform": {
+        "additionalProperties": false,
+        "properties": {
+          "alt": {
+            "default": false,
+            "title": "Alt",
+            "type": "boolean"
+          },
+          "auto": {
+            "default": false,
+            "title": "Auto",
+            "type": "boolean"
+          },
+          "neg": {
+            "default": false,
+            "title": "Neg",
+            "type": "boolean"
+          }
+        },
+        "title": "FourierTransform",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1787,6 +2131,52 @@
           "created_at"
         ],
         "title": "JobStatus",
+        "type": "object"
+      },
+      "LinearPrediction": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "ord": {
+            "anyOf": [
+              {
+                "maximum": 65536.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ord"
+          },
+          "pred": {
+            "anyOf": [
+              {
+                "maximum": 1048576.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pred"
+          }
+        },
+        "title": "LinearPrediction",
         "type": "object"
       },
       "MappedResidue": {
@@ -3597,6 +3987,909 @@
         "title": "PlotFittedClusterRequest",
         "type": "object"
       },
+      "ProcessingAxis": {
+        "additionalProperties": false,
+        "properties": {
+          "apod": {
+            "$ref": "#/components/schemas/Apodization"
+          },
+          "baseline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Baseline"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ext": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Region"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ft": {
+            "$ref": "#/components/schemas/FourierTransform"
+          },
+          "lp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinearPrediction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "p0": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "P0",
+            "type": "string"
+          },
+          "p1": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "P1",
+            "type": "string"
+          },
+          "sol": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Sol",
+            "type": "string"
+          },
+          "zf": {
+            "$ref": "#/components/schemas/ZeroFill"
+          }
+        },
+        "required": [
+          "sol",
+          "apod",
+          "zf",
+          "ft",
+          "p0",
+          "p1"
+        ],
+        "title": "ProcessingAxis",
+        "type": "object"
+      },
+      "ProcessingConvert": {
+        "additionalProperties": false,
+        "properties": {
+          "carriers": {
+            "$ref": "#/components/schemas/Carriers",
+            "default": {
+              "calibration": "h2o"
+            }
+          },
+          "conversion": {
+            "$ref": "#/components/schemas/ConversionForm"
+          }
+        },
+        "required": [
+          "conversion"
+        ],
+        "title": "ProcessingConvert",
+        "type": "object"
+      },
+      "ProcessingForm": {
+        "additionalProperties": false,
+        "description": "spex's ``ProcParams`` for a pseudo-3D: two axes, one file per plane.",
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "null"
+          },
+          "autophase": {
+            "title": "Autophase",
+            "type": "null"
+          },
+          "exchangeYa": {
+            "const": false,
+            "default": false,
+            "title": "Exchangeya",
+            "type": "boolean"
+          },
+          "exchangeYz": {
+            "const": false,
+            "default": false,
+            "title": "Exchangeyz",
+            "type": "boolean"
+          },
+          "extrap": {
+            "title": "Extrap",
+            "type": "null"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "intermediate": {
+            "title": "Intermediate",
+            "type": "null"
+          },
+          "output": {
+            "title": "Output"
+          },
+          "pseudo3d": {
+            "const": true,
+            "default": true,
+            "title": "Pseudo3D",
+            "type": "boolean"
+          },
+          "resample": {
+            "title": "Resample",
+            "type": "null"
+          },
+          "x": {
+            "$ref": "#/components/schemas/ProcessingAxis"
+          },
+          "xyPlane": {
+            "title": "Xyplane",
+            "type": "null"
+          },
+          "y": {
+            "$ref": "#/components/schemas/ProcessingAxis"
+          },
+          "z": {
+            "title": "Z",
+            "type": "null"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "ProcessingForm",
+        "type": "object"
+      },
+      "ProcessingList": {
+        "properties": {
+          "file": {
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "needs_confirmation": {
+            "title": "Needs Confirmation",
+            "type": "boolean"
+          },
+          "planes": {
+            "title": "Planes",
+            "type": "integer"
+          },
+          "reference_planes": {
+            "title": "Reference Planes",
+            "type": "integer"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          },
+          "values": {
+            "title": "Values",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file",
+          "kind",
+          "planes",
+          "values",
+          "reference_planes",
+          "usable",
+          "needs_confirmation",
+          "message"
+        ],
+        "title": "ProcessingList",
+        "type": "object"
+      },
+      "ProcessingLog": {
+        "properties": {
+          "next_offset": {
+            "title": "Next Offset",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "next_offset"
+        ],
+        "title": "ProcessingLog",
+        "type": "object"
+      },
+      "ProcessingPhase": {
+        "properties": {
+          "p0": {
+            "title": "P0",
+            "type": "number"
+          },
+          "p1": {
+            "title": "P1",
+            "type": "number"
+          }
+        },
+        "required": [
+          "p0",
+          "p1"
+        ],
+        "title": "ProcessingPhase",
+        "type": "object"
+      },
+      "ProcessingPhases": {
+        "description": "Phases in degrees, as the processing form takes them.",
+        "properties": {
+          "x": {
+            "$ref": "#/components/schemas/ProcessingPhase"
+          },
+          "y": {
+            "$ref": "#/components/schemas/ProcessingPhase"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "ProcessingPhases",
+        "type": "object"
+      },
+      "ProcessingProcess": {
+        "additionalProperties": false,
+        "properties": {
+          "processing": {
+            "$ref": "#/components/schemas/ProcessingForm"
+          }
+        },
+        "required": [
+          "processing"
+        ],
+        "title": "ProcessingProcess",
+        "type": "object"
+      },
+      "ProcessingRegister": {
+        "additionalProperties": false,
+        "description": "The spectrum's settings. All but the name can also be filled in later.",
+        "properties": {
+          "b1": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "B1"
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Carrier"
+          },
+          "confirm_list": {
+            "default": false,
+            "description": "Needed when the list and the planes differ in number; see the run's lists",
+            "title": "Confirm List",
+            "type": "boolean"
+          },
+          "delay": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Delay"
+          },
+          "experiment_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "T1",
+                  "T2",
+                  "hetNOE",
+                  "CPMG-RD",
+                  "CPMG",
+                  "CEST"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Type"
+          },
+          "hetnoe_mode": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Hetnoe Mode"
+          },
+          "list_file": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "One of the lists that came with the experiment",
+            "title": "List File"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "t_relax": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "T Relax"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Temperature"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProcessingRegister",
+        "type": "object"
+      },
+      "ProcessingRelatedExperiment": {
+        "description": "A pseudo-3D experiment in the folder a run's raw data came from.",
+        "properties": {
+          "alike": {
+            "description": "Same pulse program and observed nucleus as the run",
+            "title": "Alike",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "pulse_program": {
+            "title": "Pulse Program",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "used_by": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Name of a run of this project with this data",
+            "title": "Used By"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "title",
+          "pulse_program",
+          "alike",
+          "used_by"
+        ],
+        "title": "ProcessingRelatedExperiment",
+        "type": "object"
+      },
+      "ProcessingReplace": {
+        "additionalProperties": false,
+        "properties": {
+          "spectrum_uuid": {
+            "title": "Spectrum Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spectrum_uuid"
+        ],
+        "title": "ProcessingReplace",
+        "type": "object"
+      },
+      "ProcessingReplaceable": {
+        "description": "A spectrum of the project made from the same raw data as the run.",
+        "properties": {
+          "b1": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "B1"
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Carrier"
+          },
+          "delay": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Delay"
+          },
+          "experiment_type": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Experiment Type"
+          },
+          "hetnoe_mode": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Hetnoe Mode"
+          },
+          "is_fitted": {
+            "title": "Is Fitted",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "obstacle": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Why it cannot be replaced",
+            "title": "Obstacle"
+          },
+          "spectrum_uuid": {
+            "title": "Spectrum Uuid",
+            "type": "string"
+          },
+          "t_relax": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "T Relax"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Temperature"
+          }
+        },
+        "required": [
+          "spectrum_uuid",
+          "name",
+          "is_fitted"
+        ],
+        "title": "ProcessingReplaceable",
+        "type": "object"
+      },
+      "ProcessingRun": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "in_project": {
+            "default": false,
+            "description": "Whether a spectrum of the project has this run's file",
+            "title": "In Project",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nmrpipe_version": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Nmrpipe Version"
+          },
+          "reusable": {
+            "default": false,
+            "description": "Whether values_from accepts this run",
+            "title": "Reusable",
+            "type": "boolean"
+          },
+          "run_uuid": {
+            "title": "Run Uuid",
+            "type": "string"
+          },
+          "source_path": {
+            "title": "Source Path",
+            "type": "string"
+          },
+          "spex_version": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Spex Version"
+          },
+          "stage": {
+            "enum": [
+              "staged",
+              "convert",
+              "process",
+              "registered"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "COMPLETED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "run_uuid",
+          "name",
+          "stage",
+          "status",
+          "source_path"
+        ],
+        "title": "ProcessingRun",
+        "type": "object"
+      },
+      "ProcessingRunCreate": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "source_path": {
+            "description": "Bruker experiment folder that holds ser",
+            "minLength": 1,
+            "title": "Source Path",
+            "type": "string"
+          },
+          "start": {
+            "default": false,
+            "description": "Convert and process at once with those values. Needs values_from",
+            "title": "Start",
+            "type": "boolean"
+          },
+          "values_from": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "A processed run of this project whose hand-set values the forms start with",
+            "title": "Values From"
+          }
+        },
+        "required": [
+          "name",
+          "source_path"
+        ],
+        "title": "ProcessingRunCreate",
+        "type": "object"
+      },
+      "ProcessingRunDetail": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "in_project": {
+            "default": false,
+            "description": "Whether a spectrum of the project has this run's file",
+            "title": "In Project",
+            "type": "boolean"
+          },
+          "lists": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProcessingList"
+            },
+            "title": "Lists",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "nmrpipe_version": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Nmrpipe Version"
+          },
+          "recipe": {
+            "additionalProperties": true,
+            "title": "Recipe",
+            "type": "object"
+          },
+          "recorded_carrier": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Indirect carrier in ppm (O/BF), on the scale of bf ppm lists",
+            "title": "Recorded Carrier"
+          },
+          "replaceable": {
+            "default": [],
+            "description": "Once processed: spectra this run could replace",
+            "items": {
+              "$ref": "#/components/schemas/ProcessingReplaceable"
+            },
+            "title": "Replaceable",
+            "type": "array"
+          },
+          "reusable": {
+            "default": false,
+            "description": "Whether values_from accepts this run",
+            "title": "Reusable",
+            "type": "boolean"
+          },
+          "run_uuid": {
+            "title": "Run Uuid",
+            "type": "string"
+          },
+          "source_path": {
+            "title": "Source Path",
+            "type": "string"
+          },
+          "spex_version": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Spex Version"
+          },
+          "stage": {
+            "enum": [
+              "staged",
+              "convert",
+              "process",
+              "registered"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "COMPLETED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "run_uuid",
+          "name",
+          "stage",
+          "status",
+          "source_path",
+          "recipe"
+        ],
+        "title": "ProcessingRunDetail",
+        "type": "object"
+      },
       "Project": {
         "properties": {
           "analyses": {
@@ -4122,6 +5415,34 @@
           "peaks"
         ],
         "title": "ReclusterRequest",
+        "type": "object"
+      },
+      "Region": {
+        "additionalProperties": false,
+        "properties": {
+          "sw": {
+            "title": "Sw",
+            "type": "boolean"
+          },
+          "x1": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "X1",
+            "type": "string"
+          },
+          "xn": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Xn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "x1",
+          "xn",
+          "sw"
+        ],
+        "title": "Region",
         "type": "object"
       },
       "RepresentationSpec": {
@@ -5089,6 +6410,17 @@
               }
             ],
             "title": "Peaktable Json Path"
+          },
+          "processing_run_uuid": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Processing Run Uuid"
           },
           "project_id": {
             "title": "Project Id",
@@ -6936,6 +8268,34 @@
           }
         },
         "title": "ViewerSettingsUpdate",
+        "type": "object"
+      },
+      "ZeroFill": {
+        "additionalProperties": false,
+        "properties": {
+          "auto": {
+            "title": "Auto",
+            "type": "boolean"
+          },
+          "count": {
+            "maximum": 1048576.0,
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "mode": {
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "count",
+          "auto"
+        ],
+        "title": "ZeroFill",
         "type": "object"
       }
     },
@@ -16415,6 +17775,1328 @@
         "summary": "Get Method History",
         "tags": [
           "chemex"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing": {
+      "get": {
+        "description": "The project's processing runs, newest first.",
+        "operationId": "list_processing_runs_api_projects__project_uuid__processing_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProcessingRun"
+                  },
+                  "title": "Response List Processing Runs Api Projects  Project Uuid  Processing Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Processing Runs",
+        "tags": [
+          "processing"
+        ]
+      },
+      "post": {
+        "description": "Copy a raw Bruker pseudo-3D experiment into the project and read its parameters.\n\nWith ``values_from`` the forms start with what was set by hand in another run; with\n``start`` the data is also converted and processed. If that is not possible, the run is\nkept as copied and ``error_message`` says why.",
+        "operationId": "create_processing_run_api_projects__project_uuid__processing_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessingRunCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingRunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Processing Run",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}": {
+      "delete": {
+        "description": "Delete a run and its folder. Refused while a spectrum of the project uses it.",
+        "operationId": "delete_processing_run_api_projects__project_uuid__processing__run_uuid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Processing Run",
+        "tags": [
+          "processing"
+        ]
+      },
+      "get": {
+        "description": "Status, stored values and how the experiment's lists line up with the planes.",
+        "operationId": "get_run_api_projects__project_uuid__processing__run_uuid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingRunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Run",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/cancel": {
+      "post": {
+        "description": "Stop the queued or running job.",
+        "operationId": "cancel_processing_run_api_projects__project_uuid__processing__run_uuid__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Processing Run",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/conversion-defaults": {
+      "post": {
+        "description": "The conversion form filled in from the parameter files.\n\nCarriers come from the water signal at the recorded temperature unless asked otherwise.",
+        "operationId": "get_conversion_defaults_api_projects__project_uuid__processing__run_uuid__conversion_defaults_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Carriers"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Conversion Defaults Api Projects  Project Uuid  Processing  Run Uuid  Conversion Defaults Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Conversion Defaults",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/convert": {
+      "post": {
+        "description": "Check the conversion values and queue the conversion.",
+        "operationId": "convert_raw_data_api_projects__project_uuid__processing__run_uuid__convert_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessingConvert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingRunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Convert Raw Data",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/find-phases": {
+      "post": {
+        "description": "Search the P0 of both axes in the finished spectrum. Nothing is changed or processed.\n\nThe answer includes the phases the spectrum was processed with, so it can be sent as it is.",
+        "operationId": "find_spectrum_phases_api_projects__project_uuid__processing__run_uuid__find_phases_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingPhases"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Find Spectrum Phases",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/log": {
+      "get": {
+        "description": "What the script printed, from byte ``offset`` on.",
+        "operationId": "get_processing_log_api_projects__project_uuid__processing__run_uuid__log_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingLog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Processing Log",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/process": {
+      "post": {
+        "description": "Check the processing values and queue the processing. Can be repeated.",
+        "operationId": "process_converted_data_api_projects__project_uuid__processing__run_uuid__process_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessingProcess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingRunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Process Converted Data",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/processing-defaults": {
+      "get": {
+        "description": "The processing form filled in the way NMRPipe's basicFT2.com does.",
+        "operationId": "get_processing_defaults_api_projects__project_uuid__processing__run_uuid__processing_defaults_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Processing Defaults Api Projects  Project Uuid  Processing  Run Uuid  Processing Defaults Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Processing Defaults",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/register": {
+      "post": {
+        "description": "Add the processed spectrum to the project and finish the run.",
+        "operationId": "register_processed_spectrum_api_projects__project_uuid__processing__run_uuid__register_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessingRegister"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Spectrum"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Register Processed Spectrum",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/related-experiments": {
+      "get": {
+        "description": "Pseudo-3D experiments recorded beside this one, those with its pulse program first.",
+        "operationId": "get_related_experiments_api_projects__project_uuid__processing__run_uuid__related_experiments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProcessingRelatedExperiment"
+                  },
+                  "title": "Response Get Related Experiments Api Projects  Project Uuid  Processing  Run Uuid  Related Experiments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Related Experiments",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/replace-spectrum": {
+      "post": {
+        "description": "Finish the run by replacing the file of a spectrum made from the same raw data.\n\nSettings, lists and peaks of the spectrum stay; its peak fit has to be repeated. Refused\nwhile an analysis uses the spectrum. The run's ``replaceable`` names the possible ones.",
+        "operationId": "replace_project_spectrum_api_projects__project_uuid__processing__run_uuid__replace_spectrum_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessingReplace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Spectrum"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Replace Project Spectrum",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/scripts": {
+      "get": {
+        "description": "The scripts of this run, for reading. They cannot be changed.",
+        "operationId": "get_processing_scripts_api_projects__project_uuid__processing__run_uuid__scripts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Get Processing Scripts Api Projects  Project Uuid  Processing  Run Uuid  Scripts Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Processing Scripts",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/health": {
+      "get": {
+        "description": "The spex version, and that this viewer may only look.",
+        "operationId": "get_viewer_health_api_projects__project_uuid__processing__run_uuid__viewer_api_v1_health_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Viewer Health Api Projects  Project Uuid  Processing  Run Uuid  Viewer Api V1 Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Viewer Health",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/open": {
+      "post": {
+        "description": "Axes and sizes of the run's FIDs or spectrum. Nothing else can be opened.",
+        "operationId": "open_processed_spectrum_api_projects__project_uuid__processing__run_uuid__viewer_api_v1_spectra_open_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Request",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Open Processed Spectrum Api Projects  Project Uuid  Processing  Run Uuid  Viewer Api V1 Spectra Open Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Open Processed Spectrum",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/{spectrum_id}": {
+      "delete": {
+        "description": "Nothing stays open between requests, so there is nothing to do.",
+        "operationId": "close_processed_spectrum_api_projects__project_uuid__processing__run_uuid__viewer_api_v1_spectra__spectrum_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spectrum_id",
+            "required": true,
+            "schema": {
+              "title": "Spectrum Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Close Processed Spectrum",
+        "tags": [
+          "processing"
+        ]
+      },
+      "get": {
+        "description": "Axes and sizes, read again.",
+        "operationId": "get_processed_spectrum_api_projects__project_uuid__processing__run_uuid__viewer_api_v1_spectra__spectrum_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spectrum_id",
+            "required": true,
+            "schema": {
+              "title": "Spectrum Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Processed Spectrum Api Projects  Project Uuid  Processing  Run Uuid  Viewer Api V1 Spectra  Spectrum Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Processed Spectrum",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/{spectrum_id}/projection": {
+      "post": {
+        "description": "A projection as 32-bit floats.",
+        "operationId": "project_processed_spectrum_api_projects__project_uuid__processing__run_uuid__viewer_api_v1_spectra__spectrum_id__projection_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "spectrum_id",
+            "required": true,
+            "schema": {
+              "title": "Spectrum Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Projection",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Project Processed Spectrum",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/{spectrum_id}/{part}": {
+      "get": {
+        "description": "A plane or a slice as 32-bit floats, or the header as text.",
+        "operationId": "read_processed_spectrum_api_projects__project_uuid__processing__run_uuid__viewer_api_v1_spectra__spectrum_id___part__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "part",
+            "required": true,
+            "schema": {
+              "enum": [
+                "plane",
+                "slice1d",
+                "header"
+              ],
+              "title": "Part",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spectrum_id",
+            "required": true,
+            "schema": {
+              "title": "Spectrum Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Read Processed Spectrum",
+        "tags": [
+          "processing"
         ]
       }
     },

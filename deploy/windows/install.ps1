@@ -18,6 +18,7 @@ param(
     [switch]$SkipAdmin,
     [string]$KeepImages = "",
     [switch]$NoImageCleanup,
+    [switch]$WithNmrpipe,
     [Alias("y")]
     [switch]$NonInteractive,
     [switch]$Help
@@ -44,6 +45,8 @@ Options:
       -KeepImages N        Superseded container images to keep per component
                            once the new ones are running (default: 1)
       -NoImageCleanup      Leave superseded container images on disk
+      -WithNmrpipe         Let users process raw Bruker data; downloads NMRPipe
+                           (about 230 MB) from its official site
   -y, -NonInteractive      Run non-interactively without prompt stops
   -Help                    Show this help message
 
@@ -112,13 +115,14 @@ if ($AdminName) { $argsList += "--admin-name `"$AdminName`"" }
 if ($SkipAdmin) { $argsList += "--skip-admin" }
 if ($KeepImages) { $argsList += "--keep-images `"$KeepImages`"" }
 if ($NoImageCleanup) { $argsList += "--no-image-cleanup" }
+if ($WithNmrpipe) { $argsList += "--with-nmrpipe" }
 if ($NonInteractive) { $argsList += "-y" }
 
 $argsString = $argsList -join " "
 
 # 5. Sanitize line endings (CRLF -> LF) for Linux/WSL execution
 Write-Host "`n[2/4] Normalizing line endings (CRLF -> LF) in WSL 2..." -ForegroundColor Blue
-$cleanCmd = "cd '$repoRootWsl' && find deploy containers backend -type f \( -name '*.sh' -o -name '*.container' -o -name '*.pod' -o -name '*.volume' -o -name '*.service' -o -name '*.timer' -o -name '*.env' -o -name '*.py' \) -exec sed -i 's/\r$//' {} + 2>/dev/null || true"
+$cleanCmd = "cd '$repoRootWsl' && find deploy containers backend -type f \( -name '*.sh' -o -name '*.container' -o -name '*.pod' -o -name '*.volume' -o -name '*.service' -o -name '*.timer' -o -name '*.env' -o -name '*.py' -o -name '*.csh' -o -name 'Containerfile.*' \) -exec sed -i 's/\r$//' {} + 2>/dev/null || true"
 wsl.exe -e bash -c "$cleanCmd"
 
 # 6. Execute install.sh inside WSL 2

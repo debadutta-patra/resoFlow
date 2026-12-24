@@ -8,6 +8,7 @@
 - The audit log records sign-ins, failed sign-ins, password changes and changes to administrator rights.
 - Directories can be mounted read-only: `--extra-browse-root PATH:ro`.
 - Backups include the settings file, can go to another disk (`RESOFLOW_BACKUP_DIR`) and can include project files (`RESOFLOW_BACKUP_PROJECTS`).
+- Experimental, off by default (`RESOFLOW_ENABLE_PROCESSING`): process raw Bruker pseudo-3D data into spectra with NMRPipe, from a page with forms for the values and a viewer for the FIDs and the spectrum. The phases of both axes can be found automatically or set by hand. The CEST list and its carrier are filled in from the recorded data. Data can be processed again later, and the result replaces the spectrum in the project or is added beside it. The values of one run can be applied to several other experiments at once. States-TPPI data, axes recorded in reverse and experiments stopped early are recognised. Reports and archives record how each spectrum was processed. `./deploy/install.sh --with-nmrpipe` turns it on and builds the image from the official download.
 
 ### Security
 
@@ -20,6 +21,8 @@
 
 ### Fixed
 
+- The installer reported success while the API was still preparing its database. It and `resoflow restart` now wait for the API before they remove old images.
+- A short network problem no longer ends an image build: downloads are tried again for several minutes.
 - The API health check requested a page the installer turns off, so the container was reported unhealthy.
 - With two or more extra directories, host paths under them were not translated to container paths.
 - On macOS, Redis ran without the password its clients were given.

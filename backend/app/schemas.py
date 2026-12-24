@@ -1,8 +1,9 @@
 import re
 from datetime import datetime
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
-from typing import Dict, List, Optional
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from typing import Any, Dict, List, Literal, Optional
 from .services.fitting.method_emitter import U64Seed
+from .services.processing.recipe import Carriers, ConversionForm, ProcessingForm
 from .services.structure.view_spec import SavedView, ViewSpec
 
 class Token(BaseModel):
@@ -251,6 +252,7 @@ class Spectrum(SpectrumBase):
     results_json_path: Optional[str] = None
     peaktable_json_path: Optional[str] = None
     has_backup: bool = False
+    processing_run_uuid: Optional[str] = None
     file_path_exists: Optional[bool] = None
     results_json_path_exists: Optional[bool] = None
     peaklist_path_exists: Optional[bool] = None
@@ -828,3 +830,155 @@ class ViewerSettingsUpdate(BaseModel):
     #: Named saved views; omitted means "keep the stored ones".
     saved_views: Optional[List[SavedView]] = None
 
+
+# Processing of raw pseudo-3D data
+
+
+class ProcessingRunCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    source_path: str = Field(min_length=1, description="Bruker experiment folder that holds ser")
+    values_from: Optional[str] = Field(
+        default=None,
+        description="A processed run of this project whose hand-set values the forms start with",
+    )
+    start: bool = Field(
+        default=False,
+        description="Convert and process at once with those values. Needs values_from",
+    )
+
+    @model_validator(mode="after")
+    def _start_needs_values(self) -> "ProcessingRunCreate":
+        if self.start and not self.values_from:
+            raise ValueError("To start at once, choose a run to take the values from.")
+        return self
+
+
+class ProcessingRelatedExperiment(BaseModel):
+    """A pseudo-3D experiment in the folder a run's raw data came from."""
+
+    path: str
+    name: str
+    title: str
+    pulse_program: str
+    alike: bool = Field(description="Same pulse program and observed nucleus as the run")
+    used_by: Optional[str] = Field(description="Name of a run of this project with this data")
+
+
+class ProcessingConvert(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    conversion: ConversionForm
+    carriers: Carriers = Carriers()
+
+
+class ProcessingProcess(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    processing: ProcessingForm
+
+
+class ProcessingPhase(BaseModel):
+    p0: float
+    p1: float
+
+
+class ProcessingPhases(BaseModel):
+    """Phases in degrees, as the processing form takes them."""
+
+    x: ProcessingPhase
+    y: ProcessingPhase
+
+
+class ProcessingRegister(BaseModel):
+    """The spectrum's settings. All but the name can also be filled in later."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+    experiment_type: Optional[Literal["T1", "T2", "hetNOE", "CPMG-RD", "CPMG", "CEST"]] = None
+    list_file: Optional[str] = Field(
+        default=None, description="One of the lists that came with the experiment"
+    )
+    confirm_list: bool = Field(
+        default=False,
+        description="Needed when the list and the planes differ in number; see the run's lists",
+    )
+    delay: Optional[float] = None
+    t_relax: Optional[float] = None
+    b1: Optional[float] = None
+    temperature: Optional[float] = None
+    carrier: Optional[float] = None
+    hetnoe_mode: Optional[str] = None
+
+
+class ProcessingReplace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    spectrum_uuid: str
+
+
+class ProcessingReplaceable(BaseModel):
+    """A spectrum of the project made from the same raw data as the run."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    spectrum_uuid: str
+    name: str
+    is_fitted: bool
+    obstacle: Optional[str] = Field(default=None, description="Why it cannot be replaced")
+    experiment_type: Optional[str] = None
+    delay: Optional[float] = None
+    t_relax: Optional[float] = None
+    b1: Optional[float] = None
+    temperature: Optional[float] = None
+    carrier: Optional[float] = None
+    hetnoe_mode: Optional[str] = None
+
+
+class ProcessingList(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    file: str
+    kind: str
+    planes: int
+    values: int
+    reference_planes: int
+    usable: bool
+    needs_confirmation: bool
+    message: str
+
+
+class ProcessingRun(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    run_uuid: str
+    name: str
+    stage: Literal["staged", "convert", "process", "registered"]
+    status: Literal["PENDING", "RUNNING", "COMPLETED", "FAILED", "CANCELLED"]
+    source_path: str
+    warnings: Optional[List[str]] = None
+    error_message: Optional[str] = None
+    spex_version: Optional[str] = None
+    nmrpipe_version: Optional[str] = None
+    reusable: bool = Field(default=False, description="Whether values_from accepts this run")
+    in_project: bool = Field(
+        default=False, description="Whether a spectrum of the project has this run's file"
+    )
+    created_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+
+
+class ProcessingRunDetail(ProcessingRun):
+    recipe: Dict[str, Any]
+    lists: List[ProcessingList] = []
+    replaceable: List[ProcessingReplaceable] = Field(
+        default=[], description="Once processed: spectra this run could replace"
+    )
+    recorded_carrier: Optional[float] = Field(
+        default=None, description="Indirect carrier in ppm (O/BF), on the scale of bf ppm lists"
+    )
+
+
+class ProcessingLog(BaseModel):
+    text: str
+    next_offset: int

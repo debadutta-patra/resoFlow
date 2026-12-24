@@ -14,6 +14,7 @@ from typing import Any, Dict, Optional
 
 from ...celery_app import celery_app
 from ... import models, database
+from ..processing.records import spectra_processing
 from .report_generator import generate_modern_pdf_report
 
 logger = logging.getLogger(__name__)
@@ -98,6 +99,7 @@ def generate_report_pdf_task(
         artifact_path = get_or_render_artifact(
             run_dir=run_dir,
             kind="report",
+            spectra_processing=spectra_processing(db, analysis, run_dir),
             analysis_name=analysis.name,
             analysis_type=analysis_type,
             style=style,

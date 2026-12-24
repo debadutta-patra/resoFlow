@@ -8,7 +8,7 @@ flowchart LR
   api --> db[("Postgres<br/>projects, jobs, analyses")]
   api --> disk[("Project directories<br/>spectra, run output, project.json")]
   api -->|enqueue| redis[("Redis<br/>Celery broker")]
-  redis --> worker["Celery worker<br/>queues: chemex, peakfit, stats"]
+  redis --> worker["Celery worker<br/>queues: chemex, peakfit, stats, processing"]
   worker --> launcher{"Launcher"}
   launcher -->|local| proc["ChemEx process<br/>python -m resoflow.engine"]
   launcher -->|podman| ctr["Ephemeral container<br/>resoflow-chemex"]
@@ -23,7 +23,7 @@ flowchart LR
 | --- | --- | --- |
 | Web app | React 19, TypeScript, Vite, Tailwind, Plotly, Mol* 5 | All user interaction; talks to the API under `/api` and `/auth` |
 | API | FastAPI, SQLAlchemy 2, Alembic, Pydantic 2 | REST API with JWT authentication; thin routers over services |
-| Workers | Celery with Redis | Peak fitting, ChemEx fits, statistics and report generation, on the `chemex`, `peakfit`, `stats` and default queues |
+| Workers | Celery with Redis | Peak fitting, ChemEx fits, statistics and report generation, on the `chemex`, `peakfit`, `stats`, `processing` and default queues |
 | Database | Postgres 16 (SQLite in some development setups) | Users, projects, spectra, jobs, analyses and settings |
 | ChemEx engine | `resoflow.engine`, `resoflow.chemex_api`, ChemEx 2026.9.2 | Runs one fit from a `job.json` |
 | Reports | Jinja2, WeasyPrint, matplotlib | PDF and HTML reports |

@@ -202,6 +202,10 @@ def dof_accounting_to_dict(d: DegreeOfFreedomAccounting) -> dict[str, Any]:
 
 def provenance_to_dict(p: ReportProvenance) -> dict[str, Any]:
     """Serialize a ReportProvenance instance to a JSON-compatible dict."""
+    # The values and scripts themselves are in the archive's spectra_processing.json.
+    spectra = [
+        {k: v for k, v in record.items() if k not in ("values", "scripts")} for record in p.spectra
+    ]
     return {
         "timestamp_iso": p.timestamp_iso,
         "resoflow_version": p.resoflow_version,
@@ -224,6 +228,7 @@ def provenance_to_dict(p: ReportProvenance) -> dict[str, Any]:
         "uncertainty_sources_used": list(p.uncertainty_sources_used),
         "has_statistics_runs": p.has_statistics_runs,
         "warnings": list(p.warnings),
+        **({"spectra": spectra} if spectra else {}),
     }
 
 
@@ -364,6 +369,7 @@ def provenance_from_dict(d: Optional[dict[str, Any]]) -> ReportProvenance:
         uncertainty_sources_used=tuple(d.get("uncertainty_sources_used", ())),
         has_statistics_runs=bool(d.get("has_statistics_runs", False)),
         warnings=tuple(d.get("warnings", ())),
+        spectra=list(d.get("spectra", ())),
     )
 
 

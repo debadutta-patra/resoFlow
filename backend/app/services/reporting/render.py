@@ -20,6 +20,7 @@ import pypdf
 import weasyprint
 from weasyprint.urls import URLFetcher
 
+from ..processing import CITATION
 from .model import ReportModel, ResidueRecord, StepReportModel, is_param_excluded
 from .formatting import format_with_error, SOURCE_SUPERSCRIPTS_HTML, format_subscript_html
 from .uncertainty import ParameterStatus, UncertaintySource, ResolvedParameter
@@ -377,6 +378,7 @@ def build_provenance_data(model: ReportModel) -> Dict[str, Any]:
     return {
         "fallback_params": fallback_params,
         "residue_dofs": norm_residue_dofs,
+        "nmrpipe_citation": CITATION,
     }
 
 

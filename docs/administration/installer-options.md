@@ -5,7 +5,8 @@ Run without flags in a terminal, the installer prompts interactively for:
 1. **Base port** for the web UI (default `8080`; the API gets `8000` if you keep the default, or `port + 1` otherwise).
 2. **Host storage path** for project data — spectra, ChemEx output trees, the project JSON index (default `~/.local/share/resoflow/projects`).
 3. **Additional browsable directories** — any directories outside that storage path the file browser should be able to reach (an instrument drive, a NAS mount). Blank for none; changeable later.
-4. Whether to **create an administrator account** now (email, full name, password), so there's a usable login the moment the pod comes up.
+4. Whether to **set up raw data processing**, which downloads NMRPipe. Not asked if it is in use already, or from an offline bundle without its image.
+5. Whether to **create an administrator account** now (email, full name, password), so there's a usable login the moment the pod comes up.
 
 For scripted/unattended installs on any platform, pass CLI flags:
 
@@ -31,6 +32,7 @@ For scripted/unattended installs on any platform, pass CLI flags:
 | `--trusted-hosts LIST` | Comma-separated allowed `Host` headers (overrides `--public-url` default). |
 | `--disable-registration` | Set `RESOFLOW_ALLOW_REGISTRATION=false` (admin-created accounts only). |
 | `--extra-browse-root PATH` | Additional host directory the file browser may reach, beyond the data directory. Repeat for several. Add `:ro` to the path to mount it read-only. Sets up the container bind mount and the backend setting together. See [Extra browsable directories](browse-roots.md). |
+| `--with-nmrpipe` | **Experimental.** Let users process raw Bruker data: builds the NMRPipe image from the official download (about 230 MB) and sets `RESOFLOW_ENABLE_PROCESSING=true`. See [Raw spectrum processing](nmr-processing.md). |
 | `-d`, `--data-dir PATH` | Host directory for project/spectra storage (default `~/.local/share/resoflow/projects`). |
 | `--podman PATH` | Path to Podman binary, directory, or static `.tar.gz` archive (default: uses `podman` in `$PATH` or auto-detects bundled Podman). |
 | `--use-bundled-podman` | Extract and use the bundled static Podman archive from the offline distribution bundle. |

@@ -1,0 +1,57 @@
+# NMRPipe, for the throwaway containers that convert and process raw spectra.
+#
+# resoFlow does not contain NMRPipe. This file downloads it from its official site
+# (https://www.ibbr.umd.edu/nmrpipe) while the image is built, and runs its own
+# installer. Do not add the image to a bundle or push it to a registry.
+ARG DEBIAN_IMAGE=docker.io/library/debian:trixie-slim@sha256:110eb7328fd5fe79e6ffe98b9049db1d444f645f6978f5b3575aefdf998d4dea
+
+FROM ${DEBIAN_IMAGE} AS fetch
+LABEL io.resoflow.managed="true" \
+      io.resoflow.component="nmrpipe-builder"
+ARG NMRPIPE_URL=https://www.ibbr.umd.edu/api/nmrpipe/download?fileName=
+# Lines of "<sha256>  <file>". Empty accepts whatever the site serves.
+ARG NMRPIPE_SHA256SUMS=
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl tcsh procps && rm -rf /var/lib/apt/lists/*
+WORKDIR /download
+RUN set -eu; \
+    for f in install.com binval.com s.tZ NMRPipeX.tZ; do \
+        echo "Downloading ${f}"; \
+        curl -fsSL --proto '=https' --retry 10 --retry-all-errors --connect-timeout 30 \
+            --speed-limit 1000 --speed-time 60 -o "${f}" "${NMRPIPE_URL}${f}"; \
+    done; \
+    if [ -n "${NMRPIPE_SHA256SUMS}" ]; then \
+        printf '%s\n' "${NMRPIPE_SHA256SUMS}" | tr ',' '\n' | sha256sum --check --strict - || { \
+            echo "NMRPipe's site serves other files than the ones resoFlow was tested with."; \
+            echo "See docs/administration/nmr-processing.md before you accept them."; \
+            exit 1; }; \
+    fi
+WORKDIR /opt/nmrpipe
+# The installer wants csh as the shell and unpacks every platform; one is kept.
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+        amd64) type=linux239_64 ;; \
+        arm64) type=linux235_arm64 ;; \
+        *) echo "NMRPipe has no build for this processor"; exit 1 ;; \
+    esac; \
+    cp /download/install.com /download/binval.com .; chmod a+rx install.com binval.com; \
+    SHELL=/bin/csh ./install.com +nopost +nocshrc +type "${type}" +src /download +dest /opt/nmrpipe > /tmp/install.log 2>&1 \
+        || { tail -n 40 /tmp/install.log; exit 1; }; \
+    test -x "nmrbin.${type}/nmrPipe" && test -x com/basicAutoPhase.com; \
+    find . -maxdepth 1 -name 'nmrbin.*' ! -name "nmrbin.${type}" -exec rm -rf {} +; \
+    rm -rf XView vj2pipe nmruser prev man tar.log; \
+    cp "com/nmrInit.${type}.com" nmrInit.com; \
+    sed -n 's/.*Installation Script Version \([0-9.]*\).*/\1/p' install.com | head -n 1 > VERSION; \
+    test -s VERSION; \
+    chmod -R go-w .
+
+FROM ${DEBIAN_IMAGE}
+LABEL io.resoflow.managed="true" \
+      io.resoflow.component="nmrpipe"
+RUN apt-get update && apt-get install -y --no-install-recommends tcsh gawk bc procps libx11-6 libxext6 && rm -rf /var/lib/apt/lists/* \
+    && useradd -u 1000 -m -s /bin/csh appuser
+COPY --from=fetch /opt/nmrpipe /opt/nmrpipe
+COPY containers/nmrpipe-entrypoint.csh /usr/local/bin/nmrpipe-entrypoint
+RUN chmod 0755 /usr/local/bin/nmrpipe-entrypoint
+USER appuser
+WORKDIR /work
+ENTRYPOINT ["/usr/local/bin/nmrpipe-entrypoint"]

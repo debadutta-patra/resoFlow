@@ -4,7 +4,7 @@ Planned work. Nothing on this page is available yet, and plans can change. When 
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| NMRPipe processing module | Planned | Process raw spectra, including pseudo-3D CEST and CPMG data, by calling your own NMRPipe installation. resoFlow will not redistribute NMRPipe. |
+| Raw data processing: release | In development | [Processing raw data](../user-guide/raw-data-processing.md) works, for single experiments and several at once, but is off by default. Still to come: a tagged spex release to build on, and tests on data from more spectrometers. |
 | HPC launcher | Planned | Run ChemEx fits on a Slurm cluster with Apptainer. The launcher interface exists; the `slurm` launcher raises `NotImplementedError`. See [Execution backends](../administration/execution-backends.md#planned-hpc). |
 | NMRbox and multi-user hosting | Planned | Directory access currently assumes one service user, which causes permission problems on shared systems. |
 | Automatic CEST minor-dip seeding | In development | The seeder interface ships and the Pick CEST view reads it, but no seeder is registered, so the feature stays invisible. See `frontend/src/lib/cestSeeder.ts`. |

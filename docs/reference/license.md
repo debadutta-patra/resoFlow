@@ -16,4 +16,4 @@ Code samples in the documentation are part of the software and stay under GPL-3.
 
 ## Third-party software
 
-resoFlow builds on, among others: [ChemEx](https://github.com/gbouvignies/ChemEx), [nmrglue](https://www.nmrglue.com/), [lmfit](https://lmfit.github.io/lmfit-py/), FastAPI, SQLAlchemy, Celery, WeasyPrint, React, Plotly and [Mol*](https://molstar.org/). Each is distributed under its own licence. NMRPipe is not included with resoFlow.
+resoFlow builds on, among others: [ChemEx](https://github.com/gbouvignies/ChemEx), [nmrglue](https://www.nmrglue.com/), [lmfit](https://lmfit.github.io/lmfit-py/), FastAPI, SQLAlchemy, Celery, WeasyPrint, React, Plotly and [Mol*](https://molstar.org/). Each is distributed under its own licence. NMRPipe is not included with resoFlow: its optional image is built on your machine from the [official download](https://www.ibbr.umd.edu/nmrpipe/). [spex](https://github.com/debadutta-patra/spex) is built into the API image, and its viewer into the web app.

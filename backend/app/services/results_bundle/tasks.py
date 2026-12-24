@@ -15,6 +15,7 @@ from typing import Any, Dict, Optional
 from ...celery_app import celery_app
 from ... import models, database
 from .ingest import ingest_results
+from ..processing.records import spectra_processing
 from .artifacts import get_or_render_artifact
 from .store import is_bundle_valid
 
@@ -158,6 +159,7 @@ def prebuild_artifacts_task(self, analysis_uuid: str) -> Dict[str, Any]:
         report_path = get_or_render_artifact(
             run_dir=run_dir,
             kind="report",
+            spectra_processing=spectra_processing(db, analysis, run_dir),
             analysis_name=analysis.name,
             analysis_type=analysis.analysis_type or "CEST",
             style="publication",

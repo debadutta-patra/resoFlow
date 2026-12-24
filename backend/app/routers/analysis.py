@@ -1,6 +1,6 @@
 from ..services.fitting.experiments.cest_builder import build_cest_experiment
 from fastapi import APIRouter, Depends, HTTPException, status, Request
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from typing import List, Optional, Tuple, Dict, Any
 import os
 import re
@@ -53,6 +53,7 @@ from ..services.fitting.config_normalizer import merge_chemex_config, normalize_
 from ..services.fitting.config_paths import confine_config_paths, read_experiment_toml, data_file_allowed
 from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config
 from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse, Response
+from ..services.processing.records import spectra_processing
 from ..services.reporting.model import build_report_model
 from ..services.reporting.render import render_html, render_pdf
 from ..services.reporting.report_generator import generate_modern_pdf_report
@@ -1254,6 +1255,10 @@ def _extract_excluded_residues(analysis: models.Analysis) -> Optional[List[str]]
         return None
 
 
+def _spectra_processing(analysis: models.Analysis, run_dir: str) -> List[Dict[str, Any]]:
+    return spectra_processing(object_session(analysis), analysis, run_dir)
+
+
 def _render_analysis_html(
     analysis: models.Analysis,
     style: str = "screen",
@@ -1279,6 +1284,7 @@ def _render_analysis_html(
             excluded_residues=excluded,
             noe_threshold=_sdm_noe_threshold(analysis),
         )
+        model.provenance.spectra = _spectra_processing(analysis, run_dir)
         html_str = render_html(model, style=style, palette=palette)
         return HTMLResponse(content=html_str)
     except Exception as e:
@@ -1307,6 +1313,7 @@ def _render_analysis_json(analysis: models.Analysis) -> Response:
             excluded_residues=excluded,
             noe_threshold=_sdm_noe_threshold(analysis),
         )
+        model.provenance.spectra = _spectra_processing(analysis, run_dir)
         from ..services.results_bundle import store
         etag = store.get_etag(run_dir)
         json_str = json.dumps(model.to_dict())
@@ -1339,6 +1346,7 @@ def _render_or_serve_pdf(
         pdf_path = get_or_render_artifact(
             run_dir=run_dir,
             kind="report",
+            spectra_processing=_spectra_processing(analysis, run_dir),
             analysis_name=analysis.name,
             analysis_type=report_atype,
             style=style,
@@ -1999,6 +2007,7 @@ def export_analysis_zip(
         include_statistics=include_statistics,
         style=style,
         chemex_image_digest=analysis.chemex_image_digest,
+        spectra_processing=spectra_processing(db, analysis, run_dir),
     )
 
     return StreamingResponse(

@@ -24,7 +24,7 @@ from .schema import ArtifactIndexEntry
 
 logger = logging.getLogger(__name__)
 
-REPORT_TEMPLATE_VERSION = "1.0.0"
+REPORT_TEMPLATE_VERSION = "1.1.0"
 MAX_ARTIFACTS_PER_RUN = 8
 
 
@@ -36,6 +36,7 @@ def render_key(
     excluded_residues: Optional[Sequence[str]] = None,
     noe_threshold: Any = None,
     template_version: str = REPORT_TEMPLATE_VERSION,
+    spectra_processing: Optional[Sequence[dict[str, Any]]] = None,
 ) -> str:
     """
     Compute a 16-character hex render key deterministic across all styling,
@@ -50,6 +51,8 @@ def render_key(
     key_input = (
         f"{bundle_fingerprint}:{kind}:{style_clean}:{palette_clean}:{ex_str}:{noe_str}:{template_version}"
     )
+    if spectra_processing:
+        key_input += ":" + json.dumps(list(spectra_processing), sort_keys=True)
     return hashlib.sha256(key_input.encode("utf-8")).hexdigest()[:16]
 
 
@@ -142,6 +145,7 @@ def get_or_render_artifact(
     excluded_residues: Optional[Sequence[str]] = None,
     noe_threshold: Any = None,
     chemex_image_digest: Optional[str] = None,
+    spectra_processing: Optional[Sequence[dict[str, Any]]] = None,
 ) -> Path:
     """
     Retrieve cached artifact by deterministic render key, or render and cache it.
@@ -155,6 +159,7 @@ def get_or_render_artifact(
         palette=palette,
         excluded_residues=excluded_residues,
         noe_threshold=noe_threshold,
+        spectra_processing=spectra_processing,
     )
 
     target_path = get_artifact_path(r_dir, kind, key)
@@ -172,6 +177,7 @@ def get_or_render_artifact(
         palette="okabe_ito",
         excluded_residues=excluded_residues,
         noe_threshold=noe_threshold,
+        spectra_processing=spectra_processing,
     )
 
     from ..reporting.model import build_report_model
@@ -186,6 +192,7 @@ def get_or_render_artifact(
         excluded_residues=excluded_residues,
         noe_threshold=noe_threshold,
     )
+    report_model.provenance.spectra = list(spectra_processing or [])
 
     tmp_path = target_path.with_suffix(f".tmp.{os.getpid()}")
 

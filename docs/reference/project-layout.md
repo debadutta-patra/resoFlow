@@ -10,10 +10,28 @@ Each project owns a directory on the server. Database records and the project's 
 ├── cest_fitting/<analysis-uuid>/     CEST analyses
 ├── cpmg_fitting/<analysis-uuid>/     CPMG analyses
 ├── exchange_fitting/<analysis-uuid>/ Combined CEST + CPMG analyses
+├── processing/<run-uuid>/            Spectra processed from raw Bruker data
 └── structures/                       Uploaded or fetched structure files
 ```
 
 Spectra stay where they are on disk; the project records their paths. Peak positions you save go into a JSON sidecar next to the spectrum.
+
+## Processing run directory
+
+Each processing run holds one experiment, from the copied raw data to the spectrum:
+
+```text
+<run-uuid>/
+├── acqus, acqu2s, acqu3s       Copied Bruker parameters
+├── vdlist, vclist, fq3list     Copied lists, as found in the raw folder
+├── fid.com, nmrproc.com, join.com  NMRPipe scripts, written by spex
+├── run.log                     Output of the scripts
+├── recipe.json                 Form values and program versions
+├── spectrum.ft2                The processed spectrum
+└── lists/                      The list used for the registered spectrum
+```
+
+While a run is open the folder also holds the raw data (`ser`) and intermediate files (`fid/`, `ft/`). They are removed when the spectrum is registered. Changing a script here has no effect: resoFlow writes it again from the stored values.
 
 ## ChemEx run directory
 

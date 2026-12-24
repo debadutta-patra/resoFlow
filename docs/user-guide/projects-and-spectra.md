@@ -37,6 +37,8 @@ The sequence is used to label residues by type (for example `G14` rather than `1
 
 Choose a spectrum card to open it. The **×** on a card removes the spectrum and, after confirmation, its fit-result files.
 
+If you have only the raw data, and your administrator has enabled it, choose **Process Raw Data** instead. See [Processing raw data](raw-data-processing.md).
+
 ## Describing a spectrum
 
 Open a spectrum and fill in its **General Information**. Required fields depend on the experiment type:

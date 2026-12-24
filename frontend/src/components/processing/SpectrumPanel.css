@@ -1,0 +1,11 @@
+/*
+ * Parts of the viewer that write or run scripts. The server refuses what they do; resoFlow
+ * has its own forms for it, and shows the phase to use below the viewer.
+ */
+.spex-host [data-testid='spex-left-panel'],
+.spex-host [data-testid='spex-dock'],
+.spex-host [data-testid='spex-phasing-row'] [aria-label='Auto (NMRPipe)'],
+.spex-host [data-testid='spex-ps-text'],
+.spex-host [data-testid='spex-ps-text'] ~ button:not([aria-label]) {
+  display: none !important;
+}

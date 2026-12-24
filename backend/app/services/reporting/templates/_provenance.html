@@ -70,6 +70,47 @@
   </tbody>
 </table>
 
+{% if prov.spectra %}
+<h2>Spectrum Processing</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th style="width: 20%;">Spectrum</th>
+      <th style="width: 15%;">Experiment</th>
+      <th style="width: 15%;">Carriers</th>
+      <th style="width: 25%;">Direct dimension</th>
+      <th style="width: 25%;">Indirect dimension</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for s in prov.spectra %}
+    <tr>
+      <td><strong>{{ s.spectrum }}</strong><br>{{ s.planes }} planes</td>
+      <td>{{ s.experiment }}</td>
+      <td>{{ s.carriers }}</td>
+      {% for axis in [s.x, s.y] %}
+      <td>
+        {{ axis.label }}, phase {{ axis.p0 }}°/{{ axis.p1 }}°<br>
+        Window <code>{{ axis.window }}</code>
+        {% if axis.linear_prediction == 'yes' %}<br>Linear prediction{% endif %}
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if prov.spectra|map(attribute='carrier_source')|unique|list|length > 1 %}
+<div class="warning-callout">
+  <strong>⚠ Carrier positions:</strong> These spectra do not all take their carrier positions from the same source, so peak positions may differ between them.
+</div>
+{% endif %}
+<p>
+  Processed from raw data with NMRPipe {{ prov.spectra|map(attribute='nmrpipe_version')|select|unique|join(', ') or '(version not recorded)' }}.
+  {{ prov_data.nmrpipe_citation }}
+</p>
+{% endif %}
+
 {% if prov_data.fallback_params %}
 <div class="warning-callout">
   <strong>⚠ Partial Resolution Warning:</strong> Some fitted parameters lacked resampling statistics and fell back to covariance approximations:<br>

@@ -38,6 +38,7 @@ PODMAN_CUSTOM_PATH="${PODMAN_BIN:-${PODMAN_PATH:-}}"
 USE_BUNDLED_PODMAN=false
 PODMAN_EXTRACT_DIR="${HOME}/.local/podman-static"
 FORCE_DEPLOY_MODE=""
+WITH_NMRPIPE=false
 IS_CUSTOM_PODMAN=false
 PODMAN_BIN="podman"
 
@@ -62,6 +63,9 @@ Options:
       --trusted-hosts LIST Comma-separated allowed Host headers (optional)
       --disable-registration
                            Disable public self-registration (admin-created accounts only)
+      --with-nmrpipe       Let users process raw Bruker data. Builds the NMRPipe image,
+                           which downloads NMRPipe (about 230 MB) from its official
+                           site, and sets RESOFLOW_ENABLE_PROCESSING=true
   -d, --data-dir PATH      Host storage directory for projects and spectra
                            (default: ~/.local/share/resoflow/projects)
       --extra-browse-root PATH
@@ -141,6 +145,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --disable-registration)
             ALLOW_REGISTRATION="false"
+            shift
+            ;;
+        --with-nmrpipe)
+            WITH_NMRPIPE=true
             shift
             ;;
         -d|--data-dir)
@@ -450,6 +458,21 @@ else
     fi
 fi
 
+# NMRPipe is never part of resoFlow: its image is built here from the official
+# download, or was loaded into Podman by hand (offline machines).
+NMRPIPE_IMAGE="localhost/resoflow-nmrpipe:latest"
+nmrpipe_image_exists() {
+    "${PODMAN_BIN}" image exists "${NMRPIPE_IMAGE}" 2>/dev/null
+}
+CAN_GET_NMRPIPE=false
+if [ -f "${REPO_ROOT}/containers/Containerfile.nmrpipe" ] || nmrpipe_image_exists; then
+    CAN_GET_NMRPIPE=true
+fi
+PROCESSING_ON=false
+if grep -qs "^RESOFLOW_ENABLE_PROCESSING=true" "${HOME}/.config/resoflow/resoflow.env"; then
+    PROCESSING_ON=true
+fi
+
 # 2. Interactive configuration prompts (if TTY & interactive mode)
 IS_TTY=false
 if [ -t 0 ] && [ "$NON_INTERACTIVE" = false ]; then
@@ -516,6 +539,17 @@ if [ "$IS_TTY" = true ]; then
             EXTRA_BROWSE_ROOTS=(${input_extra_roots})
             EXTRA_ROOTS_GIVEN=true
         fi
+    fi
+
+    # NMRPipe prompt, unless it is in use already
+    if [ "${WITH_NMRPIPE}" = false ] && [ "${PROCESSING_ON}" = false ] && [ "${CAN_GET_NMRPIPE}" = true ]; then
+        echo ""
+        echo "resoFlow can process raw Bruker pseudo-3D data with NMRPipe (experimental)."
+        echo "NMRPipe is downloaded from its official site, about 230 MB."
+        read -r -p "Set up raw data processing? [y/N]: " input_nmrpipe
+        case "${input_nmrpipe}" in
+            [yY]|[yY][eE][sS]) WITH_NMRPIPE=true ;;
+        esac
     fi
 
     # Admin account prompt
@@ -613,6 +647,9 @@ echo -e "  - Web UI Port:         ${BOLD}${WEB_PORT}${NC}"
 echo -e "  - Backend API Port:    ${BOLD}${API_PORT}${NC}"
 echo -e "  - Accessible Data Dir: ${BOLD}${DATA_DIR}${NC}"
 echo -e "  - Path Scoping Mode:   ${BOLD}${PATH_SCOPING_MODE}${NC}"
+if [ "${WITH_NMRPIPE}" = true ] || [ "${PROCESSING_ON}" = true ]; then
+    echo -e "  - Raw Data Processing: ${BOLD}with NMRPipe${NC}"
+fi
 if [ -n "${PUBLIC_URL}" ]; then
     echo -e "  - Public URL:          ${BOLD}${PUBLIC_URL}${NC}"
 fi
@@ -679,6 +716,22 @@ if [ ${#MISSING_IMAGES[@]} -gt 0 ]; then
         echo -e "If installing from an offline bundle, ensure the 'images/' directory contains the image tarballs." >&2
         exit 1
     fi
+fi
+
+if [ "${WITH_NMRPIPE}" = true ] && ! nmrpipe_image_exists; then
+    if [ "${CAN_GET_NMRPIPE}" = false ]; then
+        echo -e "\n${RED}Error: the offline bundle does not contain NMRPipe, and cannot build its image.${NC}" >&2
+        echo -e "Build the image on a machine with internet access and copy it here:" >&2
+        echo -e "https://debadutta-patra.github.io/resoFlow/administration/nmr-processing/" >&2
+        exit 1
+    fi
+    echo -e "\n${BLUE}Building the NMRPipe image (downloads NMRPipe from its official site)...${NC}"
+    if ! PODMAN_BIN="${PODMAN_BIN}" "${REPO_ROOT}/containers/build.sh" --only-nmrpipe --keep "${KEEP_IMAGES}"; then
+        echo -e "${RED}Error: the NMRPipe image could not be built. Nothing was installed or changed.${NC}" >&2
+        echo -e "Run the installer without --with-nmrpipe to go on without it." >&2
+        exit 1
+    fi
+    echo -e "${GREEN}✓ NMRPipe image built.${NC}"
 fi
 
 # 4. Directory setup
@@ -757,6 +810,7 @@ RESOFLOW_CHEMEX_WORKERS=auto
 RESOFLOW_CHEMEX_NATIVE_THREADS=auto
 RESOFLOW_SELINUX_MOUNT=${SELINUX_SETTING}
 RESOFLOW_ENABLE_STRUCTURE_VIEWER=true
+RESOFLOW_ENABLE_PROCESSING=${WITH_NMRPIPE}
 FORWARDED_ALLOW_IPS=127.0.0.1
 RESOFLOW_TRUST_LOCAL_PROXY=${TRUST_LOCAL_PROXY}
 RESOFLOW_AUTH_RATE_LIMIT_PER_MIN=30
@@ -801,6 +855,11 @@ else
         esac
     fi
     add_env_var "RESOFLOW_ENABLE_API_DOCS" "false"
+    if [ "${WITH_NMRPIPE}" = true ]; then
+        update_env_var "RESOFLOW_ENABLE_PROCESSING" "true"
+    else
+        add_env_var "RESOFLOW_ENABLE_PROCESSING" "false"
+    fi
     add_env_var "FORWARDED_ALLOW_IPS" "127.0.0.1"
     add_env_var "RESOFLOW_AUTH_RATE_LIMIT_PER_MIN" "30"
     update_env_var "RESOFLOW_TRUST_LOCAL_PROXY" "${TRUST_LOCAL_PROXY}"
@@ -1087,8 +1146,10 @@ echo -e "\n${BLUE}[5/5] Verifying service readiness...${NC}"
 echo -n "  Waiting for web interface (http://127.0.0.1:${WEB_PORT})..."
 
 READY=false
-for i in {1..35}; do
-    if curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${WEB_PORT}" 2>/dev/null | grep -qE "200|301|302|404"; then
+# Asks the API through the web server: the web page alone answers while the API
+# still prepares its database, and signing in then fails.
+for i in {1..60}; do
+    if curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${WEB_PORT}/api/capabilities" 2>/dev/null | grep -qE "^[234]"; then
         READY=true
         break
     fi

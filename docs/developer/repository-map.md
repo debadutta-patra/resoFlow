@@ -5,7 +5,7 @@ resoFlow/
 ├── backend/                 FastAPI app, workers, migrations, tests (Python 3.13, uv)
 │   ├── app/
 │   │   ├── main.py          API application
-│   │   ├── celery_app.py    Celery app and queue routing (chemex, peakfit, stats)
+│   │   ├── celery_app.py    Celery app and queue routing (chemex, peakfit, stats, processing)
 │   │   ├── models.py        SQLAlchemy models: User, Project, Spectrum, Job, Analysis
 │   │   ├── schemas.py       Pydantic schemas
 │   │   ├── security.py      JWT authentication
@@ -20,6 +20,7 @@ resoFlow/
 │   │       ├── export/      ZIP archive and plot export
 │   │       ├── sdm/         Spectral density mapping
 │   │       ├── structure/   ViewSpec, mapping, metrics, script exporters
+│   │       ├── processing/  Raw Bruker data to spectra: runs, spex, NMRPipe jobs
 │   │       ├── spectrum/    Spectrum plotting
 │   │       ├── path_utils.py, json_sync.py, project_settings.py
 │   ├── migrations/          Alembic
@@ -31,14 +32,15 @@ resoFlow/
 │   ├── progress/            Progress event stream
 │   └── preflight.py         Parameter-sharing preflight
 ├── frontend/                React 19 SPA (Node 24, npm)
-│   └── src/
-│       ├── pages/           Route-level pages
-│       ├── components/      *AnalysisManager.tsx orchestrate each analysis; methods/, parameters/, cest/, cpmg/, structure/, review/
-│       ├── lib/             Pure logic: TOML codecs, method grammar, spin-system keys, viewSpec, colour resolver
-│       ├── hooks/           Data hooks
-│       ├── context/         Auth, Runs and Theme contexts
-│       ├── plugins/         ExperimentPlugin registrations (cest, cpmg, exchange)
-│       └── services/api.ts  The only HTTP client
+│   ├── src/
+│   │   ├── pages/           Route-level pages
+│   │   ├── components/      *AnalysisManager.tsx orchestrate each analysis; methods/, parameters/, cest/, cpmg/, structure/, processing/, review/
+│   │   ├── lib/             Pure logic: TOML codecs, method grammar, spin-system keys, viewSpec, colour resolver
+│   │   ├── hooks/           Data hooks
+│   │   ├── context/         Auth, Runs and Theme contexts
+│   │   ├── plugins/         ExperimentPlugin registrations (cest, cpmg, exchange)
+│   │   └── services/api.ts  The only HTTP client
+│   └── vendor/              The spex viewer package, pinned to the server's commit
 ├── containers/              Containerfiles, Caddyfile, build.sh
 ├── deploy/                  Installers, service units (quadlet, systemd, macos, windows), backup, bundle
 ├── dev/                     Contrast audit, screenshot tooling

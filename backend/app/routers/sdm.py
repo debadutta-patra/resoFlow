@@ -390,6 +390,7 @@ def generate_spectral_density_report(
             detail=f"Report requires status COMPLETED (current: {analysis.status})",
         )
 
+    from ..services.processing.records import spectra_processing
     from ..services.reporting.report_generator import generate_modern_pdf_report
 
     buffer = generate_modern_pdf_report(
@@ -400,6 +401,7 @@ def generate_spectral_density_report(
         palette=palette,
         excluded_residues=_excluded_residues(analysis),
         noe_threshold=stored_noe_threshold(analysis),
+        spectra_processing=spectra_processing(db, analysis, sdm_run_dir(analysis)),
     )
     clean = re.sub(r"[^A-Za-z0-9_-]", "_", (analysis.name or "sdm").strip()).lower()
     filename = f"resoflow_sdm_{clean}_{analysis.analysis_uuid[:8]}.pdf"

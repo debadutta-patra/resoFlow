@@ -201,6 +201,10 @@ class Spectrum(Base):
     b1 = Column(Float, nullable=True)
     hetnoe_mode = Column(String, nullable=True) # 0,1 or 1,0
     project_id = Column(Integer, ForeignKey("projects.id"))
+    # The processing run that made this spectrum, when resoFlow processed it itself.
+    processing_run_id = Column(
+        Integer, ForeignKey("processing_runs.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     is_fitted = Column(Boolean, default=False)
     results_json_path = Column(String, nullable=True)
     peaktable_json_path = Column(String, nullable=True)
@@ -381,3 +385,57 @@ class Analysis(Base):
 # Update Project and Spectrum relationships
 Project.analyses = relationship("Analysis", back_populates="project", cascade="all, delete-orphan")
 Spectrum.analyses = relationship("Analysis", secondary=analysis_spectra, back_populates="spectra")
+
+
+class ProcessingRun(Base):
+    """One raw pseudo-3D experiment on its way to becoming a spectrum.
+
+    Separate from ``Analysis``: it creates a spectrum, an analysis needs existing ones.
+    ``stage`` is the last step attempted, ``status`` how that step went.
+    """
+
+    __tablename__ = "processing_runs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    run_uuid = Column(String, unique=True, index=True, nullable=False, default=lambda: uuid.uuid4().hex)
+    project_id = Column(Integer, ForeignKey("projects.id"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    stage = Column(String, nullable=False, default="staged")  # staged, convert, process, registered
+    status = Column(String, nullable=False, default="COMPLETED")  # PENDING, RUNNING, COMPLETED, FAILED, CANCELLED
+
+    source_path = Column(String, nullable=False)
+    # Versioned document; see services/processing/recipe.py. Assign a fresh dict.
+    recipe = Column(JSON, nullable=False, default=dict)
+    # What the checks of the last step found: a list of sentences for the user.
+    warnings = Column(JSON, nullable=True)
+    error_message = Column(String, nullable=True)
+    celery_task_id = Column(String, nullable=True)
+    spex_version = Column(String, nullable=True)
+    nmrpipe_version = Column(String, nullable=True)
+
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    project = relationship("Project", back_populates="processing_runs")
+    spectra = relationship("Spectrum", back_populates="processing_run")
+
+    @property
+    def reusable(self) -> bool:
+        """Whether another experiment can take over this run's values."""
+        done = self.stage == "registered" or (self.stage == "process" and self.status == "COMPLETED")
+        recipe = self.recipe or {}
+        return bool(done and recipe.get("processing") and recipe.get("reuse"))
+
+    @property
+    def in_project(self) -> bool:
+        """Whether a spectrum of the project has this run's file."""
+        return bool(self.spectra)
+
+
+Project.processing_runs = relationship(
+    "ProcessingRun", back_populates="project", cascade="all, delete-orphan"
+)
+Spectrum.processing_run = relationship("ProcessingRun", back_populates="spectra")
+Spectrum.processing_run_uuid = property(
+    lambda self: self.processing_run.run_uuid if self.processing_run else None
+)

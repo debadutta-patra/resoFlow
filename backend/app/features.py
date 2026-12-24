@@ -63,6 +63,14 @@ The database columns and pydantic fields exist regardless -- gating is at
 the API layer, so structure files and viewer settings persist regardless.
 """
 
+ENABLE_PROCESSING = "RESOFLOW_ENABLE_PROCESSING"
+"""Gates processing raw pseudo-3D data with spex and NMRPipe.
+
+Default false: it needs the NMRPipe image, which is built separately
+(``containers/build.sh --nmrpipe``). When disabled the API returns 404 for all
+processing endpoints; runs and the spectra made from them stay in the database.
+"""
+
 _TRUTHY = {"1", "true", "yes", "on"}
 
 
@@ -106,6 +114,11 @@ def structure_viewer_enabled() -> bool:
     return _flag(ENABLE_STRUCTURE_VIEWER, default=False)
 
 
+def processing_enabled() -> bool:
+    """Whether raw spectra may be processed on this server."""
+    return _flag(ENABLE_PROCESSING, default=False)
+
+
 def capabilities() -> Dict[str, object]:
     """The capability set the frontend reads to decide what to render.
 
@@ -119,10 +132,12 @@ def capabilities() -> Dict[str, object]:
         "features": {
             "experimental_sdm_rex": experimental_sdm_rex_enabled(),
             "structure_viewer": structure_viewer_enabled(),
+            "processing": processing_enabled(),
         },
         "flags": {
             "experimental_sdm_rex": ENABLE_EXPERIMENTAL_SDM_REX,
             "structure_viewer": ENABLE_STRUCTURE_VIEWER,
+            "processing": ENABLE_PROCESSING,
             "path_scoping_mode": PATH_SCOPING_MODE,
         },
         "path_scoping": {

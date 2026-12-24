@@ -34,6 +34,7 @@ PowerShell parameters map onto the `install.sh` flags one-to-one:
 |---|---|---|
 | `-Port` / `-p` | `--port` | Default `8080` |
 | `-ApiPort` | `--api-port` | |
+| `-WithNmrpipe` | `--with-nmrpipe` | [Raw spectrum processing](nmr-processing.md) |
 | `-Lan` | `--lan` | |
 | `-Bind` | `--bind` | |
 | `-DataDir` / `-d` | `--data-dir` | Accepts a Windows path; translated via `wslpath` |

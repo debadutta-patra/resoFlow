@@ -20,7 +20,8 @@ The PDF report for an exchange analysis includes:
 - derived kinetics with their propagation method;
 - statistics, grid scans and spectral density pages where they exist;
 - residue review notes and flags from Pick CEST and Inspect Dispersion;
-- provenance: ChemEx version, command, dates, seeds and the resoFlow commit.
+- provenance: ChemEx version, command, dates, seeds and the resoFlow commit;
+- for spectra [processed from raw data](raw-data-processing.md) in resoFlow: source of the carrier positions, phases, windows, the NMRPipe version and its citation. A warning appears if the spectra do not all take their carriers from the same source.
 
 Large reports are built in the background; the page shows progress and offers the download when ready. The SDM report is described in [Spectral density mapping](spectral-density-mapping.md#the-pdf-report).
 
@@ -37,6 +38,7 @@ The reproducible archive is a ZIP of everything needed to check or repeat the an
 | `report.pdf` | The PDF report, with parameter metadata embedded |
 | `fitted_parameters.csv`, `fitted_parameters.json` | Machine-readable results; the JSON includes covariance |
 | `derived_kinetics.csv` | Derived quantities and how their errors were propagated |
+| `spectra_processing.json` | Values, NMRPipe scripts and versions of the spectra processed in resoFlow, if there are any |
 | `inputs/` | A verbatim copy of the experiment, parameter and method files |
 | `chemex_output/` | The unmodified ChemEx output tree |
 | `statistics/` | Replicate samples, diagnostics and grids |

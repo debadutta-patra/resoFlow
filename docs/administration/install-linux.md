@@ -10,7 +10,7 @@ If you have the source tree and a container build toolchain available:
 ./containers/build.sh
 ```
 
-This builds five images in order — `resoflow-base` (shared Python/scientific base), `resoflow-api`, `resoflow-worker`, `resoflow-chemex` (the per-job ChemEx execution image), and `resoflow-web` (built SPA + Caddy) — each tagged both `localhost/resoflow-*:latest` and with a git-describe version tag. The base image must build first; the others derive from it.
+This builds six images in order — `resoflow-base` (shared Python/scientific base), `resoflow-spex` (writes NMRPipe scripts; copied into the API image), `resoflow-api`, `resoflow-worker`, `resoflow-chemex` (the per-job ChemEx execution image), and `resoflow-web` (built SPA + Caddy) — each tagged both `localhost/resoflow-*:latest` and with a git-describe version tag. The order matters, because later images use earlier ones.
 
 There is **no image registry** — resoFlow images are always local (`localhost/...`) and the service units are set to `Pull=never`. You either build them on the machine or load them from an offline bundle.
 

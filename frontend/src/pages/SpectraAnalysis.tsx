@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import FileBrowserModal from '../components/FileBrowserModal';
 import { isResidueExcluded } from '../lib/residueExclusion';
@@ -1771,6 +1771,14 @@ const SpectraAnalysis: React.FC = () => {
                     >
                       Update Path
                     </button>
+                    {spectrum?.processing_run_uuid && (
+                      <Link
+                        to={`/projects/${projectUuid}/processing/${spectrum.processing_run_uuid}`}
+                        className="text-xs text-blue-700 dark:text-blue-500 hover:underline font-medium ml-1"
+                      >
+                        Raw data processing
+                      </Link>
+                    )}
                   </div>
                 </div>
             </div>

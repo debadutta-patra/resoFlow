@@ -158,6 +158,7 @@ for pinned in "${POSTGRES_IMAGE}" "${REDIS_IMAGE}"; do
     podman tag "${pinned}" "${pinned%@*}"
 done
 
+# localhost/resoflow-nmrpipe must never be added: NMRPipe may only come from its own site.
 IMAGES_TO_SAVE=(
     "localhost/resoflow-api:latest"
     "localhost/resoflow-worker:latest"

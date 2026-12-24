@@ -13,6 +13,8 @@ import SpectraAnalysis from './pages/SpectraAnalysis';
 import AnalysisDetails from './pages/AnalysisDetails';
 import AnalysisReport from './pages/AnalysisReport';
 import StructureViewerPage from './pages/StructureViewer';
+import ProcessingRuns from './pages/ProcessingRuns';
+import ProcessingRunPage from './pages/ProcessingRun';
 import Layout from './components/Layout';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -94,6 +96,20 @@ const AppRoutes = () => {
         <ProtectedRoute>
           <Layout>
             <StructureViewerPage />
+          </Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/projects/:projectUuid/processing" element={
+        <ProtectedRoute>
+          <Layout>
+            <ProcessingRuns />
+          </Layout>
+        </ProtectedRoute>
+      } />
+      <Route path="/projects/:projectUuid/processing/:runUuid" element={
+        <ProtectedRoute>
+          <Layout>
+            <ProcessingRunPage />
           </Layout>
         </ProtectedRoute>
       } />

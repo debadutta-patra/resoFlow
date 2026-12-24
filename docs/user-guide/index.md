@@ -9,6 +9,7 @@ One page per screen or task in the resoFlow web app. Each page says what the scr
 | [Accounts and signing in](accounts.md) | Register, sign in, and (for admins) approve accounts |
 | [Dashboard](dashboard.md) | See active runs, projects and recent analyses |
 | [Projects and spectra](projects-and-spectra.md) | Create or import a project and describe its spectra |
+| [Processing raw data](raw-data-processing.md) | Turn a raw Bruker pseudo-3D experiment into a spectrum (experimental) |
 | [Peak fitting](peak-fitting.md) | Fit lineshapes to get per-residue intensities in every plane |
 
 ## Analyses

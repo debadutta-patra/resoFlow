@@ -20,6 +20,7 @@ from __future__ import annotations
 import gzip
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 
@@ -142,6 +143,19 @@ def test_read_only_browse_root_survives_an_update(machine, tmp_path):
         assert "gone" not in unit
 
 
+def test_install_waits_for_the_api_behind_the_web_page(machine, tmp_path):
+    (tmp_path / "bin/curl").write_text(
+        """#!/bin/sh
+echo "$@" >> "$HOME/curl.log"
+case "$*" in *api/capabilities*) ;; *) echo 200; exit ;; esac
+[ "$(wc -l < "$HOME/curl.log")" -gt 3 ] && echo 200 || echo 502
+"""
+    )
+    install = (DEPLOY / "install.sh", "-y", "--skip-admin", "--mode", "systemd")
+    assert "installed and running" in machine(*install).stdout
+    assert len((machine.home / "curl.log").read_text().splitlines()) == 4
+
+
 def test_every_unit_drops_privileges():
     for name in ("api", "worker", "web", "postgres", "redis"):
         systemd = (DEPLOY / f"systemd/resoflow-{name}.service").read_text()
@@ -192,3 +206,74 @@ def test_failed_dump_leaves_no_backup(machine, tmp_path):
     out = machine(DEPLOY / "backup.sh", check=False)
     assert out.returncode != 0
     assert not list((machine.home / ".local/share/resoflow/backups").iterdir())
+
+
+NO_NMRPIPE_YET = """#!/bin/sh
+echo "$@" >> "$HOME/podman.log"
+case "$*" in
+    --version) echo "podman version 5.0.0" ;;
+    "ps "*) echo running ;;
+    "image exists localhost/resoflow-nmrpipe:latest") [ -e "$HOME/built" ] ;;
+    build*resoflow-nmrpipe*) [ -z "$DOWNLOAD_FAILS" ] && touch "$HOME/built" ;;
+esac
+"""
+
+
+def test_nmrpipe_is_built_and_turned_on_only_when_asked_for(machine, tmp_path):
+    (tmp_path / "bin/podman").write_text(NO_NMRPIPE_YET)
+    log = machine.home / "podman.log"
+
+    def builds():
+        return [line for line in log.read_text().splitlines() if line.startswith("build ")]
+
+    assert _install(machine)["RESOFLOW_ENABLE_PROCESSING"] == "false"
+    assert not builds()
+
+    install = (DEPLOY / "install.sh", "-y", "--skip-admin", "--mode", "systemd", "--with-nmrpipe")
+    out = machine(*install, "--port", "9000", check=False, DOWNLOAD_FAILS="1")
+    assert out.returncode == 1 and "NMRPipe image could not be built" in out.stderr
+    settings = (machine.home / ".config/resoflow/resoflow.env").read_text()
+    assert "RESOFLOW_ENABLE_PROCESSING=false" in settings and "WEB_PORT=8080" in settings
+
+    log.unlink()
+    assert _install(machine, "--with-nmrpipe")["RESOFLOW_ENABLE_PROCESSING"] == "true"
+    assert len(builds()) == 1 and "Containerfile.nmrpipe" in builds()[0]
+    # An update keeps both.
+    assert _install(machine)["RESOFLOW_ENABLE_PROCESSING"] == "true"
+    assert _install(machine, "--with-nmrpipe")["RESOFLOW_ENABLE_PROCESSING"] == "true"
+    assert len(builds()) == 1
+
+
+def test_offline_bundle_asks_for_the_nmrpipe_image(machine, tmp_path):
+    (tmp_path / "bin/podman").write_text(NO_NMRPIPE_YET)
+    bundle = tmp_path / "bundle/deploy"
+    shutil.copytree(DEPLOY, bundle)
+    install = (bundle / "install.sh", "-y", "--skip-admin", "--mode", "systemd", "--with-nmrpipe")
+    out = machine(*install, check=False)
+    assert out.returncode == 1 and "does not contain NMRPipe" in out.stderr
+    assert not (machine.home / ".config/resoflow").exists()
+    (machine.home / "built").touch()  # loaded by hand
+    machine(*install)
+
+
+def test_build_script_builds_the_other_images_without_nmrpipe(machine, tmp_path):
+    (tmp_path / "bin/podman").write_text(NO_NMRPIPE_YET)
+    machine(REPO_ROOT / "containers/build.sh", "--no-cleanup")
+    built = [li for li in (machine.home / "podman.log").read_text().splitlines() if li[:6] == "build "]
+    assert len(built) == 6 and not any("nmrpipe" in line for line in built)
+
+
+def test_image_builds_outlast_a_short_network_problem():
+    """uv gives up after three quick tries by default, which ended whole builds."""
+    for path in (REPO_ROOT / "containers").glob("Containerfile.*"):
+        for stage in re.split(r"^FROM ", path.read_text(), flags=re.MULTILINE):
+            before, uses_uv, _ = stage.partition("uv sync" if "uv sync" in stage else "uv pip")
+            assert not uses_uv or "UV_HTTP_RETRIES=10" in before, path.name
+
+
+def test_viewer_and_server_are_the_same_spex():
+    images = (REPO_ROOT / "containers/images.env").read_text()
+    commit = re.search(r"^SPEX_COMMIT=([0-9a-f]{40})$", images, re.MULTILINE)[1]
+    packages = [p.name for p in (REPO_ROOT / "frontend/vendor").glob("*.tgz")]
+    assert len(packages) == 1 and packages[0].endswith(f"-{commit[:7]}.tgz")
+    assert f"file:vendor/{packages[0]}" in (REPO_ROOT / "frontend/package.json").read_text()

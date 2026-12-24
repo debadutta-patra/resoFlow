@@ -8,6 +8,9 @@ COPY backend/alembic.ini /app/alembic.ini
 COPY backend/migrations /app/migrations
 COPY backend/create_superuser.py /app/create_superuser.py
 COPY resoflow /app/resoflow
+# Writes and checks the NMRPipe scripts of the processing module
+COPY --from=localhost/resoflow-spex:latest /spex-server /usr/local/bin/spex-server
+COPY --from=localhost/resoflow-spex:latest /licenses /usr/local/share/licenses/spex
 
 USER appuser
 EXPOSE 8000
