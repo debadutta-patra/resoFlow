@@ -210,6 +210,21 @@ All 339 local 3D sets went through the module on copies: 104 series sets end in 
 
 `acquisition.py` reads the first two from the raw data and sets the form's starting values. Values taken from another run keep its phases but get these two flags as their own data needs them.
 
+### 5.9 Automatic phasing, FIDs and the carrier
+
+- **`phasing.py` searches P0 of both axes at once**, on the strongest plane of the finished spectrum, by the least negative intensity; missing imaginary parts come from a Hilbert transform. NMRPipe's `basicAutoPhase.com` finds the direct P0 only and assumes the indirect one is right, which a new user's spectrum is not. The API does it in well under a second; the script then gets plain numbers, so a run stays reproducible.
+- **P1 is not searched.** Of 47 hand-written scripts for local sets, 45 use P1 = 0 on both axes.
+- **Only points above 20 % of the strongest one count.** The automatic baseline correction distorts a spectrum that is far out of phase; without this limit a single-peak spectrum came out 27° wrong. With it 9° are left, and a second search removes them. The limit makes the search flat for some degrees around the answer when there are few peaks, so the middle of the equally good phases is taken.
+- Compared with hand-set phases of 9 series sets: within 7° on both axes for all of them. Hand-set values of one sample differ by 7° among themselves.
+- **FIDs** are opened as spex's file series through the same read-only routes, until registration removes them.
+- **The CEST carrier is O/BF**, not the spectrum's own: `bf ppm` lists use that scale.
+
+### 5.10 Processing again
+
+- A finished run stays closed: its raw copy is gone, and reports refer to it. **Process again** is the existing create request with `values_from` and `start`, so the new run has all steps, FIDs included.
+- `POST /replace-spectrum` moves an existing spectrum to the new run. It keeps its UUID, settings, lists (copied, so that the old run can be deleted) and peaks, whose points are calculated from ppm at every use. The peak fit is unlinked.
+- Which spectra qualify follows from `source_path`; nothing extra is stored. Refused with a reason while an analysis uses the spectrum (`records.analysis_spectra`: report records are read through the spectrum's run, so they would change afterwards), while its peaks are fitted, or with another number of planes.
+
 ## 6. Phases
 
 Each phase is one pull request or a short series, starts from resoFlow's `main`, and ends at its gate.

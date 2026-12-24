@@ -18,6 +18,7 @@ import { Notice, SECONDARY_BUTTON } from '../components/processing/fields';
 import { useProcessingRun } from '../hooks/useProcessingRun';
 import {
   apiErrorText,
+  hasFids,
   hasSpectrum,
   isActive,
   isConverted,
@@ -31,7 +32,7 @@ import {
 const SpectrumPanel = lazy(() => import('../components/processing/SpectrumPanel'));
 
 type Step = 'convert' | 'process' | 'register';
-type View = 'spectrum' | 'log' | 'scripts';
+type View = 'spectrum' | 'fids' | 'log' | 'scripts';
 
 const TAB =
   'px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
@@ -88,6 +89,7 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
   const [keepViewer, setKeepViewer] = useState(false);
   const [actionError, setActionError] = useState('');
   const [isBatching, setIsBatching] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
 
   if (!run) {
     return (
@@ -119,12 +121,20 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
   };
   const step: Step =
     chosenStep && possible[chosenStep] ? chosenStep : possible.process ? 'process' : 'convert';
+  const showable: Record<View, boolean> = {
+    spectrum: showViewer,
+    fids: hasFids(run),
+    log: true,
+    scripts: true,
+  };
   const view: View =
-    chosenView && (chosenView !== 'spectrum' || showViewer)
+    chosenView && showable[chosenView]
       ? chosenView
       : showViewer
         ? 'spectrum'
-        : 'log';
+        : run.stage === 'convert' && showable.fids
+          ? 'fids'
+          : 'log';
 
   const submitted = (next: ProcessingRunDetail) => {
     setKeepViewer(next.stage === 'process' && ready);
@@ -142,6 +152,24 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
       setActionError(apiErrorText(err, 'The job could not be cancelled.'));
     }
     await refresh();
+  };
+
+  /** The raw data copy of a finished run is gone, so a new run takes the original and the values. */
+  const processAgain = async () => {
+    setActionError('');
+    setIsCopying(true);
+    try {
+      const { data } = await api.post<ProcessingRunDetail>(processingUrl(projectUuid), {
+        name: run.name,
+        source_path: run.source_path,
+        values_from: run.run_uuid,
+        start: true,
+      });
+      navigate(`/projects/${projectUuid}/processing/${data.run_uuid}`);
+    } catch (err) {
+      setActionError(apiErrorText(err, 'The data could not be processed again.'));
+      setIsCopying(false);
+    }
   };
 
   const applyPhase = (axis: AxisKey, phase: Phase) => {
@@ -176,6 +204,16 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
           </p>
         </div>
         <RunBadge run={run} />
+        {finished && run.reusable && (
+          <button
+            type="button"
+            className={SECONDARY_BUTTON}
+            disabled={isCopying}
+            onClick={() => void processAgain()}
+          >
+            {isCopying ? 'Copying the data…' : 'Process again'}
+          </button>
+        )}
         {run.reusable && (
           <button type="button" className={SECONDARY_BUTTON} onClick={() => setIsBatching(true)}>
             Use for other experiments
@@ -241,6 +279,7 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
             current={view}
             onSelect={setView}
             tabs={[
+              { id: 'fids', text: 'FIDs', disabled: !showable.fids },
               { id: 'spectrum', text: 'Spectrum', disabled: !showViewer },
               { id: 'log', text: 'Log' },
               { id: 'scripts', text: 'Scripts' },
@@ -283,6 +322,19 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
             {showViewer && active && view === 'spectrum' && (
               <div className="absolute inset-0 flex items-center justify-center bg-slate-900/50">
                 <RunBadge run={run} />
+              </div>
+            )}
+            {view === 'fids' && (
+              <div className="absolute inset-0">
+                <Suspense
+                  fallback={
+                    <p className="p-4 text-sm text-slate-900 dark:text-slate-200">
+                      Loading the viewer…
+                    </p>
+                  }
+                >
+                  <SpectrumPanel projectUuid={projectUuid} runUuid={runUuid} fids version={null} />
+                </Suspense>
               </div>
             )}
             {view === 'log' && (

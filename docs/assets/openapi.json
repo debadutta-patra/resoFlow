@@ -4214,6 +4214,41 @@
         "title": "ProcessingLog",
         "type": "object"
       },
+      "ProcessingPhase": {
+        "properties": {
+          "p0": {
+            "title": "P0",
+            "type": "number"
+          },
+          "p1": {
+            "title": "P1",
+            "type": "number"
+          }
+        },
+        "required": [
+          "p0",
+          "p1"
+        ],
+        "title": "ProcessingPhase",
+        "type": "object"
+      },
+      "ProcessingPhases": {
+        "description": "Phases in degrees, as the processing form takes them.",
+        "properties": {
+          "x": {
+            "$ref": "#/components/schemas/ProcessingPhase"
+          },
+          "y": {
+            "$ref": "#/components/schemas/ProcessingPhase"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "ProcessingPhases",
+        "type": "object"
+      },
       "ProcessingProcess": {
         "additionalProperties": false,
         "properties": {
@@ -4395,6 +4430,133 @@
         "title": "ProcessingRelatedExperiment",
         "type": "object"
       },
+      "ProcessingReplace": {
+        "additionalProperties": false,
+        "properties": {
+          "spectrum_uuid": {
+            "title": "Spectrum Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spectrum_uuid"
+        ],
+        "title": "ProcessingReplace",
+        "type": "object"
+      },
+      "ProcessingReplaceable": {
+        "description": "A spectrum of the project made from the same raw data as the run.",
+        "properties": {
+          "b1": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "B1"
+          },
+          "carrier": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Carrier"
+          },
+          "delay": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Delay"
+          },
+          "experiment_type": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Experiment Type"
+          },
+          "hetnoe_mode": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Hetnoe Mode"
+          },
+          "is_fitted": {
+            "title": "Is Fitted",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "obstacle": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Why it cannot be replaced",
+            "title": "Obstacle"
+          },
+          "spectrum_uuid": {
+            "title": "Spectrum Uuid",
+            "type": "string"
+          },
+          "t_relax": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "T Relax"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Temperature"
+          }
+        },
+        "required": [
+          "spectrum_uuid",
+          "name",
+          "is_fitted"
+        ],
+        "title": "ProcessingReplaceable",
+        "type": "object"
+      },
       "ProcessingRun": {
         "properties": {
           "completed_at": {
@@ -4431,6 +4593,12 @@
               }
             ],
             "title": "Error Message"
+          },
+          "in_project": {
+            "default": false,
+            "description": "Whether a spectrum of the project has this run's file",
+            "title": "In Project",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -4595,6 +4763,12 @@
             ],
             "title": "Error Message"
           },
+          "in_project": {
+            "default": false,
+            "description": "Whether a spectrum of the project has this run's file",
+            "title": "In Project",
+            "type": "boolean"
+          },
           "lists": {
             "default": [],
             "items": {
@@ -4622,6 +4796,27 @@
             "additionalProperties": true,
             "title": "Recipe",
             "type": "object"
+          },
+          "recorded_carrier": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Indirect carrier in ppm (O/BF), on the scale of bf ppm lists",
+            "title": "Recorded Carrier"
+          },
+          "replaceable": {
+            "default": [],
+            "description": "Once processed: spectra this run could replace",
+            "items": {
+              "$ref": "#/components/schemas/ProcessingReplaceable"
+            },
+            "title": "Replaceable",
+            "type": "array"
           },
           "reusable": {
             "default": false,
@@ -17989,6 +18184,63 @@
         ]
       }
     },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/find-phases": {
+      "post": {
+        "description": "Search the P0 of both axes in the finished spectrum. Nothing is changed or processed.\n\nThe answer includes the phases the spectrum was processed with, so it can be sent as it is.",
+        "operationId": "find_spectrum_phases_api_projects__project_uuid__processing__run_uuid__find_phases_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProcessingPhases"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Find Spectrum Phases",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
     "/api/projects/{project_uuid}/processing/{run_uuid}/log": {
       "get": {
         "description": "What the script printed, from byte ``offset`` on.",
@@ -18311,6 +18563,73 @@
         ]
       }
     },
+    "/api/projects/{project_uuid}/processing/{run_uuid}/replace-spectrum": {
+      "post": {
+        "description": "Finish the run by replacing the file of a spectrum made from the same raw data.\n\nSettings, lists and peaks of the spectrum stay; its peak fit has to be repeated. Refused\nwhile an analysis uses the spectrum. The run's ``replaceable`` names the possible ones.",
+        "operationId": "replace_project_spectrum_api_projects__project_uuid__processing__run_uuid__replace_spectrum_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_uuid",
+            "required": true,
+            "schema": {
+              "title": "Run Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProcessingReplace"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Spectrum"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Replace Project Spectrum",
+        "tags": [
+          "processing"
+        ]
+      }
+    },
     "/api/projects/{project_uuid}/processing/{run_uuid}/scripts": {
       "get": {
         "description": "The scripts of this run, for reading. They cannot be changed.",
@@ -18433,7 +18752,7 @@
     },
     "/api/projects/{project_uuid}/processing/{run_uuid}/viewer/api/v1/spectra/open": {
       "post": {
-        "description": "Axes and sizes of the run's spectrum, the only file that can be opened.",
+        "description": "Axes and sizes of the run's FIDs or spectrum. Nothing else can be opened.",
         "operationId": "open_processed_spectrum_api_projects__project_uuid__processing__run_uuid__viewer_api_v1_spectra_open_post",
         "parameters": [
           {

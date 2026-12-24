@@ -265,6 +265,170 @@ def test_reference_planes_must_be_confirmed(env):
     assert Path(spectrum["f3list_path"]).read_text() == "110\n111\n112\n"
 
 
+def _again(env, run, **process):
+    """Process the raw data of a finished run again, as its button does."""
+    old = env.call("GET", f"/{run}")
+    again = env.create(name=old["name"], source_path=old["source_path"], values_from=run, start=True)
+    env.work()
+    if process:
+        env.process(again, **process)
+        env.work()
+    return again
+
+
+def test_processing_again_replaces_the_spectrum_and_keeps_its_settings(env):
+    first = env.processed()
+    assert env.call("GET", f"/{first}")["replaceable"] == []
+    body = {"name": "CEST", "experiment_type": "CEST", "list_file": "fq3list", "confirm_list": True}
+    old = env.call("POST", f"/{first}/register", 201, **body, b1=25)
+    project = env.base.removesuffix("/processing")
+    with env.session() as db:  # peaks were picked, moved and fitted
+        db.query(models.Spectrum).filter_by(spectrum_uuid=old["spectrum_uuid"]).update(
+            {"is_fitted": True, "results_json_path": "/x.json", "peaktable_json_path": "/p.json",
+             "excluded_residues": ["23"]}
+        )  # fmt: skip
+        db.commit()
+
+    run = _again(env, first, x={**PROCESSING["x"], "p0": "35.0"})
+    (choice,) = env.call("GET", f"/{run}")["replaceable"]
+    assert choice["spectrum_uuid"] == old["spectrum_uuid"] and choice["obstacle"] is None
+    assert choice["is_fitted"] and choice["b1"] == 25
+    env.call("POST", f"/{run}/replace-spectrum", 404, spectrum_uuid="other")
+    new = env.call("POST", f"/{run}/replace-spectrum", 200, spectrum_uuid=old["spectrum_uuid"])
+
+    changed = {k for k in old if old[k] != new[k]}
+    assert changed <= {
+        "file_path", "f3list_path", "processing_run_uuid", "excluded_residues", "peaktable_json_path",
+    }  # fmt: skip
+    assert new["file_path"] == str(env.folder(run) / "spectrum.ft2")
+    assert new["processing_run_uuid"] == run and new["excluded_residues"] == ["23"]
+    assert new["is_fitted"] is False and new["results_json_path"] is None
+    assert new["peaktable_json_path"] == "/p.json"
+    recipe = json.loads((env.folder(run) / "recipe.json").read_text())
+    assert recipe["series"]["file"] == "fq3list" and recipe["processing"]["x"]["p0"] == "35.0"
+    assert not (env.folder(run) / "ser").exists()
+
+    # The old run is free now, and nothing of the spectrum was left in its folder.
+    text = Path(new["f3list_path"]).read_text()
+    assert [r["in_project"] for r in env.call("GET")] == [True, False]
+    env.call("DELETE", f"/{first}", 204)
+    assert Path(new["f3list_path"]).read_text() == text
+    env.call("DELETE", f"/{run}", 409)
+    (listed,) = env.call("GET", project)["spectra"]
+    assert listed["file_path_exists"]
+    env.call("POST", f"/{run}/replace-spectrum", 409, spectrum_uuid=old["spectrum_uuid"])
+
+
+def test_a_spectrum_in_use_is_not_replaced(env):
+    first = env.processed()
+    old = env.call("POST", f"/{first}/register", 201, name="CEST", experiment_type="CEST")
+    run = _again(env, first)
+    project = env.base.removesuffix("/processing")
+    url, body = f"/{run}/replace-spectrum", {"spectrum_uuid": old["spectrum_uuid"]}
+
+    def refused(reason):
+        assert reason in env.call("GET", f"/{run}")["replaceable"][0]["obstacle"]
+        assert reason in env.call("POST", url, 409, **body)["detail"]
+
+    with env.session() as db:
+        project_id = db.query(models.Project).filter_by(name="P").one().id
+        db.add(models.Job(project_id=project_id, spectrum_id=old["id"], status="RUNNING"))
+        db.commit()
+    refused("being fitted")
+    with env.session() as db:
+        db.query(models.Job).update({"status": "COMPLETED"})
+        db.commit()
+
+    # One analysis names its spectra in its configuration, the other in the database.
+    made = env.call("POST", f"{project}/analysis", 200, name="Exchange", analysis_type="CEST")
+    folder = env.project_dir / "cest_fitting" / made["analysis_uuid"]
+    folder.mkdir(parents=True)
+    (folder / "config.json").write_text(json.dumps({"spectrum_ids": [old["id"]]}))
+    refused("“Exchange”")
+    (folder / "config.json").write_text(json.dumps({"spectrum_ids": []}))
+    with env.session() as db:
+        relaxation = models.Analysis(name="R1", analysis_type="R1", project_id=project_id)
+        relaxation.spectra = [db.get(models.Spectrum, old["id"])]
+        db.add(relaxation)
+        db.commit()
+    refused("“R1”")
+
+    # It can still be added beside the old one.
+    new = env.call("POST", f"/{run}/register", 201, name="CEST 2")
+    spectra = env.call("GET", project)["spectra"]
+    assert {s["file_path"] for s in spectra} == {old["file_path"], new["file_path"]}
+
+
+def test_only_spectra_of_the_same_data_and_planes_can_be_replaced(env, tmp_path):
+    first = env.processed()
+    old = env.call("POST", f"/{first}/register", 201, name="CEST")
+    run = _again(env, first)
+    with env.session() as db:
+        other = db.query(models.ProcessingRun).filter_by(run_uuid=first).one()
+        source, other.recipe = other.source_path, {**other.recipe, "planes": 5}
+        db.commit()
+    assert "5 planes" in env.call("GET", f"/{run}")["replaceable"][0]["obstacle"]
+    with env.session() as db:
+        other = db.query(models.ProcessingRun).filter_by(run_uuid=first).one()
+        other.source_path = source + "0"
+        db.commit()
+    assert env.call("GET", f"/{run}")["replaceable"] == []
+    env.call("POST", f"/{run}/replace-spectrum", 404, spectrum_uuid=old["spectrum_uuid"])
+
+
+def test_carrier_is_the_one_the_list_refers_to(env):
+    """O3/BF3, not the carrier calculated from water that the axis of the spectrum has."""
+    run = env.create()
+    assert env.call("GET", f"/{run}")["recorded_carrier"] is None  # axes not known yet
+    env.convert(run)
+    assert env.call("GET", f"/{run}")["recorded_carrier"] == pytest.approx(118.0165, abs=1e-4)
+    env.work()
+    (env.folder(run) / "acqus").write_text("##$SFO3= 60.83097821\n##$SFO1= 1.2.3\n")
+    assert env.call("GET", f"/{run}")["recorded_carrier"] is None
+
+
+def test_phases_found_include_those_already_applied(env):
+    run = env.create()
+    env.call("POST", f"/{run}/find-phases", 409)
+    env.convert(run)
+    env.work()
+    env.call("POST", f"/{run}/find-phases", 409)
+    found = []
+    for p0 in ("0.0", "35.0"):
+        env.process(run, x={**PROCESSING["x"], "p0": p0, "p1": "12"})
+        env.call("POST", f"/{run}/find-phases", 409)  # not from a spectrum being replaced
+        env.work()
+        found.append(env.call("POST", f"/{run}/find-phases", 200))
+    # The stand-in always writes the same spectrum.
+    assert found[1]["x"]["p0"] - found[0]["x"]["p0"] == pytest.approx(35)
+    assert found[0]["x"]["p1"] == 12 and found[0]["y"] == found[1]["y"]
+    assert env.call("GET", f"/{run}")["recipe"]["processing"]["x"]["p0"] == "35.0"
+    env.call("POST", f"/{run}/register", 201, name="x")
+    env.call("POST", f"/{run}/find-phases", 409)
+
+
+def test_viewer_shows_the_fids_until_the_spectrum_is_added(env):
+    run = env.create()
+    viewer = f"/{run}/viewer/api/v1"
+    open_it = ("POST", f"{viewer}/spectra/open")
+    fids = "fid/test%03d.fid"
+    env.call(*open_it, 409, path=fids)
+    env.convert(run)
+    env.call(*open_it, 409, path=fids)  # nothing half written
+    env.work()
+    assert env.call("GET", f"{viewer}/health", 200)["access"] == "view"
+    # The stand-in for spex wants a real name, where spex takes the series.
+    (env.folder(run) / fids).write_bytes(b"x")
+    assert env.call(*open_it, 200, path=fids)["id"] == f"{run}-fid"
+    env.get(f"{env.base}{viewer}/spectra/{run}-fid/plane?z=1")
+    env.call("GET", f"{viewer}/spectra/{run}/plane", 409)
+    env.process(run)
+    env.call(*open_it, 200, path=fids)
+    env.work()
+    env.call("POST", f"/{run}/register", 201, name="x")
+    env.call(*open_it, 409, path=fids)
+
+
 def test_scripts_cannot_be_sent(env):
     run = env.create()
     env.call("POST", f"/{run}/convert", 422, conversion=CONVERSION, script="touch MARK")
@@ -420,11 +584,12 @@ def test_other_users_get_nothing(env):
     foreign = f"/api/projects/{bob['project_uuid']}/processing"
     routes = [
         ("GET", "", {}), ("GET", "/scripts", {}), ("GET", "/log", {}), ("DELETE", "", {}),
-        ("GET", "/processing-defaults", {}), ("POST", "/cancel", {}),
+        ("GET", "/processing-defaults", {}), ("POST", "/cancel", {}), ("POST", "/find-phases", {}),
         ("GET", "/related-experiments", {}),
         ("POST", "/conversion-defaults", {"calibration": "o1"}),
         ("POST", "/convert", {"conversion": CONVERSION}),
         ("POST", "/process", {"processing": PROCESSING}), ("POST", "/register", {"name": "x"}),
+        ("POST", "/replace-spectrum", {"spectrum_uuid": "x"}),
         ("GET", "/viewer/api/v1/health", {}), ("GET", f"/viewer/api/v1/spectra/{run}/plane", {}),
         ("POST", "/viewer/api/v1/spectra/open", {"path": "spectrum.ft2"}),
     ]  # fmt: skip

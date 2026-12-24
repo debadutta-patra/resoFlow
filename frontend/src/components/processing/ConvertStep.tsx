@@ -3,6 +3,7 @@ import api from '../../services/api';
 import {
   apiErrorText,
   conversionProblems,
+  copiedLists,
   hasSpectrum,
   isActive,
   processingUrl,
@@ -109,12 +110,19 @@ export default function ConvertStep({ projectUuid, run, onSubmitted }: Props) {
     }
   };
 
+  const lists = copiedLists(run);
   const invalid = Object.keys(problems).length > 0;
   return (
     <form onSubmit={submit} className="space-y-6">
       {run.recipe.values_from && (
         <Notice tone="info">
           The values started with what was set by hand for “{run.recipe.values_from.name}”.
+        </Notice>
+      )}
+      {lists.length > 0 && (
+        <Notice tone="info">
+          Found with the data: {lists.join(', ')}. The planes are numbered here; you choose their
+          list in step 3, when the spectrum is added to the project.
         </Notice>
       )}
       <ConversionFields

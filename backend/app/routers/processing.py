@@ -27,12 +27,12 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from .. import database, models, schemas
 from ..features import ENABLE_PROCESSING, processing_enabled
 from ..services.path_auth import PathAuthContext
-from ..services.processing import reuse, runs
+from ..services.processing import replacement, reuse, runs
 from ..services.processing.recipe import Carriers
 from .deps import bind_auth_context, get_processing_run, get_project
 
@@ -60,10 +60,15 @@ def _detail(run: models.ProcessingRun) -> schemas.ProcessingRunDetail:
     detail = schemas.ProcessingRunDetail.model_validate(run)
     detail.recipe = {key: value for key, value in run.recipe.items() if key != "scripts"}
     if run.stage != "registered":
+        detail.recorded_carrier = runs.recorded_carrier(run, _context(run.project))
         detail.lists = [
             schemas.ProcessingList.model_validate(pairing)
             for pairing in runs.list_pairings(run, _context(run.project))
         ]
+    if run.stage == "process" and run.status == "COMPLETED":
+        for spectrum, obstacle in replacement.candidates(object_session(run), run):
+            found = schemas.ProcessingReplaceable.model_validate(spectrum)
+            detail.replaceable.append(found.model_copy(update={"obstacle": obstacle}))
     return detail
 
 
@@ -177,6 +182,15 @@ def process_converted_data(
     return _detail(runs.submit(db, run, "process", warnings))
 
 
+@router.post("/{run_uuid}/find-phases", response_model=schemas.ProcessingPhases)
+def find_spectrum_phases(run: models.ProcessingRun = Depends(get_processing_run)):
+    """Search the P0 of both axes in the finished spectrum. Nothing is changed or processed.
+
+    The answer includes the phases the spectrum was processed with, so it can be sent as it is.
+    """
+    return runs.find_phases(run, _context(run.project))
+
+
 @router.post("/{run_uuid}/cancel", response_model=schemas.ProcessingRun)
 def cancel_processing_run(
     run: models.ProcessingRun = Depends(get_processing_run),
@@ -214,4 +228,20 @@ def register_processed_spectrum(
     """Add the processed spectrum to the project and finish the run."""
     ctx = _context(run.project)
     spectrum = runs.register(db, run, ctx, request)
+    return bind_auth_context(spectrum, ctx)
+
+
+@router.post("/{run_uuid}/replace-spectrum", response_model=schemas.Spectrum)
+def replace_project_spectrum(
+    request: schemas.ProcessingReplace,
+    run: models.ProcessingRun = Depends(get_processing_run),
+    db: Session = Depends(database.get_db),
+):
+    """Finish the run by replacing the file of a spectrum made from the same raw data.
+
+    Settings, lists and peaks of the spectrum stay; its peak fit has to be repeated. Refused
+    while an analysis uses the spectrum. The run's ``replaceable`` names the possible ones.
+    """
+    ctx = _context(run.project)
+    spectrum = runs.replace_spectrum(db, run, ctx, request.spectrum_uuid)
     return bind_auth_context(spectrum, ctx)

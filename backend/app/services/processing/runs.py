@@ -43,7 +43,7 @@ from ..path_auth import (
     open_beneath,
     safe_delete_tree,
 )
-from . import CITATION, acquisition, reuse
+from . import CITATION, acquisition, phasing, replacement, reuse
 from .errors import ProcessingError
 from .lists import SPECTRUM_FIELD, Pairing, SeriesList, list_kind, pair_with_planes, parse_list
 from .recipe import (
@@ -60,6 +60,7 @@ from .staging import stage_raw_data
 FOLDER = "processing"
 LOG_FILE = "run.log"
 SPECTRUM_FILE = "spectrum.ft2"
+FID_FILE = FID_TEMPLATE.removeprefix("./")
 ACTIVE = ("PENDING", "RUNNING")
 
 
@@ -281,13 +282,27 @@ def processing_defaults(run: models.ProcessingRun, ctx: PathAuthContext) -> Dict
     return acquisition.with_flags(form, **flags)
 
 
+def find_phases(run: models.ProcessingRun, ctx: PathAuthContext) -> Dict[str, Dict[str, float]]:
+    """P0 and P1 with which the run's spectrum would be in phase. Only P0 is searched."""
+    _require_open(run)
+    plane = phasing.strongest_plane(viewable_directory(run, ctx, SPECTRUM_FILE) / SPECTRUM_FILE)
+    phases = {}
+    for key, turn in zip(("x", "y"), phasing.find_phases(plane)):
+        axis = run.recipe["processing"][key]
+        phases[key] = {
+            "p0": phasing.normalised(float(axis["p0"]) + turn),
+            "p1": float(axis["p1"]),
+        }
+    return phases
+
+
 # --- submit -----------------------------------------------------------------------------
 
 
 def _require_open(run: models.ProcessingRun) -> None:
     if run.stage == "registered":
         raise ProcessingError(
-            "This run is finished and its raw data was removed. Start a new run instead.", 409
+            "This run is finished and its raw data was removed. Process the data again in a new run.", 409
         )
 
 
@@ -490,6 +505,12 @@ def list_pairings(run: models.ProcessingRun, ctx: PathAuthContext) -> List[Pairi
     return [pair_with_planes(series, planes) for series in _staged_lists(run, run_dir)]
 
 
+def recorded_carrier(run: models.ProcessingRun, ctx: PathAuthContext) -> Optional[float]:
+    """The indirect carrier as it was set for the experiment, once the axes are known."""
+    conversion = run.recipe.get("conversion")
+    return acquisition.recorded_carrier(run_directory(run, ctx), conversion) if conversion else None
+
+
 def register(
     db: Session,
     run: models.ProcessingRun,
@@ -497,14 +518,7 @@ def register(
     details: schemas.ProcessingRegister,
 ) -> models.Spectrum:
     """Add the processed spectrum to the project and remove the intermediate files."""
-    if not (run.stage == "process" and run.status == "COMPLETED"):
-        _require_open(run)
-        raise ProcessingError("There is no finished spectrum to add yet.", 409)
-    run_dir = run_directory(run, ctx, PathCapability.WRITE, db=db)
-    spectrum_file = run_dir / SPECTRUM_FILE
-    if not spectrum_file.is_file():
-        raise ProcessingError("The spectrum is no longer in the run folder. Process it again.", 409)
-
+    run_dir = _finished_directory(db, run, ctx)
     fields = details.model_dump(exclude={"list_file", "confirm_list"})
     chosen: Optional[Dict[str, Any]] = None
     if details.list_file:
@@ -531,6 +545,67 @@ def register(
             "reference_planes": pairing.reference_planes,
         }
 
+    _claim_registration(db, run)
+    _update_recipe(run, series=chosen)
+    spectrum = models.Spectrum(
+        **fields,
+        file_path=str(run_dir / SPECTRUM_FILE),
+        b0=run.recipe["conversion"]["dims"][0]["obsMhz"],
+        project_id=run.project_id,
+        processing_run_id=run.id,
+    )
+    db.add(spectrum)
+    return _registered(db, run, ctx, run_dir, spectrum)
+
+
+def replace_spectrum(
+    db: Session, run: models.ProcessingRun, ctx: PathAuthContext, spectrum_uuid: str
+) -> models.Spectrum:
+    """Give a spectrum of the project, made from the same raw data, the file of this run.
+
+    Its settings, lists and peaks stay. Its peak fit does not: it describes the old file.
+    """
+    run_dir = _finished_directory(db, run, ctx)
+    found = next(
+        (
+            candidate
+            for candidate in replacement.candidates(db, run)
+            if candidate.spectrum.spectrum_uuid == spectrum_uuid
+        ),
+        None,
+    )
+    if found is None:
+        raise ProcessingError(
+            "The project has no such spectrum made from the same raw data.", 404
+        )
+    spectrum = found.spectrum
+    if found.obstacle:
+        raise ProcessingError(f"{spectrum.name} cannot be replaced. {found.obstacle}", 409)
+
+    old_run = spectrum.processing_run
+    _claim_registration(db, run)
+    replacement.move_lists(spectrum, run_directory(old_run, ctx, db=db), run_dir)
+    _update_recipe(run, series=old_run.recipe.get("series"))
+    spectrum.file_path = str(run_dir / SPECTRUM_FILE)
+    spectrum.b0 = run.recipe["conversion"]["dims"][0]["obsMhz"]
+    spectrum.processing_run_id = run.id
+    spectrum.is_fitted = False
+    spectrum.results_json_path = None
+    return _registered(db, run, ctx, run_dir, spectrum)
+
+
+def _finished_directory(db: Session, run: models.ProcessingRun, ctx: PathAuthContext) -> Path:
+    if not (run.stage == "process" and run.status == "COMPLETED"):
+        _require_open(run)
+        raise ProcessingError("There is no finished spectrum to add yet.", 409)
+    run_dir = run_directory(run, ctx, PathCapability.WRITE, db=db)
+    if not (run_dir / SPECTRUM_FILE).is_file():
+        raise ProcessingError("The spectrum is no longer in the run folder. Process it again.", 409)
+    return run_dir
+
+
+def _claim_registration(db: Session, run: models.ProcessingRun) -> None:
+    """Finish the run, not yet committed. Of two requests at the same time, one is refused."""
     claimed = (
         db.query(models.ProcessingRun)
         .filter(
@@ -544,15 +619,15 @@ def register(
         db.rollback()
         raise ProcessingError("This run is already being worked on.", 409)
     db.refresh(run)
-    _update_recipe(run, series=chosen)
-    spectrum = models.Spectrum(
-        **fields,
-        file_path=str(spectrum_file),
-        b0=run.recipe["conversion"]["dims"][0]["obsMhz"],
-        project_id=run.project_id,
-        processing_run_id=run.id,
-    )
-    db.add(spectrum)
+
+
+def _registered(
+    db: Session,
+    run: models.ProcessingRun,
+    ctx: PathAuthContext,
+    run_dir: Path,
+    spectrum: models.Spectrum,
+) -> models.Spectrum:
     db.flush()
     write_recipe_file(run, run_dir)
     db.commit()
@@ -585,8 +660,14 @@ def delete_run(db: Session, run: models.ProcessingRun, ctx: PathAuthContext) -> 
 # --- viewing ----------------------------------------------------------------------------
 
 
-def viewable_directory(run: models.ProcessingRun, ctx: PathAuthContext) -> Path:
-    """The run folder, once it holds a complete spectrum."""
+def viewable_directory(run: models.ProcessingRun, ctx: PathAuthContext, file: str) -> Path:
+    """The run folder, once it holds the complete spectrum or, for ``FID_FILE``, all FIDs."""
+    if file == FID_FILE:
+        _require_converted(run)
+        run_dir = run_directory(run, ctx)
+        if not (run_dir / (FID_FILE % 1)).is_file():
+            raise ProcessingError("There are no converted FIDs to show.", 409)
+        return run_dir
     done = run.stage == "registered" or (run.stage == "process" and run.status == "COMPLETED")
     run_dir = run_directory(run, ctx)
     if not done or not (run_dir / SPECTRUM_FILE).is_file():

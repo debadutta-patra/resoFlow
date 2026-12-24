@@ -5,6 +5,7 @@ import {
   EXPERIMENTS,
   apiErrorText,
   likelyList,
+  likelyType,
   listsFor,
   processingUrl,
   type ExperimentType,
@@ -21,14 +22,31 @@ interface Props {
 type NumberKey = 'delay' | 't_relax' | 'b1' | 'carrier' | 'temperature';
 
 export default function RegisterForm({ projectUuid, run, onRegistered }: Props) {
-  const [name, setName] = useState(run.name);
-  const [type, setType] = useState<ExperimentType | ''>('');
-  const [listFile, setListFile] = useState('');
+  // Another spectrum of the same data lends its settings, also when this one goes beside it.
+  const earlier = run.replaceable.at(0);
+  const [replaced, setReplaced] = useState(
+    () => run.replaceable.find((spectrum) => !spectrum.obstacle)?.spectrum_uuid ?? '',
+  );
+  const [name, setName] = useState(
+    run.replaceable.some((spectrum) => spectrum.name === run.name)
+      ? `${run.name} (reprocessed)`
+      : run.name,
+  );
+  const [type, setType] = useState<ExperimentType | ''>(
+    () =>
+      EXPERIMENTS.find(({ value }) => value === earlier?.experiment_type)?.value ??
+      likelyType(run.lists),
+  );
+  const [listFile, setListFile] = useState(() => likelyList(run.lists, type));
   const [confirmed, setConfirmed] = useState(false);
-  const [hetnoeMode, setHetnoeMode] = useState('');
+  const [hetnoeMode, setHetnoeMode] = useState(earlier?.hetnoe_mode ?? '');
   const [numbers, setNumbers] = useState<Partial<Record<NumberKey, number>>>({
     // The temperature the carriers were calculated from: recorded, or typed by the user.
-    temperature: run.recipe.conversion?.temperature ?? undefined,
+    temperature: earlier?.temperature ?? run.recipe.conversion?.temperature ?? undefined,
+    carrier: earlier?.carrier ?? run.recorded_carrier ?? undefined,
+    delay: earlier?.delay ?? undefined,
+    t_relax: earlier?.t_relax ?? undefined,
+    b1: earlier?.b1 ?? undefined,
   });
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
@@ -70,13 +88,82 @@ export default function RegisterForm({ projectUuid, run, onRegistered }: Props) 
     }
   };
 
+  const replace = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    setError('');
+    try {
+      await api.post(`${processingUrl(projectUuid, run.run_uuid)}/replace-spectrum`, {
+        spectrum_uuid: replaced,
+      });
+      onRegistered(replaced);
+    } catch (err) {
+      setError(apiErrorText(err, 'The spectrum could not be replaced.'));
+      setIsSaving(false);
+    }
+  };
+
   const chooseList = (file: string) => {
     setListFile(file);
     setConfirmed(false);
   };
 
+  const target = run.replaceable.find((spectrum) => spectrum.spectrum_uuid === replaced);
+  const free = run.replaceable.filter((spectrum) => !spectrum.obstacle);
+  const inUse = run.replaceable.filter((spectrum) => spectrum.obstacle);
+  const choice = (
+    <>
+      {free.length > 0 && (
+        <SelectField
+          label="Use the spectrum to"
+          value={replaced}
+          options={[
+            ...free.map((spectrum) => ({
+              value: spectrum.spectrum_uuid,
+              label: `Replace the one of “${spectrum.name}”`,
+            })),
+            { value: '', label: 'Add another spectrum' },
+          ]}
+          onChange={setReplaced}
+        />
+      )}
+      {inUse.map((spectrum) => (
+        <Notice key={spectrum.spectrum_uuid} tone="info">
+          “{spectrum.name}” was made from the same data and cannot be replaced. {spectrum.obstacle}
+        </Notice>
+      ))}
+    </>
+  );
+
+  if (target) {
+    return (
+      <form onSubmit={replace} className="space-y-4">
+        {choice}
+        <p className="text-sm text-slate-900 dark:text-slate-200">
+          “{target.name}” gets the new spectrum. Its settings, lists and peaks stay as they are.
+        </p>
+        {target.is_fitted && (
+          <Notice tone="warning">
+            Its peaks were fitted in the old spectrum. That fit is taken out; fit them again.
+          </Notice>
+        )}
+        <p className="text-xs text-slate-900 dark:text-slate-200">
+          The copy of the raw data is removed; the original stays where it is. The old spectrum
+          stays in its own run until you delete that.
+        </p>
+        {error && <Notice tone="error">{error}</Notice>}
+        <SubmitBar>
+          <button type="submit" className={`${PRIMARY_BUTTON} w-full`} disabled={isSaving}>
+            {isSaving ? 'Replacing…' : 'Replace spectrum'}
+          </button>
+        </SubmitBar>
+      </form>
+    );
+  }
+
   return (
     <form onSubmit={submit} className="space-y-4">
+      {choice}
       <TextField label="Name" value={name} onChange={setName} />
       <SelectField
         label="Experiment type"
@@ -138,6 +225,11 @@ export default function RegisterForm({ projectUuid, run, onRegistered }: Props) 
             key={field}
             label={label}
             value={numbers[field]}
+            hint={
+              field === 'carrier' && run.recorded_carrier != null
+                ? `Recorded with the data: ${run.recorded_carrier}, on the scale of the list.`
+                : undefined
+            }
             problem={Number.isNaN(numbers[field]) ? 'Enter a number.' : undefined}
             onChange={(value) => setNumbers((prev) => ({ ...prev, [field]: value }))}
           />

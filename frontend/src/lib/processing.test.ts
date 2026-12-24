@@ -10,11 +10,14 @@ import {
   isConverted,
   likelyList,
   listsFor,
+  phasesOf,
   processingProblems,
+  samePhase,
   seriesAxis,
   setWindow,
   updateDim,
   withCarriersOf,
+  withPhases,
   withSeriesAxis,
   type SeriesList,
 } from './processing';
@@ -50,6 +53,9 @@ describe('state of a run', () => {
   });
 
   it('is described in words', () => {
+    const added = { stage: 'registered', status: 'COMPLETED' } as const;
+    expect(describeRun(runDetail({ ...added, in_project: true })).text).toBe('Added to the project');
+    expect(describeRun(runDetail(added)).text).toBe('No longer in the project');
     expect(describeRun(runDetail()).text).toBe('Raw data copied');
     expect(describeRun(runDetail({ stage: 'convert', status: 'FAILED' }))).toEqual({
       text: 'Conversion failed',
@@ -169,6 +175,21 @@ describe('formPhase', () => {
       const script = p0 + (p1 * (point + offset)) / total;
       expect(script).toBeCloseTo(slider, 3);
     }
+  });
+});
+
+describe('automatic phases', () => {
+  it('takes a difference below the precision of the search as in phase, also across 180°', () => {
+    expect([samePhase(-50, -52), samePhase(180, -179), samePhase(-219.9, 140)]).toEqual([true, true, true]);
+    expect([samePhase(-50, -53), samePhase(0, 180)]).toEqual([false, false]);
+  });
+
+  it('changes only the phases of the form', () => {
+    const phases = { x: { p0: -50, p1: 0 }, y: { p0: -90, p1: 3 } };
+    const form = processingForm();
+    const next = withPhases(form, phases);
+    expect(phasesOf(next)).toEqual(phases);
+    expect(withPhases(next, phasesOf(form))).toEqual(withPhases(form, phasesOf(form)));
   });
 });
 

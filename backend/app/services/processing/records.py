@@ -40,12 +40,15 @@ def spectra_processing(
     """One record per spectrum that resoFlow processed; none for spectra added as files."""
     return [
         _record(spectrum)
-        for spectrum in sorted(_spectra(db, analysis, Path(run_dir)), key=lambda s: s.id)
+        for spectrum in sorted(analysis_spectra(db, analysis, Path(run_dir)), key=lambda s: s.id)
         if spectrum.processing_run is not None and spectrum.processing_run.recipe.get("processing")
     ]
 
 
-def _spectra(db: Session, analysis: models.Analysis, run_dir: Path) -> List[models.Spectrum]:
+def analysis_spectra(
+    db: Session, analysis: models.Analysis, run_dir: Path
+) -> List[models.Spectrum]:
+    """The spectra an analysis works with, wherever its type keeps them."""
     if (analysis.analysis_type or "").upper() == "SDM":
         found = {s.id: s for source in _sdm_sources(db, analysis) for s in source.spectra}
         return list(found.values())

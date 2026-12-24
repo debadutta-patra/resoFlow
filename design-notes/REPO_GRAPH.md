@@ -107,7 +107,7 @@ graph TD
     end
     subgraph Processing["services/processing"]
         pruns["runs.py (run state · registration)"]
-        precipe["recipe.py + lists.py + staging.py + checks.py"]
+        precipe["recipe.py + lists.py + staging.py + checks.py + phasing.py + replacement.py"]
         pspex["spex_server.py (spex-server per request)"]
         ptask["tasks.py + engine.py (NMRPipe container)"]
     end
@@ -272,8 +272,8 @@ graph TD
 | `chemex.py` | `/api/chemex/models`; `/api/projects/{p}/analysis/{a}/chemex`; `/api/projects/{p}/analysis/{a}/methods/validate` | model catalog (auth); **`/methods/validate` = the single ChemEx-backed method validation** (errors with step/field/span, per-step resolved roles, per-axis search) with `/chemex/validate` as its run-pre-flight alias; `/parameters/inspect`, `/step-timings`, `/last-run-method` (all ownership-checked via `deps.get_analysis`) | `chemex_workspace`, `method_resolution`, `resoflow.chemex_api.roles` / `.session` |
 | `admin.py` | `/api/admin` | `/users` list/status (admin changes audited)/password (revokes JWTs)/principal/effective-roots/delete, `/grants`, `/groups`, `/audit/paths` (superuser control plane only) | `security`, `models`, `path_auth` |
 | `structure.py` | `/api/projects/{p}/structure` | files (list/chunked upload ≤100 MB/download/delete/fetch by RCSB or UniProt id), `/files/{name}/chains` (chains **and models**), `/sources`, `/metrics`, `/mapping`, `/auto-offset`, `/settings` (ViewSpec + saved views), `/export/{pymol,chimerax,csv,bfactor,bundle}` | `services/structure/*`, `features.structure_viewer_enabled`, `path_auth` |
-| `processing.py` | `/api/projects/{p}/processing` | runs (list/create/get/delete), `/{run}/conversion-defaults`, `/convert`, `/processing-defaults`, `/process`, `/cancel`, `/log`, `/scripts` (read-only), `/register`, `/related-experiments`; create takes `values_from` + `start` | `services/processing/{runs,reuse}`, `features.processing_enabled` |
-| `processing_viewer.py` | `/api/projects/{p}/processing/{run}/viewer/api/v1` | the reads spex's viewer needs, nothing else: `/health`, `/spectra/open` (`spectrum.ft2` only), `/spectra/{id}` + `/plane`, `/slice1d`, `/header`, `/projection`; one short-lived spex per request | `services/processing/{runs,spex_server}` |
+| `processing.py` | `/api/projects/{p}/processing` | runs (list/create/get/delete), `/{run}/conversion-defaults`, `/convert`, `/processing-defaults`, `/process`, `/find-phases`, `/cancel`, `/log`, `/scripts` (read-only), `/register`, `/replace-spectrum`, `/related-experiments`; create takes `values_from` + `start` | `services/processing/{runs,reuse}`, `features.processing_enabled` |
+| `processing_viewer.py` | `/api/projects/{p}/processing/{run}/viewer/api/v1` | the reads spex's viewer needs, nothing else: `/health`, `/spectra/open` (`spectrum.ft2` and the FID series only), `/spectra/{id}` + `/plane`, `/slice1d`, `/header`, `/projection`; one short-lived spex per request | `services/processing/{runs,spex_server}` |
 | `deps.py` | `get_project`, `get_spectrum`, `get_analysis`, `get_processing_run`, `bind_auth_context`, `authorize_or_http`, `authorized_run_dir`, `require_project_dir` | `models`, `security`, `database`, `path_auth` (no superuser dataplane override in `multi_user`) | **every** resource router |
 
 ### 2.3 Fitting services (`backend/app/services/fitting/`)
@@ -332,7 +332,9 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `runs.py` | `create_run`, `prepare_conversion`, `prepare_processing`, `submit`, `finish`, `cancel`, `register`, `delete_run`, `read_log` — states change by guarded `UPDATE` on `celery_task_id` | the modules here, `path_auth`, `json_sync` | `routers/processing`, `tasks` |
 | `staging.py` / `lists.py` / `checks.py` | `stage_raw_data`; `parse_list`, `pair_with_planes`; `check_fids`, `check_spectrum` | `path_auth`, nmrglue | `runs`, `tasks` |
 | `reuse.py` | `reusable_values` (hand edits = used form minus spex's defaults), `snapshot`, `apply_to`, `related_experiments` | `path_auth` | `runs`, `routers/processing` |
-| `acquisition.py` | `recorded_reversed` (TopSpin `REVERSE`), `transform_flags` (`FT -neg`/`-alt` for the indirect axis), `with_flags` | `path_auth`, `recipe` | `runs`, `reuse` |
+| `phasing.py` | `find_phases` (P0 of both axes with the least negative intensity, on one plane), `strongest_plane` | numpy, nmrglue | `runs` |
+| `replacement.py` | `candidates` (spectra made from the same raw data, and what stands against replacing each), `move_lists` | `records`, `analysis_paths`, `path_auth` | `runs`, `routers/processing` |
+| `acquisition.py` | `recorded_reversed` (TopSpin `REVERSE`), `transform_flags` (`FT -neg`/`-alt` for the indirect axis), `with_flags`, `recorded_carrier` (O/BF) | `path_auth`, `recipe` | `runs`, `reuse` |
 | `records.py` | `spectra_processing(db, analysis, run_dir)`: per spectrum values, versions, scripts; part of the report's render key | `models`, `path_auth` | `routers/{analysis,sdm}`, `reporting/tasks`, `results_bundle/tasks` |
 | `tasks.py` / `engine.py` | `run_processing_stage_task` (queue `processing`; writes the scripts from the DB); `run_script`, `Stopped` (one throwaway NMRPipe container per script) | podman CLI/socket, `path_utils` | `celery_app` |
 
@@ -401,7 +403,7 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `pages/ProcessingRuns.tsx`, `pages/ProcessingRun.tsx` | Raw data processing (`/projects/:p/processing[/:run]`): run list; one run with three form steps beside spectrum, log and scripts | `components/processing/*`, `hooks/useProcessingRun` | `App.tsx` |
 | `components/processing/{ConvertStep,ProcessStep,RegisterForm}.tsx` | The three forms (values only, no script editing); `ConversionFields`/`ProcessingFields` draw them, `fields.tsx` holds the inputs | `lib/processing`, `api` | run page |
 | `components/processing/{NewRunDialog,BatchDialog}.tsx` | Start one run (optionally with another run's values) or several, one request each | `lib/processing`, `api` | runs page, run page |
-| `components/processing/SpectrumPanel.tsx` | `@spex/viewer` (vendored, lazy chunk): display and phasing only; a phase goes back into the form | `lib/spexProvider`, `lib/processing` | run page |
+| `components/processing/SpectrumPanel.tsx` | `@spex/viewer` (vendored, lazy chunk): the spectrum or the FIDs, display and phasing only; a phase goes back into the form | `lib/spexProvider`, `lib/processing` | run page |
 | `lib/spexProvider.ts` | `RunSpectrumProvider`: the viewer's calls → `/viewer/api/v1` with resoFlow's login; jobs and file writes refused. The only file that knows spex's calls | `api`, `@spex/viewer` | `SpectrumPanel` |
 | `lib/viewSpec.ts` | `ViewSpec` types, `DEFAULT_VIEW_SPEC`, `normalizeViewSpec` (lenient), `settingsFromViewSpec`/`viewSpecFromSettings`, `setSection`, `cloneViewSpec`, `reconcileStructureFile`, `structureBasename` | `lib/structureViewer` | hook, components |
 | `lib/structureViewer.ts` | Types + the **single colour resolver**: `resolveTransform`, `resolveColorRange`, `resolveColorSpec`, `resolvePalette`, `resolveMagnitudeRange`, `buildBarSeries`, `statusColor`, `residuesAboveThreshold`, `typeMismatches` | — | every structure view, mirrors `exporters/colors.py` |

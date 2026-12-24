@@ -2,10 +2,16 @@ import { useEffect, useState } from 'react';
 import api from '../../services/api';
 import {
   apiErrorText,
+  hasSpectrum,
   isActive,
+  phasesOf,
   processingProblems,
   processingUrl,
+  samePhase,
   seriesAxis,
+  withPhases,
+  type AxisKey,
+  type Phase,
   type ProcessingForm,
   type ProcessingRunDetail,
 } from '../../lib/processing';
@@ -28,6 +34,7 @@ export default function ProcessStep({ projectUuid, run, form, onChange, onSubmit
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [isSending, setIsSending] = useState(false);
+  const [found, setFound] = useState('');
 
   useEffect(() => {
     if (saved) {
@@ -75,11 +82,41 @@ export default function ProcessStep({ projectUuid, run, form, onChange, onSubmit
     e.preventDefault();
     setIsSending(true);
     setError('');
+    setFound('');
     try {
       const res = await api.post<ProcessingRunDetail>(`${url}/process`, { processing: form });
       onSubmitted(res.data);
     } catch (err) {
       setError(apiErrorText(err, 'The processing could not be started.'));
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const phaseAutomatically = async () => {
+    setIsSending(true);
+    setError('');
+    setFound('');
+    try {
+      const { data } = await api.post<Record<AxisKey, Phase>>(`${url}/find-phases`);
+      const used = run.recipe.processing;
+      const inPhase =
+        used &&
+        samePhase(Number(used.x.p0), data.x.p0) &&
+        samePhase(Number(used.y.p0), data.y.p0);
+      const phases = inPhase ? phasesOf(used) : data;
+      const next = withPhases(form, phases);
+      onChange(next);
+      const values = `X ${phases.x.p0}°, Y ${phases.y.p0}°`;
+      if (inPhase) {
+        setFound(`The spectrum is in phase already: P0 of ${values}.`);
+        return;
+      }
+      const res = await api.post<ProcessingRunDetail>(`${url}/process`, { processing: next });
+      setFound(`Phases found: P0 of ${values}.`);
+      onSubmitted(res.data);
+    } catch (err) {
+      setError(apiErrorText(err, 'The phases could not be found.'));
     } finally {
       setIsSending(false);
     }
@@ -92,6 +129,22 @@ export default function ProcessStep({ projectUuid, run, form, onChange, onSubmit
   const invalid = Object.keys(problems).length > 0;
   return (
     <form onSubmit={submit} className="space-y-6">
+      <div className="space-y-2">
+        <button
+          type="button"
+          className={SECONDARY_BUTTON}
+          disabled={invalid || isSending || !hasSpectrum(run)}
+          onClick={() => void phaseAutomatically()}
+        >
+          Phase automatically
+        </button>
+        <p className="text-xs text-slate-900 dark:text-slate-200">
+          {hasSpectrum(run) || run.recipe.processing
+            ? 'Finds P0 of both axes in the spectrum and processes the data again with them.'
+            : 'Process the data once first: the phases are found in the spectrum.'}
+        </p>
+        {found && <Notice tone="info">{found}</Notice>}
+      </div>
       <ProcessingFields
         form={form}
         onChange={onChange}

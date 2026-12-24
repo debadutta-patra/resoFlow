@@ -10,13 +10,15 @@ vi.mock('../services/api', () => ({ default: server }));
 // The viewer needs WebGL; what it reports is played by two buttons.
 vi.mock('../components/processing/SpectrumPanel', () => ({
   default: ({
+    fids,
     version,
     onUsePhase,
   }: {
+    fids?: boolean;
     version: string | null;
     onUsePhase?: (axis: AxisKey, phase: Phase) => void;
   }) => (
-    <div data-testid="viewer" data-version={version ?? ''}>
+    <div data-testid={fids ? 'fids' : 'viewer'} data-version={version ?? ''}>
       {onUsePhase && <button onClick={() => onUsePhase('y', { p0: -90, p1: 180 })}>Use</button>}
     </div>
   ),
@@ -94,6 +96,11 @@ describe('processing a run', () => {
     expect(await screen.findByRole('button', { name: 'Process' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
     expect(screen.getByText('Y: 15N (indirect)')).toBeTruthy();
+    // The converted data is shown, and phases need a spectrum.
+    expect(await screen.findByTestId('fids')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Phase automatically' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 
   it('does not send values that cannot be right', async () => {
@@ -125,6 +132,7 @@ describe('processing a run', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     run = processed();
     open();
+    await screen.findByRole('button', { name: 'Process again' });
     fireEvent.click(await screen.findByRole('button', { name: 'Use' }));
     expect(field('Phase P0 (°)', 1).value).toBe('-90');
     expect(field('Phase P1 (°)', 1).value).toBe('180');
@@ -138,6 +146,46 @@ describe('processing a run', () => {
     expect(screen.getByTestId('viewer').dataset.version).toBe('2026-01-02T10:09:00');
     // The server's answer must not undo what is in the form.
     expect(field('Phase P0 (°)', 1).value).toBe('-90');
+  });
+
+  it('finds the phases and processes again with them and the other values in the form', async () => {
+    run = processed();
+    const answer = server.post.getMockImplementation()!;
+    server.post.mockImplementation(async (url: string, body: unknown) =>
+      url.endsWith('/find-phases')
+        ? { data: { x: { p0: -50, p1: 0 }, y: { p0: -90, p1: 0 } } }
+        : answer(url, body),
+    );
+    open();
+    const button = await screen.findByRole('button', { name: 'Phase automatically' });
+    fireEvent.change(field('Power'), { target: { value: '1' } });
+    fireEvent.click(button);
+    await waitFor(() => expect(sent('/process')).toHaveLength(1));
+    const { x, y } = sent('/process')[0][1].processing;
+    expect([x.p0, y.p0, x.apod.q3]).toEqual(['-50', '-90', '1']);
+    expect(await screen.findByText('Phases found: P0 of X -50°, Y -90°.')).toBeTruthy();
+    expect(field('Phase P0 (°)', 1).value).toBe('-90');
+  });
+
+  it('does not process again when the spectrum is in phase', async () => {
+    run = processed();
+    const answer = server.post.getMockImplementation()!;
+    server.post.mockImplementation(async (url: string, body: unknown) =>
+      url.endsWith('/find-phases')
+        ? { data: { x: { p0: -2, p1: 0 }, y: { p0: 1, p1: 0 } } }
+        : answer(url, body),
+    );
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Phase automatically' }));
+    expect(await screen.findByText(/in phase already/)).toBeTruthy();
+    expect(sent('/process')).toHaveLength(0);
+    expect(Number(field('Phase P0 (°)').value)).toBe(0);
+  });
+
+  it('names the lists that came with the data', async () => {
+    run = runDetail({ recipe: { source: { files: ['acqus', 'fq3list', 'ser'] } } });
+    open();
+    expect(await screen.findByText(/Found with the data: fq3list\./)).toBeTruthy();
   });
 
   it('shows why a stage failed instead of an old spectrum', async () => {
@@ -171,11 +219,13 @@ describe('adding the spectrum', () => {
   };
 
   it('asks before it uses a list that does not match the planes', async () => {
-    run = processed({ lists: [offsets] });
+    run = processed({ lists: [offsets], recorded_carrier: 116 });
     open();
     fireEvent.click(await screen.findByRole('button', { name: '3. Add to project' }));
     const add = screen.getByRole('button', { name: 'Add spectrum to project' }) as HTMLButtonElement;
-    fireEvent.change(field('Experiment type'), { target: { value: 'CEST' } });
+    // Offsets are the only list, so this is CEST.
+    expect(field('Experiment type').value).toBe('CEST');
+    expect(field('15N carrier during irradiation (ppm)').value).toBe('116');
     expect(field('List of the planes').value).toBe('fq3list');
     expect(add.disabled).toBe(true);
     fireEvent.click(field('This is right'));
@@ -188,6 +238,7 @@ describe('adding the spectrum', () => {
       list_file: 'fq3list',
       confirm_list: true,
       b1: 25,
+      carrier: 116,
       temperature: 298.15,
     });
   });
@@ -207,6 +258,70 @@ describe('adding the spectrum', () => {
     const viewer = await screen.findByTestId('viewer');
     expect(within(viewer).queryByRole('button')).toBeNull();
     expect(screen.queryByLabelText('Values')).toBeNull();
+  });
+
+  it('processes the data of a finished run again in a new run with its values', async () => {
+    run = processed({ stage: 'registered', reusable: true, in_project: true });
+    open();
+    const again = await screen.findByRole('button', { name: 'Process again' });
+    server.post.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(again);
+    expect(await screen.findByText('The data could not be processed again.')).toBeTruthy();
+    server.post.mockImplementationOnce(async () => ({ data: runDetail({ run_uuid: 'r2' }) }));
+    fireEvent.click(again);
+    await waitFor(() =>
+      expect(server.get).toHaveBeenCalledWith('/api/projects/p1/processing/r2'),
+    );
+    expect(server.post).toHaveBeenLastCalledWith('/api/projects/p1/processing', {
+      name: 'Relaxation',
+      source_path: '/data/sample/10',
+      values_from: 'r1',
+      start: true,
+    });
+  });
+
+  const earlier = {
+    spectrum_uuid: 's1',
+    name: 'Relaxation',
+    is_fitted: true,
+    obstacle: null,
+    experiment_type: 'CEST',
+    delay: null,
+    t_relax: 0.4,
+    b1: 25,
+    temperature: 298,
+    carrier: 118,
+    hetnoe_mode: null,
+  };
+
+  it('replaces the spectrum made from the same data, and says that its fit goes', async () => {
+    run = processed({ replaceable: [earlier] });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: '3. Add to project' }));
+    expect(screen.getByText(/That fit is taken out/)).toBeTruthy();
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Replace spectrum' }));
+    expect(await screen.findByText('Spectrum page')).toBeTruthy();
+    expect(sent('/replace-spectrum')[0][1]).toEqual({ spectrum_uuid: 's1' });
+    expect(sent('/register')).toHaveLength(0);
+  });
+
+  it('adds the spectrum beside one that is in use, with its settings', async () => {
+    run = processed({ replaceable: [{ ...earlier, obstacle: 'The analysis “Fit” uses it.' }] });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: '3. Add to project' }));
+    expect(screen.getByText(/cannot be replaced\. The analysis “Fit” uses it\./)).toBeTruthy();
+    expect(screen.queryByLabelText('Use the spectrum to')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add spectrum to project' }));
+    await waitFor(() => expect(sent('/register')).toHaveLength(1));
+    expect(sent('/register')[0][1]).toEqual({
+      name: 'Relaxation (reprocessed)',
+      experiment_type: 'CEST',
+      b1: 25,
+      t_relax: 0.4,
+      carrier: 118,
+      temperature: 298,
+    });
   });
 
   it('processes other experiments with the same values, one after the other', async () => {

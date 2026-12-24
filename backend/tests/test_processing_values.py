@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 from pydantic import ValidationError
 
-from app.services.processing import checks, engine
+from app.services.processing import checks, engine, phasing
 from app.services.processing.errors import ProcessingError
 from app.services.processing.lists import pair_with_planes, parse_list
 from app.services.processing.recipe import Carriers, ConversionForm, ProcessingForm
@@ -232,3 +232,37 @@ def test_job_container_is_locked_down(tmp_path, monkeypatch):
     assert command.count("-v") == 1
     mount = command[command.index("-v") + 1]
     assert mount.startswith("/host/data/p/processing/r:/work")
+
+
+def _plane(x: float, y: float, noise: float = 1.0) -> np.ndarray:
+    """Peaks that are in phase once ``x`` and ``y`` degrees are added to P0."""
+    rng = np.random.default_rng(2)
+    t2, t1 = np.arange(256), np.arange(128)
+
+    def lines(t, size, shifts, width, phase):
+        fids = [np.exp((2j * np.pi * f - width) * t) for f in shifts]
+        for fid in fids:
+            fid[0] /= 2
+        turned = np.exp(-1j * np.radians(phase))
+        return [np.fft.fftshift(np.fft.fft(fid, size) * turned)[::-1].real for fid in fids]
+
+    peaks = zip(
+        lines(t1, 256, (-0.31, 0.02, 0.27), 0.05, y), lines(t2, 512, (0.11, -0.2, 0.3), 0.04, x)
+    )
+    plane = sum(height * np.outer(*peak) for height, peak in zip((3.0, 2.0, 2.5), peaks))
+    return plane + rng.normal(0, noise, plane.shape)
+
+
+@pytest.mark.parametrize("x, y", [(0, 0), (130, 90), (-50, 45), (-137, -90), (20, 180)])
+def test_both_phases_are_found_together(x, y):
+    found = phasing.find_phases(_plane(x, y))
+    wrong = [phasing.normalised(a - b) for a, b in zip(found, (x, y))]
+    # 180 degrees on both axes at once is the same spectrum.
+    assert all(abs(d) <= 6 for d in wrong) or all(abs(d) >= 174 for d in wrong), found
+
+
+def test_phases_are_not_made_up_from_noise():
+    for plane in (np.random.default_rng(0).normal(0, 1, (64, 128)), np.zeros((64, 128))):
+        with pytest.raises(ProcessingError, match="no clear peaks"):
+            phasing.find_phases(plane)
+    assert [phasing.normalised(d) for d in (190, -180, 180, 360, -0.0)] == [-170, 180, 180, 0, 0]

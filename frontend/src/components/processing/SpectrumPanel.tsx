@@ -1,5 +1,5 @@
 /**
- * The finished spectrum in spex's viewer, with its phasing sliders.
+ * The finished spectrum in spex's viewer, with its phasing sliders, or the converted FIDs.
  *
  * The viewer never processes anything. A phase found with the sliders is copied into the
  * form, and the spectrum is processed again with it. Loaded lazily: it brings its own
@@ -9,13 +9,15 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { SpexViewer, createSpexStore, type SpexStore } from '@spex/viewer';
 import { useTheme } from '../../context/ThemeContext';
 import { formPhase, isPhased, type AxisKey, type Phase } from '../../lib/processing';
-import { HIDDEN_COMMANDS, RunSpectrumProvider, SPECTRUM_FILE } from '../../lib/spexProvider';
+import { FID_FILE, HIDDEN_COMMANDS, RunSpectrumProvider, SPECTRUM_FILE } from '../../lib/spexProvider';
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from './fields';
 import './SpectrumPanel.css';
 
 interface Props {
   projectUuid: string;
   runUuid: string;
+  /** Show the FIDs instead of the spectrum. */
+  fids?: boolean;
   /** Changes when the run was processed again; null while that is going on. */
   version: string | null;
   /** Without it the phases cannot be used, as in a finished run. */
@@ -39,7 +41,7 @@ function phasedAxis(store: SpexStore) {
   return axis && index < 2 ? { key: (index === 0 ? 'x' : 'y') as AxisKey, axis } : null;
 }
 
-export default function SpectrumPanel({ projectUuid, runUuid, version, onUsePhase }: Props) {
+export default function SpectrumPanel({ projectUuid, runUuid, fids = false, version, onUsePhase }: Props) {
   const { theme } = useTheme();
   const [provider] = useState(() => new RunSpectrumProvider(projectUuid, runUuid));
   const [store] = useState(newStore);
@@ -66,7 +68,7 @@ export default function SpectrumPanel({ projectUuid, runUuid, version, onUsePhas
         <SpexViewer
           provider={provider}
           store={store}
-          file={SPECTRUM_FILE}
+          file={fids ? FID_FILE : SPECTRUM_FILE}
           workspaces={['nmrDraw']}
           hiddenCommands={HIDDEN_COMMANDS}
           theme={theme}
@@ -74,6 +76,12 @@ export default function SpectrumPanel({ projectUuid, runUuid, version, onUsePhas
           confirmUnload={false}
         />
       </div>
+      {fids && (
+        <p className="flex-none px-4 py-2 border-t border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-200">
+          The converted data before processing. Z chooses the plane of the series; Mouse ▸ 1D
+          Horizontal shows the FID of one increment.
+        </p>
+      )}
       {onUsePhase && (
         <div className="flex-none flex flex-wrap items-center gap-3 px-4 py-2 border-t border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-200">
           {target && phase ? (
@@ -104,7 +112,7 @@ export default function SpectrumPanel({ projectUuid, runUuid, version, onUsePhas
             </>
           ) : (
             <span>
-              To correct the phase, choose Proc ▸ Phasing row and move the sliders. Its axis menu
+              To correct the phase by hand, choose Proc ▸ Phasing row and move the sliders. Its axis menu
               switches between the two dimensions; Mouse ▸ 1D Horizontal or 1D Vertical picks
               another slice.
             </span>

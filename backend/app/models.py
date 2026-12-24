@@ -426,6 +426,11 @@ class ProcessingRun(Base):
         recipe = self.recipe or {}
         return bool(done and recipe.get("processing") and recipe.get("reuse"))
 
+    @property
+    def in_project(self) -> bool:
+        """Whether a spectrum of the project has this run's file."""
+        return bool(self.spectra)
+
 
 Project.processing_runs = relationship(
     "ProcessingRun", back_populates="project", cascade="all, delete-orphan"

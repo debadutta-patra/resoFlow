@@ -94,8 +94,26 @@ export interface ProcessingRun {
   nmrpipe_version: string | null;
   /** Whether other experiments can take over its values. */
   reusable: boolean;
+  /** Whether a spectrum of the project has its file. */
+  in_project: boolean;
   created_at: string | null;
   completed_at: string | null;
+}
+
+/** A spectrum of the project made from the same raw data as a run. */
+export interface ReplaceableSpectrum {
+  spectrum_uuid: string;
+  name: string;
+  is_fitted: boolean;
+  /** Why it cannot be replaced. */
+  obstacle: string | null;
+  experiment_type: string | null;
+  delay: number | null;
+  t_relax: number | null;
+  b1: number | null;
+  temperature: number | null;
+  carrier: number | null;
+  hetnoe_mode: string | null;
 }
 
 export interface ProcessingRunDetail extends ProcessingRun {
@@ -104,10 +122,16 @@ export interface ProcessingRunDetail extends ProcessingRun {
     conversion?: ConversionForm | null;
     processing?: ProcessingForm | null;
     planes?: number;
+    /** The raw data: where it came from and the names of the files that were copied. */
+    source?: { files?: string[] };
     /** The run whose values the forms started with. */
     values_from?: { run_uuid: string; name: string };
   };
   lists: SeriesList[];
+  /** Once processed: the spectra its result could replace, or why not. */
+  replaceable: ReplaceableSpectrum[];
+  /** Carrier of the indirect axis in ppm (O/BF), once the data is converted. */
+  recorded_carrier?: number | null;
 }
 
 /** A pseudo-3D experiment in the folder a run's raw data came from. */
@@ -141,6 +165,10 @@ export const isConverted = (run: ProcessingRun): boolean =>
 export const hasSpectrum = (run: ProcessingRun): boolean =>
   run.stage === 'registered' || (run.stage === 'process' && run.status === 'COMPLETED');
 
+/** The FIDs are kept until the spectrum is added to the project. */
+export const hasFids = (run: ProcessingRun): boolean =>
+  run.stage !== 'registered' && isConverted(run);
+
 export type RunTone = 'neutral' | 'busy' | 'good' | 'bad';
 
 /** A run's state in a few words. */
@@ -150,7 +178,11 @@ export function describeRun(run: ProcessingRun): { text: string; tone: RunTone }
       ? { text: 'Values need a check', tone: 'bad' }
       : { text: 'Raw data copied', tone: 'neutral' };
   }
-  if (run.stage === 'registered') return { text: 'Added to the project', tone: 'good' };
+  if (run.stage === 'registered') {
+    return run.in_project
+      ? { text: 'Added to the project', tone: 'good' }
+      : { text: 'No longer in the project', tone: 'neutral' };
+  }
   const what = run.stage === 'convert' ? 'Conversion' : 'Processing';
   switch (run.status) {
     case 'PENDING':
@@ -487,6 +519,32 @@ export function listsFor(lists: SeriesList[], type: ExperimentType | ''): Series
 }
 
 /** The list to propose: the one of the usual kind, and only when there is no other. */
+/** Lists among the copied files that can be added with the spectrum. */
+export const copiedLists = (run: ProcessingRunDetail): string[] =>
+  (run.recipe.source?.files ?? []).filter((name) => /^(vdlist|vclist|fq[1-8]list)$/.test(name));
+
+/** CEST when offsets are the only list that fits; other lists leave the type open. */
+export function likelyType(lists: SeriesList[]): ExperimentType | '' {
+  const usable = lists.filter((list) => list.usable);
+  return usable.length > 0 && usable.every((list) => list.kind === 'fqlist') ? 'CEST' : '';
+}
+
+/** Whether P0 differs by no more than the automatic search can tell apart. */
+export const samePhase = (a: number, b: number): boolean =>
+  Math.abs(((((a - b + 180) % 360) + 360) % 360) - 180) <= 2;
+
+export const phasesOf = (form: ProcessingForm): Record<AxisKey, Phase> => ({
+  x: { p0: Number(form.x.p0), p1: Number(form.x.p1) },
+  y: { p0: Number(form.y.p0), p1: Number(form.y.p1) },
+});
+
+/** `form` with these phases, the rest as it is. */
+export const withPhases = (form: ProcessingForm, phases: Record<AxisKey, Phase>): ProcessingForm => ({
+  ...form,
+  x: { ...form.x, p0: String(phases.x.p0), p1: String(phases.x.p1) },
+  y: { ...form.y, p0: String(phases.y.p0), p1: String(phases.y.p1) },
+});
+
 export function likelyList(lists: SeriesList[], type: ExperimentType | ''): string {
   const kind = EXPERIMENTS.find((experiment) => experiment.value === type)?.list;
   const fitting = listsFor(lists, type).filter((list) => list.kind === kind);

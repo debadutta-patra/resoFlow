@@ -877,6 +877,18 @@ class ProcessingProcess(BaseModel):
     processing: ProcessingForm
 
 
+class ProcessingPhase(BaseModel):
+    p0: float
+    p1: float
+
+
+class ProcessingPhases(BaseModel):
+    """Phases in degrees, as the processing form takes them."""
+
+    x: ProcessingPhase
+    y: ProcessingPhase
+
+
 class ProcessingRegister(BaseModel):
     """The spectrum's settings. All but the name can also be filled in later."""
 
@@ -891,6 +903,30 @@ class ProcessingRegister(BaseModel):
         default=False,
         description="Needed when the list and the planes differ in number; see the run's lists",
     )
+    delay: Optional[float] = None
+    t_relax: Optional[float] = None
+    b1: Optional[float] = None
+    temperature: Optional[float] = None
+    carrier: Optional[float] = None
+    hetnoe_mode: Optional[str] = None
+
+
+class ProcessingReplace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    spectrum_uuid: str
+
+
+class ProcessingReplaceable(BaseModel):
+    """A spectrum of the project made from the same raw data as the run."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    spectrum_uuid: str
+    name: str
+    is_fitted: bool
+    obstacle: Optional[str] = Field(default=None, description="Why it cannot be replaced")
+    experiment_type: Optional[str] = None
     delay: Optional[float] = None
     t_relax: Optional[float] = None
     b1: Optional[float] = None
@@ -925,6 +961,9 @@ class ProcessingRun(BaseModel):
     spex_version: Optional[str] = None
     nmrpipe_version: Optional[str] = None
     reusable: bool = Field(default=False, description="Whether values_from accepts this run")
+    in_project: bool = Field(
+        default=False, description="Whether a spectrum of the project has this run's file"
+    )
     created_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
 
@@ -932,6 +971,12 @@ class ProcessingRun(BaseModel):
 class ProcessingRunDetail(ProcessingRun):
     recipe: Dict[str, Any]
     lists: List[ProcessingList] = []
+    replaceable: List[ProcessingReplaceable] = Field(
+        default=[], description="Once processed: spectra this run could replace"
+    )
+    recorded_carrier: Optional[float] = Field(
+        default=None, description="Indirect carrier in ppm (O/BF), on the scale of bf ppm lists"
+    )
 
 
 class ProcessingLog(BaseModel):

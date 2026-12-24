@@ -3,13 +3,14 @@
  *
  * The viewer is spex's own component (vendor/README.md). Its requests go to the run's
  * read-only routes (backend routers/processing_viewer.py), which know no other file than the
- * run's spectrum. This is the only module that knows how spex talks to its server.
+ * run's spectrum and FIDs. This is the only module that knows how spex talks to its server.
  */
 import { HttpDataProvider } from '@spex/viewer/http';
 import type { MenuCommand } from '@spex/viewer';
 import { processingUrl } from './processing';
 
 export const SPECTRUM_FILE = 'spectrum.ft2';
+export const FID_FILE = 'fid/test%03d.fid';
 
 type OnFileChange = Parameters<HttpDataProvider['subscribeFileChanges']>[0];
 

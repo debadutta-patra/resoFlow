@@ -46,9 +46,11 @@ export const runDetail = (patch: Partial<ProcessingRunDetail> = {}): ProcessingR
   spex_version: '0.1.0',
   nmrpipe_version: null,
   reusable: false,
+  in_project: false,
   created_at: '2026-01-02T10:00:00',
   completed_at: null,
   recipe: { carriers: { calibration: 'h2o', temperature: null } },
   lists: [],
+  replaceable: [],
   ...patch,
 });

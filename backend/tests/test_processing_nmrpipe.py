@@ -137,6 +137,41 @@ def test_known_peak_comes_out_where_it_should(real):
 
 
 @needs_image
+def test_phases_found_put_the_spectrum_in_phase(real):
+    """The signs are NMRPipe's: processed with the phases found, next to nothing is left.
+
+    The hardest case: one peak, and a baseline correction misled by the wrong phase. The first
+    search comes close and the second one finishes.
+    """
+    run = real.create()
+    real.call(
+        "POST",
+        f"/{run}/convert",
+        202,
+        conversion=real.call("POST", f"/{run}/conversion-defaults", calibration="h2o"),
+    )
+    _finished(real, run)
+    client, headers = real.users["client"], real.users["headers"](real.users["alice"])
+    viewer = f"{real.base}/{run}/viewer/api/v1/spectra"
+    fids = client.post(f"{viewer}/open", json={"path": "fid/test%03d.fid"}, headers=headers).json()
+    assert [axis["domain"] for axis in fids["axes"]] == ["time"] * 3
+    assert client.get(f"{viewer}/{fids['id']}/plane?z=2", headers=headers).status_code == 200
+
+    form = real.call("GET", f"/{run}/processing-defaults", 200)
+    form["x"]["p0"], form["y"]["p0"] = "70", "-60"
+    left = []
+    for _ in range(3):
+        real.call("POST", f"/{run}/process", 202, processing=form)
+        _finished(real, run)
+        found = real.call("POST", f"/{run}/find-phases", 200)
+        turns = [abs(found[key]["p0"] - float(form[key]["p0"])) % 180 for key in ("x", "y")]
+        left.append(max(min(turn, 180 - turn) for turn in turns))
+        for key in ("x", "y"):
+            form[key]["p0"] = str(found[key]["p0"])
+    assert left[0] > 45 and left[1] <= 12 and left[2] <= 4, left
+
+
+@needs_image
 def test_the_peak_does_not_depend_on_how_the_axis_was_recorded(real):
     """States-TPPI needs ``FT -alt`` and a mirrored axis ``-neg``; spex sets neither."""
 

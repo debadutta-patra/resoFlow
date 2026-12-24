@@ -35,7 +35,9 @@ The form is filled in from the parameter files. Check these values first:
 
 Changing the source or the temperature replaces the carrier positions below it, so do that before you edit them.
 
-Choose **Convert**. The next step opens when it is done.
+If the experiment came with a list (`vdlist`, `vclist` or `fq1list` to `fq8list`), the form names it. The planes are only numbered here; you choose their list in [step 3](#3-add-to-project).
+
+Choose **Convert**. When it is done, the next step opens and **FIDs** shows the converted data. **Z** chooses the plane of the series, and **Mouse ▸ 1D Horizontal** shows the FID of one increment. The FIDs stay available until you add the spectrum to the project.
 
 ## 2. Process
 
@@ -44,6 +46,10 @@ The form starts with common values: sine bell windows, a solvent filter, and the
 Windows, zero filling, linear prediction, the region and baseline correction are set per dimension. Less common options are under **More for X** and **More for Y**.
 
 ### Correcting the phase
+
+Choose **Phase automatically**. resoFlow searches **P0** of both dimensions in the spectrum, enters the values and processes the data again. **P1** stays as it is, which is 0 unless you changed it. The search uses the plane with the highest peak and expects most of its peaks to be positive. Look at the result: a few degrees may be left to correct, more if the spectrum has only a few peaks. Choosing **Phase automatically** again refines it, because the baseline correction works better on a spectrum that is nearly in phase.
+
+To set the phase by hand:
 
 1. In the viewer choose **Proc ▸ Phasing row**.
 2. Choose **Mouse ▸ 1D Horizontal** for the direct dimension or **1D Vertical** for the indirect one, and click a peak to see its slice.
@@ -60,9 +66,32 @@ The sliders change only the slice. The spectrum changes when it is processed aga
 
 Choose the experiment type and the list that belongs to the planes. The settings are the same as in [Describing a spectrum](projects-and-spectra.md#describing-a-spectrum), and can be completed there later.
 
+If a frequency list is the only list that came with the data, **CEST** and the list are chosen for you. The ¹⁵N carrier is filled in from the spectrometer's own values (O/BF), the scale that `bf ppm` lists use. It can differ by some hundredths of a ppm from the centre of the spectrum, whose carrier is calculated from the water signal.
+
 A CEST list may have fewer offsets than there are planes. resoFlow then treats the extra planes at the start as reference planes and asks you to confirm it. A list that cannot belong to the planes is not offered, and the page says why.
 
-Choose **Add spectrum to project**. The spectrum opens, ready for [peak fitting](peak-fitting.md). The copy of the raw data is removed; the run keeps its values, scripts and log, and can no longer be changed.
+Choose **Add spectrum to project**. The spectrum opens, ready for [peak fitting](peak-fitting.md). The copy of the raw data is removed; the run keeps its values, scripts and log. To change the processing later, see [Processing again](#processing-again).
+
+## Processing again
+
+You can change the phase, the windows or any other value after the spectrum was added to the project:
+
+1. Open the run. **Raw data processing** at the top of the spectrum's page leads to it.
+2. Choose **Process again**. resoFlow copies the raw data from its original folder into a new run and processes it with the same values.
+3. Correct the values as in steps 1 and 2 above, as often as needed.
+4. In **Add to project**, choose what the spectrum is for:
+
+| Choice | What happens |
+| --- | --- |
+| **Replace the one of …** | The spectrum in the project gets the new file. Its settings, lists, peak list and edited peaks stay. An existing peak fit is taken out, because it belongs to the old file: [fit the peaks](peak-fitting.md) again. |
+| **Add another spectrum** | The old spectrum stays as it is. The form starts with its settings. Choose the peak list on the page of the new spectrum. |
+
+A spectrum cannot be replaced while an analysis uses it or its peaks are being fitted, or if the number of planes has changed. The page then says why, and you can add the new one beside it. This keeps the reports of finished analyses true: they describe how their spectra were processed.
+
+After a replacement the old run is marked **No longer in the project**. It still holds the old spectrum. Delete it when you no longer need it.
+
+!!! note
+    The original folder of the raw data must still be there.
 
 ## Using the values for other experiments
 
@@ -98,13 +127,15 @@ An experiment is refused if its two dimensions were recorded with other nuclei. 
 | What you see | What to do |
 | --- | --- |
 | No **Process Raw Data** button | The feature is off. Ask your administrator. |
-| Every peak has a positive and a negative half | The phase is about 90° off. See [Correcting the phase](#correcting-the-phase). |
+| Every peak has a positive and a negative half | The phase is about 90° off. Choose **Phase automatically**, or see [Correcting the phase](#correcting-the-phase). |
 | All peaks are shifted by half the ¹⁵N width | **Swap the halves** under **More for Y** does not fit the data. resoFlow sets it from the recorded acquisition mode (`FnMODE`). Change it and process again. |
 | All peaks are mirrored about the centre of the ¹⁵N axis | **Reverse the spectrum** under **More for Y** does not fit the data. resoFlow sets it from TopSpin's `REVERSE` in `pdata/1`. Change it and process again. |
 | Every peak appears twice | The acquisition mode of the indirect dimension is wrong. Convert again. |
+| "There are no clear peaks to find the phases with" | Set the phase by hand, or check the conversion values as in the next row. |
 | "No plane has a clear peak" | Check the order of the loops, the acquisition mode and the carriers, then convert again. |
 | "These sizes describe … bytes, but ser has only …" | The experiment was stopped early. Reduce **Planes**, or the points of the indirect dimension if the series is the inner loop. |
 | "Planes without any signal or noise" | As above: these planes were not recorded. |
+| "The experiment folder was not found" after **Process again** | The raw data was moved or its disk is not connected. Put it back, or start a new run from its new place and choose the old run under **Values**. |
 | "The container with NMRPipe did not start" | Ask your administrator to build its image. |
 
 Reports of analyses that use these spectra list how each was processed, and the reproducible archive holds the values and scripts. See [Reports and export](reports-and-export.md).
