@@ -1117,6 +1117,153 @@
         "title": "ClusterPreviewResponse",
         "type": "object"
       },
+      "ClusterSurfaceResponse": {
+        "properties": {
+          "cluster_id": {
+            "title": "Cluster Id",
+            "type": "integer"
+          },
+          "experimental": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Experimental",
+            "type": "array"
+          },
+          "intensity_range": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Intensity Range",
+            "type": "array"
+          },
+          "largest_residual": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Largest Residual"
+          },
+          "misfit": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Misfit"
+          },
+          "model": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Model",
+            "type": "array"
+          },
+          "noise_sigma": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Noise Sigma"
+          },
+          "peaks": {
+            "items": {
+              "$ref": "#/components/schemas/SurfacePeak"
+            },
+            "title": "Peaks",
+            "type": "array"
+          },
+          "plane": {
+            "title": "Plane",
+            "type": "integer"
+          },
+          "residuals": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Residuals",
+            "type": "array"
+          },
+          "x_ppm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "X Ppm",
+            "type": "array"
+          },
+          "xlabel": {
+            "title": "Xlabel",
+            "type": "string"
+          },
+          "y_ppm": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Y Ppm",
+            "type": "array"
+          },
+          "ylabel": {
+            "title": "Ylabel",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cluster_id",
+          "plane",
+          "x_ppm",
+          "y_ppm",
+          "xlabel",
+          "ylabel",
+          "experimental",
+          "model",
+          "residuals",
+          "intensity_range",
+          "peaks"
+        ],
+        "title": "ClusterSurfaceResponse",
+        "type": "object"
+      },
       "ColorSpec": {
         "properties": {
           "failed": {
@@ -1969,6 +2116,52 @@
           "is_dir"
         ],
         "title": "FileItem",
+        "type": "object"
+      },
+      "FittedPlanesResponse": {
+        "properties": {
+          "axis": {
+            "$ref": "#/components/schemas/PlaneAxis"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Message"
+          },
+          "misfits": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Misfits",
+            "type": "object"
+          },
+          "n_planes": {
+            "title": "N Planes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n_planes",
+          "axis",
+          "misfits"
+        ],
+        "title": "FittedPlanesResponse",
         "type": "object"
       },
       "FourierTransform": {
@@ -3899,6 +4092,11 @@
             ],
             "title": "Redchi Plane0"
           },
+          "statistics_per_plane": {
+            "default": false,
+            "title": "Statistics Per Plane",
+            "type": "boolean"
+          },
           "total_clusters": {
             "title": "Total Clusters",
             "type": "integer"
@@ -3921,70 +4119,43 @@
         "title": "PeakFittingSummary",
         "type": "object"
       },
-      "PlotFittedClusterRequest": {
+      "PlaneAxis": {
         "properties": {
-          "cluster_id": {
-            "title": "Cluster Id",
-            "type": "integer"
-          },
-          "clustering_method": {
-            "default": "auto",
-            "title": "Clustering Method",
+          "name": {
+            "title": "Name",
             "type": "string"
           },
-          "dims": {
-            "default": [
-              0,
-              1,
-              2
+          "unit": {
+            "default": "",
+            "title": "Unit",
+            "type": "string"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Dims",
-            "type": "array"
-          },
-          "fitted_peaks": {
-            "items": {},
-            "title": "Fitted Peaks",
-            "type": "array"
-          },
-          "lineshape": {
-            "default": "PV",
-            "title": "Lineshape",
-            "type": "string"
-          },
-          "peaklist_format": {
-            "default": "pipe",
-            "title": "Peaklist Format",
-            "type": "string"
-          },
-          "plane": {
-            "default": 0,
-            "title": "Plane",
-            "type": "integer"
-          },
-          "struc_el": {
-            "default": "disk",
-            "title": "Struc El",
-            "type": "string"
-          },
-          "struc_size": {
-            "default": [
-              3
-            ],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Struc Size",
-            "type": "array"
+            "title": "Values"
           }
         },
         "required": [
-          "cluster_id",
-          "fitted_peaks"
+          "name"
         ],
-        "title": "PlotFittedClusterRequest",
+        "title": "PlaneAxis",
         "type": "object"
       },
       "ProcessingAxis": {
@@ -7433,6 +7604,52 @@
           }
         },
         "title": "StructureSpec",
+        "type": "object"
+      },
+      "SurfacePeak": {
+        "properties": {
+          "assignment": {
+            "title": "Assignment",
+            "type": "string"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Height"
+          },
+          "x_ppm": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "X Ppm"
+          },
+          "y_ppm": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Y Ppm"
+          }
+        },
+        "required": [
+          "assignment"
+        ],
+        "title": "SurfacePeak",
         "type": "object"
       },
       "TestRunRequest": {
@@ -19784,73 +20001,6 @@
         ]
       }
     },
-    "/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/plot-fitted-cluster": {
-      "post": {
-        "description": "Plot an already-fitted cluster on the first plane using existing parameters.",
-        "operationId": "plot_fitted_cluster_api_projects__project_uuid__spectra__spectrum_uuid__fitting_plot_fitted_cluster_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project_uuid",
-            "required": true,
-            "schema": {
-              "title": "Project Uuid",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "spectrum_uuid",
-            "required": true,
-            "schema": {
-              "title": "Spectrum Uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PlotFittedClusterRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SingleClusterFitResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Plot Fitted Cluster",
-        "tags": [
-          "peak-fitting"
-        ]
-      }
-    },
     "/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/preview-clusters": {
       "post": {
         "description": "Run clustering only (no fitting) for preview.",
@@ -20094,6 +20244,138 @@
           }
         ],
         "summary": "Get Fitting Results",
+        "tags": [
+          "peak-fitting"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/results/clusters/{cluster_id}/planes/{plane}": {
+      "get": {
+        "description": "Data, fitted model and residual of one cluster in one plane.",
+        "operationId": "get_cluster_surface_api_projects__project_uuid__spectra__spectrum_uuid__fitting_results_clusters__cluster_id__planes__plane__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cluster_id",
+            "required": true,
+            "schema": {
+              "title": "Cluster Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "plane",
+            "required": true,
+            "schema": {
+              "title": "Plane",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spectrum_uuid",
+            "required": true,
+            "schema": {
+              "title": "Spectrum Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClusterSurfaceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Cluster Surface",
+        "tags": [
+          "peak-fitting"
+        ]
+      }
+    },
+    "/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/results/planes": {
+      "get": {
+        "description": "What each plane was recorded with, and how well every cluster was fitted in it.",
+        "operationId": "get_fitted_planes_api_projects__project_uuid__spectra__spectrum_uuid__fitting_results_planes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_uuid",
+            "required": true,
+            "schema": {
+              "title": "Project Uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "spectrum_uuid",
+            "required": true,
+            "schema": {
+              "title": "Spectrum Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FittedPlanesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Fitted Planes",
         "tags": [
           "peak-fitting"
         ]

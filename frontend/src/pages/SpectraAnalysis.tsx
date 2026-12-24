@@ -4,6 +4,10 @@ import api from '../services/api';
 import FileBrowserModal from '../components/FileBrowserModal';
 import { isResidueExcluded } from '../lib/residueExclusion';
 import Plot, { PLOT_COLORS } from '../components/Plot';
+import ClusterFigure from '../components/peakfit/ClusterFigure';
+import FitResultsTab from '../components/peakfit/FitResultsTab';
+import { surfaceFromClusterFit } from '../lib/clusterFigure';
+import { flattenResults, type FitResultRow, type FittingSummary } from '../lib/peakFitResults';
 import { useTheme } from '../context/ThemeContext';
 import nmrSpectraDark from '../assets/nmr_spectra_dark.jpg';
 import nmrSpectraLight from '../assets/nmr_spectra_light.jpg';
@@ -19,7 +23,6 @@ import {
   Activity,
   Search,
   Play,
-  Download,
   ChevronDown,
   ChevronUp,
   Loader2,
@@ -39,44 +42,6 @@ interface SpectrumData {
   ylabel: string;
   estimated_noise: number;
   auto_base_level_sigma?: number;
-}
-
-interface FitResultRow {
-  assignment?: string;
-  amp?: number;
-  amp_err?: number;
-  center_x_ppm?: number;
-  center_y_ppm?: number;
-  fwhm_x_hz?: number;
-  fwhm_y_hz?: number;
-  height?: number;
-  height_err?: number;
-  clustid?: number;
-  memcnt?: number;
-  plane?: number;
-  lineshape?: string;
-  chisqr?: number;
-  redchi?: number;
-  residual_sum?: number;
-  aic?: number;
-  x_radius?: number;
-  y_radius?: number;
-  x_linewidth_hz?: number;
-  y_linewidth_hz?: number;
-  prefix?: string;
-  intensity?: number;
-  [key: string]: any;
-}
-
-interface FittingSummary {
-  total_peaks_fitted: number;
-  total_clusters: number;
-  total_planes: number;
-  avg_chisqr: number;
-  avg_redchi?: number;
-  redchi_plane0?: number;
-  lineshape_used: string;
-  fit_method_used: string;
 }
 
 const SpectraAnalysis: React.FC = () => {
@@ -156,8 +121,6 @@ const SpectraAnalysis: React.FC = () => {
   const [fitLog, setFitLog] = useState('');
   const [fitError, setFitError] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [sortCol, setSortCol] = useState<string>('assignment');
-  const [sortAsc, setSortAsc] = useState(true);
 
   // Peak positions for plot overlay
   const [peakPositions, setPeakPositions] = useState<any[]>([]);
@@ -260,102 +223,12 @@ const SpectraAnalysis: React.FC = () => {
 
   // Cluster fit inspection (3D plots)
   const [clusterFitData, setClusterFitData] = useState<any>(null);
+  const clusterSurface = useMemo(
+    () => (clusterFitData ? surfaceFromClusterFit(clusterFitData) : null),
+    [clusterFitData],
+  );
   const [isFittingCluster, setIsFittingCluster] = useState(false);
   const [clusterFitError, setClusterFitError] = useState('');
-
-  // Helper to render the 3-plot contour view
-  const renderContourComparison = (data: any) => {
-    if (!data) return null;
-
-    // Flatten data to find global min/max for color scale synchronization
-    const allValues: number[] = [];
-    [data.experimental, data.model, data.residuals].forEach(grid => {
-      if (grid) {
-        grid.forEach((row: (number | null)[]) => {
-          row.forEach(val => {
-            if (val !== null && !isNaN(val)) allValues.push(val);
-          });
-        });
-      }
-    });
-
-    let zmin = 0;
-    let zmax = 1;
-    if (allValues.length > 0) {
-      zmin = allValues[0];
-      zmax = allValues[0];
-      for (let i = 1; i < allValues.length; i++) {
-        const v = allValues[i];
-        if (v < zmin) zmin = v;
-        if (v > zmax) zmax = v;
-      }
-    }
-
-    const plotTypes = [
-      { key: 'experimental', title: 'Experimental' },
-      { key: 'model', title: 'Model' },
-      { key: 'residuals', title: 'Residuals' }
-    ];
-
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 bg-slate-50 dark:bg-slate-900/50">
-        {plotTypes.map((pt, idx) => (
-          <div key={pt.key} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2">
-            <h5 className="text-xs font-bold text-center mb-2 text-slate-900 dark:text-slate-200 uppercase tracking-wider">{pt.title}</h5>
-            <Plot
-              data={[{
-                z: data[pt.key],
-                x: data.x_ppm,
-                y: data.y_ppm,
-                type: 'contour',
-                contours: { coloring: 'fill' },
-                colorscale: pt.key === 'residuals' ? 'RdBu' : 'Viridis',
-                reversescale: pt.key === 'residuals',
-                zmin: zmin,
-                zmax: zmax,
-                showscale: idx === 2, // Only show colorbar on the last one
-                colorbar: idx === 2 ? {
-                  thickness: 15,
-                  len: 0.8,
-                  tickfont: { size: 8 }
-                } : undefined
-              },
-              // Add peak markers ('x') and labels for Experimental and Model plots
-              ...(idx < 2 && data.peak_annotations ? [{
-                x: data.peak_annotations.map((p: any) => p.x_ppm),
-                y: data.peak_annotations.map((p: any) => p.y_ppm),
-                text: data.peak_annotations.map((p: any) => p.label),
-                mode: 'markers+text',
-                type: 'scatter',
-                textposition: 'top right',
-                textfont: {
-                  family: 'Inter, sans-serif',
-                  size: 10,
-                  color: 'white'
-                },
-                marker: { 
-                  symbol: 'x', 
-                  color: 'white', 
-                  size: 8,
-                  line: { width: 1, color: 'black' }
-                },
-                hoverinfo: 'text',
-                showlegend: false
-              }] : [])
-              ] as any}
-              layout={{
-                margin: { l: 40, r: 20, t: 40, b: 40 },
-                xaxis: { title: { text: 'HN (ppm)', font: { size: 10 } }, autorange: 'reversed' as const, tickfont: { size: 9 } },
-                yaxis: { title: { text: '15N (ppm)', font: { size: 10 } }, autorange: 'reversed' as const, tickfont: { size: 9 } },
-              }}
-              style={{ width: '100%', height: '350px' }}
-            />
-          </div>
-        ))}
-      </div>
-    );
-  };
-
 
   useEffect(() => {
     fetchSpectrumInfo();
@@ -396,34 +269,12 @@ const SpectraAnalysis: React.FC = () => {
     return () => clearInterval(interval);
   }, [activeJob?.id, activeJob?.status, projectUuid, spectrumUuid]);
 
-  const flattenFittingResults = (results: any[]) => {
-    if (!results || results.length === 0) return [];
-    
-    // Check if it's already flat (V1 format)
-    if (!results[0].planes) return results;
-
-    // Flatten V2 format (nested)
-    const flattened: FitResultRow[] = [];
-    results.forEach(peak => {
-      if (peak.planes && Array.isArray(peak.planes)) {
-        const { planes, ...staticData } = peak;
-        planes.forEach((planeData: any) => {
-          flattened.push({ ...staticData, ...planeData } as FitResultRow);
-        });
-      } else {
-        flattened.push(peak as FitResultRow);
-      }
-    });
-    return flattened;
-  };
-
   const fetchFittingResults = async () => {
     try {
       setIsFitting(true);
       console.log(`Fetching results for project ${projectUuid}, spectrum ${spectrumUuid}`);
       const response = await api.get(`/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting/results`);
-      console.log("Results response:", response.data);
-      const flattened = flattenFittingResults(response.data.results || []);
+      const flattened = flattenResults(response.data.results || []);
       setFitResults(flattened);
       setFitSummary(response.data.summary || null);
       setFitLog(response.data.log || '');
@@ -1275,7 +1126,7 @@ const SpectraAnalysis: React.FC = () => {
         )}
 
         {/* Fit Inspection — Reference-style contour plots */}
-        {clusterFitData && (
+        {clusterFitData && clusterSurface && (
           <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
             <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
               <div className="flex flex-col">
@@ -1289,7 +1140,7 @@ const SpectraAnalysis: React.FC = () => {
               <button onClick={() => setClusterFitData(null)}
                 className="text-xs text-slate-900 dark:text-slate-200 hover:text-red-500 transition-colors">✕ Close</button>
             </div>
-            {renderContourComparison(clusterFitData)}
+            <ClusterFigure surface={clusterSurface} wide />
             
             {clusterFitData.peak_annotations && clusterFitData.peak_annotations.length > 0 && (
               <div className="px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-700">
@@ -1389,21 +1240,6 @@ const SpectraAnalysis: React.FC = () => {
     }
   };
 
-  const exportCSV = () => {
-    if (!fitResults.length) return;
-    const cols = ['assignment', 'amp', 'amp_err', 'center_x_ppm', 'center_y_ppm', 'fwhm_x_hz', 'fwhm_y_hz', 'height', 'height_err', 'lineshape', 'clustid', 'plane', 'sigma_x_ppm', 'sigma_y_ppm', 'chisqr'];
-    const header = cols.join(',');
-    const rows = fitResults.map(r => cols.map(c => r[c] ?? '').join(','));
-    const csv = [header, ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `fit_results_${spectrum?.name || 'spectrum'}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-  
   const exportPDF = async () => {
     try {
       setIsSaving(true);
@@ -1431,25 +1267,6 @@ const SpectraAnalysis: React.FC = () => {
       setIsSaving(false);
     }
   };
-
-  const getSortedResults = () => {
-    return [...fitResults].sort((a, b) => {
-      const va = a[sortCol];
-      const vb = b[sortCol];
-      if (va == null && vb == null) return 0;
-      if (va == null) return 1;
-      if (vb == null) return -1;
-      if (typeof va === 'string' && typeof vb === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
-      return sortAsc ? (va as number) - (vb as number) : (vb as number) - (va as number);
-    });
-  };
-
-  const handleSort = (col: string) => {
-    if (sortCol === col) { setSortAsc(!sortAsc); }
-    else { setSortCol(col); setSortAsc(true); }
-  };
-
-  const fmtNum = (v: any, digits = 4) => (v != null && typeof v === 'number') ? v.toFixed(digits) : '—';
 
   const updateFitConfig = (key: string, value: any) => {
     setFitConfig(prev => ({ ...prev, [key]: value }));
@@ -1493,208 +1310,6 @@ const SpectraAnalysis: React.FC = () => {
     } finally {
       setIsFittingCluster(false);
     }
-  };
-
-  const handleInspectCluster = async (clusterId: number) => {
-    try {
-      setIsFittingCluster(true);
-      setClusterFitError('');
-      setClusterFitData(null);
-      
-      const clickedRow = fitResults.find(r => r.clustid === clusterId);
-      const targetPlane = clickedRow?.plane ?? 0;
-      
-      const clusterRows = fitResults.filter(r => r.clustid === clusterId && r.plane === targetPlane);
-      if (clusterRows.length === 0) {
-        setClusterFitError(`Cluster ${clusterId} on plane ${targetPlane} not found in fitting results.`);
-        setIsFittingCluster(false);
-        return;
-      }
-
-      const payload = {
-        cluster_id: clusterId,
-        fitted_peaks: clusterRows,
-        plane: targetPlane,
-        peaklist_format: fitConfig.peaklist_format,
-        dims: [0, 1, 2],
-        lineshape: clusterRows[0]?.lineshape || fitConfig.lineshape,
-        clustering_method: fitConfig.clustering_method,
-        struc_el: fitConfig.struc_el,
-        struc_size: fitConfig.struc_size,
-      };
-
-      const response = await api.post(
-        `/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting/plot-fitted-cluster`,
-        payload
-      );
-      setClusterFitData(response.data);
-    } catch (err: any) {
-      setClusterFitError(err.response?.data?.detail || 'Failed to plot fitted cluster.');
-    } finally {
-      setIsFittingCluster(false);
-    }
-  };
-
-  const renderFittingTab = () => {
-    const sortedResults = getSortedResults();
-    const resultCols: { key: string; label: string; digits?: number }[] = [
-      { key: 'res_num', label: 'Res #', digits: 0 },
-      { key: 'res_name', label: 'Res Name' },
-      { key: 'assignment', label: 'Assignment' },
-      { key: 'amp', label: 'Amplitude', digits: 2 },
-      { key: 'amp_err', label: 'Amp Err', digits: 2 },
-      { key: 'center_x_ppm', label: 'X (ppm)', digits: 4 },
-      { key: 'center_y_ppm', label: 'Y (ppm)', digits: 4 },
-      { key: 'fwhm_x_hz', label: 'FWHM X (Hz)', digits: 2 },
-      { key: 'fwhm_y_hz', label: 'FWHM Y (Hz)', digits: 2 },
-      { key: 'height', label: 'Height', digits: 2 },
-      { key: 'height_err', label: 'Height Err', digits: 2 },
-      { key: 'chisqr', label: 'χ²', digits: 2 },
-      { key: 'redchi', label: 'Red.χ²', digits: 2 },
-      { key: 'clustid', label: 'Cluster', digits: 0 },
-      { key: 'memcnt', label: 'Peaks', digits: 0 },
-      { key: 'plane', label: 'Plane', digits: 0 },
-      { key: 'lineshape', label: 'Shape' },
-    ];
-
-    return (
-      <div>
-        {/* Log warning */}
-        {fitLog && (
-          <div className="mb-4 p-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg text-amber-800 dark:text-amber-400 text-xs">
-            {fitLog}
-          </div>
-        )}
-
-        {/* Summary Stats */}
-        {fitSummary && (
-          <div className="mb-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 gap-3">
-            {[
-              { label: 'Peaks', value: fitSummary.total_peaks_fitted },
-              { label: 'Clusters', value: fitSummary.total_clusters },
-              { label: 'Planes', value: fitSummary.total_planes },
-              { label: 'Avg χ²', value: fitSummary.avg_chisqr.toExponential(2) },
-              { label: 'Avg Red.χ²', value: fitSummary.avg_redchi?.toExponential(2) || '—' },
-              { label: 'Red.χ²(P0)', value: fitSummary.redchi_plane0?.toExponential(2) || '—' },
-              { label: 'Lineshape', value: fitSummary.lineshape_used },
-              { label: 'Method', value: fitSummary.fit_method_used },
-            ].map(s => (
-              <div key={s.label} className="bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg p-3 text-center">
-                <div className="text-xs text-slate-900 dark:text-slate-200">{s.label}</div>
-                <div className="text-sm font-semibold text-slate-900 dark:text-slate-200 mt-0.5">{s.value}</div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Results Table */}
-        {fitResults.length > 0 ? (
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2 text-sm text-slate-900 dark:text-slate-200">
-                <CheckCircle2 className="w-4 h-4 text-emerald-800 dark:text-emerald-700" />
-                {fitResults.length} result row{fitResults.length !== 1 ? 's' : ''}
-              </div>
-              <div className="flex gap-2">
-              <button
-                onClick={exportCSV}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-xs font-medium transition-colors border border-slate-200 dark:border-slate-700"
-              >
-                <Download className="w-3.5 h-3.5" />
-                Export CSV
-              </button>
-              <button
-                onClick={exportPDF}
-                disabled={isSaving}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 dark:bg-blue-900/40 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-500 rounded-lg text-xs font-medium transition-colors border border-blue-100 dark:border-blue-800"
-              >
-                {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Activity className="w-3.5 h-3.5" />}
-                Export PDF Report
-              </button>
-            </div>
-            </div>
-            <div className="overflow-auto rounded-lg border border-slate-200 dark:border-slate-700 max-h-[600px]">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
-                  <tr>
-                    {resultCols.map(col => (
-                      <th key={col.key} onClick={() => handleSort(col.key)}
-                        className="px-3 py-2.5 text-left font-semibold text-slate-900 dark:text-slate-200 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors whitespace-nowrap select-none">
-                        <span className="flex items-center gap-1">
-                          {col.label}
-                          {sortCol === col.key && (sortAsc ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
-                        </span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {sortedResults.map((row, i) => (
-                    <tr key={i}
-                      className="hover:bg-blue-50/50 dark:hover:bg-blue-900/10 transition-colors cursor-pointer"
-                      onClick={() => { if (row.clustid != null) handleInspectCluster(row.clustid); }}
-                    >
-                      {resultCols.map(col => (
-                        <td key={col.key} className="px-3 py-2 whitespace-nowrap text-slate-900 dark:text-slate-200">
-                          {col.key === 'assignment' || col.key === 'lineshape' || col.key === 'res_name' ? (row[col.key] ?? '—')
-                            : fmtNum(row[col.key], col.digits ?? 4)}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : (
-          <div className="py-16 text-center text-slate-900 dark:text-slate-200">
-            <Activity className="w-12 h-12 mx-auto mb-3 text-slate-900 dark:text-slate-200" />
-            <h3 className="text-lg font-medium">No fitting results</h3>
-            <p className="text-sm mt-1">Go to the <strong>Spectra Viewer</strong> tab, configure fitting parameters, and click <strong>Run Fitting</strong>.</p>
-          </div>
-        )}
-
-        {/* Fit Inspection in Results Tab — Reference-style contour plots */}
-        {clusterFitData && (
-          <div className="mt-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-            <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-              <div className="flex flex-col">
-                <span className="text-xs font-semibold text-slate-900 dark:text-slate-200">
-                  Plane={clusterFitData.plane_idx ?? 0}, Cluster={clusterFitData.cluster_id} · {clusterFitData.peak_annotations?.[0]?.lineshape || clusterFitData.lineshape || 'PV'}
-                </span>
-                <span className="text-[10px] text-slate-900 dark:text-slate-200">
-                  {clusterFitData.fit_stats && `χ²: ${clusterFitData.fit_stats.chisqr?.toExponential(2)} · Reduced χ²: ${clusterFitData.fit_stats.redchi?.toExponential(2)} · AIC: ${clusterFitData.fit_stats.aic?.toFixed(2)}`}
-                </span>
-              </div>
-              <button onClick={() => setClusterFitData(null)}
-                className="text-xs text-slate-900 dark:text-slate-200 hover:text-red-500 transition-colors">✕ Close</button>
-            </div>
-            {renderContourComparison(clusterFitData)}
-
-            {clusterFitData.peak_annotations && clusterFitData.peak_annotations.length > 0 && (
-              <div className="px-4 py-3 bg-slate-50/50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-700">
-                <h6 className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase mb-2">Peak Parameters</h6>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
-                  {clusterFitData.peak_annotations.map((a: any, idx: number) => (
-                    <div key={idx} className="bg-white dark:bg-slate-900 p-2 rounded border border-slate-200 dark:border-slate-700 shadow-sm">
-                      <div className="text-[10px] font-bold text-blue-700 dark:text-blue-500 truncate">{a.label}</div>
-                      <div className="text-[9px] text-slate-900 dark:text-slate-200 mt-0.5">Vol: {a.volume != null ? Number(a.volume).toExponential(2) : '—'}</div>
-                      <div className="text-[9px] text-slate-900 dark:text-slate-200">H: {a.height != null ? Number(a.height).toExponential(2) : '—'}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {clusterFitError && (
-          <div className="mt-2 p-2 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded text-red-700 dark:text-red-500 text-xs flex items-start gap-1">
-            <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" /> {clusterFitError}
-          </div>
-        )}
-      </div>
-    );
   };
 
   const renderPathBadge = (savedPath?: string | null, currentPath?: string, exists?: boolean | null) => {
@@ -2282,7 +1897,17 @@ const SpectraAnalysis: React.FC = () => {
 
                 {!isLoading && activeTab === 'viewer' && renderPlot()}
                 
-                {!isLoading && activeTab === 'fitting' && renderFittingTab()}
+                {!isLoading && activeTab === 'fitting' && (
+                  <FitResultsTab
+                    base={`/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting`}
+                    spectrumName={spectrum?.name || 'spectrum'}
+                    rows={fitResults}
+                    summary={fitSummary}
+                    log={fitLog}
+                    isExportingPdf={isSaving}
+                    onExportPdf={exportPDF}
+                  />
+                )}
 
                 {!isLoading && activeTab === 'logs' && (
                   <div className="space-y-6 max-w-5xl mx-auto animate-in slide-in-from-bottom-2 duration-300">

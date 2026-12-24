@@ -670,6 +670,7 @@ def simulate_lineshapes_from_fitted_peak_parameters(
 
 @dataclass
 class FitPeaksArgs:
+    # Intensity level that weights the fit. It is a clustering threshold, not the noise.
     noise: float
     uc_dics: dict
     lineshape: Lineshape
@@ -687,6 +688,8 @@ class FitPeaksArgs:
     mp: bool = True
     verbose: bool = False
     vclist_data: Optional[np.array] = None
+    # Spectrum noise (one standard deviation); chi-square is reported relative to it.
+    noise_sigma: Optional[float] = None
 
 
 @dataclass
@@ -1009,14 +1012,35 @@ def refit_peak_cluster_with_constraints(
             params=fit_result.out.params,
             weights=fit_result.weights,
         )
-        fit_results.extend(
-            unpack_fitted_parameters_for_lineshape(
-                fit_input.args.lineshape,
-                list(fit_result.out.params.items()),
-                plane_number,
-            )
-        )
+        # The next plane reuses this ModelResult, so its statistics must be read now.
+        statistics = plane_fit_statistics(fit_result.out, fit_input.args)
+        for peak in unpack_fitted_parameters_for_lineshape(
+            fit_input.args.lineshape,
+            list(fit_result.out.params.items()),
+            plane_number,
+        ):
+            fit_results.append({**peak, **statistics})
     return fit_results
+
+
+def plane_fit_statistics(out: ModelResult, args: FitPeaksArgs) -> dict:
+    """Statistics of the fit to one plane.
+
+    The fit is weighted by ``args.noise``. When the spectrum noise is known, chi-square is
+    rescaled to it, which makes a reduced chi-square of about 1 mean "fits to the noise".
+    """
+    scale = args.noise / args.noise_sigma if args.noise_sigma else 1.0
+    # AIC and BIC contain ndata * ln(chisqr / ndata).
+    shift = out.ndata * np.log(scale**2)
+    return {
+        "chisqr": out.chisqr * scale**2,
+        "redchi": out.redchi * scale**2,
+        "residual_sum": float(np.sum(out.residual)) * scale,
+        "aic": out.aic + shift,
+        "bic": out.bic + shift,
+        "nfev": out.nfev,
+        "ndata": out.ndata,
+    }
 
 
 def merge_unpacked_parameters_with_metadata(cluster_fit_df, group_of_peaks_df):
@@ -1042,17 +1066,6 @@ def merge_unpacked_parameters_with_metadata(cluster_fit_df, group_of_peaks_df):
     # cleanup prefix column
     merged_cluster_fit_df.drop(columns=["prefix"], inplace=True)
     return merged_cluster_fit_df
-
-
-def update_cluster_df_with_fit_statistics(cluster_df, fit_result: ModelResult):
-    cluster_df["chisqr"] = fit_result.chisqr
-    cluster_df["redchi"] = fit_result.redchi
-    cluster_df["residual_sum"] = np.sum(fit_result.residual)
-    cluster_df["aic"] = fit_result.aic
-    cluster_df["bic"] = fit_result.bic
-    cluster_df["nfev"] = fit_result.nfev
-    cluster_df["ndata"] = fit_result.ndata
-    return cluster_df
 
 
 def rename_columns_for_compatibility(df):
@@ -1155,7 +1168,7 @@ def fit_cluster_of_peaks(data_for_fitting: FitPeakClusterInput) -> pd.DataFrame:
     )
     fit_results = refit_peak_cluster_with_constraints(data_for_fitting, fit_result)
     cluster_df = pd.DataFrame(fit_results)
-    cluster_df = update_cluster_df_with_fit_statistics(cluster_df, fit_result.out)
+    cluster_df["noise_sigma"] = data_for_fitting.args.noise_sigma
     cluster_df["clustid"] = data_for_fitting.clustid
     cluster_df = merge_unpacked_parameters_with_metadata(
         cluster_df, data_for_fitting.group

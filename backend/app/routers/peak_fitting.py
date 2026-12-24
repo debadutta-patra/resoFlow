@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
+import json
 import os
 import io
 import tempfile
@@ -17,6 +18,8 @@ from ..services.fitting.service import (
     export_clusters_pdf,
     dispatch_fitting_job
 )
+from ..services.fitting import cluster_surfaces
+from ..services.fitting.plane_axis import plane_axis
 from .. services.json_sync import save_fitting_to_json, sync_project_to_json
 from ..services.path_auth import PathCapability, open_project_file
 from .deps import (
@@ -293,52 +296,8 @@ def fit_cluster(
             detail="Cluster fitting failed. Please check server logs.",
         )
 
-@router.post("/plot-fitted-cluster", response_model=schemas.SingleClusterFitResponse)
-def plot_fitted_cluster(
-    request: schemas.PlotFittedClusterRequest,
-    spectrum: models.Spectrum = Depends(get_spectrum),
-    db: Session = Depends(database.get_db),
-):
-    """Plot an already-fitted cluster on the first plane using existing parameters."""
-
-    _authorize_spectrum_inputs(spectrum, db)
-
-    if not spectrum.file_path or not os.path.exists(spectrum.file_path):
-        raise HTTPException(status_code=400, detail="Spectrum file not found on disk.")
-    if not spectrum.peaklist_path or not os.path.exists(spectrum.peaklist_path):
-        raise HTTPException(status_code=400, detail="Peaklist file not found on disk.")
-
-    from ..services.fitting.service import generate_fitted_cluster_surfaces
-    try:
-        result = generate_fitted_cluster_surfaces(
-            spectrum_path=spectrum.file_path,
-            peaklist_path=spectrum.peaklist_path,
-            cluster_id=request.cluster_id,
-            fitted_peaks=request.fitted_peaks,
-            plane_idx=request.plane,
-            peaklist_format=request.peaklist_format,
-            dims=request.dims,
-            lineshape=request.lineshape,
-            clustering_method=request.clustering_method,
-            struc_el=request.struc_el,
-            struc_size=request.struc_size,
-        )
-        return result
-    except Exception:
-        logging.exception("Plotting fitted cluster failed for spectrum %s", spectrum.spectrum_uuid)
-        raise HTTPException(
-            status_code=500,
-            detail="Plotting fitted cluster failed. Please check server logs.",
-        )
-
-
-@router.get("/results", response_model=schemas.PeakFittingResponse)
-def get_fitting_results(
-    spectrum: models.Spectrum = Depends(get_spectrum),
-    db: Session = Depends(database.get_db),
-):
-    """Load previously saved fitting results from JSON."""
-    
+def _load_saved_fit(spectrum: models.Spectrum, db: Session) -> dict:
+    """Read the saved fit of a spectrum, following a results file that has moved."""
     if not spectrum.is_fitted or not spectrum.results_json_path:
         raise HTTPException(status_code=404, detail="Fitting results not found for this spectrum")
 
@@ -356,7 +315,6 @@ def get_fitting_results(
         if resolved != spectrum.results_json_path:
             spectrum.results_json_path = resolved
             db.commit()
-            from ..services.json_sync import sync_project_to_json
             sync_project_to_json(db, spectrum.project, auth_ctx=ctx)
     else:
         raise HTTPException(
@@ -365,13 +323,95 @@ def get_fitting_results(
         )
         
     try:
-        import json
         with open_project_file(spectrum.project, spectrum.results_json_path, 'r') as f:
-            data = json.load(f)
-        return data
+            return json.load(f)
     except Exception:
         logging.exception("Failed to load fitting results for spectrum %s", spectrum.spectrum_uuid)
         raise HTTPException(status_code=500, detail="Failed to load fitting results. Please check server logs.")
+
+
+@router.get("/results", response_model=schemas.PeakFittingResponse)
+def get_fitting_results(
+    spectrum: models.Spectrum = Depends(get_spectrum),
+    db: Session = Depends(database.get_db),
+):
+    """Load previously saved fitting results from JSON."""
+    return _load_saved_fit(spectrum, db)
+
+
+def _open_fitted_spectrum(spectrum: models.Spectrum, db: Session):
+    ctx = getattr(spectrum, "_path_auth_ctx", None)
+    if ctx is not None and spectrum.file_path:
+        authorize_or_http(ctx, spectrum.file_path, PathCapability.READ, db=db)
+    if not spectrum.file_path or not os.path.exists(spectrum.file_path):
+        raise cluster_surfaces.SurfaceError("Spectrum file not found on disk.")
+    return cluster_surfaces.read_planes(spectrum.file_path)
+
+
+@router.get("/results/planes", response_model=schemas.FittedPlanesResponse)
+def get_fitted_planes(
+    spectrum: models.Spectrum = Depends(get_spectrum),
+    db: Session = Depends(database.get_db),
+):
+    """What each plane was recorded with, and how well every cluster was fitted in it."""
+    clusters = cluster_surfaces.group_by_cluster(
+        cluster_surfaces.flatten_results(_load_saved_fit(spectrum, db).get("results", []))
+    )
+    n_planes = 1 + max((plane for planes in clusters.values() for plane in planes), default=-1)
+
+    ctx = getattr(spectrum, "_path_auth_ctx", None)
+    if ctx is not None:
+        base_dir = spectrum.project.local_directory_path if spectrum.project else None
+        for path in (spectrum.f3list_path, spectrum.vclist_path, spectrum.vdlist_path):
+            if path:
+                authorize_or_http(ctx, path, PathCapability.READ, base_dir=base_dir, db=db)
+
+    # The table and the profiles stay useful without the spectrum, so its absence is no error.
+    misfits, message = {}, None
+    try:
+        misfits = cluster_surfaces.cluster_misfits(_open_fitted_spectrum(spectrum, db), clusters)
+    except cluster_surfaces.SurfaceError as exc:
+        message = str(exc)
+    except HTTPException:
+        raise
+    except Exception:
+        logging.exception("Misfit calculation failed for spectrum %s", spectrum.spectrum_uuid)
+        message = "The spectrum could not be read. Please check server logs."
+    return {
+        "n_planes": n_planes,
+        "axis": plane_axis(spectrum, n_planes),
+        "misfits": misfits,
+        "message": message,
+    }
+
+
+@router.get(
+    "/results/clusters/{cluster_id}/planes/{plane}",
+    response_model=schemas.ClusterSurfaceResponse,
+)
+def get_cluster_surface(
+    cluster_id: int,
+    plane: int,
+    spectrum: models.Spectrum = Depends(get_spectrum),
+    db: Session = Depends(database.get_db),
+):
+    """Data, fitted model and residual of one cluster in one plane."""
+    clusters = cluster_surfaces.group_by_cluster(
+        cluster_surfaces.flatten_results(_load_saved_fit(spectrum, db).get("results", []))
+    )
+    if plane not in clusters.get(cluster_id, {}):
+        raise HTTPException(status_code=404, detail="This cluster was not fitted in this plane.")
+    try:
+        return cluster_surfaces.cluster_surface(
+            _open_fitted_spectrum(spectrum, db), clusters[cluster_id], cluster_id, plane
+        )
+    except cluster_surfaces.SurfaceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except HTTPException:
+        raise
+    except Exception:
+        logging.exception("Cluster surface failed for spectrum %s", spectrum.spectrum_uuid)
+        raise HTTPException(status_code=500, detail="The cluster could not be drawn. Please check server logs.")
 
 
 @router.post("/export-pdf")
@@ -463,7 +503,6 @@ def restore_fitting(
         db.commit()
         
         # Load and return the restored results
-        import json
         with open_project_file(spectrum.project, spectrum.results_json_path, 'r') as f:
             data = json.load(f)
         return data

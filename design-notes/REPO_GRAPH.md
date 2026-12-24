@@ -259,7 +259,7 @@ graph TD
 | `projects.py` | `/api/projects` | CRUD, `/import`, spectra CRUD, `/{p}/spectra/{s}/data` | `deps`, `json_sync`, `path_auth`, `path_utils` |
 | `dashboard.py` | `/api/users/me` | `/dashboard`, `/runs/active`, `/runs/{uuid}/cancel` | `models`, `chemex_runner.cancel_chemex_job` |
 | `fs.py` | `/api/fs` | `/browse`, `/read` (5 MB cap), `/mkdir`, `/validate` | `path_auth`, `path_utils`, `SENSITIVE_PATTERNS` |
-| `peak_fitting.py` | `/api/projects/{p}/spectra/{s}/fitting` | `/run`, cluster preview/recluster, single-cluster fit, PDF export | `fitting.service`, `json_sync`, `path_auth` |
+| `peak_fitting.py` | `/api/projects/{p}/spectra/{s}/fitting` | `/run`, cluster preview/recluster, single-cluster fit, PDF export, `/results/planes` (axis + misfits), `/results/clusters/{c}/planes/{n}` (data, model, residuals) | `fitting.service`, `cluster_surfaces`, `plane_axis`, `json_sync`, `path_auth` |
 | `analysis.py` | `/api/projects/{p}/analysis` (+`/analysis` report router) | analysis CRUD, CEST/relaxation run + cancel, method/parameter TOML, statistics, report HTML/PDF, scoped async status polling, ZIP export | `method_emitter`, `cest_tasks`, `relaxation_tasks`, `reporting.*`, `export.*`, `statistics_engine`, `path_auth` |
 | `cpmg.py` | `/api/projects/{p}/analysis` | `/{a}/cpmg/config`, run, profiles, diagnostics | `chemex_registry`, `cpmg_tasks`, `cpmg_reduction`, `spin_system` |
 | `exchange.py` | `/api/projects/{p}/analysis/{a}/exchange` | combined CEST + CPMG: `/generate`, `/config`, `/profiles`, `/run`, `/stop`, `/logs`, `/restore`, `/preflight` | `exchange_tasks`, `experiments/*_builder`, `cest_sources`, `config_paths` |
@@ -283,6 +283,8 @@ graph TD
 | `service.py` | `dispatch_fitting_job`, `fit_cluster_task`, `compile_results_task`, `preview_clusters`, `recluster_peaks`, `export_clusters_pdf` | `io`, `fitting`, `lineshapes`, `json_sync` | `routers/peak_fitting` |
 | `io.py` | `Peaklist`, `PeaklistFormat`, `Pseudo3D`, `StrucEl` | `utils`, `fitting`, nmrglue | `service`, `plotting` |
 | `fitting.py` / `lineshapes.py` | lineshape models, `make_mask`, fit drivers | `constants` | `service`, `io` |
+| `cluster_surfaces.py` | `cluster_surface`, `cluster_misfits`, `spectrum_noise`: data, model and residuals of a saved fit, rebuilt from `peak_fitting` JSON and the spectrum | `io`, `fitting`, `lineshapes`, nmrglue | `routers/peak_fitting`, `service` |
+| `plane_axis.py` | `plane_axis`: offset, CPMG frequency or delay of each plane, `None` when the list does not match | `experiments/{cest,cpmg}_builder`, `relaxation` | `routers/peak_fitting` |
 | `chemex_runner.py` | `run_chemex_job`, `cancel_chemex_job`, `is_chemex_container_running`, `reap_orphaned_chemex_containers`, `get_chemex_image_info` | `path_utils`, podman CLI/socket | `cest_tasks`, `cpmg_tasks`, `celery_app`, `dashboard` |
 | `launchers/` | `get_launcher`, `Launcher`, `JobHandle`, `JobState`, `LocalLauncher` (no sandbox, secrets stripped from env), `PodmanLauncher` | podman CLI/socket, `resoflow.chemex_api` | `chemex_runner` |
 | `chemex_registry.py` | `get_chemex_module_registry`, `get_module_schema`, `resolve_module_name` | chemex pydantic models (introspection) | `routers/experiments`, `routers/cpmg` |
@@ -400,6 +402,7 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `components/structure/{MappingControls,ColorControls,ViewControls,SavedViews,ExportMenu}.tsx` | Mapping (numbering/chain/model/offset), colour, representation/scene, saved views, exports | `lib/viewSpec`, `lib/structureExport`, `api` | orchestrator |
 | `components/structure/{ColorBarLegend,StatusLegend,ResidueHoverCard}.tsx` | Colour bar (also composited into PNG exports), state legend, hover/selection card | `lib/legend`, `lib/structureViewer` | orchestrator / 3D |
 | `hooks/useStructureViewer.ts` | View state: loads/saves the ViewSpec, reconciles the saved file against the listing, chains+models, main and comparison mappings, auto-offset | `api`, `lib/viewSpec`, `lib/structureViewer` | structure components |
+| `components/peakfit/FitResultsTab.tsx` | Peak fitting results: one plane at a time. `PeakTable`, `PlaneBar`, `PlaneProfile`, `ClusterFigure` (3D/contours, also in the spectra viewer) | `hooks/useFittedPlanes`, `lib/{peakFitResults,clusterFigure,planeProfile}`, `Plot` | `pages/SpectraAnalysis` |
 | `pages/ProcessingRuns.tsx`, `pages/ProcessingRun.tsx` | Raw data processing (`/projects/:p/processing[/:run]`): run list; one run with three form steps beside spectrum, log and scripts | `components/processing/*`, `hooks/useProcessingRun` | `App.tsx` |
 | `components/processing/{ConvertStep,ProcessStep,RegisterForm}.tsx` | The three forms (values only, no script editing); `ConversionFields`/`ProcessingFields` draw them, `fields.tsx` holds the inputs | `lib/processing`, `api` | run page |
 | `components/processing/{NewRunDialog,BatchDialog}.tsx` | Start one run (optionally with another run's values) or several, one request each | `lib/processing`, `api` | runs page, run page |

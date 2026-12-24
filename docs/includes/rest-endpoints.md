@@ -1,7 +1,7 @@
 Every route the OpenAPI schema exports, grouped by tag. 🔒 marks a route that
 requires a bearer token.
 
-221 operations in 19 groups: admin 16, analysis 53, analysis-report 22, auth 8, capabilities 1, chemex 13, cpmg-analysis 11, dashboard-and-runs 3, exchange_fitting 11, experiments 2, filesystem 4, inspection 2, other 2, peak-fitting 11, processing 21, projects 13, spectral-density 5, structure 21, users 2.
+222 operations in 19 groups: admin 16, analysis 53, analysis-report 22, auth 8, capabilities 1, chemex 13, cpmg-analysis 11, dashboard-and-runs 3, exchange_fitting 11, experiments 2, filesystem 4, inspection 2, other 2, peak-fitting 12, processing 21, projects 13, spectral-density 5, structure 21, users 2.
 
 ## admin
 
@@ -225,11 +225,12 @@ requires a bearer token.
 | `GET` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/jobs/{job_id}` | Get Job Status | 🔒 |
 | `GET` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/jobs/{job_id}/logs` | Get Job Logs | 🔒 |
 | `GET` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/latest-job` | Get Latest Job | 🔒 |
-| `POST` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/plot-fitted-cluster` | Plot Fitted Cluster | 🔒 |
 | `POST` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/preview-clusters` | Cluster Preview | 🔒 |
 | `POST` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/recluster` | Recluster | 🔒 |
 | `POST` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/restore` | Restore Fitting | 🔒 |
 | `GET` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/results` | Get Fitting Results | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/results/clusters/{cluster_id}/planes/{plane}` | Get Cluster Surface | 🔒 |
+| `GET` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/results/planes` | Get Fitted Planes | 🔒 |
 | `POST` | `/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/run` | Run Fitting | 🔒 |
 
 ## processing

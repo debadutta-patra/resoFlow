@@ -21,6 +21,7 @@ from ..json_sync import save_peaktable_to_json, sync_project_to_json
 
 logger = logging.getLogger(__name__)
 
+from .cluster_surfaces import spectrum_noise
 from .io import Peaklist, PeaklistFormat, StrucEl
 from .fitting import (
     FitPeaksArgs, FitPeaksInput, Config,
@@ -238,6 +239,7 @@ def run_peak_fitting(
         dims=dims,
         max_cluster_size=max_cluster_size,
         to_fix=to_fix,
+        noise_sigma=spectrum_noise(peaklist.data),
     )
 
     config = Config(fit_method=fit_method)
@@ -270,6 +272,7 @@ def run_peak_fitting(
         "redchi_plane0": float(df[df["plane"] == 0]["redchi"].mean()) if "redchi" in df.columns and 0 in df["plane"].values else 0.0,
         "lineshape_used": lineshape,
         "fit_method_used": fit_method,
+        "statistics_per_plane": True,
     }
 
     return {
@@ -358,6 +361,7 @@ def fit_cluster_task(self, cluster_data: dict, fit_input_dict: dict, job_id: int
             dims=args_dict["dims"],
             to_fix=args_dict["to_fix"],
             verbose=False,
+            noise_sigma=args_dict.get("noise_sigma"),
         )
         config = Config(fit_method=fit_input_dict["config"]["fit_method"])
         
@@ -453,6 +457,8 @@ def compile_results_task(results_list, job_id: int):
             "avg_redchi": float(df["redchi"].mean()) if "redchi" in df.columns else 0.0,
             "lineshape_used": df["lineshape"].iloc[0] if not df.empty and "lineshape" in df.columns else "unknown",
             "fit_method_used": df["fit_method"].iloc[0] if not df.empty and "fit_method" in df.columns else "unknown",
+            # Results saved without this mark repeat the last plane's statistics on every plane.
+            "statistics_per_plane": True,
         }
         
         # Save to JSON
@@ -619,6 +625,7 @@ def dispatch_fitting_job(
         "config": {"fit_method": request_params.get("fit_method", "leastsq")},
         "args": {
             "noise": noise if noise is not None else float(peaklist.thres),
+            "noise_sigma": spectrum_noise(peaklist.data),
             "lineshape": request_params.get("lineshape", "PV"),
             "dims": dims,
             "to_fix": request_params.get("to_fix", ["fraction", "sigma", "center"]),
@@ -1134,6 +1141,7 @@ def fit_single_cluster(
         dims=dims,
         to_fix=to_fix,
         verbose=False,
+        noise_sigma=spectrum_noise(peaklist.data),
     )
     config = Config(fit_method=fit_method)
     # Only fit plane 0

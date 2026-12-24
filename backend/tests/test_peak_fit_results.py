@@ -1,0 +1,261 @@
+"""Per-plane fit statistics, cluster surfaces and plane values of a fitted spectrum."""
+
+import json
+from types import SimpleNamespace
+
+import nmrglue as ng
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app import database, models, security
+from app.main import app
+from app.services.fitting import cluster_surfaces
+from app.services.fitting.fitting import (
+    Config,
+    FitPeaksArgs,
+    FitPeaksInput,
+    fit_cluster_of_peaks,
+    prepare_group_of_peaks_for_fitting,
+    rename_columns_for_compatibility,
+)
+from app.services.fitting.lineshapes import (
+    Lineshape,
+    calculate_lineshape_specific_height_and_fwhm,
+    calculate_peak_centers_in_ppm,
+    calculate_peak_linewidths_in_hz,
+    pvoigt2d,
+)
+from app.services.fitting.plane_axis import plane_axis
+from app.services.fitting.service import _ensure_derived_columns, results_to_serializable
+from app.services.json_sync import save_fitting_to_json
+
+NOISE = 1000.0
+SHAPE = (5, 64, 128)
+DISTORTED = 2
+PEAKS = [("10ALA", 60.0, 30.0), ("17LEU", 67.0, 34.0)]
+
+
+@pytest.fixture(scope="module")
+def spectrum_path(tmp_path_factory):
+    """Two overlapping peaks in five planes; one plane holds a signal the model does not know."""
+    grid = np.array(np.meshgrid(np.arange(SHAPE[2]), np.arange(SHAPE[1])))
+    data = np.random.default_rng(1).normal(0, NOISE, SHAPE)
+    for plane, scale in enumerate([1.0, 0.5, 0.4, 0.1, 0.5]):
+        for _, x, y in PEAKS:
+            data[plane] += pvoigt2d(grid, scale * 2e6, x, y, 2.0, 1.5, 0.5).reshape(SHAPE[1:])
+    data[DISTORTED] += pvoigt2d(grid, 4e5, 56.0, 33.0, 1.0, 1.0, 0.0).reshape(SHAPE[1:])
+
+    udic = {"ndim": 3}
+    axes = [("ID", 1.0, 1.0, 1.0), ("15N", 1800.0, 60.8, 118 * 60.8), ("HN", 8000.0, 600.0, 8 * 600.0)]
+    for i, (label, sw, obs, car) in enumerate(axes):
+        udic[i] = dict(label=label, sw=sw, obs=obs, car=car, size=SHAPE[i], complex=False,
+                       encoding="direct" if i == 2 else "states", time=False, freq=True)
+    path = tmp_path_factory.mktemp("spectrum") / "test.ft2"
+    dic = ng.pipe.create_dic(udic)
+    dic["FDPIPEFLAG"] = 1.0  # one file for all planes
+    ng.pipe.write(str(path), dic, data.astype("float32"), overwrite=True)
+    return str(path)
+
+
+def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV):
+    spectrum = cluster_surfaces.read_planes(path)
+    peaks = _ensure_derived_columns(
+        pd.DataFrame([
+            {"INDEX": i, "ASS": name, "CLUSTID": 3, "MEMCNT": 2,
+             "X_PPM": spectrum.uc_f2.ppm(x), "Y_PPM": spectrum.uc_f1.ppm(y),
+             "X_RADIUS_PPM": 0.8, "Y_RADIUS_PPM": 3.0}
+            for i, (name, x, y) in enumerate(PEAKS)
+        ]),
+        spectrum,
+    )
+    args = FitPeaksArgs(noise=25 * NOISE, uc_dics={}, lineshape=lineshape, to_fix=list(to_fix),
+                        noise_sigma=cluster_surfaces.spectrum_noise(spectrum.data))
+    fit_input = FitPeaksInput(args=args, data=spectrum.data, config=Config(), plane_numbers=list(range(SHAPE[0])))
+    df = rename_columns_for_compatibility(
+        fit_cluster_of_peaks(prepare_group_of_peaks_for_fitting(3, peaks, fit_input))
+    )
+    df["lineshape"] = lineshape.value
+    df = calculate_lineshape_specific_height_and_fwhm(lineshape, df)
+    df = calculate_peak_linewidths_in_hz(calculate_peak_centers_in_ppm(df, spectrum), spectrum)
+    return results_to_serializable(df)
+
+
+def _save(rows, folder, uuid="abc"):
+    spectrum = SimpleNamespace(spectrum_uuid=uuid, id=1)
+    summary = {
+        "total_peaks_fitted": 2, "total_clusters": 1, "total_planes": SHAPE[0],
+        "avg_chisqr": 1.0, "statistics_per_plane": True,
+    }
+    return save_fitting_to_json(spectrum, str(folder), rows, summary, fitting_dir=str(folder / "fit"))
+
+
+def _clusters(json_path):
+    with open(json_path) as f:
+        return cluster_surfaces.group_by_cluster(cluster_surfaces.flatten_results(json.load(f)["results"]))
+
+
+def test_noise_is_recovered(spectrum_path):
+    data = cluster_surfaces.read_planes(spectrum_path).data
+    assert cluster_surfaces.spectrum_noise(data) == pytest.approx(NOISE, rel=0.1)
+    assert cluster_surfaces.spectrum_noise(np.zeros(SHAPE)) is None
+
+
+def test_each_plane_keeps_its_own_statistics(spectrum_path):
+    rows = [row for row in _fit(spectrum_path) if row["assignment"] == "10ALA"]
+    redchi = [row["redchi"] for row in sorted(rows, key=lambda r: r["plane"])]
+    assert int(np.argmax(redchi)) == DISTORTED
+    assert redchi[DISTORTED] > 3
+    assert all(value == pytest.approx(1.0, abs=0.35) for i, value in enumerate(redchi) if i != DISTORTED)
+
+
+@pytest.mark.parametrize("to_fix", [("fraction", "sigma", "center"), ()])
+def test_saved_fit_reproduces_chi_square_of_every_plane(spectrum_path, tmp_path, to_fix):
+    """Holds only if window, model and the parameters saved for each plane are those of the fit."""
+    clusters = _clusters(_save(_fit(spectrum_path, to_fix), tmp_path))
+    spectrum = cluster_surfaces.read_planes(spectrum_path)
+    for plane, peaks in clusters[3].items():
+        surface = cluster_surfaces.cluster_surface(spectrum, clusters[3], 3, plane)
+        points = sum(value is not None for row in surface["experimental"] for value in row)
+        assert points == peaks[0]["ndata"]
+        assert surface["misfit"] ** 2 * points == pytest.approx(peaks[0]["chisqr"], rel=1e-3)
+
+
+@pytest.mark.parametrize("lineshape", [Lineshape.G, Lineshape.L, Lineshape.V, Lineshape.PV_PV])
+def test_surface_matches_the_fit_for_other_lineshapes(spectrum_path, tmp_path, lineshape):
+    clusters = _clusters(_save(_fit(spectrum_path, lineshape=lineshape), tmp_path))
+    surface = cluster_surfaces.cluster_surface(cluster_surfaces.read_planes(spectrum_path), clusters[3], 3, 0)
+    peak = clusters[3][0][0]
+    assert surface["misfit"] ** 2 * peak["ndata"] == pytest.approx(peak["chisqr"], rel=1e-3)
+
+
+def test_shape_is_saved_per_plane_only_when_it_changes(spectrum_path, tmp_path):
+    fixed = json.load(open(_save(_fit(spectrum_path), tmp_path)))["results"][0]
+    assert "center_x" in fixed and "center_x" not in fixed["planes"][0]
+    free = json.load(open(_save(_fit(spectrum_path, ()), tmp_path)))["results"][0]
+    centres = [plane["center_x"] for plane in free["planes"]]
+    assert len(set(centres)) == SHAPE[0]
+    assert free["center_x"] == centres[0]
+
+
+def test_misfits_find_the_distorted_plane(spectrum_path, tmp_path):
+    clusters = _clusters(_save(_fit(spectrum_path), tmp_path))
+    misfits = cluster_surfaces.cluster_misfits(cluster_surfaces.read_planes(spectrum_path), clusters)[3]
+    assert len(misfits) == SHAPE[0]
+    assert int(np.argmax(misfits)) == DISTORTED
+
+
+def test_flat_results_are_read_too():
+    rows = [{"clustid": 1, "plane": 0}, {"clustid": 1, "plane": 1}]
+    assert cluster_surfaces.flatten_results(rows) == rows
+    assert list(cluster_surfaces.group_by_cluster(rows)[1]) == [0, 1]
+
+
+class TestPlaneAxis:
+    @staticmethod
+    def _spectrum(**fields):
+        base = dict(spectrum_uuid="abc", experiment_type=None, f3list_path=None, vclist_path=None,
+                    vdlist_path=None, t_relax=None, delay=None)
+        return SimpleNamespace(**{**base, **fields})
+
+    def test_offsets_leave_the_first_planes_as_reference(self, tmp_path):
+        path = tmp_path / "fq3list"
+        path.write_text("bf ppm\n101\n101.5\n")
+        axis = plane_axis(self._spectrum(experiment_type="CEST", f3list_path=str(path)), 3)
+        assert axis == {"name": "Offset", "unit": "ppm", "values": [None, 101.0, 101.5]}
+
+    def test_a_list_longer_than_the_planes_gives_no_values(self, tmp_path):
+        path = tmp_path / "fq3list"
+        path.write_text("101\n102\n103\n")
+        assert plane_axis(self._spectrum(experiment_type="CEST", f3list_path=str(path)), 2)["values"] is None
+
+    def test_cpmg_counts_become_frequencies(self, tmp_path):
+        path = tmp_path / "vclist"
+        path.write_text("0\n1\n4\n")
+        axis = plane_axis(self._spectrum(experiment_type="CPMG", vclist_path=str(path), t_relax=0.04), 3)
+        assert axis["values"] == [None, 25.0, 100.0]
+
+    def test_relaxation_delays(self, tmp_path):
+        path = tmp_path / "vdlist"
+        path.write_text("10m\n0.5\n")
+        axis = plane_axis(self._spectrum(experiment_type="T1", vdlist_path=str(path)), 2)
+        assert axis["values"] == [0.01, 0.5]
+
+    def test_no_list(self):
+        assert plane_axis(self._spectrum(experiment_type="CEST"), 4)["values"] is None
+
+
+class TestApi:
+    @pytest.fixture()
+    def api(self, spectrum_path, tmp_path):
+        engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+        session = sessionmaker(bind=engine)
+        models.Base.metadata.create_all(bind=engine)
+
+        def override():
+            db = session()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[database.get_db] = override
+        db = session()
+        users = [
+            models.User(email=f"{name}@test.com", full_name=name, is_active=True,
+                        hashed_password=security.get_password_hash("password123"))
+            for name in ("owner", "other")
+        ]
+        db.add_all(users)
+        db.commit()
+        project = models.Project(name="P", local_directory_path=str(tmp_path), user_id=users[0].id)
+        db.add(project)
+        db.commit()
+        spectrum = models.Spectrum(name="S", project_id=project.id, file_path=spectrum_path, is_fitted=True,
+                                   results_json_path=_save(_fit(spectrum_path), tmp_path))
+        db.add(spectrum)
+        db.commit()
+        headers = {
+            user.full_name: {"Authorization": f"Bearer {security.create_access_token({'sub': user.email})}"}
+            for user in users
+        }
+        base = f"/api/projects/{project.project_uuid}/spectra/{spectrum.spectrum_uuid}/fitting/results"
+        yield SimpleNamespace(client=TestClient(app), base=base, headers=headers, db=db, spectrum=spectrum)
+        db.close()
+        app.dependency_overrides.clear()
+
+    def test_planes_and_surface(self, api):
+        owner = api.headers["owner"]
+        planes = api.client.get(f"{api.base}/planes", headers=owner)
+        assert planes.status_code == 200, planes.text
+        body = planes.json()
+        assert body["n_planes"] == SHAPE[0] and body["message"] is None
+        assert int(np.argmax(body["misfits"]["3"])) == DISTORTED
+
+        surface = api.client.get(f"{api.base}/clusters/3/planes/{DISTORTED}", headers=owner).json()
+        assert surface["plane"] == DISTORTED
+        assert [peak["assignment"] for peak in surface["peaks"]] == ["10ALA", "17LEU"]
+        assert surface["misfit"] == pytest.approx(body["misfits"]["3"][DISTORTED])
+        assert len(surface["model"]) == len(surface["y_ppm"])
+        assert len(surface["model"][0]) == len(surface["x_ppm"])
+
+    def test_unknown_cluster_or_plane(self, api):
+        for path in ("clusters/9/planes/0", "clusters/3/planes/5", "clusters/3/planes/-1"):
+            assert api.client.get(f"{api.base}/{path}", headers=api.headers["owner"]).status_code == 404
+
+    def test_other_users_are_refused(self, api):
+        for path in ("planes", "clusters/3/planes/0"):
+            assert api.client.get(f"{api.base}/{path}", headers=api.headers["other"]).status_code == 403
+            assert api.client.get(f"{api.base}/{path}").status_code == 401
+
+    def test_planes_without_the_spectrum(self, api):
+        api.spectrum.file_path = "/nowhere/test.ft2"
+        api.db.commit()
+        body = api.client.get(f"{api.base}/planes", headers=api.headers["owner"]).json()
+        assert body["misfits"] == {} and "not found" in body["message"]
+        reply = api.client.get(f"{api.base}/clusters/3/planes/0", headers=api.headers["owner"])
+        assert reply.status_code == 409

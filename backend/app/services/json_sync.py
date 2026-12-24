@@ -143,11 +143,23 @@ def save_fitting_to_json(spectrum: models.Spectrum, project_path: str, results: 
     if not project_path or not os.path.isdir(project_path):
         return None
 
-    # Identify fields that vary by plane
+    # Fields that always belong to a plane. Position, width and the other shape parameters are
+    # added for a peak when they were free to change between its planes; the peak itself then
+    # keeps the values of its first plane.
     plane_varying_fields = {
         "plane", "amp", "amp_err", "height", "height_err", 
-        "chisqr", "redchi", "residual_sum", "aic", "fit_status"
+        "chisqr", "redchi", "residual_sum", "aic", "bic", "nfev", "fit_status"
     }
+    first_rows = {}
+    extra_fields = {}
+    for row in results:
+        assignment = row.get("assignment", "unassigned")
+        first = first_rows.setdefault(assignment, row)
+        if first is not row:
+            extra_fields.setdefault(assignment, set()).update(
+                k for k, v in row.items()
+                if k not in plane_varying_fields and v != first.get(k)
+            )
 
     # Transform flat results into nested structure by assignment
     nested_results = []
@@ -169,7 +181,7 @@ def save_fitting_to_json(spectrum: models.Spectrum, project_path: str, results: 
         
         # Add plane-specific data
         plane_data = {}
-        for k in plane_varying_fields:
+        for k in plane_varying_fields | extra_fields.get(assignment, set()):
             if k in row:
                 plane_data[k] = row[k]
         

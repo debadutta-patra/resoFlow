@@ -1,0 +1,121 @@
+/** One row per fitted peak, with its values in the chosen plane. */
+import React from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  formatFixed,
+  formatIntensity,
+  misfitAt,
+  worstMisfit,
+  type FitPeak,
+  type FittedPlanes,
+  type PeakSortKey,
+} from '../../lib/peakFitResults';
+
+const COLUMNS: { key: PeakSortKey; label: string; title?: string }[] = [
+  { key: 'assignment', label: 'Peak' },
+  { key: 'height', label: 'Height', title: 'In the chosen plane' },
+  { key: 'misfit', label: 'Misfit', title: 'RMS residual of the cluster in the chosen plane, in units of the noise. About 1 means only noise is left.' },
+  { key: 'worst', label: 'Worst misfit', title: 'Largest misfit over all planes, and the plane it is in' },
+  { key: 'cluster', label: 'Cluster', title: 'Cluster, and how many peaks were fitted together' },
+  { key: 'amp', label: 'Amplitude', title: 'Fitted volume in the chosen plane' },
+  { key: 'center_x_ppm', label: 'X (ppm)' },
+  { key: 'center_y_ppm', label: 'Y (ppm)' },
+  { key: 'fwhm_x_hz', label: 'FWHM X (Hz)' },
+  { key: 'fwhm_y_hz', label: 'FWHM Y (Hz)' },
+];
+
+interface Props {
+  peaks: FitPeak[];
+  selectedId: number | null;
+  plane: number;
+  planes: FittedPlanes | null;
+  sort: { key: PeakSortKey; ascending: boolean };
+  onSort: (key: PeakSortKey) => void;
+  onSelect: (peak: FitPeak) => void;
+  onSelectPlane: (peak: FitPeak, plane: number) => void;
+}
+
+const PeakTable: React.FC<Props> = ({ peaks, selectedId, plane, planes, sort, onSort, onSelect, onSelectPlane }) => (
+  <div className="overflow-auto max-h-[44rem] rounded-lg border border-slate-200 dark:border-slate-700">
+    <table className="w-full text-xs tabular-nums">
+      <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+        <tr>
+          {COLUMNS.map(({ key, label, title }) => (
+            <th
+              key={key}
+              aria-sort={sort.key === key ? (sort.ascending ? 'ascending' : 'descending') : undefined}
+              className="text-left font-semibold whitespace-nowrap"
+            >
+              <button
+                type="button"
+                title={title}
+                onClick={() => onSort(key)}
+                className="flex items-center gap-1 w-full px-3 py-2.5 text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
+              >
+                {label}
+                {sort.key === key && (sort.ascending ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
+              </button>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+        {peaks.map(peak => {
+          const row = peak.planes.get(plane);
+          const worst = worstMisfit(planes, peak.clusterId);
+          const isSelected = peak.id === selectedId;
+          return (
+            <tr
+              key={peak.id}
+              data-peak={peak.id}
+              aria-selected={isSelected}
+              onClick={() => onSelect(peak)}
+              className={`cursor-pointer whitespace-nowrap text-slate-900 dark:text-slate-200 ${
+                isSelected ? 'bg-blue-100 dark:bg-blue-900/40' : 'hover:bg-blue-50 dark:hover:bg-blue-900/20'
+              }`}
+            >
+              <td className="px-3 py-2 font-medium">{peak.assignment}</td>
+              <td className="px-3 py-2" title={`± ${formatIntensity(row?.height_err)}`}>{formatIntensity(row?.height)}</td>
+              <td className="px-3 py-2">{formatFixed(misfitAt(planes, peak.clusterId, plane), 1)}</td>
+              <td className="px-3 py-1">
+                {worst ? (
+                  <button
+                    type="button"
+                    title={`Show plane ${worst.plane}`}
+                    onClick={event => {
+                      event.stopPropagation();
+                      onSelectPlane(peak, worst.plane);
+                    }}
+                    className="px-1 -mx-1 py-1 rounded underline decoration-dotted underline-offset-2 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    {worst.misfit.toFixed(1)} (plane {worst.plane})
+                  </button>
+                ) : (
+                  '—'
+                )}
+              </td>
+              <td className="px-3 py-2">
+                {peak.clusterId ?? '—'}
+                {peak.clusterSize > 1 && ` (${peak.clusterSize} peaks)`}
+              </td>
+              <td className="px-3 py-2" title={`± ${formatIntensity(row?.amp_err)}`}>{formatIntensity(row?.amp)}</td>
+              <td className="px-3 py-2">{formatFixed(row?.center_x_ppm, 4)}</td>
+              <td className="px-3 py-2">{formatFixed(row?.center_y_ppm, 4)}</td>
+              <td className="px-3 py-2">{formatFixed(row?.fwhm_x_hz, 2)}</td>
+              <td className="px-3 py-2">{formatFixed(row?.fwhm_y_hz, 2)}</td>
+            </tr>
+          );
+        })}
+        {peaks.length === 0 && (
+          <tr>
+            <td colSpan={COLUMNS.length} className="px-3 py-8 text-center text-slate-900 dark:text-slate-200">
+              No peak matches the search.
+            </td>
+          </tr>
+        )}
+      </tbody>
+    </table>
+  </div>
+);
+
+export default PeakTable;

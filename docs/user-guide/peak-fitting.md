@@ -67,13 +67,40 @@ The **Loaded Peaks** table has a **Fit** checkbox on every row. Clearing it excl
 
 ## Reading the results
 
-When fitting finishes, a summary strip shows the number of peaks, clusters and planes, the average χ² and reduced χ², the lineshape and the algorithm. Below it, a sortable table lists amplitude, position, FWHM, height and fit statistics, one row per peak per plane.
+**Peak Fitting Results** shows one plane at a time. A summary strip gives the number of peaks, clusters and planes, the median misfit, the mean reduced χ², the lineshape and the algorithm.
 
-- **Export CSV** downloads the raw table.
+### Choosing a plane
+
+Move the **Plane** slider, or press ++left++ and ++right++. The slider also shows what the plane was recorded with: the CEST offset, the CPMG frequency or the relaxation delay. This needs a list on the spectrum with one entry per plane; otherwise only the plane number is shown. Plane 0 is the reference of a CEST or CPMG experiment.
+
+### The table
+
+The table has one row per peak. Height, amplitude and misfit are those of the chosen plane. Press ++up++ and ++down++ to go through the peaks, or click a column title to sort.
+
+**Misfit** is the typical size of the residuals in the peak's cluster, divided by the noise of the spectrum. A value near 1 means that the model describes the data to within the noise. **Worst misfit** names the plane where the cluster fits least well; click it to go there. Peaks of one cluster are fitted together and share these values.
+
+A strong peak can have a misfit well above 1 and still be fitted well, because a small error in its shape is large compared with the noise. Compare it with the **largest residual**, given as a percentage of the strongest point.
+
+### Data and fit
+
+Next to the table, the selected cluster is drawn in the chosen plane.
+
+- **3D** shows the data as a solid mesh, the fit as a dashed mesh, and the residuals (data − fit) as the colour of the surface. Drag to rotate and scroll to zoom. The view stays as you set it when you change the plane.
+- **Contours** shows the data, the model and the residuals as separate plots.
+- **Same scale in all planes** keeps the height scale fixed, so that intensities can be compared between planes.
+
+Below it, the height and the misfit of the peak are plotted over all planes. Click a point to go to that plane.
+
+### Exporting
+
+- **Export CSV** downloads the values of every peak in every plane.
 - **Export PDF Report** creates a formatted report.
 
+!!! note "Fits made with an older version"
+    Older versions saved the χ² of the last plane for every plane. For such a fit the χ² is not shown; run the fit again to get it. Heights and amplitudes are not affected.
+
 !!! example "Screenshot placeholder · `peak-fitting-results`"
-    The results summary strip and the per-peak results table after a completed fit.
+    The results table beside the 3D view of a cluster, after a completed fit.
     Save as `assets/screens/peak-fitting-results-light.png` and `-dark.png`.
 
 !!! tip "Height or amplitude"

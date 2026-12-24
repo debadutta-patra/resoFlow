@@ -7,39 +7,12 @@ from ..spin_system import SpinSystemKey
 from ..chemex_registry import MODULE_METADATA
 from ..cpmg_reduction import compute_r2eff_profile, compute_rex_and_flatness, estimate_delta_omega_fast_exchange
 
-def build_cpmg_experiment(
-    block_settings: Dict[str, Any],
-    spectrum: Any,
-    out_data_dir: str,
-    toml_path: str,
-    include: List[str],
-    exclude: List[str]
-) -> GeneratedExperiment:
-    """Build a CPMG experiment (one spectrum -> one block)."""
-    b0_val = getattr(spectrum, "b0", None)
-    if b0_val is None:
-        raise ValueError(f"Spectrum '{spectrum.name}' is missing B0 (static field)")
+def cpmg_cycles(spectrum: Any, t2: float) -> List[float]:
+    """CPMG cycle count of each plane, from the spectrum's delay or counter list.
 
-    t2 = getattr(spectrum, "t_relax", None)
-    if t2 is None or t2 <= 0:
-        # Fallback to the block setting if missing, but typically we want spectrum's t_relax
-        t2 = float(block_settings.get("time_t2", 0.04))
-
-    carr = getattr(spectrum, "carrier", None)
-    if carr is None:
-        carr = float(block_settings.get("carrier", 117.0))
-
-    if not getattr(spectrum, "results_json_path", None) or not os.path.exists(spectrum.results_json_path):
-        raise ValueError(f"Spectrum '{spectrum.name}' peak fitting results not found")
-
-    selected_module = block_settings.get("module_name", "cpmg_15n_ip")
-    meta = MODULE_METADATA.get(selected_module, {})
-    xi_ratio = meta.get("xi_ratio", 0.101329118)
-
-    use_height = block_settings.get("use_height", False)
-    val_field = "height" if use_height else "amp"
-    err_field = "height_err" if use_height else "amp_err"
-
+    A list holds cycle counts, pulsing frequencies (Hz) or tau delays (s); the last two are
+    recognised by their size and converted with the relaxation delay ``t2`` (s).
+    """
     raw_vals = []
     is_vdlist = False
     list_path = None
@@ -76,6 +49,43 @@ def build_cpmg_experiment(
                     ncycs.append(float(round(nu * t2)))
         else:
             ncycs = [float(round(v)) for v in raw_vals]
+    return ncycs
+
+
+def build_cpmg_experiment(
+    block_settings: Dict[str, Any],
+    spectrum: Any,
+    out_data_dir: str,
+    toml_path: str,
+    include: List[str],
+    exclude: List[str]
+) -> GeneratedExperiment:
+    """Build a CPMG experiment (one spectrum -> one block)."""
+    b0_val = getattr(spectrum, "b0", None)
+    if b0_val is None:
+        raise ValueError(f"Spectrum '{spectrum.name}' is missing B0 (static field)")
+
+    t2 = getattr(spectrum, "t_relax", None)
+    if t2 is None or t2 <= 0:
+        # Fallback to the block setting if missing, but typically we want spectrum's t_relax
+        t2 = float(block_settings.get("time_t2", 0.04))
+
+    carr = getattr(spectrum, "carrier", None)
+    if carr is None:
+        carr = float(block_settings.get("carrier", 117.0))
+
+    if not getattr(spectrum, "results_json_path", None) or not os.path.exists(spectrum.results_json_path):
+        raise ValueError(f"Spectrum '{spectrum.name}' peak fitting results not found")
+
+    selected_module = block_settings.get("module_name", "cpmg_15n_ip")
+    meta = MODULE_METADATA.get(selected_module, {})
+    xi_ratio = meta.get("xi_ratio", 0.101329118)
+
+    use_height = block_settings.get("use_height", False)
+    val_field = "height" if use_height else "amp"
+    err_field = "height_err" if use_height else "amp_err"
+
+    ncycs = cpmg_cycles(spectrum, t2)
 
     is_1h = any(k in selected_module.lower() for k in ["1h", "hn", "methyl_1h", "ch3"])
     AA_MAP = {

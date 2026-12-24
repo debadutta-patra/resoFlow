@@ -322,6 +322,8 @@ class PeakFittingSummary(BaseModel):
     redchi_plane0: Optional[float] = None
     lineshape_used: Optional[str] = "unknown"
     fit_method_used: Optional[str] = "unknown"
+    # False for fits saved when every plane carried the last plane's statistics.
+    statistics_per_plane: bool = False
 
 class PeakFittingResponse(BaseModel):
     results: list
@@ -351,17 +353,6 @@ class SingleClusterFitRequest(BaseModel):
     to_fix: List[str] = ["fraction", "sigma", "center"]
     use_persistent_peaktable: bool = False
 
-class PlotFittedClusterRequest(BaseModel):
-    cluster_id: int
-    fitted_peaks: list
-    plane: int = 0
-    peaklist_format: str = "pipe"
-    dims: List[int] = [0, 1, 2]
-    lineshape: str = "PV"
-    clustering_method: str = "auto"
-    struc_el: str = "disk"
-    struc_size: List[int] = [3]
-
 class ExportPDFRequest(PeakFittingRequest):
     """Request to export all cluster fits as a PDF."""
     results: List[dict]
@@ -389,6 +380,40 @@ class SingleClusterFitResponse(BaseModel):
     cluster_id: int
     peaks_in_cluster: int
     peak_annotations: list = []  # [{label, x_ppm, y_ppm, z_intensity, volume, height}]
+
+class PlaneAxis(BaseModel):
+    name: str
+    unit: str = ""
+    values: Optional[List[Optional[float]]] = None  # null entry: reference plane
+
+class FittedPlanesResponse(BaseModel):
+    n_planes: int
+    axis: PlaneAxis
+    # Per cluster, the RMS residual of each plane in units of the spectrum noise.
+    misfits: Dict[int, List[Optional[float]]]
+    message: Optional[str] = None  # why there are no misfits
+
+class SurfacePeak(BaseModel):
+    assignment: str
+    x_ppm: Optional[float] = None
+    y_ppm: Optional[float] = None
+    height: Optional[float] = None
+
+class ClusterSurfaceResponse(BaseModel):
+    cluster_id: int
+    plane: int
+    x_ppm: List[float]
+    y_ppm: List[float]
+    xlabel: str
+    ylabel: str
+    experimental: List[List[Optional[float]]]  # null outside the fitting window
+    model: List[List[Optional[float]]]
+    residuals: List[List[Optional[float]]]
+    intensity_range: List[float]  # of this cluster over all planes
+    noise_sigma: Optional[float] = None
+    misfit: Optional[float] = None
+    largest_residual: Optional[float] = None  # fraction of the strongest point
+    peaks: List[SurfacePeak]
 
 # Jobs
 class JobBase(BaseModel):
