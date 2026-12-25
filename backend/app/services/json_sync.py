@@ -214,6 +214,29 @@ def save_fitting_to_json(spectrum: models.Spectrum, project_path: str, results: 
     return filepath
 
 
+def _path_of_own_result(raw_path: Optional[str], resolved_dir: str) -> Optional[str]:
+    """The path of a result inside the project, for one written where the project had another path.
+
+    A project used natively and in containers holds results as ``../../data/projects/…/cest_fitting/…``
+    or as absolute paths of the other place. When the project has the same file in its own result
+    folder, that relative path is returned; it still has to be authorized like any other. All other
+    paths are returned as they are.
+    """
+    if not raw_path or not str(raw_path).strip():
+        return raw_path
+    val = str(raw_path).strip()
+    root = os.path.normpath(resolved_dir)
+    if os.path.normpath(os.path.join(root, val)).startswith(root + os.sep):
+        return raw_path
+    parts = Path(val).parts
+    for i, part in enumerate(parts):
+        if part.endswith("_fitting") or part == "peaktables":
+            tail = parts[i:]
+            if ".." not in tail and os.path.isfile(os.path.join(root, *tail)):
+                return os.path.join(*tail)
+    return raw_path
+
+
 def _resolve_import_path(
     raw_path: Optional[str],
     resolved_dir: str,
@@ -337,22 +360,22 @@ def load_project_from_json(
                 fit_file = s_data.get("fitting_file")
                 if fit_file:
                     s_data["results_json_path"] = _resolve_import_path(
-                        fit_file, resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
+                        _path_of_own_result(fit_file, resolved_dir), resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
                     )
                 elif s_data.get("results_json_path"):
                     s_data["results_json_path"] = _resolve_import_path(
-                        s_data["results_json_path"], resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
+                        _path_of_own_result(s_data["results_json_path"], resolved_dir), resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
                     )
 
                 # Resolve peaktable path
                 peaktable_file = s_data.get("peaktable_file")
                 if peaktable_file:
                     s_data["peaktable_json_path"] = _resolve_import_path(
-                        peaktable_file, resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
+                        _path_of_own_result(peaktable_file, resolved_dir), resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
                     )
                 elif s_data.get("peaktable_json_path"):
                     s_data["peaktable_json_path"] = _resolve_import_path(
-                        s_data["peaktable_json_path"], resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
+                        _path_of_own_result(s_data["peaktable_json_path"], resolved_dir), resolved_dir, auth_ctx=auth_ctx, require_within_project=(auth_ctx is not None and auth_ctx.is_multi_user), db=db
                     )
                 else:
                     cand = os.path.join(resolved_dir, "peaktables", f"peaktable_{s_uuid}.json")
@@ -382,7 +405,7 @@ def load_project_from_json(
     if auth_ctx is not None:
         for a in analyses:
             for rel_key, abs_key in (("results_file", "results_path"), ("log_file", "log_path")):
-                raw_val = a.get(rel_key) or a.get(abs_key)
+                raw_val = _path_of_own_result(a.get(rel_key) or a.get(abs_key), resolved_dir)
                 if raw_val:
                     a[abs_key] = _resolve_import_path(
                         raw_val,
