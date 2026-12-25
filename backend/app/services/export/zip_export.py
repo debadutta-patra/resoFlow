@@ -32,9 +32,8 @@ import zipfile
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Generator, List, Optional, Set, Tuple, Union
+from typing import Any, Callable, Dict, Generator, List, Optional, Sequence, Set, Tuple, Union
 
-from ..fitting.chemex_output import parse_output_tree
 from ..fitting.config_paths import check_run_inputs, project_root_of
 from ..path_auth import open_beneath
 from ..reporting.formatting import format_with_error
@@ -43,12 +42,17 @@ from ..processing import CITATION
 from ..reporting.provenance import extract_report_provenance
 from ..reporting.report_generator import generate_modern_pdf_report
 from ..reporting.uncertainty import UncertaintyResolver, UncertaintySource, ParameterStatus
+from ..results_bundle.artifacts import get_or_render_artifact
+from ..results_bundle.fingerprint import invalidate_fingerprint_cache
 from ...security import SECRET_KEY
 
 logger = logging.getLogger(__name__)
 
 # Fixed deterministic timestamp for archive reproducibility
 DETERMINISTIC_DATETIME: Tuple[int, int, int, int, int, int] = (2026, 1, 1, 0, 0, 0)
+
+# Compressed formats: deflating them again takes time and saves next to nothing.
+STORED_SUFFIXES = (".npz", ".pdf", ".png")
 
 # Expiration-indexed single-use token registry (jti/token -> exp epoch).
 # Only expired entries are pruned so active tokens cannot be replayed by flooding.
@@ -284,6 +288,39 @@ To verify cryptographic file integrity, run:
 """
 
 
+def _report_pdf(
+    run_dir: Path,
+    analysis_name: str,
+    analysis_type: str,
+    style: str,
+    chemex_image_digest: Optional[str],
+    fixed_timestamp: str,
+    excluded_residues: Optional[Sequence[str]],
+    spectra_processing: Optional[List[Dict[str, Any]]],
+) -> bytes:
+    """The PDF report: the cached one of the results bundle if there is one, as it is slow to render."""
+    options: Dict[str, Any] = {
+        "analysis_name": analysis_name,
+        "analysis_type": analysis_type,
+        "style": style,
+        "chemex_image_digest": chemex_image_digest,
+        "excluded_residues": excluded_residues,
+        "spectra_processing": spectra_processing,
+    }
+    if (run_dir / "results" / "manifest.json").is_file():
+        # The run may have been fitted again, by a worker, since this process last looked.
+        invalidate_fingerprint_cache(run_dir)
+        try:
+            pdf_path = get_or_render_artifact(run_dir=run_dir, kind="report", **options)
+            with open_beneath(project_root_of(run_dir), pdf_path, "rb") as f:
+                return f.read()
+        except OSError as exc:  # e.g. a project folder mounted read-only
+            logger.warning("Could not use the report cache of %s: %s", run_dir.name, exc)
+    return generate_modern_pdf_report(
+        analysis_dir=run_dir, fixed_timestamp=fixed_timestamp, **options
+    ).getvalue()
+
+
 def stream_analysis_zip(
     analysis_dir: Union[str, Path],
     analysis_name: str,
@@ -295,6 +332,7 @@ def stream_analysis_zip(
     chemex_image_digest: Optional[str] = None,
     fixed_timestamp: Optional[str] = None,
     spectra_processing: Optional[List[Dict[str, Any]]] = None,
+    excluded_residues: Optional[Sequence[str]] = None,
 ) -> Generator[bytes, None, None]:
     """
     Stream a deterministic ZIP archive of an analysis without buffering in memory.
@@ -333,16 +371,16 @@ def stream_analysis_zip(
         pb_sigma=((pb_r.sigma / 100.0 if pb_r.sigma else None) if (pb_r.unit == "%") else pb_r.sigma),
     )
 
-    pdf_buffer = generate_modern_pdf_report(
-        analysis_dir=a_path,
+    pdf_bytes = _report_pdf(
+        a_path,
         analysis_name=analysis_name,
         analysis_type=analysis_type,
         style=style,
         chemex_image_digest=chemex_image_digest,
         fixed_timestamp=ts_iso,
+        excluded_residues=excluded_residues,
         spectra_processing=spectra_processing,
     )
-    pdf_bytes = pdf_buffer.getvalue()
 
     csv_params_str = build_parameters_csv(resolver)
     csv_kinetics_str = build_derived_kinetics_csv(derived_dict)
@@ -500,7 +538,8 @@ def stream_analysis_zip(
     # Write each entry into the streaming ZIP and yield chunks
     for arch_path, stype, data_or_path in archive_entries:
         zinfo = zipfile.ZipInfo(filename=arch_path, date_time=DETERMINISTIC_DATETIME)
-        zinfo.compress_type = zipfile.ZIP_DEFLATED
+        stored = arch_path.lower().endswith(STORED_SUFFIXES)
+        zinfo.compress_type = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
         # Ensure standard Unix file permissions
         zinfo.external_attr = 0o644 << 16
 

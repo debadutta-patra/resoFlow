@@ -35,7 +35,7 @@ The reproducible archive is a ZIP of everything needed to check or repeat the an
 
 | Entry | Contents |
 | --- | --- |
-| `report.pdf` | The PDF report, with parameter metadata embedded |
+| `report.pdf` | The same PDF report as above, in the publication style |
 | `fitted_parameters.csv`, `fitted_parameters.json` | Machine-readable results; the JSON includes covariance |
 | `derived_kinetics.csv` | Derived quantities and how their errors were propagated |
 | `spectra_processing.json` | Values, NMRPipe scripts and versions of the spectra processed in resoFlow, if there are any |

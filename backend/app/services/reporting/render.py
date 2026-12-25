@@ -1110,10 +1110,13 @@ def build_report_context(
     sequence_rate_plot = None
     is_spectral_density = (model.analysis_type or "").upper() == "SDM"
 
+    # report.html shows a multi-step fit step by step, and none of the whole-report figures.
+    shows_steps = bool(model.is_multi_step and model.steps)
+
     with apply_report_style(style, palette=palette):
         spectral_density_data = build_spectral_density_data(model)
 
-        if is_spectral_density:
+        if is_spectral_density or shows_steps:
             # A spectral density analysis produces none of the artefacts the
             # remaining sections describe -- no exchange model, no decay or
             # dispersion profiles, no grid scan, no resampling tree. Rendering
@@ -1121,7 +1124,8 @@ def build_report_context(
             # Relaxation & Exchange Parameters" table with nothing in it, and
             # a page of empty NOT_IN_MODEL profile plots. They are skipped
             # rather than emitted empty, which also saves rendering one
-            # matplotlib figure per residue for nothing.
+            # matplotlib figure per residue for nothing. The same holds for a
+            # multi-step fit, whose figures are built per step below.
             kinetic_data = None
             profile_curves = None
             detailed_residues = None
@@ -1136,7 +1140,7 @@ def build_report_context(
             statistics_data = build_statistics_data(model)
             grid_1d_plots = build_grid_1d_data(model)
 
-        if model.is_multi_step and model.steps:
+        if shows_steps:
             for idx, step in enumerate(model.steps):
                 steps_data.append(build_step_context(step, model, idx + 1))
 
