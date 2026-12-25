@@ -1140,6 +1140,11 @@ const SpectraAnalysis: React.FC = () => {
               <button onClick={() => setClusterFitData(null)}
                 className="text-xs text-slate-900 dark:text-slate-200 hover:text-red-500 transition-colors">✕ Close</button>
             </div>
+            {clusterFitData.fit_params?.filter((row: any) => row.problem).map((row: any) => (
+              <p key={row.assignment} role="alert" className="px-4 py-2 text-xs font-medium text-amber-800 dark:text-amber-400">
+                The fit lost {row.assignment}. {row.problem}
+              </p>
+            ))}
             <ClusterFigure surface={clusterSurface} wide />
             
             {clusterFitData.peak_annotations && clusterFitData.peak_annotations.length > 0 && (
@@ -1228,7 +1233,8 @@ const SpectraAnalysis: React.FC = () => {
       setIsLoading(true);
       const response = await api.post(`/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting/restore`);
       if (response.data.results) {
-        setFitResults(response.data.results);
+        setFitResults(flattenResults(response.data.results));
+        setFitSummary(response.data.summary || null);
         setSpectrum((prev: any) => ({ ...prev, is_fitted: true }));
         setSuccessMsg('Successfully restored fitting from backup!');
         setTimeout(() => setSuccessMsg(''), 3000);

@@ -64,6 +64,12 @@ describe('surfaceFigure', () => {
     expect(labels('4ALA')).toEqual(['4ALA']);
     expect(labels()).toHaveLength(12);
   });
+
+  it('leaves out peaks the fit lost outside the window, which would stretch the axes', () => {
+    const peaks = [...surface.peaks, { assignment: '4ASN', x_ppm: -13000, y_ppm: 120, height: 5e6 }];
+    expect((surfaceFigure({ ...surface, peaks }, colors, false, '4ASN').data[3] as any).text).toEqual(['10ALA']);
+    expect((contourFigure({ ...surface, peaks }, 'model', colors, false).data[1] as any).x).toEqual([8.5]);
+  });
 });
 
 it('gives residual contours their own scale', () => {

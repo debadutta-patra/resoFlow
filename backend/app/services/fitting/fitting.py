@@ -194,6 +194,12 @@ def estimate_amplitude(peak, data):
     return amplitude_est
 
 
+# Smallest full width at half maximum, in points, that a fit starts from. A peak list without
+# linewidths gives 20 Hz, often a fraction of a point. Such a line is almost zero at every
+# point, so the solver cannot tell which way to go and loses the peak.
+MIN_STARTING_WIDTH = 2.0
+
+
 def make_param_dict(peaks, data, lineshape: Lineshape = Lineshape.PV):
     """Make dict of parameter names using prefix"""
 
@@ -207,22 +213,24 @@ def make_param_dict(peaks, data, lineshape: Lineshape = Lineshape.PV):
         # estimate peak volume
         amplitude_est = estimate_amplitude(peak, data)
         param_dict[str_form("amplitude")] = amplitude_est
-        # sigma linewidth esimate
-        param_dict[str_form("sigma_x")] = peak.XW / 2.0
-        param_dict[str_form("sigma_y")] = peak.YW / 2.0
+        # sigma linewidth estimate; only a starting value, the fit may go below the minimum
+        width_x = max(peak.XW, MIN_STARTING_WIDTH)
+        width_y = max(peak.YW, MIN_STARTING_WIDTH)
+        param_dict[str_form("sigma_x")] = width_x / 2.0
+        param_dict[str_form("sigma_y")] = width_y / 2.0
 
         match lineshape:
             case lineshape.V:
                 #  Voigt G sigma from linewidth esimate
-                param_dict[str_form("sigma_x")] = peak.XW / (
+                param_dict[str_form("sigma_x")] = width_x / (
                     2.0 * sqrt(2.0 * log2)
                 )  # 3.6013
-                param_dict[str_form("sigma_y")] = peak.YW / (
+                param_dict[str_form("sigma_y")] = width_y / (
                     2.0 * sqrt(2.0 * log2)
                 )  # 3.6013
                 #  Voigt L gamma from linewidth esimate
-                param_dict[str_form("gamma_x")] = peak.XW / 2.0
-                param_dict[str_form("gamma_y")] = peak.YW / 2.0
+                param_dict[str_form("gamma_x")] = width_x / 2.0
+                param_dict[str_form("gamma_y")] = width_y / 2.0
                 # height
                 # add height here
 

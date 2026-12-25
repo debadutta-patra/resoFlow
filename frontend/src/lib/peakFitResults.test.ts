@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   flattenResults,
+  lostPeaks,
   misfitAt,
   peaksFromRows,
   planeValue,
@@ -78,6 +79,17 @@ it('finds misfits', () => {
   expect(worstMisfit(planes, 9)).toBeNull();
 });
 
+it('lists lost peaks with the first plane they were lost in', () => {
+  const problem = 'The fitted position is outside the fitting window of the peak.';
+  const peaks = peaksFromRows(
+    flattenResults([
+      { assignment: '10ALA', clustid: 1, planes: [{ plane: 0 }, { plane: 2, problem }, { plane: 1, problem }] },
+      { assignment: '17LEU', clustid: 1, planes: [{ plane: 0 }, { plane: 1 }] },
+    ]),
+  );
+  expect(lostPeaks(peaks)).toEqual([{ peak: peaks[0], plane: 1, planeCount: 2 }]);
+});
+
 it('names what a plane was recorded with', () => {
   expect(planeValue(0, planes.axis)).toBe('reference');
   expect(planeValue(1, planes.axis)).toBe('106.5 ppm');
@@ -89,12 +101,12 @@ describe('resultsCsv', () => {
 
   it('holds the plane value, statistics and misfit', () => {
     const [header, line] = resultsCsv(rows, planes, true).split('\n');
-    expect(header.endsWith('chisqr,redchi,misfit_x_noise,Offset (ppm)')).toBe(true);
+    expect(header.endsWith('chisqr,redchi,misfit_x_noise,problem,Offset (ppm)')).toBe(true);
     expect(line.startsWith('"A,1",')).toBe(true);
-    expect(line.endsWith('3,1.5,2.5,106.5')).toBe(true);
+    expect(line.endsWith('3,1.5,2.5,,106.5')).toBe(true);
   });
 
   it('leaves out statistics that are those of another plane', () => {
-    expect(resultsCsv(rows, planes, false).split('\n')[1].endsWith(',,,2.5,106.5')).toBe(true);
+    expect(resultsCsv(rows, planes, false).split('\n')[1].endsWith(',,,2.5,,106.5')).toBe(true);
   });
 });

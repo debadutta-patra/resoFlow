@@ -95,6 +95,20 @@ The table has one row per peak. Height, amplitude and misfit are those of the ch
 
 A strong peak can have a misfit well above 1 and still be fitted well, because a small error in its shape is large compared with the noise. Compare it with the **largest residual**, given as a percentage of the strongest point.
 
+### Lost peaks
+
+A fit can end with a line that is no longer the peak you picked. A note above the results names these peaks; click one to go to the first plane it was lost in. In the table they have a warning sign. A peak counts as lost in a plane when the fitted line
+
+- has its position outside the fitting window, the ellipse given by the X and Y radius,
+- is narrower than one point of the spectrum, or
+- is wider than the fitting window.
+
+Do not use the height and amplitude of a lost peak. Analyses that use the fit still read them, so fit again with another lineshape or algorithm, or [exclude the residue](#excluding-residues) and fit again. A line that is only a little too wide can also mean that the radius is too small.
+
+A lost peak keeps its position in the saved peak table, so the next fit can start from there. If an older version saved a lost position, load the peaks from the peaklist file again.
+
+The check runs whenever results are opened, so it covers older fits too. A peak without a warning can still be fitted poorly: look at its misfit.
+
 ### Data and fit
 
 Next to the table, the selected cluster is drawn in the chosen plane.
@@ -107,7 +121,7 @@ Below it, the height and the misfit of the peak are plotted over all planes. Cli
 
 ### Exporting
 
-- **Export CSV** downloads the values of every peak in every plane.
+- **Export CSV** downloads the values of every peak in every plane. The `problem` column says why a peak counts as lost.
 - **Export PDF Report** creates a formatted report.
 
 !!! note "Fits made with an older version"

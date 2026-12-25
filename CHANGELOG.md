@@ -10,6 +10,7 @@
 - Backups include the settings file, can go to another disk (`RESOFLOW_BACKUP_DIR`) and can include project files (`RESOFLOW_BACKUP_PROJECTS`).
 - Peak fitting results show one row per peak for a chosen plane instead of one row per peak and plane. A slider, the arrow keys or a click on the intensity profile change the plane, which is labelled with its offset, CPMG frequency or delay.
 - A 3D view of the data and the fit of each cluster, coloured by the residuals, and a misfit relative to the noise that shows the worst plane of each peak.
+- Peak fitting names the peaks a fit lost: those whose fitted line left its window, or became narrower than a point or wider than the window. Older fits are checked too.
 - Experimental, off by default (`RESOFLOW_ENABLE_PROCESSING`): process raw Bruker pseudo-3D data into spectra with NMRPipe, from a page with forms for the values and a viewer for the FIDs and the spectrum. The phases of both axes can be found automatically or set by hand. The CEST list and its carrier are filled in from the recorded data. Data can be processed again later, and the result replaces the spectrum in the project or is added beside it. The values of one run can be applied to several other experiments at once. States-TPPI data, axes recorded in reverse and experiments stopped early are recognised. Reports and archives record how each spectrum was processed. `./deploy/install.sh --with-nmrpipe` turns it on and builds the image from the official download.
 
 ### Security
@@ -23,6 +24,9 @@
 
 ### Fixed
 
+- Peak fits with the Gaussian or PV_PV lineshape could lose the peak and save a meaningless position and amplitude without a message, mostly when the peak list has no linewidths. Fits now start from a width of at least two points. Run such a fit again if its misfit is large or a position is far from its peak.
+- The position of a peak that a fit lost was written into the saved peak table, so the next fit from that table started in the wrong place. The peak now keeps its position.
+- Restoring the previous peak fit showed no heights until the page was opened again.
 - Peak fits saved the χ², reduced χ², AIC and BIC of the last plane for every plane, and weighted them by the contour threshold instead of the noise. Run a fit again to correct them; heights and amplitudes were right.
 - Positions and widths that were free to change between planes were saved for the first plane only.
 - Peak fitting always used Levenberg–Marquardt, whatever algorithm was chosen, and reported the chosen one. The chosen algorithm now runs in every plane; fits made with the default are unchanged. Nelder–Mead is no longer offered, because it can lose a peak without an error message.

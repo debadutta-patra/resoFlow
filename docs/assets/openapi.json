@@ -20209,7 +20209,7 @@
     },
     "/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/results": {
       "get": {
-        "description": "Load previously saved fitting results from JSON.",
+        "description": "Load previously saved fitting results; a plane in which a peak was lost has a `problem`.",
         "operationId": "get_fitting_results_api_projects__project_uuid__spectra__spectrum_uuid__fitting_results_get",
         "parameters": [
           {

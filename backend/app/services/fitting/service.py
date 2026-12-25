@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 from .cluster_surfaces import spectrum_noise
 from .io import Peaklist, PeaklistFormat, StrucEl
+from .fit_check import peak_problem
 from .fitting import (
     FitPeaksArgs, FitPeaksInput, Config,
     fit_peak_clusters, FitPeaksResult,
@@ -85,6 +86,16 @@ def _ensure_derived_columns(df: pd.DataFrame, peaklist: Any) -> pd.DataFrame:
         df["include"] = "yes"
         
     return df
+
+
+def _take_fitted_positions(cluster_df: pd.DataFrame) -> None:
+    """Move peaks to their fitted positions; a peak the fit lost stays where it was picked.
+
+    These positions go into the saved peak table, which the next fit can start from.
+    """
+    kept = [peak_problem(row) is None for row in cluster_df.to_dict("records")]
+    cluster_df.loc[kept, "X_PPM"] = cluster_df["center_x_ppm"]
+    cluster_df.loc[kept, "Y_PPM"] = cluster_df["center_y_ppm"]
 
 
 def _drop_out_of_range_positions(peaklist, context: str) -> int:
@@ -389,8 +400,7 @@ def fit_cluster_task(self, cluster_data: dict, fit_input_dict: dict, job_id: int
         
         # Update X_PPM and Y_PPM with fitted values
         if "center_x_ppm" in cluster_df.columns and "center_y_ppm" in cluster_df.columns:
-            cluster_df["X_PPM"] = cluster_df["center_x_ppm"]
-            cluster_df["Y_PPM"] = cluster_df["center_y_ppm"]
+            _take_fitted_positions(cluster_df)
         
         # Update progress in DB
         if job:
@@ -1173,8 +1183,7 @@ def fit_single_cluster(
     
     # Update X_PPM and Y_PPM with fitted values
     if "center_x_ppm" in cluster_df.columns and "center_y_ppm" in cluster_df.columns:
-        cluster_df["X_PPM"] = cluster_df["center_x_ppm"]
-        cluster_df["Y_PPM"] = cluster_df["center_y_ppm"]
+        _take_fitted_positions(cluster_df)
         
         # Update the in-memory peaklist dataframe with fitted positions (Plane 0 only)
         if "plane" in cluster_df.columns:
@@ -1183,8 +1192,8 @@ def fit_single_cluster(
                 # assignments are unique in this context
                 mask = peaklist.df["ASS"] == row["assignment"]
                 if mask.any():
-                    peaklist.df.loc[mask, "X_PPM"] = row["center_x_ppm"]
-                    peaklist.df.loc[mask, "Y_PPM"] = row["center_y_ppm"]
+                    peaklist.df.loc[mask, "X_PPM"] = row["X_PPM"]
+                    peaklist.df.loc[mask, "Y_PPM"] = row["Y_PPM"]
 
         # 7.5 Save the updated peaktable to JSON sidecar
         db = SessionLocal()

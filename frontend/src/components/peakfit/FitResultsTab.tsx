@@ -5,10 +5,12 @@ import ClusterFigure from './ClusterFigure';
 import PeakTable from './PeakTable';
 import PlaneBar from './PlaneBar';
 import PlaneProfile from './PlaneProfile';
+import LostPeaksNote from './LostPeaksNote';
 import { useClusterSurface, useFittedPlanes } from '../../hooks/useFittedPlanes';
 import {
   formatFixed,
   formatIntensity,
+  lostPeaks,
   misfitAt,
   peaksFromRows,
   planeValue,
@@ -42,6 +44,7 @@ interface Props {
 
 const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log, isExportingPdf, onExportPdf }) => {
   const peaks = useMemo(() => peaksFromRows(rows), [rows]);
+  const lost = useMemo(() => lostPeaks(peaks), [peaks]);
   const planeCount = useMemo(() => 1 + Math.max(0, ...rows.map(row => row.plane ?? 0)), [rows]);
   const { planes, error: planesError } = useFittedPlanes(base, rows);
 
@@ -148,6 +151,17 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
         </div>
       )}
 
+      {lost.length > 0 && (
+        <LostPeaksNote
+          className={NOTE}
+          lost={lost}
+          onSelect={(peak, next) => {
+            setSelectedId(peak.id);
+            choosePlane(next);
+          }}
+        />
+      )}
+
       {stats.length > 0 && (
         <dl className="flex flex-wrap gap-3">
           {stats.map(([label, value]) => (
@@ -224,6 +238,11 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
                       neighbours.length > 8 ? ` and ${neighbours.length - 8} more` : ''
                     }`}
                 </p>
+                {row?.problem && (
+                  <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-400">
+                    {row.problem} Do not use its height and amplitude.
+                  </p>
+                )}
               </header>
               {surfaceError ? (
                 <p className="flex items-start gap-1.5 px-4 py-6 text-xs text-red-700 dark:text-red-500">
