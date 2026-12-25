@@ -46,29 +46,51 @@ DISTORTED = 2
 PEAKS = [("10ALA", 60.0, 30.0), ("17LEU", 67.0, 34.0)]
 
 
-@pytest.fixture(scope="module")
-def spectrum_path(tmp_path_factory):
-    """Two overlapping peaks in five planes; one plane holds a signal the model does not know."""
-    grid = np.array(np.meshgrid(np.arange(SHAPE[2]), np.arange(SHAPE[1])))
-    data = np.random.default_rng(1).normal(0, NOISE, SHAPE)
-    for plane, scale in enumerate([1.0, 0.5, 0.4, 0.1, 0.5]):
-        for _, x, y in PEAKS:
-            data[plane] += pvoigt2d(grid, scale * 2e6, x, y, 2.0, 1.5, 0.5).reshape(SHAPE[1:])
-    data[DISTORTED] += pvoigt2d(grid, 4e5, 56.0, 33.0, 1.0, 1.0, 0.0).reshape(SHAPE[1:])
+def _grid():
+    return np.array(np.meshgrid(np.arange(SHAPE[2]), np.arange(SHAPE[1])))
 
+
+def _planes(scales):
+    """The two peaks, with one scale per plane, and noise."""
+    data = np.random.default_rng(1).normal(0, NOISE, SHAPE)
+    for plane, scale in enumerate(scales):
+        for _, x, y in PEAKS:
+            data[plane] += pvoigt2d(_grid(), scale * 2e6, x, y, 2.0, 1.5, 0.5).reshape(SHAPE[1:])
+    return data
+
+
+def _write_spectrum(data, folder):
     udic = {"ndim": 3}
     axes = [("ID", 1.0, 1.0, 1.0), ("15N", 1800.0, 60.8, 118 * 60.8), ("HN", 8000.0, 600.0, 8 * 600.0)]
     for i, (label, sw, obs, car) in enumerate(axes):
         udic[i] = dict(label=label, sw=sw, obs=obs, car=car, size=SHAPE[i], complex=False,
                        encoding="direct" if i == 2 else "states", time=False, freq=True)
-    path = tmp_path_factory.mktemp("spectrum") / "test.ft2"
+    path = folder / "test.ft2"
     dic = ng.pipe.create_dic(udic)
     dic["FDPIPEFLAG"] = 1.0  # one file for all planes
     ng.pipe.write(str(path), dic, data.astype("float32"), overwrite=True)
     return str(path)
 
 
-def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV, method="leastsq"):
+@pytest.fixture(scope="module")
+def spectrum_path(tmp_path_factory):
+    """Two overlapping peaks in five planes; one plane holds a signal the model does not know."""
+    data = _planes([1.0, 0.5, 0.4, 0.1, 0.5])
+    data[DISTORTED] += pvoigt2d(_grid(), 4e5, 56.0, 33.0, 1.0, 1.0, 0.0).reshape(SHAPE[1:])
+    return _write_spectrum(data, tmp_path_factory.mktemp("spectrum"))
+
+
+CEST_DIP = [1.0, 0.5, 0.1, -0.05, 0.5]
+INTENSITY = 1000.0  # brings the amplitudes to 1e9, as in recorded spectra
+
+
+@pytest.fixture(scope="module")
+def dip_path(tmp_path_factory):
+    """The peaks pass through zero and come back, like the dip of a CEST profile."""
+    return _write_spectrum(INTENSITY * _planes(CEST_DIP), tmp_path_factory.mktemp("dip"))
+
+
+def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV, method="leastsq", noise=25 * NOISE):
     spectrum = cluster_surfaces.read_planes(path)
     peaks = _ensure_derived_columns(
         pd.DataFrame([
@@ -79,7 +101,7 @@ def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV, m
         ]),
         spectrum,
     )
-    args = FitPeaksArgs(noise=25 * NOISE, uc_dics={}, lineshape=lineshape, to_fix=list(to_fix),
+    args = FitPeaksArgs(noise=noise, uc_dics={}, lineshape=lineshape, to_fix=list(to_fix),
                         noise_sigma=cluster_surfaces.spectrum_noise(spectrum.data))
     fit_input = FitPeaksInput(args=args, data=spectrum.data, config=Config(method), plane_numbers=list(range(SHAPE[0])))
     df = rename_columns_for_compatibility(
@@ -237,6 +259,17 @@ class TestAlgorithms:
         expected, rows = _fit(spectrum_path, ()), _fit(spectrum_path, (), method=method)
         assert _values(rows, "redchi") == pytest.approx(_values(expected, "redchi"), rel=0.01)
         assert _values(rows, "amp_err") == pytest.approx(_values(expected, "amp_err"), rel=0.05)
+
+    @pytest.mark.parametrize("to_fix", [("fraction", "sigma", "center"), ()], ids=["fixed", "free"])
+    @pytest.mark.parametrize("method", ["leastsq", *OTHERS])
+    def test_every_plane_of_a_cest_dip_is_fitted(self, dip_path, method, to_fix):
+        """A plane must not keep the amplitude of the plane before it, nor stay at zero."""
+        rows = _fit(dip_path, to_fix, method=method, noise=100 * NOISE * INTENSITY)
+        for row in rows:
+            if to_fix or abs(CEST_DIP[row["plane"]]) > 0.1:  # free shapes need a signal
+                expected = CEST_DIP[row["plane"]] * 2e6 * INTENSITY
+                assert row["amp"] == pytest.approx(expected, abs=0.03 * 2e6 * INTENSITY), row["plane"]
+                assert 0 < row["amp_err"] < 0.03 * 2e6 * INTENSITY
 
     def test_trust_region_does_not_stop_early(self, spectrum_path):
         """Without scaled steps it ends far from the minimum for a Voigt shape."""

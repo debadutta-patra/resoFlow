@@ -1073,15 +1073,43 @@ def set_errors_from_jacobian(out: ModelResult) -> None:
         out.params[name].stderr = float(np.sqrt(variance))
 
 
+def with_linear_amplitudes(out: ModelResult, data: np.ndarray):
+    """Parameters of ``out`` with the amplitudes that fit ``data`` best for these shapes.
+
+    The model is linear in the amplitudes, so they need no iteration. Trust Region needs this
+    start: its gradient limit is absolute, and amplitudes of 1e9 meet it anywhere, so it would
+    keep the amplitudes of the plane before.
+    """
+    params = out.params.copy()
+    names = [name for name in out.var_names if name.endswith("amplitude")]
+    for name in names:
+        params[name].value = 0.0
+    rest = out.model.eval(params, **out.userkws)
+    columns = []
+    for name in names:
+        params[name].value = 1.0
+        columns.append(out.model.eval(params, **out.userkws) - rest)
+        params[name].value = 0.0
+    columns = np.array(columns).T
+    if not names or not np.isfinite(columns).all():
+        return out.params
+    for name, amplitude in zip(names, np.linalg.lstsq(columns, data - rest, rcond=None)[0]):
+        params[name].value = float(amplitude)
+    return params
+
+
 def refit_peak_cluster_with_constraints(
     fit_input: FitPeakClusterInput, fit_result: FitPeaksResult
 ):
     fit_results = []
     for num, d in enumerate(fit_input.masked_plane_data):
         plane_number = fit_input.plane_numbers[num]
+        params = fit_result.out.params
+        if fit_input.fit_method == "least_squares":
+            params = with_linear_amplitudes(fit_result.out, d)
         fit_result.out.fit(
             data=d,
-            params=fit_result.out.params,
+            params=params,
             weights=fit_result.weights,
             method=fit_input.fit_method,
         )

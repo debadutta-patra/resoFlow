@@ -40,7 +40,7 @@ The algorithm is used for the first fit of a cluster, which finds the shapes fro
 | Algorithm | When to use it |
 | --- | --- |
 | **L-M** | The normal choice. It is the fastest. |
-| **Trust** | A check on L-M. It is about as fast and gives the same result. |
+| **Trust** | A check on L-M. It is about as fast and normally gives the same result. If a peak differs, keep the fit with the lower reduced χ². |
 | **Powell** | When L-M stops at a poor fit. It does not use slopes and is several times slower. |
 
 The errors of height and amplitude are calculated in the same way for every algorithm, from how strongly the model responds to each parameter. When the data do not determine all parameters, no error is given.
