@@ -228,6 +228,10 @@ graph TD
     cest & cpmg --> shared["components/methods · parameters · grid"]
     cpmg --> cpmgsub["components/cpmg/*"]
     cest --> cestsub["components/cest/*"]
+    exch --> exchsub["components/exchange/*"]
+    cest & cpmg & exch --> chemexui["components/chemex/*<br/>results header · cards · residue table · log"]
+    am --> amsub["components/relaxation/*"]
+    det --> sdm["components/SdmAnalysisManager"] --> sdmsub["components/sdm/*"]
     app --> sview --> sui
     sui --> vspec & scol & sside & api
     sui -.-> molstar["molstar 5.x<br/>(lazy chunk)"]
@@ -392,10 +396,14 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `lib/spinSystem.ts` | `SpinSystemKey`, `parseSpinKey`, `sortSpinKeys`, `normalizeResidueKey` | — | residue tables, selectors (mirrors backend `spin_system.py`) |
 | `lib/uncertaintyFormatter.ts` / `unitRegistry.ts` / `parameterSymbols.ts` | `formatUncertainty` (PDG rounding), `getUnitDef`, `parseParameterLabel` | — | all results/parameter tables |
 | `lib/residueExclusion.ts` / `compatibility.ts` / `fileBrowser.ts` | `isResidueExcluded`, `evaluateRunCompatibility`, browse helpers | — | managers, `InheritParametersModal`, `FileBrowserModal` |
-| `components/CestAnalysisManager.tsx` | CEST setup → parameters → method → results orchestration | most of `lib/`, `methods/*`, `parameters/*`, `cest/*` | `AnalysisDetails` |
-| `components/CpmgAnalysisManager.tsx` | CPMG equivalent | `cpmg*` libs, `cpmg/*`, shared ChemEx editors | `AnalysisDetails` |
-| `components/ExchangeAnalysisManager.tsx` | Combined CEST + CPMG equivalent | `cest/*`, `cpmg/*`, shared ChemEx editors | `AnalysisDetails` |
-| `components/AnalysisManager.tsx` | relaxation (R1/R2/hetNOE) analysis UI | `api`, `residueExclusion`, `methods/StatisticsResultsSection` | `AnalysisDetails` |
+| `components/CestAnalysisManager.tsx` | State, requests and tab switching of a CEST analysis | `hooks/{useCestSetup,useResultsView}`, `methods/*`, `parameters/*`, `chemex/*`, `cest/{CestRunBar,CestSetupTab,CestResultsTab,PickCestPanel}` | `AnalysisDetails` |
+| `components/CpmgAnalysisManager.tsx` | CPMG equivalent | `hooks/useCpmgSetup`, `cpmg*` libs, `cpmg/{CpmgRunBar,CpmgSetupTab,CpmgDispersionTab,CpmgResultsTab}`, `chemex/RunLogPanel`, shared ChemEx editors | `AnalysisDetails` |
+| `components/ExchangeAnalysisManager.tsx` | Combined CEST + CPMG equivalent | `hooks/{useExchangeSetup,useResultsView}`, `exchange/{ExchangeRunBar,ExchangeSetupTab,ExchangeLogTab,ExchangeResultsTab}`, `chemex/*`, `cest/*`, `cpmg/*`, shared ChemEx editors | `AnalysisDetails` |
+| `components/AnalysisManager.tsx` | State and requests of a relaxation analysis (R1/R2/hetNOE) | `api`, `residueExclusion`, `relaxation/*` (one file per tab, `RateTable`, `DecayPlot`, `RatePlot`), `lib/relaxationExport` | `AnalysisDetails` |
+| `components/SdmAnalysisManager.tsx` | State and requests of a spectral density analysis | `hooks/useSdmSetup`, `sdm/*` (setup panel, summary, plots, residue table) | `AnalysisDetails` |
+| `components/chemex/{ResultsHeader,KineticsCards,ResidueResultsTable,StepNotReached,RunLogPanel}.tsx` | Results and log parts shared by the ChemEx pages; `styles.ts` holds their class strings and run status colours | `lib/chemexResults`, `hooks/useResultsView` | CEST and exchange results tabs; `RunLogPanel` CEST and CPMG |
+| `lib/chemexResults.ts` / `exchangeResults.ts` | `selectStep`, `stepKinetics`, `orderedResidues`, `residueShifts`, `nearestResiduals`; telling CEST from CPMG experiments and reading CPMG curves | `spinSystem`, `uncertaintyFormatter` | `chemex/*`, `cest/*`, `exchange/*` |
+| `hooks/useAnalysisIcons.ts` | Tab icons for the current theme | `useTheme` | analysis managers |
 | `components/Plot.tsx` | themed `Plot` wrapper, `PLOT_COLORS` | react-plotly, `useTheme` | every chart |
 | `pages/StructureViewer.tsx` | Structure page (`/projects/:p/structure`), sized to the space below the two navbars | `components/structure/StructureViewer` | `App.tsx` |
 | `components/structure/StructureViewer.tsx` | Orchestrator: file/analysis/step/metric pickers, comparison pane, two-way selection, hover card, sequence track, chart, table, control stack | all `components/structure/*`, `hooks/useStructureViewer` | page |

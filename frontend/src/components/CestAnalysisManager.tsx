@@ -1,254 +1,69 @@
-import SaveButton from './chemex/SaveButton';
-import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import StartingValuesMenu from './chemex/StartingValuesMenu';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Workflow } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import api from '../services/api';
-import {
-  Play, FileText,
-  ChevronLeft, ChevronRight, Check, AlertCircle,
-  Beaker, Loader2, RotateCcw, Square,
-  Workflow, Copy, Download, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info,
-  Activity, ArrowUpDown, LayoutGrid, Maximize2, Search
-} from 'lucide-react';
-import Plot, { PLOT_COLORS } from './Plot';
-import { formatUncertainty } from '../lib/uncertaintyFormatter';
-import { useTheme } from '../context/ThemeContext';
 import { useOptionalUserRuns } from '../context/RunsContext';
-import { KINETIC_MODELS } from '../lib/methodConfig';
-import type { ResidueItem } from './methods/ResidueSelector';
-import { MethodsTab } from './methods/MethodsTab';
-import { ParametersTab } from './parameters/ParametersTab';
-import { ConfigChangedBadge, FitModeHelp, LastCommittedBadge, LineageBadge, LiveRunBadge, StaleStartingValuesBadge } from './chemex/RunStatusBadges';
-import { FIT_MODE_HELP } from '../lib/runProgress';
-import { committedGlobalsByStep, lastCommittedStep } from '../lib/committedResults';
-import { minorPickFlag } from '../lib/residueSelection';
-import { chemexConfigHash, experimentsFingerprint, findLineage, isRunActive, preflightChemexValidation, RERUN_CONFIRM_MESSAGE } from '../lib/chemexRun';
+import { useAnalysisIcons } from '../hooks/useAnalysisIcons';
+import { useCestSetup } from '../hooks/useCestSetup';
 import { useMethodEditor } from '../hooks/useMethodEditor';
 import { useParameterEditor } from '../hooks/useParameterEditor';
-import { cestPlugin } from '../plugins/cestPlugin';
-import StatisticsResultsSection from './methods/StatisticsResultsSection';
+import { useProjectSettings } from '../hooks/useProjectSettings';
+import { useResultsView } from '../hooks/useResultsView';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import { fittedShiftsFromResults, initPicksFromPeaks } from '../lib/cestPicking';
+import type { ChemexResults } from '../lib/chemexResults';
+import {
+  chemexConfigHash,
+  experimentsFingerprint,
+  findLineage,
+  isRunActive,
+  preflightChemexValidation,
+  RERUN_CONFIRM_MESSAGE,
+} from '../lib/chemexRun';
+import { committedGlobalsByStep, lastCommittedStep } from '../lib/committedResults';
+import { getNucleusInfoForModule } from '../lib/experimentPlugin';
 import {
   canonicalizeParameterConfig,
-  seedCsAFromPeakPositions,
   isResidueExcluded,
-  sortSpinKeys,
-  deduplicateSpinKeys,
-  applyGridCoordinatesToConfig,
+  seedCsAFromPeakPositions,
   startingProvenance,
 } from '../lib/parameterConfig';
-import {
-  applyExclusionsToExperimentToml,
-} from '../lib/parameterToml';
-import { ModuleSelectorCard } from './cest/ModuleSelectorCard';
-import { AnalysisSidebarTabs, type AnalysisSidebarTab } from './AnalysisSidebarTabs';
-import { NestedConfigGroup, type B1DistributionConfig } from './cest/NestedConfigGroup';
-import { ProfileFilterControls } from './cest/ProfileFilterControls';
-import { PickCestPanel, type PickKey, type CestMasks } from './cest/PickCestPanel';
-import { fittedShiftsFromResults, initPicksFromPeaks } from '../lib/cestPicking';
+import { applyExclusionsToExperimentToml } from '../lib/parameterToml';
 import { EMPTY_REVIEW, normalizeReviewBook, type ReviewBook } from '../lib/residueReview';
-import { useProjectSettings } from '../hooks/useProjectSettings';
-import { GridSearchSection } from './grid/GridSearchSection';
-import { getNucleusInfoForModule } from '../lib/experimentPlugin';
-import nmrSpectraDark from '../assets/nmr_spectra_dark.jpg';
-import nmrSpectraLight from '../assets/nmr_spectra_light.jpg';
-import atomSpinDark from '../assets/atom_spin_dark.jpg';
-import atomSpinLight from '../assets/atom_spin_light.jpg';
-import peakFittingDark from '../assets/peak_fitting_dark.jpg';
-import peakFittingLight from '../assets/peak_fitting_light.jpg';
-import fitParametersDark from '../assets/fit_parameters_dark.jpg';
-import fitParametersLight from '../assets/fit_parameters_light.jpg';
-import terminalLogsDark from '../assets/terminal_logs_dark.jpg';
-import terminalLogsLight from '../assets/terminal_logs_light.jpg';
-
-// ── Interfaces ──────────────────────────────────────────────────────────
-interface Spectrum {
-  id: number;
-  spectrum_uuid: string;
-  name: string;
-  experiment_type?: string;
-  is_fitted?: boolean;
-  b1?: number;
-  b0?: number;
-  carrier?: number;
-  t_relax?: number;
-  f3list_path?: string;
-}
-
-interface Analysis {
-  id: number;
-  analysis_uuid: string;
-  name: string;
-  analysis_type: string;
-  status: string;
-  parameters?: string;
-  spectra: Spectrum[];
-  use_height: boolean;
-  has_backup: boolean;
-  error_message?: string;
-  bundle_status?: string;
-  summary_redchi?: number;
-  summary_n_residues?: number;
-  completed_at?: string;
-}
-
-interface StepResidueResult {
-  residue?: string;
-  raw_key?: string;
-  display_name?: string;
-  is_unrecognized?: boolean;
-  chi2?: number;
-  chi2_red?: number;
-  ndata?: number;
-  nvarys?: number;
-  dof_convention?: string;
-  r2_a?: any;
-  r2_b?: any;
-  r1_a?: any;
-  cs_a?: any;
-  cs_b?: any;
-  dw_ab?: any;
-  parameters?: Record<string, any>;
-  experiments?: Array<{
-    b1_label: string;
-    exp_points?: { x: number[]; y: number[]; y_err?: number[] };
-    calc_points?: { x: number[]; y: number[] };
-    masked_points?: { x: number[]; y: number[] };
-    fit_curve?: { x: number[]; y: number[]; y_err?: number[] };
-  }>;
-  fit_curve?: { x: number[]; y: number[]; y_err?: number[] };
-  exp_points?: { x: number[]; y: number[]; y_err?: number[] };
-}
-
-interface StepDataResult {
-  name: string;
-  status: 'complete' | 'partial' | 'missing';
-  parameters?: any;
-  data?: Record<string, any>;
-  statistics?: {
-    ndata?: number;
-    nvarys?: number;
-    chisqr?: number;
-    chi2?: number;
-    redchi?: number;
-    chi2_red?: number;
-    pvalue?: number;
-    ks_pvalue?: number;
-    aic?: number;
-    bic?: number;
-    extra?: Record<string, any>;
-  };
-  grid?: any;
-  statistical_analyses?: any;
-  plots?: string[];
-  residues?: Record<string, StepResidueResult>;
-  globals?: Record<string, any>;
-  kab?: any;
-  kba?: any;
-  pa?: any;
-  tau_b?: any;
-  has_statistics?: boolean;
-  has_grid?: boolean;
-}
-
-interface AnalysisResult {
-  global: {
-    pb?: number;
-    pb_err?: number;
-    kex_ab?: number;
-    kex_ab_err?: number;
-    chi2?: number;
-    chi2_red?: number;
-    chisqr?: number;
-    redchi?: number;
-    ndata?: number;
-    nvarys?: number;
-    [key: string]: any;
-  };
-  residues: Record<string, StepResidueResult>;
-  steps?: Record<string, StepDataResult>;
-  step_order?: string[];
-  is_multi_step?: boolean;
-  primary_step?: string;
-  state?: string;
-  is_provisional?: boolean;
-  can_continue_fit?: boolean;
-  continue_explanation?: string;
-  restart_file_path?: string;
-  provenance?: any;
-  outcome?: any;
-  warnings?: Array<{ code: string; message: string; path?: string }>;
-  fit_mode: string;
-  residue_mapping?: Record<string, string>;
-}
-
-interface CestExperiment {
-  b1: string;
-  b1_actual: number;
-  b0: number;
-  carrier: number;
-  offsets: number[];
-  intensities: number[];
-  uncertainties: number[];
-  filepath: string;
-  error?: string;
-}
-
-interface CestProfile {
-  residue: string;
-  full_residue?: string;
-  experiments: CestExperiment[];
-}
-
-interface CestPick {
-  cs_a: number | null;
-  cs_b: number | null;
-  cs_c: number | null;
-  cs_d: number | null;
-  cs_e: number | null;
-  cs_f: number | null;
-  /** CS_A auto-filled from the fitted peak position, not yet confirmed. */
-  cs_a_auto?: boolean;
-}
-
-const EMPTY_CEST_PICK = { cs_a: null, cs_b: null, cs_c: null, cs_d: null, cs_e: null, cs_f: null };
-
-interface ProgressInfo {
-  kind: string;
-  stage?: string;
-  done?: number;
-  total?: number;
-  percent?: number;
-  iteration?: number;
-  chisqr?: number;
-  redchi?: number;
-  message?: string;
-  updated_at?: number;
-  step?: { name: string; index?: number; total?: number };
-}
+import { minorPickFlag } from '../lib/residueSelection';
+import type { RunProgress } from '../lib/runProgress';
+import { cestPlugin } from '../plugins/cestPlugin';
+import api from '../services/api';
+import { type AnalysisSidebarTab, AnalysisSidebarTabs } from './AnalysisSidebarTabs';
+import { PLOT_COLORS } from './Plot';
+import { CestResultsTab } from './cest/CestResultsTab';
+import { CestRunBar } from './cest/CestRunBar';
+import { CestSetupTab } from './cest/CestSetupTab';
+import { ExperimentPreview } from './cest/ExperimentPreview';
+import { type CestMasks, PickCestPanel, type PickKey } from './cest/PickCestPanel';
+import {
+  type CestAnalysis,
+  type CestPick,
+  type CestProfile,
+  type CestSpectrum,
+  EMPTY_CEST_PICK,
+} from './cest/types';
+import { RunLogPanel } from './chemex/RunLogPanel';
+import { MethodsTab } from './methods/MethodsTab';
+import type { ResidueItem } from './methods/ResidueSelector';
+import { ParametersTab } from './parameters/ParametersTab';
 
 interface CestAnalysisManagerProps {
-  analysis: Analysis;
+  analysis: CestAnalysis;
   projectUuid: string;
-  availableSpectra: Spectrum[];
-  allAnalyses: Analysis[];
+  availableSpectra: CestSpectrum[];
+  allAnalyses: CestAnalysis[];
   onStatusChange?: (status: string) => void;
   onUpdate?: () => void;
   onDelete?: () => void;
   onClose?: () => void;
 }
 
-// ── Helpers ─────────────────────────────────────────────────────────────
 
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
-  RUNNING: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-500 dark:border-blue-800',
-  CANCELLING: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-400 dark:border-amber-700',
-  CANCELLED: 'bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
-  COMPLETED: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-500 dark:border-emerald-800',
-  COMPLETED_WITH_ERRORS: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
-  FAILED: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-500 dark:border-red-800',
-};
 
 // ── Component ───────────────────────────────────────────────────────────
 const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
@@ -256,14 +71,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   onStatusChange, onUpdate, onDelete: _onDelete, onClose: _onClose,
 }) => {
   const navigate = useNavigate();
-  const { theme } = useTheme();
   const userRuns = useOptionalUserRuns();
-  const isDarkTheme = theme === 'dark';
-  const nmrSpectraIcon = isDarkTheme ? nmrSpectraDark : nmrSpectraLight;
-  const atomSpinIcon = isDarkTheme ? atomSpinDark : atomSpinLight;
-  const peakFittingIcon = isDarkTheme ? peakFittingDark : peakFittingLight;
-  const fitParametersIcon = isDarkTheme ? fitParametersDark : fitParametersLight;
-  const terminalLogsIcon = isDarkTheme ? terminalLogsDark : terminalLogsLight;
+  const { nmrSpectraIcon, atomSpinIcon, peakFittingIcon, fitParametersIcon, terminalLogsIcon } = useAnalysisIcons();
 
   const cestSpectra = useMemo(
     () => _availableSpectra.filter(s => (s.experiment_type || '').toUpperCase().includes('CEST') && s.is_fitted),
@@ -298,66 +107,13 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   const [hasBackup, setHasBackup] = useState(false);
 
   // ── Experiment Tab State ──
-  const [selectedSpectrumIds, setSelectedSpectrumIds] = useState<number[]>([]);
-  const [useHeight, setUseHeight] = useState(false); // amplitude by default
   const [model, setModel] = useState('2st');
   const [fitMode, setFitMode] = useState<'global' | 'individual'>('global');
-  const [r1AnalysisUuid, setR1AnalysisUuid] = useState('');
-  const [r2AnalysisUuid, setR2AnalysisUuid] = useState('');
   const [generatedExperiments, setGeneratedExperiments] = useState<any[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  // ── CEST Module & Multi-Nucleus Configuration State ──
-  const [selectedModule, setSelectedModule] = useState<string>('cest_15n');
-  const [moduleExtraValues, setModuleExtraValues] = useState<Record<string, any>>({
-    carrier_dec: 8.5,
-    b1_frq_dec: 2000.0,
-    d1: 1.0,
-    taua: 0.002,
-  });
-  const [moduleFlags, setModuleFlags] = useState<Record<string, boolean>>({
-    antitrosy: false,
-    eta_block: false,
-  });
-  const [b1Distribution, setB1Distribution] = useState<B1DistributionConfig>({
-    type: 'dephasing',
-  });
-  const [filterOffsets, setFilterOffsets] = useState<Array<[number, number]>>([[0.0, 25.0]]);
-  const [filterOffsetsBySpectrum, setFilterOffsetsBySpectrum] = useState<Record<number, Array<[number, number]>>>({});
-  const [filterPlanes, setFilterPlanes] = useState<number[]>([]);
-  const [dataError, setDataError] = useState<'file' | 'scatter'>('scatter');
-
-  const handleUpdateFilterOffsetsForSpectrum = (spectrumId: number, offsets: Array<[number, number]>) => {
-    setFilterOffsetsBySpectrum(prev => ({
-      ...prev,
-      [spectrumId]: offsets,
-    }));
-    setFilterOffsets(offsets);
-  };
-
-  const handleResetFilterOffsetsForSpectrum = (spectrumId: number) => {
-    const s = cestSpectra.find(x => x.id === spectrumId);
-    const b1Val = s?.b1 != null ? Number(s.b1) : 25.0;
-    handleUpdateFilterOffsetsForSpectrum(spectrumId, [[0.0, b1Val]]);
-  };
-
-  useEffect(() => {
-    if (selectedSpectrumIds.length > 0 && cestSpectra.length > 0) {
-      setFilterOffsetsBySpectrum(prev => {
-        let changed = false;
-        const next = { ...prev };
-        selectedSpectrumIds.forEach(id => {
-          if (!next[id]) {
-            const s = cestSpectra.find(x => x.id === id);
-            const b1Val = s?.b1 != null ? Number(s.b1) : 25.0;
-            next[id] = [[0.0, b1Val]];
-            changed = true;
-          }
-        });
-        return changed ? next : prev;
-      });
-    }
-  }, [selectedSpectrumIds, cestSpectra]);
+  const setup = useCestSetup(cestSpectra);
+  const { selectedSpectrumIds, selectedModule, filterPlanes } = setup;
 
   // ── Pick CEST State ──
   const [profiles, setProfiles] = useState<CestProfile[]>([]);
@@ -411,28 +167,23 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     parameterToml: parameterEditor.effectiveParameterToml,
     notify,
   });
-  const { methodConfig, blockingErrors } = methodEditor;
+  const { methodConfig, blockingErrors, runOverview } = methodEditor;
   const [lastRunConfigHash, setLastRunConfigHash] = useState<string>('');
   const [lastRunTimestamp, setLastRunTimestamp] = useState<string>('');
 
   // ── Results Tab State ──
-  const [analysisResults, setAnalysisResults] = useState<AnalysisResult | null>(null);
+  const [analysisResults, setAnalysisResults] = useState<ChemexResults | null>(null);
   const committedByStep = useMemo(() => committedGlobalsByStep(analysisResults), [analysisResults]);
   const lastCommitted = useMemo(() => lastCommittedStep(analysisResults), [analysisResults]);
   const [selectedStep, setSelectedStep] = useState<string>('');
   const [currentResultResidue, setCurrentResultResidue] = useState<string>('');
   const [fieldColors, setFieldColors] = useState<Record<string, string>>({});
-  const [resultsSortColumn, setResultsSortColumn] = useState<'res' | 'dw' | 'redchi' | 'r2'>('res');
-  const [resultsSortDirection, setResultsSortDirection] = useState<'asc' | 'desc'>('asc');
-  const [resultsSearchQuery, setResultsSearchQuery] = useState<string>('');
-  const [resultsViewMode, setResultsViewMode] = useState<'single' | 'grid'>('single');
-  const [showStepStats, setShowStepStats] = useState<boolean>(false);
-  const [showProvenance, setShowProvenance] = useState<boolean>(false);
+  const view = useResultsView();
 
   // ── Logs State ──
   const [logs, setLogs] = useState('');
   const [copyFeedback, setCopyFeedback] = useState(false);
-  const [progressInfo, setProgressInfo] = useState<ProgressInfo | null>(null);
+  const [progressInfo, setProgressInfo] = useState<RunProgress | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
 
   // ── Preview File State ──
@@ -560,21 +311,10 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         if (c.picks) setPicks(c.picks);
         if (c.residue_review) setResidueReview(normalizeReviewBook(c.residue_review));
         if (c.cest_masks) setCestMasks(c.cest_masks);
-        if (c.spectrum_ids) setSelectedSpectrumIds(c.spectrum_ids);
+        setup.restore(c);
         if (c.generatedExperiments) setGeneratedExperiments(c.generatedExperiments);
         if (c.last_run_hash) setLastRunConfigHash(c.last_run_hash);
         if (c.last_run_timestamp) setLastRunTimestamp(c.last_run_timestamp);
-        if (c.selected_module) setSelectedModule(c.selected_module);
-        if (typeof c.use_height === 'boolean') setUseHeight(c.use_height);
-        if (c.module_extra_values) setModuleExtraValues(c.module_extra_values);
-        if (c.module_flags) setModuleFlags(c.module_flags);
-        if (c.b1_distribution) setB1Distribution(c.b1_distribution);
-        if (c.filter_offsets_by_spectrum && typeof c.filter_offsets_by_spectrum === 'object') {
-          setFilterOffsetsBySpectrum(c.filter_offsets_by_spectrum);
-        }
-        if (c.filter_offsets) setFilterOffsets(c.filter_offsets);
-        if (c.filter_planes) setFilterPlanes(c.filter_planes);
-        if (c.data_error) setDataError(c.data_error);
         setHasBackup(res.data.has_backup || false);
 
         parameterEditor.restore(c, profiles);
@@ -611,7 +351,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   const loadResults = async () => {
     try {
       const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/results`);
-      const results = res.data.results as AnalysisResult;
+      const results = res.data.results as ChemexResults;
       setAnalysisResults(results);
 
       // Determine initial step (§3.13: default to last step)
@@ -677,16 +417,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     picks,
     residue_review: residueReview,
     cest_masks: cestMasks,
-    spectrum_ids: selectedSpectrumIds,
     generatedExperiments,
-    selected_module: selectedModule,
-    module_extra_values: moduleExtraValues,
-    module_flags: moduleFlags,
-    b1_distribution: b1Distribution,
-    filter_offsets_by_spectrum: filterOffsetsBySpectrum,
-    filter_offsets: filterOffsetsBySpectrum,
-    filter_planes: filterPlanes,
-    data_error: dataError,
+    ...setup.config,
   };
   const { dirty: unsaved, markClean } = useUnsavedChanges(savePayload);
 
@@ -734,17 +466,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       setIsGenerating(true);
       setError('');
       const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/generate`, {
-        spectrum_ids: selectedSpectrumIds,
-        use_height: useHeight,
+        ...setup.generateRequest,
         excluded_residues: parameterConfig.excludedResidues || [],
-        selected_module: selectedModule,
-        b1_distribution: b1Distribution,
-        filter_offsets_by_spectrum: filterOffsetsBySpectrum,
-        filter_offsets: filterOffsetsBySpectrum,
-        filter_planes: filterPlanes,
-        data_error: dataError,
-        ...moduleExtraValues,
-        ...moduleFlags,
       });
       setGeneratedExperiments(res.data.experiments || []);
       // Reload the profiles (they carry each residue's fitted peak position) and auto-fill
@@ -962,34 +685,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       });
   };
 
-  const inputCls = 'w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 dark:text-slate-200';
-  const labelCls = 'block text-xs font-semibold text-slate-900 dark:text-slate-200 mb-1 uppercase tracking-wider';
-  const sectionCls = 'bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700';
-  const btnPrimary = 'px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-all shadow-sm disabled:opacity-50';
-  const btnSecondary = 'px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg transition-all';
 
-  const selectedCestSpectra = useMemo(
-    () => cestSpectra.filter(s => selectedSpectrumIds.includes(s.id)),
-    [cestSpectra, selectedSpectrumIds]
-  );
-  const r1Analyses = (allAnalyses || []).filter(a => a.analysis_type === 'R1' && a.status === 'COMPLETED');
-  const r2Analyses = (allAnalyses || []).filter(a => a.analysis_type === 'R2' && a.status === 'COMPLETED');
   const currentProfile = profiles[currentProfileIdx];
-
-  const toggleSpectrumSelection = (id: number) => {
-    setSelectedSpectrumIds(prev => {
-      const isSelected = prev.includes(id);
-      if (!isSelected && !filterOffsetsBySpectrum[id]) {
-        const s = cestSpectra.find(x => x.id === id);
-        const b1Val = s?.b1 != null ? Number(s.b1) : 25.0;
-        setFilterOffsetsBySpectrum(curr => ({
-          ...curr,
-          [id]: [[0.0, b1Val]],
-        }));
-      }
-      return isSelected ? prev.filter(x => x !== id) : [...prev, id];
-    });
-  };
 
   const sidebarTabs: AnalysisSidebarTab<TabKey>[] = [
     { id: 'experiments', label: 'Experiments', icon: <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" /> },
@@ -1012,92 +709,35 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${STATUS_COLORS[status] || ''}`}>
-            {(status === 'RUNNING' || status === 'PENDING' || status === 'CANCELLING' || isRunning) && <Loader2 className="w-3 h-3 animate-spin" />}
-            {status === 'COMPLETED' && <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />}
-            <span>{status}</span>
-          </span>
-
-          {(status === 'RUNNING' || status === 'CANCELLING' || isRunning) && progressInfo && <LiveRunBadge progress={progressInfo} />}
-
-          <StaleStartingValuesBadge count={staleParamCount} noun="pick" onClick={() => setActiveTab('parameters')} />
-          <ConfigChangedBadge show={isConfigChangedSinceRun} />
-          <LineageBadge lineage={lineageInfo} projectUuid={projectUuid} sourceExists={sourceRunStillExists} />
-
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase border ${
-            fitMode === 'global' 
-              ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-500 dark:border-blue-800'
-              : 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-900/20 dark:text-indigo-500 dark:border-indigo-800'
-          }`}>
-            {fitMode} Fit
-          </span>
-
-          {lastCommitted && (
-            <LastCommittedBadge stepName={lastCommitted.name} redchi={lastCommitted.redchi} at={analysis.completed_at} />
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {(status === 'RUNNING' || status === 'PENDING' || status === 'CANCELLING') && (
-            <button
-              onClick={handleStop}
-              disabled={isCancelling || status === 'CANCELLING'}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-600 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
-            >
-              <Square size={13} fill="currentColor" /> {isCancelling || status === 'CANCELLING' ? 'Cancelling...' : 'Stop Run'}
-            </button>
-          )}
-          <div role="radiogroup" aria-labelledby="fit-mode-label" className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700" title={FIT_MODE_HELP}>
-            <span className="px-1.5 text-xs font-semibold text-slate-900 dark:text-slate-200" id="fit-mode-label">Fit mode</span>
-            <button onClick={() => setFitMode('global')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'global' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-900 hover:text-slate-700'}`}>Global</button>
-            <button onClick={() => setFitMode('individual')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'individual' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-900 hover:text-slate-700'}`}>Individual</button>
-            <FitModeHelp />
-          </div>
-
-          <StartingValuesMenu
-            overview={methodEditor.runOverview.overview}
-            parameterConfig={parameterConfig}
-            onApply={(next, message) => {
-              setParameterConfig(next);
-              notify(message, 5000);
-            }}
-            onContinueFromRun={status === 'COMPLETED' ? handleContinueRun : undefined}
-            disabled={isRunning}
-          />
-
-          {hasBackup && (
-            <button
-              onClick={handleRestore}
-              disabled={isRunning}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:text-amber-700 text-xs font-bold rounded-lg border border-amber-200 dark:border-amber-300 transition-all disabled:opacity-50"
-              title="Swap the current results with the previous run's results (backup). Starting values are not changed."
-            >
-              <RotateCcw size={13} />
-              <span>Restore previous results</span>
-            </button>
-          )}
-
-          <SaveButton dirty={unsaved} onSave={saveConfig} className={btnSecondary} />
-
-          <button
-            onClick={handleRun}
-            disabled={isRunning || !effectiveParameterToml || blockingErrors.length > 0}
-            title={
-              blockingErrors.length > 0
-                ? `Cannot run: ${blockingErrors[0].message}`
-                : !effectiveParameterToml
-                ? 'Please configure parameters first'
-                : 'Run ChemEx CEST fitting'
-            }
-            className={`${btnPrimary} flex items-center gap-1`}
-          >
-            {isRunning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-            <span>{isRunning ? 'Running...' : 'Run ChemEx'}</span>
-          </button>
-        </div>
-      </div>
+      <CestRunBar
+        analysis={analysis}
+        projectUuid={projectUuid}
+        setActiveTab={setActiveTab}
+        status={status}
+        isRunning={isRunning}
+        isCancelling={isCancelling}
+        hasBackup={hasBackup}
+        fitMode={fitMode}
+        setFitMode={setFitMode}
+        notify={notify}
+        parameterConfig={parameterConfig}
+        setParameterConfig={setParameterConfig}
+        blockingErrors={blockingErrors}
+        runOverview={runOverview}
+        lastCommitted={lastCommitted}
+        progressInfo={progressInfo}
+        effectiveParameterToml={effectiveParameterToml}
+        staleParamCount={staleParamCount}
+        isConfigChangedSinceRun={isConfigChangedSinceRun}
+        lineageInfo={lineageInfo}
+        sourceRunStillExists={sourceRunStillExists}
+        unsaved={unsaved}
+        saveConfig={saveConfig}
+        handleRun={handleRun}
+        handleContinueRun={handleContinueRun}
+        handleRestore={handleRestore}
+        handleStop={handleStop}
+      />
 
       {error && <div className="p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-500 text-sm flex items-start gap-2 whitespace-pre-line"><AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" /> <div>{error}</div></div>}
       {successMsg && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 dark:text-emerald-700 text-sm flex items-center gap-2"><Check className="w-4 h-4" /> {successMsg}</div>}
@@ -1130,112 +770,17 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
         <div className="flex-1 p-6 overflow-x-hidden">
           {activeTab === 'experiments' && (
-            <div className="space-y-6 animate-in fade-in">
-              {/* Module Selection Card */}
-              <ModuleSelectorCard
-                selectedModule={selectedModule}
-                onSelectModule={(mod) => setSelectedModule(mod)}
-                extraValues={moduleExtraValues}
-                onChangeExtraValue={(k, v) => setModuleExtraValues(prev => ({ ...prev, [k]: v }))}
-                flags={moduleFlags}
-                onToggleFlag={(flag, val) => setModuleFlags(prev => ({ ...prev, [flag]: val }))}
-              />
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className={sectionCls}>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-3">Select CEST Spectra</h4>
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {cestSpectra.map(s => (
-                      <label key={s.id} className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all ${selectedSpectrumIds.includes(s.id) ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20' : 'border-slate-200 hover:border-slate-300'}`}>
-                        <input type="checkbox" checked={selectedSpectrumIds.includes(s.id)} onChange={() => toggleSpectrumSelection(s.id)} className="w-4 h-4 accent-blue-600 rounded" />
-                        <div className="flex-1 min-w-0">
-                          <span className="text-sm font-medium text-slate-900 dark:text-slate-200 block truncate">{s.name}</span>
-                          <div className="flex gap-3 text-[10px] text-slate-900 dark:text-slate-200 mt-0.5">
-                            {s.b1 != null && <span>B1: {s.b1} Hz</span>}
-                            {s.b0 != null && <span>B0: {s.b0} MHz</span>}
-                          </div>
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  <div className={sectionCls}>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-3">CEST Parameters</h4>
-                    <div className="grid grid-cols-2 gap-3 mb-4">
-                      <div><label className={labelCls}>Kinetic Model</label>
-                        <select value={model} onChange={e => setModel(e.target.value)} className={inputCls}>
-                          {KINETIC_MODELS.map(m => <option key={m} value={m}>{m}</option>)}
-                        </select>
-                      </div>
-                      <div><label className={labelCls}>Intensity</label>
-                        <select value={useHeight ? 'height' : 'amp'} onChange={e => setUseHeight(e.target.value === 'height')} className={inputCls}>
-                          <option value="height">Height</option><option value="amp">Amplitude</option>
-                        </select>
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-3">
-                      <div>
-                        <label className={labelCls}>Inherit R1 from Analysis</label>
-                        <select value={r1AnalysisUuid} onChange={e => setR1AnalysisUuid(e.target.value)} className={inputCls}>
-                          <option value="">None (Fit R1)</option>
-                          {r1Analyses.map(a => <option key={a.analysis_uuid} value={a.analysis_uuid}>{a.name}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        <label className={labelCls}>Inherit R2 from Analysis</label>
-                        <select value={r2AnalysisUuid} onChange={e => setR2AnalysisUuid(e.target.value)} className={inputCls}>
-                          <option value="">None (Fit R2)</option>
-                          {r2Analyses.map(a => <option key={a.analysis_uuid} value={a.analysis_uuid}>{a.name}</option>)}
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                  <button onClick={handleGenerate} disabled={isGenerating || selectedSpectrumIds.length === 0} className={`w-full ${btnPrimary} flex items-center justify-center gap-2 mb-4`}>
-                    {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Beaker className="w-4 h-4" />}
-                    {isGenerating ? 'Generating...' : 'Generate Data Files'}
-                  </button>
-
-                  {generatedExperiments.length > 0 && (
-                    <div className={sectionCls}>
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-3">Generated Experiments</h4>
-                      <div className="space-y-2 max-h-48 overflow-y-auto">
-                        {generatedExperiments.map((exp, i) => (
-                          <div key={i} onClick={() => handlePreviewFile(exp.path)} className="flex items-center justify-between p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all group">
-                            <span className="font-mono text-slate-900 dark:text-slate-200 group-hover:text-blue-600 truncate mr-2">{exp.path?.split('/').pop() || 'Experiment'}</span>
-                            <div className="flex gap-2 text-blue-700 dark:text-blue-500 font-bold shrink-0">
-                              <span>B1: {exp.b1} Hz</span>
-                              <span>Offsets: {exp.offsets?.length || 0}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Nested B1 Distribution Config & Filter Controls */}
-              <div className="grid grid-cols-1 gap-6">
-                <NestedConfigGroup
-                  distribution={b1Distribution}
-                  onChangeDistribution={(d) => setB1Distribution(d)}
-                />
-                <ProfileFilterControls
-                  selectedSpectra={selectedCestSpectra}
-                  filterOffsetsBySpectrum={filterOffsetsBySpectrum}
-                  onChangeFilterOffsetsForSpectrum={handleUpdateFilterOffsetsForSpectrum}
-                  onResetOffsetsForSpectrum={handleResetFilterOffsetsForSpectrum}
-                  filterOffsets={filterOffsets}
-                  onChangeFilterOffsets={(offsets) => setFilterOffsets(offsets)}
-                  filterPlanes={filterPlanes}
-                  onChangeFilterPlanes={(planes) => setFilterPlanes(planes)}
-                  dataError={dataError}
-                  onChangeDataError={(err) => setDataError(err)}
-                />
-              </div>
-            </div>
+            <CestSetupTab
+              allAnalyses={allAnalyses}
+              cestSpectra={cestSpectra}
+              model={model}
+              setModel={setModel}
+              generatedExperiments={generatedExperiments}
+              isGenerating={isGenerating}
+              setup={setup}
+              handleGenerate={handleGenerate}
+              handlePreviewFile={handlePreviewFile}
+            />
           )}
 
           {activeTab === 'pick_cest' && (
@@ -1321,1173 +866,45 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
           )}
 
           {activeTab === 'logs' && (
-            <div className="space-y-3 animate-in fade-in">
-              {(status === 'RUNNING' || isRunning) && progressInfo && (
-                <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 rounded-xl p-3.5 space-y-2 shadow-2xs">
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700 dark:text-blue-500" />
-                      <span className="font-bold text-blue-900 dark:text-blue-500">
-                        {progressInfo.message || progressInfo.stage || "Fitting in progress..."}
-                      </span>
-                    </div>
-                    {progressInfo.percent !== undefined && (
-                      <span className="font-mono font-extrabold text-blue-800 dark:text-blue-500">
-                        {progressInfo.percent.toFixed(1)}%
-                      </span>
-                    )}
-                  </div>
-                  {progressInfo.percent !== undefined && (
-                    <div className="w-full bg-blue-200/60 dark:bg-blue-900/50 rounded-full h-2 overflow-hidden">
-                      <div
-                        className="bg-blue-600 dark:bg-blue-500 h-2 rounded-full transition-all duration-300 ease-out"
-                        style={{ width: `${Math.min(100, Math.max(0, progressInfo.percent))}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${status === 'RUNNING' ? 'bg-emerald-500 animate-ping' : status === 'COMPLETED' ? 'bg-emerald-500' : status === 'FAILED' ? 'bg-rose-500' : 'bg-slate-400'}`} />
-                  <span className="font-semibold text-slate-900 dark:text-slate-200">
-                    {status === 'RUNNING' ? 'Live Execution Logs' : 'Process Execution Log'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(logs);
-                      setCopyFeedback(true);
-                      setTimeout(() => setCopyFeedback(false), 2000);
-                    }}
-                    disabled={!logs}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
-                    title="Copy logs to clipboard"
-                  >
-                    {copyFeedback ? <Check className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copyFeedback ? 'Copied!' : 'Copy'}</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      const blob = new Blob([logs], { type: 'text/plain' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `chemex_${analysis.name}_${new Date().toISOString().slice(0, 10)}.log`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    disabled={!logs}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
-                    title="Download full log file"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download</span>
-                  </button>
-                </div>
-              </div>
-              <pre
-                ref={logRef}
-                className="bg-slate-950 text-emerald-400 text-xs font-mono p-4 rounded-xl overflow-auto max-h-[600px] min-h-[400px] whitespace-pre-wrap border border-slate-800 shadow-inner"
-              >
-                {logs || 'No logs available yet. Click "Run ChemEx" to start fitting and stream real-time logs.'}
-              </pre>
-            </div>
+            <RunLogPanel
+              analysis={analysis}
+              status={status}
+              isRunning={isRunning}
+              logs={logs}
+              copyFeedback={copyFeedback}
+              setCopyFeedback={setCopyFeedback}
+              progressInfo={progressInfo}
+              logRef={logRef}
+            />
           )}
 
-          {activeTab === 'results' && analysisResults && (() => {
-            const currentStepData = (selectedStep && analysisResults.steps) ? analysisResults.steps[selectedStep] : (analysisResults.step_order && analysisResults.steps ? analysisResults.steps[analysisResults.step_order[analysisResults.step_order.length - 1]] : null);
-            const isStepMissing = currentStepData?.status === 'missing';
-            const isStepPartial = currentStepData?.status === 'partial';
-
-            const activeGlobals = currentStepData?.globals || analysisResults.global || {};
-            const activeStats: any = currentStepData?.statistics || {
-              chisqr: analysisResults.global?.chi2 ?? analysisResults.global?.chisqr,
-              redchi: analysisResults.global?.chi2_red ?? analysisResults.global?.redchi,
-              ndata: analysisResults.global?.ndata,
-              nvarys: analysisResults.global?.nvarys,
-              aic: (analysisResults.global as any)?.aic,
-            };
-            const activeResidues = currentStepData?.residues || analysisResults.residues || {};
-
-            const getGlobalParam = (key: string) => {
-              const gObj = activeGlobals[key] || activeGlobals[key.toUpperCase()] || activeGlobals[key.toLowerCase()];
-              if (gObj && typeof gObj === 'object' && 'value' in gObj) {
-                return {
-                  value: gObj.value,
-                  stderr: gObj.stderr,
-                  hasStderr: gObj.has_stderr,
-                  errorReason: gObj.error_reason,
-                  isDerived: gObj.is_derived,
-                };
-              }
-              const val = typeof gObj === 'number' ? gObj : (analysisResults.global as any)?.[key];
-              const err = (analysisResults.global as any)?.[`${key}_err`];
-              return {
-                value: val,
-                stderr: err,
-                hasStderr: err != null,
-                errorReason: null,
-                isDerived: false,
-              };
-            };
-
-            const kex = getGlobalParam('kex_ab');
-            const pb = getGlobalParam('pb');
-            const kab = getGlobalParam('kab');
-            const kba = getGlobalParam('kba');
-            const tauB = getGlobalParam('tau_b');
-            const chisqrVal = activeStats.chisqr ?? activeStats.chi2;
-            const redchiVal = activeStats.redchi ?? activeStats.chi2_red;
-            const ndataVal = activeStats.ndata;
-            const nvarysVal = activeStats.nvarys;
-            const aicVal = activeStats.aic;
-
-            // Formatted kinetics
-            const formattedKex = formatUncertainty(kex.value, kex.stderr, { unit: 's⁻¹' });
-            const formattedPb = formatUncertainty(pb.value, pb.stderr, { isPercent: true });
-            const formattedKab = formatUncertainty(kab.value, kab.stderr, { unit: 's⁻¹' });
-            const formattedKba = formatUncertainty(kba.value, kba.stderr, { unit: 's⁻¹' });
-            const formattedTauB = formatUncertainty(tauB.value, tauB.stderr, { unit: 'ms', isDerived: true });
-
-            // Sort & Filter Residues
-            let resKeys = deduplicateSpinKeys(Object.keys(activeResidues));
-            if (resultsSearchQuery.trim()) {
-              const q = resultsSearchQuery.toLowerCase().trim();
-              resKeys = resKeys.filter(k => {
-                const mapped = (analysisResults.residue_mapping?.[k] || k).toLowerCase();
-                return mapped.includes(q) || k.toLowerCase().includes(q);
-              });
-            }
-
-            resKeys.sort((a, b) => {
-              const objA = activeResidues[a];
-              const objB = activeResidues[b];
-              if (resultsSortColumn === 'dw') {
-                const valA = Math.abs(objA?.dw_ab?.value ?? (objA?.parameters as any)?.dw_ab?.value ?? (objA?.parameters as any)?.DW_AB?.value ?? 0);
-                const valB = Math.abs(objB?.dw_ab?.value ?? (objB?.parameters as any)?.dw_ab?.value ?? (objB?.parameters as any)?.DW_AB?.value ?? 0);
-                return resultsSortDirection === 'asc' ? valA - valB : valB - valA;
-              } else if (resultsSortColumn === 'redchi') {
-                const valA = objA?.chi2_red ?? (objA?.parameters as any)?.chi2_red ?? 0;
-                const valB = objB?.chi2_red ?? (objB?.parameters as any)?.chi2_red ?? 0;
-                return resultsSortDirection === 'asc' ? valA - valB : valB - valA;
-              } else if (resultsSortColumn === 'r2') {
-                const valA = objA?.r2_a?.value ?? (objA?.parameters as any)?.r2_a?.value ?? 0;
-                const valB = objB?.r2_a?.value ?? (objB?.parameters as any)?.r2_a?.value ?? 0;
-                return resultsSortDirection === 'asc' ? valA - valB : valB - valA;
-              } else {
-                const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
-                const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
-                return resultsSortDirection === 'asc' ? numA - numB : numB - numA;
-              }
-            });
-
-            const hasStatsAffordance = !!(currentStepData?.has_statistics || currentStepData?.statistical_analyses);
-
-            const handleToggleSort = (col: 'res' | 'dw' | 'redchi' | 'r2') => {
-              if (resultsSortColumn === col) {
-                setResultsSortDirection(prev => (prev === 'asc' ? 'desc' : 'asc'));
-              } else {
-                setResultsSortColumn(col);
-                setResultsSortDirection(col === 'dw' || col === 'redchi' ? 'desc' : 'asc');
-              }
-            };
-
-            return (
-              <div className="space-y-6 animate-in fade-in">
-                {status === 'COMPLETED_WITH_ERRORS' && (
-                  <div className="p-4 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 flex items-start gap-3">
-                    <AlertTriangle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
-                    <div>
-                      <div className="font-semibold text-amber-900 dark:text-amber-400 text-sm">
-                        Fit completed with warnings / post-processing issues
-                      </div>
-                      <div className="text-xs text-amber-800 dark:text-amber-400 mt-1">
-                        {analysis.error_message || 'Results bundle was partially generated. Raw ChemEx output files remain intact.'}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Results Header & Controls */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-                      {analysisResults.fit_mode === 'individual' && currentResultResidue ? `Metrics for ${analysisResults.residue_mapping?.[currentResultResidue] || currentResultResidue}` : 'Global Analysis Summary'}
-                    </h4>
-
-                    {/* Step Selector Dropdown */}
-                    {analysisResults.is_multi_step && analysisResults.step_order && analysisResults.step_order.length > 1 && (
-                      <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs">
-                        <span className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">Step:</span>
-                        <select
-                          value={selectedStep}
-                          onChange={(e) => handleStepSelect(e.target.value)}
-                          className="text-xs font-bold bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
-                        >
-                          {analysisResults.step_order.map(sname => {
-                            const sObj = analysisResults.steps?.[sname];
-                            const sStatus = sObj?.status || 'complete';
-                            const badge = sStatus === 'complete' ? '✓' : (sStatus === 'partial' ? '⚠' : '✗');
-                            const gridTag = sObj?.has_grid ? ' [grid ✓]' : '';
-                            const statsTag = (sObj?.has_statistics || sObj?.statistical_analyses) ? ' [+Stats]' : '';
-                            return (
-                              <option key={sname} value={sname}>
-                                {sname} ({sStatus} {badge}){gridTag}{statsTag}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </div>
-                    )}
-
-                    {/* Statistics Affordance Button (§2) */}
-                    {hasStatsAffordance && (
-                      <button
-                        type="button"
-                        onClick={() => setShowStepStats(prev => !prev)}
-                        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shadow-2xs ${
-                          showStepStats
-                            ? 'bg-purple-600 text-white border-purple-700 shadow-purple-500/20'
-                            : 'bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
-                        }`}
-                        title="Step uncertainty & sampling analyses (Monte Carlo / Bootstrap / MCMC)"
-                      >
-                        <Activity className="w-3.5 h-3.5" />
-                        <span>Step Statistics</span>
-                        {showStepStats ? <ChevronUp className="w-3 h-3 ml-0.5" /> : <ChevronDown className="w-3 h-3 ml-0.5" />}
-                      </button>
-                    )}
-
-                    {/* View Mode Toggle: Single vs Thumbnails */}
-                    <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                      <button
-                        type="button"
-                        onClick={() => setResultsViewMode('single')}
-                        className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
-                          resultsViewMode === 'single'
-                            ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
-                            : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
-                        }`}
-                        title="Single residue detailed profile"
-                      >
-                        <Maximize2 className="w-3 h-3" />
-                        <span>Single</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setResultsViewMode('grid')}
-                        className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
-                          resultsViewMode === 'grid'
-                            ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
-                            : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
-                        }`}
-                        title="Small-multiples thumbnail layout of all residues"
-                      >
-                        <LayoutGrid className="w-3 h-3" />
-                        <span>Thumbnails</span>
-                      </button>
-                    </div>
-
-                    {/* Provisional State Badge */}
-                    {analysisResults.is_provisional && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                        <AlertTriangle className="w-3 h-3 text-amber-800" />
-                        Provisional
-                      </span>
-                    )}
-
-                    {/* Partial Step Badge */}
-                    {isStepPartial && !analysisResults.is_provisional && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                        <AlertTriangle className="w-3 h-3 text-amber-800" />
-                        Partial Step
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 self-start sm:self-auto">
-                    <button 
-                      onClick={async () => {
-                        try {
-                          const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/report?style=publication`, { responseType: 'blob' });
-                          const url = window.URL.createObjectURL(new Blob([res.data]));
-                          const link = document.createElement('a');
-                          link.href = url;
-                          link.setAttribute('download', `cest_${analysis.analysis_uuid}_report.pdf`);
-                          document.body.appendChild(link);
-                          link.click();
-                          link.remove();
-                        } catch (err) {
-                          console.error('Download failed:', err);
-                          alert('Failed to download report. Please check if the analysis results exist.');
-                        }
-                      }}
-                      className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 shadow-xs"
-                    >
-                      <FileText className="w-3.5 h-3.5" />
-                      Report (PDF)
-                    </button>
-
-                    <button 
-                      onClick={async () => {
-                        try {
-                          const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/export-token`, {
-                            include_data: false,
-                            include_plots: true,
-                            include_statistics: true,
-                            style: 'publication',
-                          });
-                          const token = res.data.token;
-                          window.location.href = `/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/export?token=${token}`;
-                        } catch (err: any) {
-                          console.error('Export failed:', err);
-                          alert(err.response?.data?.detail || 'Failed to export analysis archive.');
-                        }
-                      }}
-                      disabled={analysis.status !== 'COMPLETED'}
-                      title={analysis.status !== 'COMPLETED' ? 'Analysis must be completed to export archive' : 'Download reproducible archive (ZIP)'}
-                      className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-800 dark:text-indigo-500 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Download Output (ZIP)
-                    </button>
-                  </div>
-                </div>
-
-                {/* Step Statistics Drawer (§2) */}
-                {showStepStats && (
-                  <div className="animate-in fade-in slide-in-from-top-2 duration-200">
-                    <StatisticsResultsSection
-                      projectUuid={projectUuid!}
-                      analysisUuid={analysis.analysis_uuid}
-                      uncertaintyStatistics={currentStepData?.statistical_analyses || (analysisResults as any)?.uncertainty_statistics}
-                      excludedResidues={parameterConfig.excludedResidues}
-                    />
-                  </div>
-                )}
-
-                {/* Missing Step Empty State */}
-                {isStepMissing ? (
-                  <div className="p-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
-                    <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-800">
-                      <AlertTriangle className="w-6 h-6" />
-                    </div>
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">
-                      Step '{selectedStep}' was not reached
-                    </h4>
-                    <p className="text-xs text-slate-900 dark:text-slate-200 max-w-md mx-auto">
-                      This step was planned in the method configuration, but the fit was interrupted or halted before this step was executed. No parameters or curves were written to disk for this step.
-                    </p>
-                  </div>
-                ) : (
-                  <>
-                    {/* Summary Cards Grid (§1.3, §3.1) */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
-                      {/* Card 1: k_ex (ab) */}
-                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
-                          k_ex (ab)
-                        </div>
-                        <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
-                          {formattedKex.formatted}
-                        </div>
-                      </div>
-
-                      {/* Card 2: p_b */}
-                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
-                          p_b
-                        </div>
-                        <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
-                          {formattedPb.formatted}
-                        </div>
-                      </div>
-
-                      {/* Card 3: k_ab */}
-                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
-                          k_ab (forward)
-                        </div>
-                        <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
-                          {formattedKab.formatted}
-                        </div>
-                      </div>
-
-                      {/* Card 4: k_ba */}
-                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
-                          k_ba (backward)
-                        </div>
-                        <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
-                          {formattedKba.formatted}
-                        </div>
-                      </div>
-
-                      {/* Card 5: τ_B (Excited state lifetime, resoFlow-derived) */}
-                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 shadow-xs relative">
-                        <div className="flex items-center justify-between gap-1 mb-1">
-                          <div className="text-[10px] font-bold text-indigo-800 dark:text-indigo-500 uppercase tracking-widest">
-                            τ_B (Lifetime)
-                          </div>
-                          <span 
-                            className="text-[9px] px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-500 font-bold border border-indigo-200 dark:border-indigo-800 cursor-help"
-                            title="resoFlow-derived: τ_B = 1/K_BA with error σ(τ_B) = σ(K_BA)/K_BA²"
-                          >
-                            derived*
-                          </span>
-                        </div>
-                        <div className="text-lg font-extrabold text-indigo-900 dark:text-indigo-500 font-mono">
-                          {formattedTauB.formatted}
-                        </div>
-                      </div>
-
-                      {/* Card 6: Reduced χ² */}
-                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
-                          Reduced χ²
-                        </div>
-                        <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
-                          {redchiVal != null ? redchiVal.toFixed(2) : '—'}
-                        </div>
-                      </div>
-
-                      {/* Card 7: Overall χ² */}
-                      <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                        <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
-                          Overall χ²
-                        </div>
-                        <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono flex items-baseline gap-1.5">
-                          <span>{chisqrVal != null ? chisqrVal.toFixed(1) : '—'}</span>
-                          {ndataVal != null && (
-                            <span className="text-[10px] font-normal text-slate-900 dark:text-slate-200 font-sans">
-                              (N={ndataVal}, p={nvarysVal ?? '—'})
-                            </span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Card 8: AIC (if available) */}
-                      {aicVal != null && (
-                        <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
-                          <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
-                            AIC (Akaike)
-                          </div>
-                          <div className="text-lg font-extrabold text-slate-900 dark:text-white font-mono">
-                            {aicVal.toFixed(1)}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Collapsible Grid Search Section (Rendered only when current step has_grid) */}
-                    {currentStepData?.has_grid && (
-                      <GridSearchSection
-                        projectUuid={projectUuid!}
-                        analysisUuid={analysis.analysis_uuid}
-                        stepName={selectedStep || analysisResults.step_order?.[0] || 'STEP1'}
-                        onApplyStartingParameters={(coords) => {
-                          const { nextConfig, updatedCount } = applyGridCoordinatesToConfig(parameterConfig, coords, currentResultResidue || undefined);
-                          if (updatedCount > 0) {
-                            setParameterConfig(nextConfig);
-                            setSuccessMsg(`Updated starting parameters with grid search minimum (${updatedCount} parameters updated).`);
-                            setTimeout(() => setSuccessMsg(''), 5000);
-                          }
-                        }}
-                      />
-                    )}
-
-                    {/* Main Layout: Left Residues Table & Right Profile / Grid */}
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                      {/* Left: Residues Table Panel (4 cols) */}
-                      <div className="lg:col-span-4 border border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 overflow-hidden flex flex-col shadow-sm">
-                        {/* Table Header & Search */}
-                        <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200 flex items-center gap-1.5">
-                              <span>Residues</span>
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-200">
-                                {resKeys.length} / {Object.keys(activeResidues).length}
-                              </span>
-                            </h5>
-                          </div>
-                          <div className="relative">
-                            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-900 dark:text-slate-200" />
-                            <input
-                              type="text"
-                              value={resultsSearchQuery}
-                              onChange={(e) => setResultsSearchQuery(e.target.value)}
-                              placeholder="Filter residues (e.g. 13N)..."
-                              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Residues Table */}
-                        <div className="overflow-y-auto max-h-[480px]">
-                          <table className="w-full text-left text-xs border-collapse">
-                            <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 z-10">
-                              <tr>
-                                <th 
-                                  onClick={() => handleToggleSort('res')}
-                                  className="px-3 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
-                                >
-                                  <div className="flex items-center gap-1">
-                                    <span>Res</span>
-                                    {resultsSortColumn === 'res' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                                  </div>
-                                </th>
-                                <th 
-                                  onClick={() => handleToggleSort('dw')}
-                                  className="px-2 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
-                                  title="Chemical shift difference (DW_AB in ppm) with uncertainty"
-                                >
-                                  <div className="flex items-center gap-1">
-                                    <span>Δω (ppm)</span>
-                                    {resultsSortColumn === 'dw' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                                  </div>
-                                </th>
-                                <th 
-                                  onClick={() => handleToggleSort('redchi')}
-                                  className="px-2 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
-                                  title="Reduced χ² fit quality"
-                                >
-                                  <div className="flex items-center gap-1">
-                                    <span>Red. χ²</span>
-                                    {resultsSortColumn === 'redchi' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                                  </div>
-                                </th>
-                                <th 
-                                  onClick={() => handleToggleSort('r2')}
-                                  className="px-2 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
-                                  title="Transverse relaxation rate R₂ (s⁻¹)"
-                                >
-                                  <div className="flex items-center gap-1">
-                                    <span>R₂ (s⁻¹)</span>
-                                    {resultsSortColumn === 'r2' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                                  </div>
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
-                              {resKeys.map(res => {
-                                const isSelected = (currentResultResidue || resKeys[0]) === res;
-                                const resObj = activeResidues[res];
-                                const p = resObj?.parameters || {};
-
-                                const dwVal = resObj?.dw_ab?.value ?? (p?.dw_ab as any)?.value ?? p?.dw_ab ?? (p?.DW_AB as any)?.value ?? p?.DW_AB;
-                                const dwErr = resObj?.dw_ab?.stderr ?? (p?.dw_ab as any)?.stderr ?? (p?.DW_AB as any)?.stderr;
-                                const formattedDw = formatUncertainty(dwVal, dwErr, { unit: '', forceSign: true });
-
-                                const rChi2Red = resObj?.chi2_red ?? (p?.chi2_red as any)?.value ?? p?.chi2_red;
-                                const rChi2Raw = resObj?.chi2 ?? (p?.chi2 as any)?.value ?? p?.chi2;
-
-                                const r2Val = resObj?.r2_a?.value ?? (p?.r2_a as any)?.value ?? p?.r2_a ?? p?.r2_b;
-                                const r2Err = resObj?.r2_a?.stderr ?? (p?.r2_a as any)?.stderr;
-                                const formattedR2 = formatUncertainty(r2Val, r2Err, { unit: '' });
-
-                                let redChiBadgeCls = 'text-emerald-800 dark:text-emerald-500';
-                                if (rChi2Red != null && rChi2Red > 2.0) {
-                                  redChiBadgeCls = 'text-red-600 dark:text-red-500 font-bold';
-                                } else if (rChi2Red != null && rChi2Red > 1.2) {
-                                  redChiBadgeCls = 'text-amber-800 dark:text-amber-400';
-                                }
-
-                                return (
-                                  <tr 
-                                    key={res} 
-                                    onClick={() => setCurrentResultResidue(res)}
-                                    title={rChi2Raw != null ? `resoFlow-derived raw χ²*: ${rChi2Raw.toFixed(1)} (DOF = Ndata - Nvarys)` : undefined}
-                                    className={`cursor-pointer transition-colors ${isSelected ? 'bg-blue-600 text-white font-bold' : 'hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
-                                  >
-                                    <td className="px-3 py-2 font-sans font-medium">
-                                      {analysisResults.residue_mapping?.[res] || res}
-                                    </td>
-                                    <td className="px-2 py-2">
-                                      {formattedDw.formatted}
-                                    </td>
-                                    <td className={`px-2 py-2 ${isSelected ? 'text-white' : redChiBadgeCls}`}>
-                                      {rChi2Red != null ? rChi2Red.toFixed(2) : '—'}
-                                    </td>
-                                    <td className="px-2 py-2 text-slate-900 dark:text-slate-200">
-                                      {formattedR2.formatted}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-
-                        {/* Footnote (§3.7) */}
-                        <div className="p-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-[10px] text-slate-900 dark:text-slate-200 italic">
-                          Δω from DW_AB; Reduced χ² and R₂ with covariance error bars. τ_B = 1/K_BA is resoFlow-derived.
-                        </div>
-
-                        {/* Colors Customization */}
-                        <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30">
-                          <h5 className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-2 flex items-center justify-between">
-                            <span>B₁ Fields & Colors</span>
-                            <RotateCcw className="w-3 h-3 cursor-pointer hover:rotate-180 transition-transform text-slate-900 dark:text-slate-200 hover:text-slate-600" onClick={() => setFieldColors({})} />
-                          </h5>
-                          <div className="flex flex-wrap gap-2">
-                            {Object.keys(fieldColors).map(label => (
-                              <div key={label} className="flex items-center gap-1.5 px-2 py-1 bg-white dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700 shadow-2xs">
-                                <input 
-                                  type="color" 
-                                  value={fieldColors[label]} 
-                                  onChange={(e) => setFieldColors({ ...fieldColors, [label]: e.target.value })}
-                                  className="w-3.5 h-3.5 rounded cursor-pointer border-none bg-transparent p-0"
-                                />
-                                <span className="text-[9px] font-bold text-slate-900 dark:text-slate-200 font-mono">{label}</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right: Profile & Residuals Plot OR Thumbnail Grid (8 cols) */}
-                      <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm p-4">
-                        {resultsViewMode === 'grid' ? (
-                          /* Thumbnail Grid View (§4 Small Multiples) */
-                          <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
-                              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">
-                                All Residues Thumbnail Grid ({resKeys.length} items)
-                              </h4>
-                              <p className="text-[10px] text-slate-900 dark:text-slate-200">Click any thumbnail to promote to single view</p>
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 max-h-[640px] overflow-y-auto pr-1">
-                              {resKeys.map(res => {
-                                const rObj = activeResidues[res];
-                                const exps = rObj?.experiments || [];
-                                const p = rObj?.parameters || {};
-                                const dwVal = rObj?.dw_ab?.value ?? (p?.dw_ab as any)?.value ?? p?.dw_ab ?? (p?.DW_AB as any)?.value ?? p?.DW_AB;
-                                const rChi2Red = rObj?.chi2_red ?? (p?.chi2_red as any)?.value ?? p?.chi2_red;
-
-                                return (
-                                  <div
-                                    key={res}
-                                    onClick={() => {
-                                      setCurrentResultResidue(res);
-                                      setResultsViewMode('single');
-                                    }}
-                                    className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-500 hover:shadow-md cursor-pointer transition-all bg-slate-50/50 dark:bg-slate-800/40 group"
-                                  >
-                                    <div className="flex items-center justify-between mb-1.5">
-                                      <span className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-blue-600">
-                                        {analysisResults.residue_mapping?.[res] || res}
-                                      </span>
-                                      <div className="flex items-center gap-1">
-                                        {dwVal != null && (
-                                          <span className="text-[9px] font-mono font-semibold px-1.5 py-0.2 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                                            Δω: {dwVal > 0 ? `+${dwVal.toFixed(2)}` : dwVal.toFixed(2)}
-                                          </span>
-                                        )}
-                                        {rChi2Red != null && (
-                                          <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${rChi2Red > 2.0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-800 dark:text-emerald-700'}`}>
-                                            χ²: {rChi2Red.toFixed(2)}
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                    <div className="w-full h-28 pointer-events-none">
-                                      <Plot
-                                        data={exps.flatMap((exp: any) => {
-                                          const color = fieldColors[exp.b1_label] || PLOT_COLORS.primary;
-                                          const expPoints = exp.exp_points || { x: [], y: [], y_err: [] };
-                                          const calcPoints = exp.calc_points || exp.fit_curve || { x: [], y: [] };
-                                          return [
-                                            {
-                                              x: expPoints.x || [],
-                                              y: expPoints.y || [],
-                                              type: 'scatter',
-                                              mode: 'markers',
-                                              marker: { color, size: 4 },
-                                              showlegend: false,
-                                            },
-                                            {
-                                              x: calcPoints.x || [],
-                                              y: calcPoints.y || [],
-                                              type: 'scatter',
-                                              mode: 'lines',
-                                              line: { color, width: 1.5, shape: 'spline' },
-                                              showlegend: false,
-                                            }
-                                          ];
-                                        })}
-                                        layout={{
-                                          xaxis: { visible: false, autorange: 'reversed' },
-                                          yaxis: { visible: false },
-                                          margin: { l: 5, r: 5, t: 5, b: 5 },
-                                          paper_bgcolor: 'transparent',
-                                          plot_bgcolor: 'transparent',
-                                        }}
-                                        style={{ width: '100%', height: '100%' }}
-                                        config={{ responsive: true, displayModeBar: false }}
-                                      />
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ) : (
-                          /* Single Detailed Residue Profile & Residuals (§3.3, §3.5) */
-                          (() => {
-                            const resToUse = currentResultResidue || (resKeys.length > 0 ? resKeys[0] : '');
-                            const currResObj = activeResidues[resToUse];
-                            const currParams = currResObj?.parameters || {};
-
-                            let csA = currResObj?.cs_a?.value ?? (typeof currParams?.CS_A === 'object' ? currParams?.CS_A?.value : currParams?.CS_A) ?? currParams?.cs_a;
-                            if (csA == null) {
-                              const matchingPick = picks[resToUse] || (currentProfile ? picks[currentProfile.residue] : null);
-                              if (matchingPick?.cs_a != null) {
-                                csA = matchingPick.cs_a;
-                              } else if (parameterConfig.residues?.[resToUse]?.cs_a?.value != null) {
-                                csA = parameterConfig.residues[resToUse].cs_a.value;
-                              }
-                            }
-
-                            let csB = currResObj?.cs_b?.value ?? (typeof currParams?.CS_B === 'object' ? currParams?.CS_B?.value : currParams?.CS_B) ?? currParams?.cs_b;
-                            const dwVal = currResObj?.dw_ab?.value ?? (typeof currParams?.DW_AB === 'object' ? currParams?.DW_AB?.value : currParams?.DW_AB) ?? currParams?.dw_ab;
-                            if (csB == null && csA != null && dwVal != null) {
-                              csB = csA + dwVal;
-                            }
-
-                            let csC = (currResObj?.parameters as any)?.cs_c?.value ?? (currResObj?.parameters as any)?.CS_C?.value;
-                            const dwAC = (currResObj?.parameters as any)?.dw_ac?.value ?? (currResObj?.parameters as any)?.DW_AC?.value;
-                            if (csC == null && csA != null && dwAC != null) {
-                              csC = csA + dwAC;
-                            }
-
-                            const exps = currResObj?.experiments || [];
-
-                            // Compute residuals per experiment for the Residuals Strip (§3.5)
-                            const residualsData = exps.map((exp: any) => {
-                              const expPts = exp.exp_points || { x: [], y: [], y_err: [] };
-                              const calcPts = exp.calc_points || exp.fit_curve || { x: [], y: [] };
-                              const resX: number[] = [];
-                              const resY: number[] = [];
-
-                              if (expPts.x && calcPts.x && expPts.x.length > 0 && calcPts.x.length > 0) {
-                                for (let i = 0; i < expPts.x.length; i++) {
-                                  const xi = expPts.x[i];
-                                  const yi = expPts.y[i];
-                                  const erri = (expPts.y_err && expPts.y_err[i] > 0) ? expPts.y_err[i] : 1.0;
-
-                                  // Nearest neighbor or interpolation for y_calc
-                                  let closestIdx = 0;
-                                  let minDiff = Math.abs(calcPts.x[0] - xi);
-                                  for (let j = 1; j < calcPts.x.length; j++) {
-                                    const diff = Math.abs(calcPts.x[j] - xi);
-                                    if (diff < minDiff) {
-                                      minDiff = diff;
-                                      closestIdx = j;
-                                    }
-                                  }
-                                  const yCalc = calcPts.y[closestIdx];
-                                  if (yCalc != null) {
-                                    resX.push(xi);
-                                    resY.push((yi - yCalc) / erri);
-                                  }
-                                }
-                              }
-
-                              return {
-                                b1_label: exp.b1_label,
-                                x: resX,
-                                y: resY,
-                              };
-                            });
-
-                            return (
-                              <div className="space-y-4">
-                                <div className="flex items-center justify-between flex-wrap gap-2">
-                                  <div>
-                                    <h4 className="text-lg font-bold text-slate-900 dark:text-white leading-none mb-1">
-                                      {analysisResults.residue_mapping?.[resToUse] || resToUse || 'Select a Residue'}
-                                    </h4>
-                                    <p className="text-[10px] font-medium text-slate-900 dark:text-slate-200 italic">
-                                      Ground state CS_A (solid blue), excited state CS_B (dashed red), and normalized I/I₀ profiles
-                                    </p>
-                                  </div>
-                                  <div className="flex items-center gap-2 text-xs font-mono flex-wrap">
-                                    {csA != null && (
-                                      <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-500 border border-blue-200 dark:border-blue-800 font-semibold flex items-center gap-1">
-                                        <span className="w-2 h-0.5 bg-blue-600 inline-block" />
-                                        CS_A: {typeof csA === 'number' ? csA.toFixed(2) : csA} ppm
-                                      </span>
-                                    )}
-                                    {csB != null && (
-                                      <span className="px-2 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-500 border border-red-200 dark:border-red-800 font-semibold flex items-center gap-1">
-                                        <span className="w-2 h-0.5 border-t-2 border-dashed border-red-600 inline-block" />
-                                        CS_B: {typeof csB === 'number' ? csB.toFixed(2) : csB} ppm
-                                      </span>
-                                    )}
-                                    {dwVal != null && (
-                                      <span className="px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-semibold">
-                                        Δω: {dwVal > 0 ? `+${dwVal.toFixed(2)}` : dwVal.toFixed(2)} ppm
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Main CEST Profile Plot */}
-                                <div className="w-full" style={{ height: '360px' }}>
-                                  <Plot
-                                    className="w-full h-full"
-                                    useResizeHandler={true}
-                                    style={{ width: '100%', height: '100%' }}
-                                    data={exps.flatMap((exp: any) => {
-                                      const color = fieldColors[exp.b1_label] || PLOT_COLORS.primary;
-                                      const expPoints = exp.exp_points || { x: [], y: [], y_err: [] };
-                                      const calcPoints = exp.calc_points || exp.fit_curve || { x: [], y: [] };
-                                      const x = expPoints.x || [];
-                                      const y = expPoints.y || [];
-                                      const y_err = expPoints.y_err || [];
-
-                                      return [
-                                        {
-                                          x,
-                                          y,
-                                          error_y: {
-                                            type: 'data',
-                                            array: y_err,
-                                            visible: true,
-                                            color: color,
-                                            thickness: 1.5,
-                                            width: 3.5,
-                                          },
-                                          type: 'scatter',
-                                          mode: 'markers',
-                                          name: exp.b1_label,
-                                          marker: {
-                                            color,
-                                            size: 7,
-                                            line: { width: 1.2, color: '#ffffff' },
-                                          },
-                                        },
-                                        {
-                                          x: calcPoints.x || [],
-                                          y: calcPoints.y || [],
-                                          type: 'scatter',
-                                          mode: 'lines',
-                                          name: `${exp.b1_label} (Fit)`,
-                                          line: { color, width: 2.2, shape: 'spline' },
-                                          showlegend: false,
-                                        }
-                                      ];
-                                    })}
-                                    layout={{
-                                      xaxis: { title: `¹⁵N Offset (${nucleusInfo?.unitLabel || 'ppm'})`, autorange: 'reversed' },
-                                      yaxis: { title: 'I / I₀', autorange: true },
-                                      margin: { l: 60, r: 30, t: 25, b: 45 },
-                                      legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.2 },
-                                      shapes: [
-                                        ...(csA != null ? [{
-                                          type: 'line' as const,
-                                          x0: csA,
-                                          x1: csA,
-                                          y0: 0,
-                                          y1: 1,
-                                          yref: 'paper' as const,
-                                          line: { color: '#2563eb', width: 2 }
-                                        }] : []),
-                                        ...(csB != null ? [{
-                                          type: 'line' as const,
-                                          x0: csB,
-                                          x1: csB,
-                                          y0: 0,
-                                          y1: 1,
-                                          yref: 'paper' as const,
-                                          line: { color: '#dc2626', width: 2, dash: 'dash' as const }
-                                        }] : []),
-                                        ...(csC != null ? [{
-                                          type: 'line' as const,
-                                          x0: csC,
-                                          x1: csC,
-                                          y0: 0,
-                                          y1: 1,
-                                          yref: 'paper' as const,
-                                          line: { color: '#059669', width: 2, dash: 'dot' as const }
-                                        }] : []),
-                                      ],
-                                      annotations: [
-                                        ...(csA != null ? [{
-                                          x: csA,
-                                          y: 1.02,
-                                          yref: 'paper' as const,
-                                          text: `CS_A: ${typeof csA === 'number' ? csA.toFixed(2) : csA}`,
-                                          showarrow: false,
-                                          font: { color: '#2563eb', size: 9, weight: 'bold' as const },
-                                          yanchor: 'bottom' as const,
-                                          bgcolor: 'rgba(255, 255, 255, 0.9)',
-                                          bordercolor: '#2563eb',
-                                          borderwidth: 1,
-                                          borderpad: 2,
-                                        }] : []),
-                                        ...(csB != null ? [{
-                                          x: csB,
-                                          y: 1.02,
-                                          yref: 'paper' as const,
-                                          text: `CS_B: ${typeof csB === 'number' ? csB.toFixed(2) : csB}`,
-                                          showarrow: false,
-                                          font: { color: '#dc2626', size: 9, weight: 'bold' as const },
-                                          yanchor: 'bottom' as const,
-                                          bgcolor: 'rgba(255, 255, 255, 0.9)',
-                                          bordercolor: '#dc2626',
-                                          borderwidth: 1,
-                                          borderpad: 2,
-                                        }] : []),
-                                      ]
-                                    }}
-                                    config={{ responsive: true, displayModeBar: true, showTips: false }}
-                                  />
-                                </div>
-
-                                {/* Shared-x Residuals Strip Plot (§3.5) */}
-                                <div className="w-full pt-1 border-t border-slate-100 dark:border-slate-800" style={{ height: '150px' }}>
-                                  <Plot
-                                    className="w-full h-full"
-                                    useResizeHandler={true}
-                                    style={{ width: '100%', height: '100%' }}
-                                    data={residualsData.map((resExp: any) => {
-                                      const color = fieldColors[resExp.b1_label] || PLOT_COLORS.primary;
-                                      return {
-                                        x: resExp.x,
-                                        y: resExp.y,
-                                        type: 'scatter',
-                                        mode: 'markers',
-                                        name: `${resExp.b1_label} Residuals`,
-                                        marker: { color, size: 5, opacity: 0.8 },
-                                        showlegend: false,
-                                      };
-                                    })}
-                                    layout={{
-                                      xaxis: { title: `¹⁵N Offset (${nucleusInfo?.unitLabel || 'ppm'})`, autorange: 'reversed' },
-                                      yaxis: { title: 'Residual (σ)', range: [-3.5, 3.5], zeroline: true, zerolinecolor: '#94a3b8' },
-                                      margin: { l: 60, r: 30, t: 10, b: 40 },
-                                      shapes: [
-                                        { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0, y1: 0, line: { color: '#94a3b8', width: 1.2 } },
-                                        { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1, y1: 1, line: { color: '#cbd5e1', width: 1, dash: 'dash' } },
-                                        { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: -1, y1: -1, line: { color: '#cbd5e1', width: 1, dash: 'dash' } },
-                                        { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 2, y1: 2, line: { color: '#e2e8f0', width: 1, dash: 'dot' } },
-                                        { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: -2, y1: -2, line: { color: '#e2e8f0', width: 1, dash: 'dot' } },
-                                      ]
-                                    }}
-                                    config={{ responsive: true, displayModeBar: false }}
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })()
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Bottom Diagnostic Plots (Three Scatter Panels, §1.2, §3.2) */}
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-                      {/* Panel 1: Reduced χ² vs Residue */}
-                      <div className={sectionCls}>
-                        <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
-                          <span className="w-1.5 h-4 bg-blue-500 rounded-full" /> Reduced χ² vs Residue
-                        </h4>
-                        <Plot
-                          data={[{
-                            x: sortSpinKeys(Object.keys(activeResidues)).map(res => analysisResults.residue_mapping?.[res] || res),
-                            y: sortSpinKeys(Object.keys(activeResidues)).map(res => activeResidues[res]?.chi2_red ?? activeResidues[res]?.parameters?.chi2_red),
-                            type: 'scatter',
-                            mode: 'markers',
-                            marker: { size: 9, color: PLOT_COLORS.primary, opacity: 0.8, line: { width: 1.2, color: '#fff' } },
-                            name: 'Reduced χ²'
-                          }]}
-                          layout={{
-                            xaxis: { title: 'Residue', tickangle: -45 },
-                            yaxis: { title: 'Reduced χ²', rangemode: 'tozero' },
-                            margin: { l: 55, r: 25, t: 15, b: 70 },
-                            height: 320,
-                            paper_bgcolor: 'transparent',
-                            plot_bgcolor: 'transparent',
-                            shapes: [
-                              { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 1.0, y1: 1.0, line: { color: '#94a3b8', width: 1.2, dash: 'dash' } }
-                            ]
-                          }}
-                          style={{ width: '100%' }}
-                          config={{ responsive: true, displayModeBar: false }}
-                        />
-                      </div>
-
-                      {/* Panel 2: R₂ Values vs Residue */}
-                      <div className={sectionCls}>
-                        <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
-                          <span className="w-1.5 h-4 bg-emerald-500 rounded-full" /> R₂ (s⁻¹) vs Residue
-                        </h4>
-                        <Plot
-                          data={[
-                            {
-                              x: sortSpinKeys(Object.keys(activeResidues)).map(res => analysisResults.residue_mapping?.[res] || res),
-                              y: sortSpinKeys(Object.keys(activeResidues)).map(res => activeResidues[res]?.r2_a?.value ?? activeResidues[res]?.parameters?.r2_a),
-                              error_y: {
-                                type: 'data',
-                                array: sortSpinKeys(Object.keys(activeResidues)).map(res => activeResidues[res]?.r2_a?.stderr ?? 0),
-                                visible: true,
-                                color: PLOT_COLORS.primary,
-                              },
-                              type: 'scatter',
-                              mode: 'markers',
-                              marker: { size: 9, color: PLOT_COLORS.primary, opacity: 0.85, line: { width: 1, color: '#fff' } },
-                              name: 'R2A (Ground)'
-                            },
-                            {
-                              x: sortSpinKeys(Object.keys(activeResidues)).map(res => analysisResults.residue_mapping?.[res] || res),
-                              y: sortSpinKeys(Object.keys(activeResidues)).map(res => activeResidues[res]?.r2_b?.value ?? activeResidues[res]?.parameters?.r2_b),
-                              error_y: {
-                                type: 'data',
-                                array: sortSpinKeys(Object.keys(activeResidues)).map(res => activeResidues[res]?.r2_b?.stderr ?? 0),
-                                visible: true,
-                                color: '#ef4444',
-                              },
-                              type: 'scatter',
-                              mode: 'markers',
-                              marker: { size: 9, color: '#ef4444', opacity: 0.85, symbol: 'diamond-open', line: { width: 1.5, color: '#ef4444' } },
-                              name: 'R2B (Excited)'
-                            }
-                          ]}
-                          layout={{
-                            xaxis: { title: 'Residue', tickangle: -45 },
-                            yaxis: { title: 'R₂ (s⁻¹)', rangemode: 'tozero' },
-                            margin: { l: 55, r: 25, t: 15, b: 70 },
-                            height: 320,
-                            paper_bgcolor: 'transparent',
-                            plot_bgcolor: 'transparent',
-                            legend: { orientation: 'h', y: -0.35, x: 0.5, xanchor: 'center' }
-                          }}
-                          style={{ width: '100%' }}
-                          config={{ responsive: true, displayModeBar: false }}
-                        />
-                      </div>
-
-                      {/* Panel 3: Δω vs Residue (§1.2) */}
-                      <div className={sectionCls}>
-                        <h4 className="text-[10px] font-black text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-4 flex items-center gap-2">
-                          <span className="w-1.5 h-4 bg-purple-500 rounded-full" /> Δω (ppm) vs Residue
-                        </h4>
-                        <Plot
-                          data={[{
-                            x: sortSpinKeys(Object.keys(activeResidues)).map(res => analysisResults.residue_mapping?.[res] || res),
-                            y: sortSpinKeys(Object.keys(activeResidues)).map(res => {
-                              const rObj = activeResidues[res];
-                              const p = rObj?.parameters || {};
-                              return rObj?.dw_ab?.value ?? (p?.dw_ab as any)?.value ?? p?.dw_ab ?? (p?.DW_AB as any)?.value ?? p?.DW_AB ?? 0;
-                            }),
-                            error_y: {
-                              type: 'data',
-                              array: sortSpinKeys(Object.keys(activeResidues)).map(res => {
-                                const rObj = activeResidues[res];
-                                const p = rObj?.parameters || {};
-                                return rObj?.dw_ab?.stderr ?? (p?.dw_ab as any)?.stderr ?? (p?.DW_AB as any)?.stderr ?? 0;
-                              }),
-                              visible: true,
-                              color: '#9333ea',
-                            },
-                            type: 'scatter',
-                            mode: 'markers',
-                            marker: {
-                              size: 9,
-                              color: '#9333ea',
-                              opacity: 0.85,
-                              line: { width: 1.2, color: '#fff' }
-                            },
-                            name: 'Δω (Signed)'
-                          }]}
-                          layout={{
-                            xaxis: { title: 'Residue', tickangle: -45 },
-                            yaxis: { title: 'Δω (ppm)', zeroline: true, zerolinecolor: '#94a3b8' },
-                            margin: { l: 55, r: 25, t: 15, b: 70 },
-                            height: 320,
-                            paper_bgcolor: 'transparent',
-                            plot_bgcolor: 'transparent',
-                            shapes: [
-                              { type: 'line', x0: 0, x1: 1, xref: 'paper', y0: 0, y1: 0, line: { color: '#94a3b8', width: 1.2, dash: 'dash' } }
-                            ]
-                          }}
-                          style={{ width: '100%' }}
-                          config={{ responsive: true, displayModeBar: false }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Provenance Accordion (§5) */}
-                    {analysisResults.provenance && (
-                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
-                        <button
-                          type="button"
-                          onClick={() => setShowProvenance(prev => !prev)}
-                          className="w-full p-3 flex items-center justify-between text-xs font-bold text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                        >
-                          <div className="flex items-center gap-2">
-                            <Info className="w-4 h-4 text-slate-900 dark:text-slate-200" />
-                            <span>Run Provenance & Execution Details</span>
-                          </div>
-                          {showProvenance ? <ChevronUp className="w-4 h-4 text-slate-900 dark:text-slate-200" /> : <ChevronDown className="w-4 h-4 text-slate-900 dark:text-slate-200" />}
-                        </button>
-                        {showProvenance && (
-                          <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 text-xs font-mono space-y-2">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-900 dark:text-slate-200">
-                              <div><strong className="text-slate-900 dark:text-slate-200 font-sans">ChemEx Version:</strong> {analysisResults.provenance.chemex_version || '2026.6.1'}</div>
-                              <div><strong className="text-slate-900 dark:text-slate-200 font-sans">Execution Date:</strong> {analysisResults.provenance.date || '—'}</div>
-                              <div className="sm:col-span-2"><strong className="text-slate-900 dark:text-slate-200 font-sans">Command:</strong> {analysisResults.provenance.command || 'chemex fit'}</div>
-                              {analysisResults.provenance.root_seed && (
-                                <div><strong className="text-slate-900 dark:text-slate-200 font-sans">Root Seed:</strong> {analysisResults.provenance.root_seed}</div>
-                              )}
-                              {analysisResults.provenance.git_commit && (
-                                <div><strong className="text-slate-900 dark:text-slate-200 font-sans">Git Commit:</strong> {analysisResults.provenance.git_commit}</div>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            );
-          })()}
+          {activeTab === 'results' && analysisResults && (
+            <CestResultsTab
+              analysis={analysis}
+              projectUuid={projectUuid}
+              status={status}
+              setSuccessMsg={setSuccessMsg}
+              picks={picks}
+              parameterConfig={parameterConfig}
+              setParameterConfig={setParameterConfig}
+              analysisResults={analysisResults}
+              selectedStep={selectedStep}
+              selectedResidue={currentResultResidue}
+              onSelectResidue={setCurrentResultResidue}
+              fieldColors={fieldColors}
+              setFieldColors={setFieldColors}
+              view={view}
+              nucleusInfo={nucleusInfo}
+              onSelectStep={handleStepSelect}
+              currentProfile={currentProfile}
+            />
+          )}
         </div>
       </div>
 
       {/* ── File Preview Modal ── */}
       {previewFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in zoom-in duration-200">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-4xl max-h-[85vh] rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 translate-y-0">
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
-                  <FileText className="text-blue-700 dark:text-blue-500" size={20} />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 leading-none">{previewFile.name}</h3>
-                  <p className="text-xs text-slate-900 dark:text-slate-200 mt-1">Generated Experiment Preview</p>
-                </div>
-              </div>
-              <button onClick={() => setPreviewFile(null)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full text-slate-900 dark:text-slate-200 hover:text-slate-600 transition-all">
-                <ChevronRight className="rotate-45" size={24} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto p-6">
-              <pre className="font-mono text-xs leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre">
-                {previewFile.content}
-              </pre>
-            </div>
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-end">
-              <button onClick={() => setPreviewFile(null)} className={btnPrimary}>Close Preview</button>
-            </div>
-          </div>
-        </div>
+        <ExperimentPreview previewFile={previewFile} setPreviewFile={setPreviewFile} />
       )}
 
     </div>
