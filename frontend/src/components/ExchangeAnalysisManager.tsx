@@ -410,7 +410,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
     setIsGenerating(true);
     try {
       const payload = {
-        ...setup.generateRequest,
+        ...setup.config,
         model,
         picks: picks,
         excluded_residues: parameterConfig.excludedResidues || [],

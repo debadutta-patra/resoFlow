@@ -169,7 +169,7 @@ export const ExchangeSetupTab: React.FC<ExchangeSetupTabProps> = ({
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 mb-4">
+            <div className="grid grid-cols-2 gap-3 mb-1.5">
               <div>
                 <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-1">T-Relax (s)</label>
                 <input
@@ -191,6 +191,9 @@ export const ExchangeSetupTab: React.FC<ExchangeSetupTabProps> = ({
                 />
               </div>
             </div>
+            <p className="text-[11px] text-slate-900 dark:text-slate-200 mb-4">
+              Used for spectra that have no value of their own. The values of a spectrum are shown below its name.
+            </p>
 
             <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-2">Select CPMG Spectra</label>
             <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -214,6 +217,8 @@ export const ExchangeSetupTab: React.FC<ExchangeSetupTabProps> = ({
                     <div className="flex gap-3 text-[10px] text-slate-900 dark:text-slate-200 mt-0.5">
                       {s.b0 != null && <span>B0: {s.b0} MHz</span>}
                       {s.temperature != null && <span>Temp: {s.temperature} K</span>}
+                      {s.t_relax != null && s.t_relax > 0 && <span>T-Relax: {s.t_relax} s</span>}
+                      {s.carrier != null && <span>Carrier: {s.carrier} ppm</span>}
                     </div>
                   </div>
                 </label>
