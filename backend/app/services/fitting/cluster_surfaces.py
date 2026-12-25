@@ -203,26 +203,39 @@ def peak_residuals(spectrum: Pseudo3D, clusters: Dict[int, Dict[int, Rows]]) -> 
 
     ``at_top`` has one value per plane. It does not see a wrong shape or an unknown neighbour, so
     ``largest`` is the residual farthest from zero in the peak's own window, over all planes.
+    ``q`` is the quality factor rms(data - model) / rms(data) of that window, over all planes: in a
+    single plane it would be near 1 wherever a CEST dip leaves no signal. ``q_noise`` is the value
+    that noise alone would give, so a weak peak with ``q`` close to it is fitted as well as it can be.
     """
+    noise = fit_noise(spectrum, clusters)
     residuals: Dict[int, List[dict]] = {}
     for cluster_id, planes in clusters.items():
         _check_planes(spectrum, planes)
         window = _checked_window(next(iter(planes.values())), spectrum)
         found: Dict[Tuple[Any, int], dict] = {}
         for plane, peaks in planes.items():
-            residual = spectrum.data[plane, window.y, window.x] - model_surface(peaks, window.grid)
+            data = spectrum.data[plane, window.y, window.x].astype(float)
+            residual = data - model_surface(peaks, window.grid)
             seen: Dict[Any, int] = defaultdict(int)
             for peak in peaks:
                 name = peak.get("assignment")
                 key = (name, seen[name])  # two peaks may carry one name
                 seen[name] += 1
-                entry = found.setdefault(key, {"at_top": [None] * spectrum.data.shape[0], "largest": None})
+                entry = found.setdefault(key, {
+                    "at_top": [None] * spectrum.data.shape[0], "largest": None, "sums": np.zeros(3),
+                })
                 entry["at_top"][plane] = _at_top(residual, window, peak)
-                inside = residual[_ellipse(window.grid, *_starting_ellipse(peak))]
+                ellipse = _ellipse(window.grid, *_starting_ellipse(peak))
+                inside = residual[ellipse]
+                entry["sums"] += np.square(inside).sum(), np.square(data[ellipse]).sum(), inside.size
                 if inside.size:
                     value = float(inside[np.abs(inside).argmax()])
                     if entry["largest"] is None or abs(value) > abs(entry["largest"]["residual"]):
                         entry["largest"] = {"plane": plane, "residual": value}
+        for entry in found.values():
+            misses, signal, points = entry.pop("sums")
+            entry["q"] = math.sqrt(misses / signal) if signal else None
+            entry["q_noise"] = noise * math.sqrt(points / signal) if signal and noise else None
         residuals[cluster_id] = list(found.values())
     return residuals
 

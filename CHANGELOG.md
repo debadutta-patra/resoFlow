@@ -9,7 +9,7 @@
 - Directories can be mounted read-only: `--extra-browse-root PATH:ro`.
 - Backups include the settings file, can go to another disk (`RESOFLOW_BACKUP_DIR`) and can include project files (`RESOFLOW_BACKUP_PROJECTS`).
 - Peak fitting results show one row per peak for a chosen plane instead of one row per peak and plane. A slider, the arrow keys or a click on the intensity profile change the plane, which is labelled with its offset, CPMG frequency or delay.
-- A 3D view of the data and the fit of each cluster, coloured by the residuals. The residuals (data − fit) of each peak are listed and plotted over the planes.
+- A 3D view of the data and the fit of each cluster, with the residuals as a surface on the same axis. The residuals (data − fit) of each peak are listed and plotted over the planes, and a quality factor says how well each peak is fitted.
 - Peak fitting names the peaks a fit lost: those whose fitted line left its window, or became narrower than a point or wider than the window. Older fits are checked too.
 - Experimental, off by default (`RESOFLOW_ENABLE_PROCESSING`): process raw Bruker pseudo-3D data into spectra with NMRPipe, from a page with forms for the values and a viewer for the FIDs and the spectrum. The phases of both axes can be found automatically or set by hand. The CEST list and its carrier are filled in from the recorded data. Data can be processed again later, and the result replaces the spectrum in the project or is added beside it. The values of one run can be applied to several other experiments at once. States-TPPI data, axes recorded in reverse and experiments stopped early are recognised. Reports and archives record how each spectrum was processed. `./deploy/install.sh --with-nmrpipe` turns it on and builds the image from the official download.
 
@@ -25,6 +25,8 @@
 ### Fixed
 
 - Peak fits with the Gaussian or PV_PV lineshape could lose the peak and save a meaningless position and amplitude without a message, mostly when the peak list has no linewidths. Fits now start from a width of at least two points. Run such a fit again if its residuals are large or a position is far from its peak.
+- Neighbouring peaks could be fitted in separate clusters although their fitting windows reached each other, mostly after the radii were made larger. Neither fit knew about the other peak, so heights could be wrong. Such peaks are now fitted together. Run a fit again if peaks in it have a high Q.
+- Peak fits could stop at a line that is too narrow when a peak lies halfway between two points, mostly with PV_PV and sometimes with Voigt. The fit matched the points, but the height could be twice as large as it should be, and the amplitude some 10 % too large. A fit that ends with narrow lines is now repeated from wider ones, and the better result is kept. Ratios between planes, and so CEST and CPMG profiles, change very little. Run a fit again if peaks in it are marked as narrower than a point.
 - The position of a peak that a fit lost was written into the saved peak table, so the next fit from that table started in the wrong place. The peak now keeps its position.
 - The PDF report of a peak fit failed when the fit form was set to another peak list format than that of the file, as it is after opening the page. The report now uses the saved fit only.
 - Restoring the previous peak fit showed no heights until the page was opened again.

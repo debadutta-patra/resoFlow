@@ -4,6 +4,7 @@ import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   formatFixed,
   formatIntensity,
+  formatPercent,
   residualsOf,
   type FitPeak,
   type FittedPlanes,
@@ -13,6 +14,7 @@ import {
 const COLUMNS: { key: PeakSortKey; label: string; title?: string }[] = [
   { key: 'assignment', label: 'Peak' },
   { key: 'height', label: 'Height', title: 'In the chosen plane' },
+  { key: 'q', label: 'Q', title: 'Quality factor over all planes: rms(data − fit) / rms(data). 0 % is perfect. Point at a value to see what noise alone would give.' },
   { key: 'residual', label: 'Residual', title: 'Data − fit at the top of the peak, in the chosen plane. Sorted by size, ignoring the sign.' },
   { key: 'largest', label: 'Largest residual', title: 'Largest data − fit anywhere in the window of the peak, over all planes, and its plane' },
   { key: 'cluster', label: 'Cluster', title: 'Cluster, and how many peaks were fitted together' },
@@ -85,6 +87,9 @@ const PeakTable: React.FC<Props> = ({ peaks, selectedId, plane, planes, sort, on
                 )}
               </td>
               <td className="px-3 py-2" title={`± ${formatIntensity(row?.height_err)}`}>{formatIntensity(row?.height)}</td>
+              <td className="px-3 py-2" title={`Noise alone would give ${formatPercent(residuals?.q_noise)}`}>
+                {formatPercent(residuals?.q)}
+              </td>
               <td className="px-3 py-2">{formatIntensity(residuals?.at_top[plane])}</td>
               <td className="px-3 py-1">
                 {largest ? (

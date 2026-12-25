@@ -57,6 +57,10 @@ export interface PeakResiduals {
   at_top: (number | null)[];
   /** The one farthest from zero in the window of the peak, over all planes. */
   largest: { plane: number; residual: number } | null;
+  /** Quality factor, rms(data − fit) / rms(data) in that window over all planes; 0 is perfect. */
+  q: number | null;
+  /** The quality factor that noise alone would give. */
+  q_noise: number | null;
 }
 
 export interface FittedPlanes {
@@ -75,6 +79,7 @@ export type PeakSortKey =
   | 'amp'
   | 'residual'
   | 'largest'
+  | 'q'
   | 'center_x_ppm'
   | 'center_y_ppm'
   | 'fwhm_x_hz'
@@ -144,6 +149,8 @@ function sortValue(peak: FitPeak, key: PeakSortKey, plane: number, planes: Fitte
       return size(residualsOf(planes, peak)?.at_top[plane]);
     case 'largest':
       return size(residualsOf(planes, peak)?.largest?.residual);
+    case 'q':
+      return residualsOf(planes, peak)?.q ?? null;
     default:
       return peak.planes.get(plane)?.[key] ?? null;
   }
@@ -188,6 +195,10 @@ export function formatFixed(value: number | null | undefined, digits: number): s
   return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—';
 }
 
+export function formatPercent(fraction: number | null | undefined): string {
+  return typeof fraction === 'number' && Number.isFinite(fraction) ? `${(100 * fraction).toFixed(1)} %` : '—';
+}
+
 const CSV_COLUMNS = [
   'assignment', 'amp', 'amp_err', 'center_x_ppm', 'center_y_ppm', 'fwhm_x_hz', 'fwhm_y_hz', 'height',
   'height_err', 'lineshape', 'clustid', 'plane', 'sigma_x_ppm', 'sigma_y_ppm',
@@ -196,15 +207,18 @@ const CSV_COLUMNS = [
 /** Every peak in every plane. Statistics that are not those of the plane are left out. */
 export function resultsCsv(rows: FitResultRow[], planes: FittedPlanes | null, hasStatistics: boolean): string {
   const axis = planes?.axis;
-  const residuals = new Map<FitResultRow, number | null | undefined>();
+  const residuals = new Map<FitResultRow, (number | null | undefined)[]>();
   for (const peak of peaksFromRows(rows)) {
-    for (const [plane, row] of peak.planes) residuals.set(row, residualsOf(planes, peak)?.at_top[plane]);
+    const own = residualsOf(planes, peak);
+    for (const [plane, row] of peak.planes) residuals.set(row, [own?.at_top[plane], own?.q, own?.q_noise]);
   }
   const header = [
     ...CSV_COLUMNS,
     'chisqr',
     'redchi',
     'residual',
+    'q_all_planes',
+    'q_noise_only',
     'problem',
     axis?.values ? `${axis.name} (${axis.unit})` : 'plane_value',
   ];
@@ -214,7 +228,7 @@ export function resultsCsv(rows: FitResultRow[], planes: FittedPlanes | null, ha
       ...CSV_COLUMNS.map(column => row[column]),
       hasStatistics ? row.chisqr : null,
       hasStatistics ? row.redchi : null,
-      residuals.get(row),
+      ...(residuals.get(row) ?? [null, null, null]),
       row.problem,
       axis?.values?.[plane],
     ];

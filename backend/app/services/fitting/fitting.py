@@ -200,6 +200,11 @@ def estimate_amplitude(peak, data):
 MIN_STARTING_WIDTH = 2.0
 
 
+def starting_fraction(earlier) -> float:
+    """The Lorentzian fraction of an earlier fit, kept off 0 and 1: a solver cannot leave a limit."""
+    return 0.5 if pd.isna(earlier) else min(max(float(earlier), 0.05), 0.95)
+
+
 def make_param_dict(peaks, data, lineshape: Lineshape = Lineshape.PV):
     """Make dict of parameter names using prefix"""
 
@@ -240,14 +245,11 @@ def make_param_dict(peaks, data, lineshape: Lineshape = Lineshape.PV):
                 param_dict[str_form("fraction")] = 1.0
             case lineshape.PV_PV:
                 # Use previously fitted values if available
-                frac_x = peak.get("fraction_x")
-                frac_y = peak.get("fraction_y")
-                param_dict[str_form("fraction_x")] = frac_x if not pd.isna(frac_x) else 0.5
-                param_dict[str_form("fraction_y")] = frac_y if not pd.isna(frac_y) else 0.5
+                param_dict[str_form("fraction_x")] = starting_fraction(peak.get("fraction_x"))
+                param_dict[str_form("fraction_y")] = starting_fraction(peak.get("fraction_y"))
             case _:
                 # Use previously fitted values if available
-                frac = peak.get("fraction")
-                param_dict[str_form("fraction")] = frac if not pd.isna(frac) else 0.5
+                param_dict[str_form("fraction")] = starting_fraction(peak.get("fraction"))
 
     return param_dict
 
@@ -975,6 +977,25 @@ def unpack_fitted_parameters_for_lineshape(
     return unpacked_params
 
 
+def with_wider_lines(params):
+    """A second start for a fit that ended with narrow lines; None when it has none.
+
+    When a peak lies halfway between two points, a line that is much too narrow also passes close
+    to every point, with far too large a height between them. The solver can stop there although
+    a wider line fits better, so the fit is repeated from a wider one.
+    """
+    narrowest = MIN_STARTING_WIDTH / 2.0
+    if not any("sigma" in name and param.vary and param.value < narrowest for name, param in params.items()):
+        return None
+    wider = params.copy()
+    for name, param in wider.items():
+        if "sigma" in name:
+            param.value = max(param.value, narrowest)
+        elif "fraction" in name and param.vary:
+            param.value = 0.5
+    return wider
+
+
 def perform_initial_lineshape_fit_on_cluster_of_peaks(
     fit_peak_cluster_input: FitPeakClusterInput,
 ) -> FitResult:
@@ -997,15 +1018,24 @@ def perform_initial_lineshape_fit_on_cluster_of_peaks(
     verbose = fit_peak_cluster_input.verbose
     uc_dics = fit_peak_cluster_input.uc_dics
 
-    out = mod.fit(
-        peak_slices,
-        XY=XY_slices,
-        params=p_guess,
-        weights=weights,
-        method=fit_method,
-        fit_kws=SOLVER_OPTIONS.get(fit_method),
-        calc_covar=fit_method in JACOBIAN_METHODS,
-    )
+    def fit(params):
+        return mod.fit(
+            peak_slices,
+            XY=XY_slices,
+            params=params,
+            weights=weights,
+            method=fit_method,
+            fit_kws=SOLVER_OPTIONS.get(fit_method),
+            calc_covar=fit_method in JACOBIAN_METHODS,
+        )
+
+    out = fit(p_guess)
+    wider = with_wider_lines(out.params)
+    if wider is not None:
+        again = fit(wider)
+        # The same solution differs in the last digits only; the first fit then stays.
+        if again.chisqr < 0.999 * out.chisqr:
+            out = again
 
     if verbose:
         print(out.fit_report())

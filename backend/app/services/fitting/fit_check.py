@@ -32,7 +32,8 @@ Rows = List[Dict[str, Any]]
 FWHM_PER_SIGMA = 2.0
 VOIGT_FWHM_PER_SIGMA = 3.6013
 
-# In points. Even a signal cut off at the end of the acquisition is wider than this.
+# In points. Even a signal cut off at the end of the acquisition is wider than this. Such a line can
+# match all points of a peak that lies between two of them, so its residuals look good.
 NARROWEST_LINE = 1.0
 
 
@@ -56,7 +57,10 @@ def peak_problem(row: Dict[str, Any]) -> Optional[str]:
     if math.hypot(*offsets) > 1:
         return "The fitted position is outside the fitting window of the peak."
     if min(widths) < NARROWEST_LINE:
-        return "The fitted line is narrower than one point of the spectrum."
+        return (
+            "The fitted line is narrower than one point of the spectrum. It can match the points "
+            "and still be far too high between them."
+        )
     if max(relative_widths) > 1:
         return "The fitted line is wider than the fitting window of the peak."
     return None

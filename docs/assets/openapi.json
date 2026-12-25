@@ -4027,6 +4027,28 @@
                 "type": "null"
               }
             ]
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Q"
+          },
+          "q_noise": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Q Noise"
           }
         },
         "required": [

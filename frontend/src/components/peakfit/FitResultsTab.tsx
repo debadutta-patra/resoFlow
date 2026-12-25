@@ -10,6 +10,7 @@ import { useClusterSurface, useFittedPlanes } from '../../hooks/useFittedPlanes'
 import {
   formatFixed,
   formatIntensity,
+  formatPercent,
   lostPeaks,
   peaksFromRows,
   planeValue,
@@ -30,6 +31,13 @@ const BUTTON =
 
 /** Larger values first the first time a column of values is chosen. */
 const TEXT_COLUMNS: PeakSortKey[] = ['assignment', 'cluster'];
+
+const size = (value: number | null) => (value == null ? null : Math.abs(value));
+
+function median(values: (number | null)[]): number | undefined {
+  const known = values.filter((value): value is number => value != null).sort((a, b) => a - b);
+  return known[Math.floor(known.length / 2)];
+}
 
 interface Props {
   /** `/api/projects/…/spectra/…/fitting` */
@@ -88,18 +96,14 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
   }
 
   const hasStatistics = summary?.statistics_per_plane === true;
-  const allResiduals = Object.values(planes?.residuals ?? {})
-    .flat()
-    .flatMap(peak => peak.at_top)
-    .filter((value): value is number => value != null)
-    .map(Math.abs)
-    .sort((a, b) => a - b);
+  const allResiduals = Object.values(planes?.residuals ?? {}).flat();
   const stats: [string, string | number][] = summary
     ? [
         ['Peaks', peaks.length],
         ['Clusters', summary.total_clusters],
         ['Planes', summary.total_planes],
-        ['Median |residual|', formatIntensity(allResiduals[Math.floor(allResiduals.length / 2)])],
+        ['Median Q', formatPercent(median(allResiduals.map(peak => peak.q)))],
+        ['Median |residual|', formatIntensity(median(allResiduals.flatMap(peak => peak.at_top.map(size))))],
         ['Noise', formatIntensity(planes?.noise_sigma)],
         ...(hasStatistics ? ([['Mean reduced χ²', formatFixed(summary.avg_redchi, 2)]] as [string, string][]) : []),
         ['Lineshape', summary.lineshape_used],
@@ -134,7 +138,8 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
 
   const row = selected?.planes.get(plane);
   const current = surface?.cluster_id === selected?.clusterId && surface?.plane === plane ? surface : null;
-  const residual = residualsOf(planes, selected)?.at_top[plane];
+  const residuals = residualsOf(planes, selected);
+  const residual = residuals?.at_top[plane];
   const quality = [
     residual != null && `residual ${formatIntensity(residual)} at the top of the peak`,
     current?.largest_residual != null &&
@@ -269,6 +274,7 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
               )}
               <dl className="flex flex-wrap gap-x-6 gap-y-1 px-4 py-3 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-200 tabular-nums">
                 {[
+                  ['Q (all planes)', `${formatPercent(residuals?.q)}, noise alone ${formatPercent(residuals?.q_noise)}`],
                   ['Height', `${formatIntensity(row?.height)} ± ${formatIntensity(row?.height_err)}`],
                   ['Amplitude', `${formatIntensity(row?.amp)} ± ${formatIntensity(row?.amp_err)}`],
                   ['Position', `${formatFixed(row?.center_x_ppm, 3)}, ${formatFixed(row?.center_y_ppm, 2)} ppm`],

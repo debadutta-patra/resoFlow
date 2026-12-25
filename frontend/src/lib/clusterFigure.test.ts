@@ -49,6 +49,26 @@ describe('surfaceFigure', () => {
     expect(zRange(true)[0]).toBeLessThan(-40);
   });
 
+  it('draws the residuals at their true size, around the zero of the data', () => {
+    const missed: ClusterSurface = { ...surface, residuals: [[60, -70], [null, -1]] };
+    const { data, layout } = surfaceFigure(missed, colors, false);
+    expect(data[0]).toMatchObject({ name: 'Residual', type: 'surface', z: missed.residuals });
+    expect(layout.scene.zaxis.range[0]).toBeLessThan(-70);
+  });
+
+  it('draws every data point, and the fit as an unbroken line', () => {
+    const [, data, fit] = surfaceFigure(surface, colors, false).data as any[];
+    expect(data).toMatchObject({ name: 'Data', mode: 'markers', x: [8.5, 8.4, 8.4], y: [120, 120, 121], z: [100, 50, 20] });
+    expect(fit).toMatchObject({ name: 'Fit', mode: 'lines' });
+    expect(fit.line).not.toHaveProperty('dash');
+  });
+
+  it('keeps one scale over the planes when the residuals are small', () => {
+    const range = (residual: number) =>
+      surfaceFigure({ ...surface, residuals: [[residual, -residual], [null, 0]] }, colors, true).layout.scene.zaxis.range;
+    expect(range(3)).toEqual(range(9));
+  });
+
   it('keeps the camera within a cluster', () => {
     const other = surfaceFigure({ ...surface, plane: 9 }, colors, false).layout.uirevision;
     expect(other).toBe(surfaceFigure(surface, colors, false).layout.uirevision);
@@ -94,7 +114,7 @@ describe('profileFigure', () => {
   const planes: FittedPlanes = {
     n_planes: 3,
     axis: { name: 'Offset', unit: 'ppm', values: [null, 120, 110] },
-    residuals: { 1: [{ at_top: [3, -1, 2], largest: null }] },
+    residuals: { 1: [{ at_top: [3, -1, 2], largest: null, q: null, q_noise: null }] },
     noise_sigma: 1,
     message: null,
   };

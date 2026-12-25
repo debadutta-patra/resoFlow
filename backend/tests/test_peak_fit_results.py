@@ -27,12 +27,14 @@ from app.services.fitting.fitting import (
     prepare_group_of_peaks_for_fitting,
     rename_columns_for_compatibility,
 )
+from app.services.fitting.io import join_overlapping_clusters
 from app.services.fitting.lineshapes import (
     Lineshape,
     calculate_lineshape_specific_height_and_fwhm,
     calculate_peak_centers_in_ppm,
     calculate_peak_linewidths_in_hz,
     gaussian_lorentzian,
+    pv_pv,
     pvoigt2d,
     voigt2d,
 )
@@ -90,14 +92,15 @@ def dip_path(tmp_path_factory):
     return _write_spectrum(INTENSITY * _planes(CEST_DIP), tmp_path_factory.mktemp("dip"))
 
 
-def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV, method="leastsq", noise=25 * NOISE):
+def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV, method="leastsq", noise=25 * NOISE,
+         peaks=PEAKS, **columns):
     spectrum = cluster_surfaces.read_planes(path)
     peaks = _ensure_derived_columns(
         pd.DataFrame([
             {"INDEX": i, "ASS": name, "CLUSTID": 3, "MEMCNT": 2,
              "X_PPM": spectrum.uc_f2.ppm(x), "Y_PPM": spectrum.uc_f1.ppm(y),
-             "X_RADIUS_PPM": 0.8, "Y_RADIUS_PPM": 3.0}
-            for i, (name, x, y) in enumerate(PEAKS)
+             "X_RADIUS_PPM": 0.8, "Y_RADIUS_PPM": 3.0, **columns}
+            for i, (name, x, y) in enumerate(peaks)
         ]),
         spectrum,
     )
@@ -208,6 +211,28 @@ def test_largest_residual_finds_a_signal_beside_the_peak(spectrum_path, tmp_path
     assert abs(first["at_top"][DISTORTED]) < 3 * NOISE
 
 
+def test_quality_factor(spectrum_path, dip_path, tmp_path):
+    def quality(path, folder, **changes):
+        (tmp_path / folder).mkdir()
+        clusters = _clusters(_save(_fit(path, noise=1.0), tmp_path / folder))
+        for peaks in clusters[3].values():
+            for peak in peaks:
+                peak.update({key: change(peak[key]) for key, change in changes.items()})
+        return cluster_surfaces.peak_residuals(cluster_surfaces.read_planes(path), clusters)[3]
+
+    # Only noise is left, also in the planes where the peak is gone.
+    for peak in quality(dip_path, "good"):
+        assert 0 < peak["q"] == pytest.approx(peak["q_noise"], rel=0.15)
+    # A line without height misses all of the data, and one of the wrong width some of it.
+    for peak in quality(dip_path, "none", amp=lambda _: 0.0):
+        assert peak["q"] == pytest.approx(1.0)
+    for peak in quality(dip_path, "wide", sigma_x=lambda sigma: 1.3 * sigma):
+        assert 2 * peak["q_noise"] < peak["q"] < 0.5
+    # The unknown signal lies beside the first peak.
+    first, second = quality(spectrum_path, "neighbour")
+    assert first["q"] > 1.5 * first["q_noise"] and first["q"] > second["q"]
+
+
 def test_a_lost_peak_shows_what_the_fit_misses(spectrum_path, tmp_path):
     clusters = _clusters(_save(_fit(spectrum_path), tmp_path))
     spectrum = cluster_surfaces.read_planes(spectrum_path)
@@ -228,6 +253,76 @@ def test_flat_results_are_read_too():
 
 def _values(rows, field):
     return [row[field] for row in sorted(rows, key=lambda r: (r["assignment"], r["plane"]))]
+
+
+class TestNeighbours:
+    """Peaks whose windows reach each other are fitted together, whatever cluster they were given."""
+
+    def _table(self, spectrum, positions, clusters, radius=8.0):
+        return _ensure_derived_columns(
+            pd.DataFrame([
+                {"INDEX": i, "ASS": f"{i}ALA", "CLUSTID": cluster,
+                 "X_PPM": spectrum.uc_f2.ppm(x), "Y_PPM": spectrum.uc_f1.ppm(y),
+                 "X_RADIUS_PPM": radius / spectrum.pt_per_ppm_f2, "Y_RADIUS_PPM": 5.0 / spectrum.pt_per_ppm_f1}
+                for i, ((x, y), cluster) in enumerate(zip(positions, clusters))
+            ]),
+            spectrum,
+        )
+
+    def test_windows_that_reach_a_neighbour_are_joined(self, spectrum_path):
+        spectrum = cluster_surfaces.read_planes(spectrum_path)
+        # 0-1 and 1-2 are 10 points apart, 3 is 14 points from 2; the window has a radius of 8.
+        table = self._table(spectrum, [(20, 30), (30, 30), (40, 30), (54, 30), (90, 50)], [7, 4, 9, 2, 2])
+        join_overlapping_clusters(table)
+        assert table["CLUSTID"].tolist() == [4, 4, 4, 2, 2]
+        assert table["MEMCNT"].tolist() == [3, 3, 3, 2, 2]
+
+    def test_a_larger_window_reaches_further(self, spectrum_path):
+        spectrum = cluster_surfaces.read_planes(spectrum_path)
+        for radius, expected in ((6.0, [1, 2]), (7.0, [1, 1])):
+            table = self._table(spectrum, [(20, 30), (30, 30)], [1, 2], radius)
+            join_overlapping_clusters(table)
+            assert table["CLUSTID"].tolist() == expected
+
+    def test_a_peak_without_a_cluster_stays_without_one(self, spectrum_path):
+        table = self._table(cluster_surfaces.read_planes(spectrum_path), [(20, 30), (22, 30), (24, 30)], [5, None, 3])
+        join_overlapping_clusters(table)
+        assert table["CLUSTID"].fillna(-1).tolist() == [3, -1, 3]
+
+    def test_a_single_cluster_fit_includes_the_neighbour(self, spectrum_path, peaklist):
+        """The two peaks of the spectrum, in clusters of their own as an older table may have them."""
+        spectrum = cluster_surfaces.read_planes(spectrum_path)
+        table = self._table(spectrum, [(x, y) for _, x, y in PEAKS], [1, 2])
+        reply = service.fit_single_cluster(
+            spectrum_path, peaklist, cluster_id=2, peaks=results_to_serializable(table), peaklist_format="csv",
+        )
+        assert reply["cluster_id"] == 1
+        assert len(reply["peak_annotations"]) == 2
+
+    @pytest.mark.parametrize("source", ["sent", "saved table"])
+    def test_a_full_fit_joins_the_clusters_of_an_older_table(self, spectrum_path, peaklist, tmp_path, monkeypatch, source):
+        planes = cluster_surfaces.read_planes(spectrum_path)
+        peaks = results_to_serializable(self._table(planes, [(x, y) for _, x, y in PEAKS] + [(100, 50)], [1, 2, 3]))
+        db = service.SessionLocal()
+        project = models.Project(name="P", local_directory_path=str(tmp_path), user_id=1)
+        db.add(project)
+        db.commit()
+        table = tmp_path / "table.json"
+        table.write_text(json.dumps({"peaks": peaks}))
+        spectrum = models.Spectrum(name="S", project_id=project.id, file_path=spectrum_path,
+                                   peaklist_path=peaklist, peaktable_json_path=str(table))
+        db.add(spectrum)
+        db.commit()
+        monkeypatch.setattr("celery.canvas._chord.apply_async", lambda *_, **__: SimpleNamespace(id="task"))
+        sent = []
+        signature = service.fit_cluster_task.s
+        monkeypatch.setattr(service.fit_cluster_task, "s", lambda data, *rest: sent.append(data) or signature(data, *rest))
+
+        params = {"peaks": peaks} if source == "sent" else {"use_persistent_peaktable": True}
+        job = service.dispatch_fitting_job(spectrum.id, project.id, {"peaklist_format": "sparky", **params}, db)
+        assert job.total_clusters == 2
+        assert [(data["CLUSTID"], len(data["peaks"])) for data in sent] == [(1, 2), (3, 1)]
+        db.close()
 
 
 class TestAlgorithms:
@@ -393,6 +488,45 @@ class TestStartingWidth:
         expected = _fit(spectrum_path, lineshape=lineshape)
         for field in ("amp", "height", "sigma_x", "sigma_y", "redchi"):
             assert _values(rows, field) == pytest.approx(_values(expected, field), rel=0.01), field
+
+
+class TestPeakBetweenTwoPoints:
+    """A line that is much too narrow passes close to every point, but is far too high between them."""
+
+    CENTRE = (60.07, 30.48)
+    WIDTH = 1.6
+    LINEWIDTH_HZ = 88.0  # 3.1 points, the start from which the solver ends on the narrow line
+
+    @pytest.fixture(scope="class")
+    def path(self, tmp_path_factory):
+        data = np.random.default_rng(1).normal(0, NOISE, SHAPE)
+        for plane, scale in enumerate(CEST_DIP):
+            data[plane] += pv_pv(_grid(), scale * 2e7, *self.CENTRE, 1.55, self.WIDTH / 2, 0.5, 0.5).reshape(SHAPE[1:])
+        return _write_spectrum(data, tmp_path_factory.mktemp("between"))
+
+    def _rows(self, path, **columns):
+        return _fit(path, lineshape=Lineshape.PV_PV, peaks=[("39PHE", 60.06, 30.46)], XW_HZ=120.0,
+                    YW_HZ=self.LINEWIDTH_HZ, **columns)
+
+    def test_the_true_line_is_found(self, path):
+        rows = self._rows(path)
+        assert rows[0]["fwhm_y"] == pytest.approx(self.WIDTH, rel=0.01)
+        assert rows[0]["amp"] == pytest.approx(2e7, rel=0.01)
+        assert rows[0]["redchi"] == pytest.approx(1.0, abs=0.35)
+        assert not any(peak_problem(row) for row in rows)
+
+    def test_one_start_ends_on_a_line_that_is_too_narrow(self, path, monkeypatch):
+        """Shows that the second start is needed, and that the check finds such a line in older fits."""
+        found = self._rows(path)[0]
+        monkeypatch.setattr(fitting, "with_wider_lines", lambda params: None)
+        stuck = self._rows(path)[0]
+        assert "narrower than one point" in peak_problem(stuck)
+        assert stuck["height"] > 1.5 * found["height"]
+
+    def test_the_shape_of_an_earlier_fit_can_change(self, path):
+        """A saved peak table can hold a Lorentzian fraction of 1, a limit that a solver cannot leave."""
+        row = self._rows(path, fraction_x=1.0, fraction_y=1.0)[0]
+        assert (row["fraction_x"], row["fraction_y"]) == pytest.approx((0.5, 0.5), abs=0.05)
 
 
 class TestLostPeaks:

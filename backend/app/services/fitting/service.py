@@ -22,7 +22,7 @@ from ..json_sync import save_peaktable_to_json, sync_project_to_json
 logger = logging.getLogger(__name__)
 
 from .cluster_surfaces import spectrum_noise
-from .io import Peaklist, PeaklistFormat, StrucEl
+from .io import Peaklist, PeaklistFormat, StrucEl, join_overlapping_clusters
 from .fit_check import peak_problem
 from .fitting import (
     FitPeaksArgs, FitPeaksInput, Config,
@@ -218,6 +218,7 @@ def run_peak_fitting(
             peaklist.mask_method()
         else:
             peaklist.clusters(struc_el=se, struc_size=tuple(struc_size))
+    join_overlapping_clusters(peaklist.df)
 
     # SAVE current peaktable to JSON if not already source-of-truth or if it's a new state
     db = SessionLocal()
@@ -597,7 +598,9 @@ def dispatch_fitting_job(
             peaklist.mask_method()
         else:
             peaklist.clusters(struc_el=se, struc_size=tuple(struc_size))
-            
+    # The numbers may come from a saved table, or from before a window was made larger.
+    join_overlapping_clusters(peaklist.df)
+
     clusters = peaklist.df.groupby("CLUSTID")
     total_clusters = len(clusters)
     
@@ -1130,7 +1133,11 @@ def fit_single_cluster(
         finally:
             db.close()
 
-    # 3. Filter to the requested cluster
+    # 3. Filter to the requested cluster, with the neighbours that reach into its windows
+    requested = peaklist.df.index[peaklist.df["CLUSTID"] == cluster_id]
+    join_overlapping_clusters(peaklist.df)
+    if len(requested):
+        cluster_id = int(peaklist.df.loc[requested[0], "CLUSTID"])
     group = peaklist.df[peaklist.df["CLUSTID"] == cluster_id].copy()
     if len(group) == 0:
         raise ValueError(f"Cluster ID {cluster_id} not found in peaks.")

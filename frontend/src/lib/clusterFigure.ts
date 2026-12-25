@@ -116,6 +116,12 @@ export function wireframe(x: number[], y: number[], z: Grid) {
   return line;
 }
 
+/** The points of a grid that have a value. */
+export function gridPoints(x: number[], y: number[], z: Grid) {
+  const points = z.flatMap((row, j) => row.flatMap((value, i) => (value == null ? [] : [[x[i], y[j], value]])));
+  return { x: points.map(point => point[0]), y: points.map(point => point[1]), z: points.map(point => point[2]) };
+}
+
 /** Symmetric limit of the residual colours. Residuals that are only noise stay pale. */
 export function residualLimit(surface: ClusterSurface): number {
   const [low, high] = gridRange(surface.residuals);
@@ -163,7 +169,9 @@ function labelledPeaks(surface: ClusterSurface, chosen?: string) {
 export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, lockScale: boolean, chosen?: string) {
   const { x_ppm: x, y_ppm: y, experimental, model } = surface;
   const residualMax = residualLimit(surface);
-  const [low, high] = intensityRange(surface, lockScale);
+  const intensities = intensityRange(surface, lockScale);
+  const missed = gridRange(surface.residuals);
+  const [low, high] = [Math.min(intensities[0], missed[0]), Math.max(intensities[1], missed[1])];
   const pad = (high - low) * 0.05 || 1;
 
   const axis = (title: string) => ({
@@ -188,12 +196,12 @@ export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, loc
         name: 'Residual',
         x,
         y,
-        z: model,
-        surfacecolor: surface.residuals,
+        // On the axis of the data. Data and fit are points and lines, so that this surface shows through them.
+        z: surface.residuals,
         colorscale: residualColorscale(colors.residual),
         cmin: -residualMax,
         cmax: residualMax,
-        opacity: 0.75,
+        opacity: 1,
         lighting: { ambient: 0.9, diffuse: 0.2, specular: 0 },
         contours: { x: { highlight: false }, y: { highlight: false }, z: { highlight: false } },
         colorbar: colorbar('Residual', colors),
@@ -209,10 +217,11 @@ export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, loc
       },
       {
         type: 'scatter3d',
-        mode: 'lines',
+        mode: 'markers',
         name: 'Data',
-        ...wireframe(x, y, experimental),
-        line: { color: colors.data, width: 2 },
+        // As points: two meshes that nearly coincide hide each other, and a dashed one looks broken.
+        ...gridPoints(x, y, experimental),
+        marker: { color: colors.data, size: 3 },
         hoverinfo: 'skip',
         showlegend: true,
       },
@@ -221,7 +230,7 @@ export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, loc
         mode: 'lines',
         name: 'Fit',
         ...wireframe(x, y, model),
-        line: { color: colors.fit, width: 5, dash: 'dash' },
+        line: { color: colors.fit, width: 2 },
         hoverinfo: 'skip',
         showlegend: true,
       },
@@ -245,8 +254,8 @@ export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, loc
       uirevision: surface.cluster_id,
       scene: {
         aspectmode: 'manual',
-        aspectratio: { x: 1.2, y: 1.2, z: 0.8 },
-        camera: { eye: { x: -1.2, y: -1.5, z: 0.7 }, center: { x: 0, y: 0, z: -0.12 } },
+        aspectratio: { x: 1.2, y: 1.2, z: 1 },
+        camera: { eye: { x: -1.2, y: -1.5, z: 0.7 }, center: { x: 0, y: 0, z: -0.15 } },
         xaxis: { ...axis(surface.xlabel), autorange: 'reversed' },
         yaxis: { ...axis(surface.ylabel), autorange: 'reversed' },
         zaxis: { ...axis('Intensity'), range: [low - pad, top], exponentformat: 'e' },

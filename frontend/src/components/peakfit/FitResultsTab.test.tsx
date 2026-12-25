@@ -39,8 +39,8 @@ const PLANES = {
   n_planes: 3,
   axis: { name: 'Offset', unit: 'ppm', values: [null, 106, 107] },
   residuals: {
-    1: [{ at_top: [1, 2, -5], largest: { plane: 2, residual: -95 } }],
-    2: [{ at_top: [1, 1, 1], largest: { plane: 0, residual: 1 } }],
+    1: [{ at_top: [1, 2, -5], largest: { plane: 2, residual: -95 }, q: 0.125, q_noise: 0.02 }],
+    2: [{ at_top: [1, 1, 1], largest: { plane: 0, residual: 1 }, q: 0.03, q_noise: 0.03 }],
   },
   noise_sigma: 1,
   message: null,
@@ -100,6 +100,16 @@ describe('FitResultsTab', () => {
     expect(exports.getByRole('button', { name: 'Export CSV' })).toBeTruthy();
     fireEvent.click(exports.getByRole('button', { name: 'Export PDF report' }));
     expect(onExportPdf).toHaveBeenCalledOnce();
+  });
+
+  it('shows the quality factor of each peak, and what noise alone would give', async () => {
+    show();
+    const cell = await screen.findByRole('cell', { name: '12.5 %' });
+    expect(cell.closest('tr')!.textContent).toContain('10ALA');
+    expect(cell.title).toContain('2.0 %');
+    expect(screen.getByText('12.5 %, noise alone 2.0 %')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Q' }));
+    expect(document.querySelector('tr[data-peak]')!.textContent).toContain('10ALA');
   });
 
   it('moves with the arrow keys', () => {

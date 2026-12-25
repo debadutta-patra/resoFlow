@@ -394,6 +394,8 @@ class PeakResiduals(BaseModel):
     """Data minus fit of a peak, in the units of the spectrum."""
     at_top: List[Optional[float]]  # at the top of the peak, one value per plane
     largest: Optional[LargestResidual] = None  # in the window of the peak, over all planes
+    q: Optional[float] = None  # rms(data - fit) / rms(data) in that window, over all planes
+    q_noise: Optional[float] = None  # the q that noise alone would give
 
 class FittedPlanesResponse(BaseModel):
     n_planes: int

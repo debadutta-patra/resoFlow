@@ -20,10 +20,10 @@ const planes: FittedPlanes = {
   axis: { name: 'Offset', unit: 'ppm', values: [null, 106.5] },
   residuals: {
     1: [
-      { at_top: [1, -2.5], largest: { plane: 1, residual: -6 } },
-      { at_top: [0.5, null], largest: { plane: 0, residual: 3 } },
+      { at_top: [1, -2.5], largest: { plane: 1, residual: -6 }, q: 0.05, q_noise: 0.04 },
+      { at_top: [0.5, null], largest: { plane: 0, residual: 3 }, q: 0.3, q_noise: 0.1 },
     ],
-    2: [{ at_top: [7, null], largest: { plane: 0, residual: 7 } }],
+    2: [{ at_top: [7, null], largest: { plane: 0, residual: 7 }, q: null, q_noise: null }],
   },
   noise_sigma: 1,
   message: null,
@@ -76,6 +76,10 @@ describe('sortPeaks', () => {
     expect(names('largest', false, 1)).toEqual(['10ALA', '9LEU', '23ILE']);
     expect(names('residual', false, 1)[0]).toBe('9LEU');
   });
+
+  it('sorts by the quality factor', () => {
+    expect(names('q', false, 1)).toEqual(['23ILE', '9LEU', '10ALA']);
+  });
 });
 
 it('finds the residuals of each peak of a cluster', () => {
@@ -108,12 +112,12 @@ describe('resultsCsv', () => {
 
   it('holds the plane value, statistics and residual', () => {
     const [header, line] = resultsCsv(rows, planes, true).split('\n');
-    expect(header.endsWith('chisqr,redchi,residual,problem,Offset (ppm)')).toBe(true);
+    expect(header.endsWith('chisqr,redchi,residual,q_all_planes,q_noise_only,problem,Offset (ppm)')).toBe(true);
     expect(line.startsWith('"A,1",')).toBe(true);
-    expect(line.endsWith('3,1.5,-2.5,,106.5')).toBe(true);
+    expect(line.endsWith('3,1.5,-2.5,0.05,0.04,,106.5')).toBe(true);
   });
 
   it('leaves out statistics that are those of another plane', () => {
-    expect(resultsCsv(rows, planes, false).split('\n')[1].endsWith(',,,-2.5,,106.5')).toBe(true);
+    expect(resultsCsv(rows, planes, false).split('\n')[1].endsWith(',,,-2.5,0.05,0.04,,106.5')).toBe(true);
   });
 });
