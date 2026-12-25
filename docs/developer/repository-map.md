@@ -34,7 +34,7 @@ resoFlow/
 ├── frontend/                React 19 SPA (Node 24, npm)
 │   ├── src/
 │   │   ├── pages/           Route-level pages
-│   │   ├── components/      *AnalysisManager.tsx orchestrate each analysis; methods/, parameters/, cest/, cpmg/, structure/, processing/, review/
+│   │   ├── components/      *AnalysisManager.tsx hold the state of each analysis; their tabs are in relaxation/, sdm/, cest/, cpmg/, exchange/ and, shared, chemex/; also methods/, parameters/, structure/, processing/, review/
 │   │   ├── lib/             Pure logic: TOML codecs, method grammar, spin-system keys, viewSpec, colour resolver
 │   │   ├── hooks/           Data hooks
 │   │   ├── context/         Auth, Runs and Theme contexts

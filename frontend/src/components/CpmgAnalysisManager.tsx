@@ -1,124 +1,58 @@
-import SaveButton from './chemex/SaveButton';
-import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import StartingValuesMenu from './chemex/StartingValuesMenu';
-import React, { useState, useEffect, useMemo, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import api from "../services/api";
-import { useTheme } from "../context/ThemeContext";
-import { useOptionalUserRuns } from "../context/RunsContext";
-import nmrSpectraLight from "../assets/nmr_spectra_light.jpg";
-import nmrSpectraDark from "../assets/nmr_spectra_dark.jpg";
-import atomSpinLight from "../assets/atom_spin_light.jpg";
-import atomSpinDark from "../assets/atom_spin_dark.jpg";
-import peakFittingLight from "../assets/peak_fitting_light.jpg";
-import peakFittingDark from "../assets/peak_fitting_dark.jpg";
-import fitParametersLight from "../assets/fit_parameters_light.jpg";
-import fitParametersDark from "../assets/fit_parameters_dark.jpg";
-import terminalLogsLight from "../assets/terminal_logs_light.jpg";
-import terminalLogsDark from "../assets/terminal_logs_dark.jpg";
-
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
-  Beaker,
-  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Copy,
-  Download,
-  Loader2,
-  Play,
-  RotateCcw,
-  Square,
   Workflow,
   X,
-} from "lucide-react";
-
-import { CpmgModuleSelector, CPMG_MODULES } from "./cpmg/CpmgModuleSelector";
-import { CpmgSetupForm } from "./cpmg/CpmgSetupForm";
-import { CpmgDispersionTab, type CpmgProfileItem, type RexSeedRecord } from "./cpmg/CpmgDispersionTab";
-import { fitCurvesFromResults } from "../lib/cpmgInspection";
-import { CpmgResultsTab, type CpmgResultResidue } from "./cpmg/CpmgResultsTab";
-import type { ResidueItem } from "./methods/ResidueSelector";
-import { MethodsTab } from "./methods/MethodsTab";
-import { ParametersTab } from "./parameters/ParametersTab";
-import { ConfigChangedBadge, FitModeHelp, LastCommittedBadge, LineageBadge, LiveRunBadge, StaleStartingValuesBadge } from "./chemex/RunStatusBadges";
-import { FIT_MODE_HELP } from "../lib/runProgress";
-import { committedGlobalsByStep, lastCommittedStep } from "../lib/committedResults";
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useOptionalUserRuns } from '../context/RunsContext';
+import { useAnalysisIcons } from '../hooks/useAnalysisIcons';
+import { useCpmgSetup } from '../hooks/useCpmgSetup';
+import { useMethodEditor } from '../hooks/useMethodEditor';
+import { useParameterEditor } from '../hooks/useParameterEditor';
+import { useProjectSettings } from '../hooks/useProjectSettings';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import {
-  applyGridCoordinatesToCpmgConfig,
-  peakFitPicks,
-  seedCpmgResiduesFromProfiles,
-} from "../lib/cpmgConfig";
-import { startingProvenance, withValue } from "../lib/parameterConfig";
-import { evaluateCpmgDiagnostics, type CpmgDiagnosticsResult } from "../lib/cpmgDiagnostics";
-import { getNucleusInfoForModule } from "../lib/experimentPlugin";
-import { chemexConfigHash, experimentsFingerprint, findLineage, isRunActive, preflightChemexValidation, RERUN_CONFIRM_MESSAGE } from "../lib/chemexRun";
-import { useMethodEditor } from "../hooks/useMethodEditor";
-import { useParameterEditor } from "../hooks/useParameterEditor";
-import { useProjectSettings } from "../hooks/useProjectSettings";
-import { EMPTY_REVIEW, normalizeReviewBook, type ReviewBook } from "../lib/residueReview";
-import { cpmgPlugin } from "../plugins/cpmgPlugin";
-
-interface Spectrum {
-  id: number;
-  spectrum_uuid: string;
-  name: string;
-  experiment_type?: string;
-  b0?: number;
-  carrier?: number;
-  t_relax?: number;
-  vdlist_path?: string;
-  results_json_path?: string;
-  is_fitted?: boolean;
-}
-
-interface ProgressInfo {
-  kind: string;
-  stage?: string;
-  done?: number;
-  total?: number;
-  percent?: number;
-  iteration?: number;
-  chisqr?: number;
-  redchi?: number;
-  message?: string;
-  updated_at?: number;
-  step?: { name: string; index?: number; total?: number };
-}
-
-interface Analysis {
-  id: number;
-  analysis_uuid: string;
-  name: string;
-  analysis_type: string;
-  status: string;
-  error_message?: string;
-  bundle_status?: string;
-  summary_redchi?: number;
-  summary_n_residues?: number;
-  completed_at?: string;
-}
+  chemexConfigHash,
+  experimentsFingerprint,
+  findLineage,
+  isRunActive,
+  preflightChemexValidation,
+  RERUN_CONFIRM_MESSAGE,
+} from '../lib/chemexRun';
+import { committedGlobalsByStep, lastCommittedStep } from '../lib/committedResults';
+import { applyGridCoordinatesToCpmgConfig, peakFitPicks, seedCpmgResiduesFromProfiles } from '../lib/cpmgConfig';
+import { type CpmgDiagnosticsResult, evaluateCpmgDiagnostics } from '../lib/cpmgDiagnostics';
+import { fitCurvesFromResults } from '../lib/cpmgInspection';
+import { getNucleusInfoForModule } from '../lib/experimentPlugin';
+import { startingProvenance, withValue } from '../lib/parameterConfig';
+import { EMPTY_REVIEW, normalizeReviewBook, type ReviewBook } from '../lib/residueReview';
+import type { RunProgress } from '../lib/runProgress';
+import { cpmgPlugin } from '../plugins/cpmgPlugin';
+import api from '../services/api';
+import { RunLogPanel } from './chemex/RunLogPanel';
+import { CpmgDispersionTab, type CpmgProfileItem, type RexSeedRecord } from './cpmg/CpmgDispersionTab';
+import { CpmgExperimentPreview } from './cpmg/CpmgExperimentPreview';
+import { type CpmgResultResidue, CpmgResultsTab } from './cpmg/CpmgResultsTab';
+import { CpmgRunBar } from './cpmg/CpmgRunBar';
+import { CpmgSetupTab } from './cpmg/CpmgSetupTab';
+import type { CpmgAnalysis, CpmgSpectrum } from './cpmg/types';
+import { MethodsTab } from './methods/MethodsTab';
+import type { ResidueItem } from './methods/ResidueSelector';
+import { ParametersTab } from './parameters/ParametersTab';
 
 interface CpmgAnalysisManagerProps {
   projectUuid: string;
-  analysis: Analysis;
-  spectra: Spectrum[];
+  analysis: CpmgAnalysis;
+  spectra: CpmgSpectrum[];
   /** Project analyses, used to tell whether an inherited source run still exists. */
   allAnalyses?: { analysis_uuid: string }[];
   onUpdate?: () => void;
 }
-
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800",
-  RUNNING: "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-500 dark:border-blue-800",
-  CANCELLING: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-400 dark:border-amber-700",
-  CANCELLED: "bg-slate-100 text-slate-900 border-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700",
-  COMPLETED: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-500 dark:border-emerald-800",
-  COMPLETED_WITH_ERRORS: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800",
-  FAILED: "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-500 dark:border-red-800",
-};
 
 export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
   projectUuid,
@@ -127,15 +61,9 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
   allAnalyses = [],
   onUpdate,
 }) => {
-  const { theme } = useTheme();
   const userRuns = useOptionalUserRuns();
   const navigate = useNavigate();
-  const isDarkTheme = theme === "dark";
-  const nmrSpectraIcon = isDarkTheme ? nmrSpectraDark : nmrSpectraLight;
-  const atomSpinIcon = isDarkTheme ? atomSpinDark : atomSpinLight;
-  const peakFittingIcon = isDarkTheme ? peakFittingDark : peakFittingLight;
-  const fitParametersIcon = isDarkTheme ? fitParametersDark : fitParametersLight;
-  const terminalLogsIcon = isDarkTheme ? terminalLogsDark : terminalLogsLight;
+  const { nmrSpectraIcon, atomSpinIcon, peakFittingIcon, fitParametersIcon, terminalLogsIcon } = useAnalysisIcons();
 
   type TabKey = "experiments" | "dispersion" | "parameters" | "methods" | "logs" | "results";
   const [activeTab, setActiveTab] = useState<TabKey>("experiments");
@@ -160,40 +88,11 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
 
   const [isCancelling, setIsCancelling] = useState(false);
   const [previewFile, setPreviewFile] = useState<{ name: string; content: string } | null>(null);
-  const [progressInfo, setProgressInfo] = useState<ProgressInfo | null>(null);
+  const [progressInfo, setProgressInfo] = useState<RunProgress | null>(null);
 
   // ── Experiments Tab State ──
-  const [selectedSpectrumIds, setSelectedSpectrumIds] = useState<number[]>([]);
-  const [selectedParentModule, setSelectedParentModule] = useState<string>("cpmg_15n_ip");
-  const [is0013, setIs0013] = useState(false);
-  const [isAntiTrosy, setIsAntiTrosy] = useState(false);
-  const [isSmallProtein, setIsSmallProtein] = useState(false);
-  const [isDoubleQuantum, setIsDoubleQuantum] = useState(false);
-
-  const [setupValues, setSetupValues] = useState<{
-    time_t2: number;
-    carrier: number;
-    pw90: number;
-    data_error: "duplicates" | "file";
-    carrier_h?: number;
-    carrier_n?: number;
-    pw90_h?: number;
-    pw90_n?: number;
-    taub?: number;
-    t_zeta?: number;
-    ncyc_max?: number;
-    temperature?: number;
-    p_total?: number;
-    l_total?: number;
-  }>({
-    time_t2: 0.04,
-    carrier: 117.0,
-    pw90: 35.0e-6,
-    data_error: "duplicates",
-    temperature: 298.15,
-  });
-
-  const [useHeight, setUseHeight] = useState(false); // amplitude by default
+  const setup = useCpmgSetup(spectra);
+  const { selectedSpectrumIds, selectedSpectraFields, resolvedModuleName, setupValues } = setup;
   const [model, setModel] = useState("2st");
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedExperiments, setGeneratedExperiments] = useState<any[]>([]);
@@ -279,7 +178,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
     parameterToml: parameterEditor.effectiveParameterToml,
     notify,
   });
-  const { methodConfig, blockingErrors } = methodEditor;
+  const { methodConfig, blockingErrors, runOverview } = methodEditor;
 
   const [lastRunConfigHash, setLastRunConfigHash] = useState("");
   const [lastRunTimestamp, setLastRunTimestamp] = useState("");
@@ -297,28 +196,9 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
   const [copyFeedback, setCopyFeedback] = useState(false);
   const logRef = useRef<HTMLPreElement>(null);
 
-  const moduleDef = useMemo(
-    () => CPMG_MODULES.find((m) => m.id === selectedParentModule) || CPMG_MODULES[0],
-    [selectedParentModule]
-  );
-
-  const resolvedModuleName = useMemo(() => {
-    if (is0013 && moduleDef.has0013Variant) {
-      return `${moduleDef.id}_0013`;
-    }
-    return moduleDef.id;
-  }, [moduleDef, is0013]);
-
   const nucleusInfo = useMemo(() => getNucleusInfoForModule(resolvedModuleName), [resolvedModuleName]);
   const { sequence, settings: projectSettings } = useProjectSettings(projectUuid);
   const gapContext = useMemo(() => ({ sequence, offset: projectSettings.sequence_offset }), [sequence, projectSettings.sequence_offset]);
-
-  const selectedSpectraFields = useMemo(() => {
-    const selected = spectra.filter((s) => selectedSpectrumIds.includes(s.id));
-    const b0Set = new Set<number>();
-    selected.forEach((s) => b0Set.add(s.b0 || 600.0));
-    return Array.from(b0Set).sort((a, b) => a - b);
-  }, [spectra, selectedSpectrumIds]);
 
   const residueMapping = useMemo(() => {
     const map: Record<string, string> = {};
@@ -399,14 +279,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
       const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cpmg/config`);
       if (res.data.config) {
         const c = res.data.config;
-        if (c.selectedSpectrumIds) setSelectedSpectrumIds(c.selectedSpectrumIds);
-        if (c.selectedParentModule) setSelectedParentModule(c.selectedParentModule);
-        if (typeof c.useHeight === 'boolean') setUseHeight(c.useHeight);
-        if (c.is0013 !== undefined) setIs0013(c.is0013);
-        if (c.isAntiTrosy !== undefined) setIsAntiTrosy(c.isAntiTrosy);
-        if (c.isSmallProtein !== undefined) setIsSmallProtein(c.isSmallProtein);
-        if (c.isDoubleQuantum !== undefined) setIsDoubleQuantum(c.isDoubleQuantum);
-        if (c.setupValues) setSetupValues(c.setupValues);
+        setup.restore(c);
         if (c.model) setModel(c.model);
         if (c.residue_review) setResidueReview(normalizeReviewBook(c.residue_review));
         if (c.rex_seed) setRexSeed(c.rex_seed);
@@ -459,15 +332,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
 
   const savePayload = {
         ...chemexPayload(),
-        selectedSpectrumIds,
-        selectedParentModule,
-        resolvedModuleName,
-        useHeight,
-        is0013,
-        isAntiTrosy,
-        isSmallProtein,
-        isDoubleQuantum,
-        setupValues,
+        ...setup.config,
         profiles,
         generatedExperiments,
         residue_review: residueReview,
@@ -502,24 +367,8 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
       setIsGenerating(true);
       setError("");
       const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cpmg/generate`, {
-        spectrum_ids: selectedSpectrumIds,
-        selected_module: resolvedModuleName,
-        time_t2: setupValues.time_t2,
-        carrier: setupValues.carrier,
-        pw90: setupValues.pw90,
-        data_error: setupValues.data_error,
-        use_height: useHeight,
+        ...setup.generateRequest,
         excluded_residues: parameterConfig.excludedResidues || [],
-        carrier_h: setupValues.carrier_h,
-        carrier_n: setupValues.carrier_n,
-        pw90_h: setupValues.pw90_h,
-        pw90_n: setupValues.pw90_n,
-        taub: setupValues.taub,
-        t_zeta: setupValues.t_zeta,
-        ncyc_max: setupValues.ncyc_max,
-        small_protein: isSmallProtein,
-        antitrosy: isAntiTrosy,
-        dq_flg: isDoubleQuantum,
       });
 
       setGeneratedExperiments(res.data.experiments || []);
@@ -723,115 +572,39 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
         : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-white dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50 border border-transparent'
     }`;
 
-  const btnPrimary = 'px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-all shadow-sm disabled:opacity-50';
-  const btnSecondary = 'px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 transition-all';
-  const sectionCls = "bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700";
 
   return (
     <div className="space-y-4">
       {/* Top Header Action Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${STATUS_COLORS[status] || STATUS_COLORS.PENDING}`}>
-            {(status === "RUNNING" || status === "CANCELLING" || isFitting) && <Loader2 className="w-3 h-3 animate-spin" />}
-            {status === "COMPLETED" && <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />}
-            <span>{status}</span>
-          </span>
-
-          {(status === "RUNNING" || status === "CANCELLING" || isFitting) && progressInfo && <LiveRunBadge progress={progressInfo} />}
-
-          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase border ${
-            fitMode === 'global' 
-              ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-500 dark:border-blue-800'
-              : 'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-900/20 dark:text-indigo-500 dark:border-indigo-800'
-          }`}>
-            {fitMode} Fit
-          </span>
-
-          <StaleStartingValuesBadge count={parameterEditor.staleResidues.length} noun="peak-fit shift" onClick={() => setActiveTab("parameters")} />
-          <ConfigChangedBadge show={isConfigChangedSinceRun} />
-          <LineageBadge lineage={lineageInfo} projectUuid={projectUuid} sourceExists={sourceRunStillExists} />
-
-          {lastCommitted && (
-            <LastCommittedBadge stepName={lastCommitted.name} redchi={lastCommitted.redchi} at={analysis.completed_at} />
-          )}
-        </div>
-
-        {/* Global Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(status === "RUNNING" || status === "CANCELLING" || isFitting) && (
-            <button
-              onClick={handleStop}
-              disabled={isCancelling || status === "CANCELLING"}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-600 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
-            >
-              <Square size={13} fill="currentColor" />
-              <span>{isCancelling || status === "CANCELLING" ? "Cancelling..." : "Stop Run"}</span>
-            </button>
-          )}
-
-          {/* Fit Mode Switcher */}
-          <div role="radiogroup" aria-labelledby="fit-mode-label" title={FIT_MODE_HELP} className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
-            <span className="px-1.5 text-xs font-semibold text-slate-900 dark:text-slate-200" id="fit-mode-label">Fit mode</span>
-            <button
-              onClick={() => setFitMode("global")}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                fitMode === "global"
-                  ? "bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600"
-                  : "text-slate-900 hover:text-slate-700 dark:text-slate-200 dark:hover:text-slate-200"
-              }`}
-            >
-              Global
-            </button>
-            <button
-              onClick={() => setFitMode("individual")}
-              className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${
-                fitMode === "individual"
-                  ? "bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600"
-                  : "text-slate-900 hover:text-slate-700 dark:text-slate-200 dark:hover:text-slate-200"
-              }`}
-            >
-              Individual
-            </button>
-            <FitModeHelp />
-          </div>
-
-          <StartingValuesMenu
-            overview={methodEditor.runOverview.overview}
-            parameterConfig={parameterConfig}
-            onApply={(next, message) => {
-              setParameterConfig(next);
-              notify(message, 5000);
-            }}
-            onContinueFromRun={status === "COMPLETED" ? handleContinueRun : undefined}
-            disabled={isFitting}
-          />
-
-          {hasBackup && (
-            <button
-              onClick={handleRestore}
-              disabled={isFitting || status === "RUNNING" || status === "CANCELLING"}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:text-amber-700 text-xs font-bold rounded-lg border border-amber-200 dark:border-amber-300 transition-all disabled:opacity-50"
-              title="Swap the current results with the previous run's results (backup). Starting values are not changed."
-            >
-              <RotateCcw size={13} />
-              <span>Restore previous results</span>
-            </button>
-          )}
-
-          <SaveButton dirty={unsaved} onSave={saveConfig} className={btnSecondary} />
-
-          <button
-            onClick={handleRunFitting}
-            disabled={isFitting || generatedExperiments.length === 0 || blockingErrors.length > 0}
-            title={blockingErrors.length > 0 ? `Cannot run: ${blockingErrors[0].message}` : undefined}
-            className={`${btnPrimary} flex items-center gap-1`}
-          >
-            {isFitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5 fill-current" />}
-            <span>{isFitting ? "Running..." : "Run ChemEx"}</span>
-          </button>
-        </div>
-      </div>
+      <CpmgRunBar
+        projectUuid={projectUuid}
+        analysis={analysis}
+        setActiveTab={setActiveTab}
+        status={status}
+        fitMode={fitMode}
+        setFitMode={setFitMode}
+        isFitting={isFitting}
+        isCancelling={isCancelling}
+        progressInfo={progressInfo}
+        generatedExperiments={generatedExperiments}
+        notify={notify}
+        parameterEditor={parameterEditor}
+        parameterConfig={parameterConfig}
+        setParameterConfig={setParameterConfig}
+        blockingErrors={blockingErrors}
+        runOverview={runOverview}
+        lastCommitted={lastCommitted}
+        hasBackup={hasBackup}
+        isConfigChangedSinceRun={isConfigChangedSinceRun}
+        lineageInfo={lineageInfo}
+        sourceRunStillExists={sourceRunStillExists}
+        unsaved={unsaved}
+        saveConfig={saveConfig}
+        handleRestore={handleRestore}
+        handleRunFitting={handleRunFitting}
+        handleStop={handleStop}
+        handleContinueRun={handleContinueRun}
+      />
 
       {/* Messages */}
       {error && (
@@ -933,118 +706,16 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
         {/* Tab Content Area */}
         <div className="flex-1 p-6 overflow-x-hidden">
           {activeTab === "experiments" && (
-            <div className="space-y-6 animate-in fade-in">
-              {/* Module Selector Card */}
-              <CpmgModuleSelector
-                selectedParentId={selectedParentModule}
-                onSelectParent={(parentId) => setSelectedParentModule(parentId)}
-                is0013={is0013}
-                onToggle0013={(val) => setIs0013(val)}
-                isAntiTrosy={isAntiTrosy}
-                onToggleAntiTrosy={(val) => setIsAntiTrosy(val)}
-                isSmallProtein={isSmallProtein}
-                onToggleSmallProtein={(val) => setIsSmallProtein(val)}
-                isDoubleQuantum={isDoubleQuantum}
-                onToggleDoubleQuantum={(val) => setIsDoubleQuantum(val)}
-              />
-
-              {/* Spectra Selector & Parameters */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Select CPMG Spectra */}
-                <div className={sectionCls}>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-3">
-                    Select CPMG Spectra
-                  </h4>
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
-                    {spectra.map((s) => {
-                      const isSel = selectedSpectrumIds.includes(s.id);
-                      return (
-                        <label
-                          key={s.id}
-                          className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                            isSel
-                              ? "border-blue-400 bg-blue-50 dark:bg-blue-900/20"
-                              : "border-slate-200 hover:border-slate-300"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSel}
-                            onChange={() => {
-                              setSelectedSpectrumIds((prev) =>
-                                isSel ? prev.filter((id) => id !== s.id) : [...prev, s.id]
-                              );
-                            }}
-                            className="w-4 h-4 accent-blue-600 rounded"
-                          />
-                          <div className="flex-1 min-w-0">
-                            <span className="text-sm font-medium text-slate-900 dark:text-slate-200 block truncate">
-                              {s.name}
-                            </span>
-                            <div className="flex gap-3 text-[10px] text-slate-900 dark:text-slate-200 mt-0.5">
-                              {s.b0 != null && <span>B0: {s.b0} MHz</span>}
-                              {s.t_relax != null && <span>time_t2: {s.t_relax} s</span>}
-                            </div>
-                          </div>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* CPMG Parameters Setup Form */}
-                <div className="space-y-4">
-                  <CpmgSetupForm
-                    moduleDef={moduleDef}
-                    values={setupValues}
-                    onChangeValue={(k, v) => setSetupValues((prev) => ({ ...prev, [k]: v }))}
-                    selectedSpectraFields={selectedSpectraFields}
-                    model={model}
-                    onChangeModel={(m) => setModel(m)}
-                    useHeight={useHeight}
-                    onChangeUseHeight={(h) => setUseHeight(h)}
-                  />
-
-                  <button
-                    onClick={handleGenerate}
-                    disabled={isGenerating || selectedSpectrumIds.length === 0}
-                    className={`w-full ${btnPrimary} flex items-center justify-center gap-2 mb-4`}
-                  >
-                    {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Beaker className="w-4 h-4" />}
-                    {isGenerating ? "Generating..." : "Generate Data Files"}
-                  </button>
-
-                  {generatedExperiments.length > 0 && (
-                    <div className={sectionCls}>
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-3">
-                        Generated Experiments
-                      </h4>
-                      <div className="space-y-2 max-h-48 overflow-y-auto">
-                        {generatedExperiments.map((exp, i) => (
-                          <div
-                            key={i}
-                            onClick={() =>
-                              setPreviewFile({
-                                name: exp.filename || `experiment_${i}.toml`,
-                                content: exp.toml_content || `# ChemEx experiment TOML\nmodule = "${resolvedModuleName}"\n`,
-                              })
-                            }
-                            className="flex items-center justify-between p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all group"
-                          >
-                            <span className="font-mono text-slate-900 dark:text-slate-200 group-hover:text-blue-600 truncate mr-2">
-                              {exp.filename || `Experiment ${i + 1}`}
-                            </span>
-                            <div className="flex gap-2 text-blue-700 dark:text-blue-500 font-bold shrink-0">
-                              <span>Profiles: {exp.profiles_count || 0}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+            <CpmgSetupTab
+              spectra={spectra}
+              setPreviewFile={setPreviewFile}
+              setup={setup}
+              model={model}
+              setModel={setModel}
+              isGenerating={isGenerating}
+              generatedExperiments={generatedExperiments}
+              handleGenerate={handleGenerate}
+            />
           )}
 
           {activeTab === "dispersion" && (
@@ -1123,80 +794,16 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
           )}
 
           {activeTab === "logs" && (
-            <div className="space-y-3 animate-in fade-in">
-              {(status === "RUNNING" || isFitting) && progressInfo && (
-                <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 rounded-xl p-3.5 space-y-2 shadow-2xs">
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700 dark:text-blue-500" />
-                      <span className="font-bold text-blue-900 dark:text-blue-500">
-                        {progressInfo.message || progressInfo.stage || "Fitting in progress..."}
-                      </span>
-                    </div>
-                    {progressInfo.percent !== undefined && (
-                      <span className="font-mono font-extrabold text-blue-800 dark:text-blue-500">
-                        {progressInfo.percent.toFixed(1)}%
-                      </span>
-                    )}
-                  </div>
-                  {progressInfo.percent !== undefined && (
-                    <div className="w-full bg-blue-200/60 dark:bg-blue-900/50 rounded-full h-2 overflow-hidden">
-                      <div
-                        className="bg-blue-600 dark:bg-blue-500 h-2 rounded-full transition-all duration-300 ease-out"
-                        style={{ width: `${Math.min(100, Math.max(0, progressInfo.percent))}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-800/80 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className={`w-2 h-2 rounded-full ${status === 'RUNNING' ? 'bg-emerald-500 animate-ping' : status === 'COMPLETED' ? 'bg-emerald-500' : status === 'FAILED' ? 'bg-rose-500' : 'bg-slate-400'}`} />
-                  <span className="font-semibold text-slate-900 dark:text-slate-200">
-                    {status === 'RUNNING' ? 'Live Execution Logs' : 'Process Execution Log'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      navigator.clipboard.writeText(logs);
-                      setCopyFeedback(true);
-                      setTimeout(() => setCopyFeedback(false), 2000);
-                    }}
-                    disabled={!logs}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
-                    title="Copy logs to clipboard"
-                  >
-                    {copyFeedback ? <Check className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copyFeedback ? 'Copied!' : 'Copy'}</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      const blob = new Blob([logs], { type: 'text/plain' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `chemex_${analysis.name}_${new Date().toISOString().slice(0, 10)}.log`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
-                    disabled={!logs}
-                    className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
-                    title="Download full log file"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Download</span>
-                  </button>
-                </div>
-              </div>
-              <pre
-                ref={logRef}
-                className="bg-slate-950 text-emerald-400 text-xs font-mono p-4 rounded-xl overflow-auto max-h-[600px] min-h-[400px] whitespace-pre-wrap border border-slate-800 shadow-inner"
-              >
-                {logs || 'No logs available yet. Click "Run ChemEx" to start fitting and stream real-time logs.'}
-              </pre>
-            </div>
+            <RunLogPanel
+              analysis={analysis}
+              status={status}
+              isRunning={isFitting}
+              logs={logs}
+              copyFeedback={copyFeedback}
+              setCopyFeedback={setCopyFeedback}
+              progressInfo={progressInfo}
+              logRef={logRef}
+            />
           )}
 
           {activeTab === "results" && (
@@ -1243,31 +850,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
 
       {/* Preview Modal for Generated Experiment Files */}
       {previewFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 max-h-[85vh] overflow-hidden">
-            <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 font-mono">
-                {previewFile.name}
-              </h3>
-              <button
-                onClick={() => setPreviewFile(null)}
-                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-900 dark:text-slate-200 hover:text-slate-600"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto p-6">
-              <pre className="font-mono text-xs leading-relaxed text-slate-900 dark:text-slate-200 whitespace-pre">
-                {previewFile.content}
-              </pre>
-            </div>
-            <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-end">
-              <button onClick={() => setPreviewFile(null)} className={btnPrimary}>
-                Close Preview
-              </button>
-            </div>
-          </div>
-        </div>
+        <CpmgExperimentPreview previewFile={previewFile} setPreviewFile={setPreviewFile} />
       )}
 
     </div>

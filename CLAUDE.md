@@ -6,7 +6,7 @@ NMR relaxation/exchange analysis. React SPA → FastAPI → Celery → ChemEx en
 `routers/` HTTP only, `deps.py` = ownership + `PathAuthContext` fetchers · `services/` fitting (`config_paths.py` confines ChemEx configs; `cluster_surfaces.py` rebuilds data and model of a saved peak fit), reporting, export, `path_auth`, `path_utils`, `json_sync`
 `services/processing/`: raw Bruker → spectrum: `runs.py` (state) · `recipe.py` (allowed form values) · `spex_server.py` (spex writes and checks scripts and serves the viewer, in the API) · `reuse.py` (values of one run for others) · `acquisition.py` (transform flags and carrier from the raw data) · `phasing.py` (P0 of both axes) · `replacement.py` (a new run's spectrum for an existing one) · `records.py` (for reports) · `engine.py` (NMRPipe container) · `tasks.py`
 `services/structure/`: `view_spec.py` (versioned ViewSpec + migration) · `mapping.py` · `metrics.py` · `exporters/` (payload → pymol/chimerax/csv/bfactor/bundle, `colors.py`, `camera.py`, `palettes.py`)
-`frontend/src/`: `pages/` · `components/` (`*AnalysisManager.tsx` orchestrate) · `components/{structure,processing,peakfit}/` · `lib/` pure logic + TOML codecs + `viewSpec`/`structureViewer`/`legend` · `context/` state · `plugins/` experiments
+`frontend/src/`: `pages/` · `components/` (`*AnalysisManager.tsx` hold state and requests; their tabs are in `components/{relaxation,sdm,cest,cpmg,exchange}/`, shared ones in `components/chemex/`) · `components/{structure,processing,peakfit}/` · `lib/` pure logic + TOML codecs + `viewSpec`/`structureViewer`/`legend` · `context/` state · `plugins/` experiments
 `containers/` images+Caddy · `deploy/` installers · `backend/migrations/` Alembic · `.github/workflows/ci.yml`
 
 ## Stack
