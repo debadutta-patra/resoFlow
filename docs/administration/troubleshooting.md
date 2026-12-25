@@ -31,6 +31,7 @@ Start with `resoflow status`, which reports the services, the containers and whe
 |---|---|
 | The file browser refuses a directory (403) | The directory is outside the data directory and the extra browsable directories. Add it with `resoflow-browse-roots add PATH`. See [Extra browsable directories](browse-roots.md). |
 | A fit fails with a missing file long after picking a spectrum | The directory is mounted into the API but not the worker. Add it with `resoflow-browse-roots`, which mounts it in both. |
+| `The saved configuration of this analysis is damaged and cannot be read` | The file named in the message is incomplete, for example after a full disk. resoFlow does not change it. Restore it from a backup, or move it out of the analysis folder and reload the page to start with an empty configuration. |
 | The **Structure** tab is missing | `RESOFLOW_ENABLE_STRUCTURE_VIEWER` is not `true`. Set it in `~/.config/resoflow/resoflow.env` and run `resoflow restart`. |
 | Spectral density R_ex controls are missing | Expected: `RESOFLOW_ENABLE_EXPERIMENTAL_SDM_REX` is off by default. See [Configuration](configuration.md#feature-flags). |
 | A user cannot sign in after registering | New accounts are inactive until an administrator activates them. See [Users and approvals](users-and-approvals.md). |

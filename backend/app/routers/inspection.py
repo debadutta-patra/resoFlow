@@ -3,12 +3,8 @@ analysis' generated profiles; nothing is written)."""
 
 from __future__ import annotations
 
-import json
-import logging
 import os
 from typing import Any, Optional
-
-logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -22,8 +18,9 @@ from ..services.inspection.cest_sources import (
     normalize_masks,
     time_t1_by_label,
 )
-from ..services.path_auth import PathCapability, open_project_file
+from ..services.path_auth import PathCapability
 from ..services.fitting.config_paths import confine_config_paths
+from ..services.fitting.run_dirs import read_config_file
 from ..services.path_utils import to_container_path
 from .deps import authorize_or_http, get_analysis, require_project_dir
 
@@ -56,12 +53,7 @@ def _analysis_config(analysis: models.Analysis) -> dict:
         path = authorize_or_http(ctx, path, PathCapability.READ).str_path
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="No generated experiments yet")
-    try:
-        with open_project_file(analysis.project, path, "r") as f:
-            return confine_config_paths(json.load(f), os.path.dirname(path))
-    except (OSError, ValueError):
-        logger.exception("Unreadable analysis config for %s", analysis.analysis_uuid)
-        raise HTTPException(status_code=500, detail="Unreadable analysis config. Please check server logs.")
+    return confine_config_paths(read_config_file(analysis.project, path), os.path.dirname(path))
 
 
 class OneStateRequest(BaseModel):

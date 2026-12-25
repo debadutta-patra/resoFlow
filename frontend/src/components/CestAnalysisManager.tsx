@@ -580,7 +580,10 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         parameterEditor.restore(c, profiles);
         methodEditor.restore(c);
       }
-    } catch { /* no saved config */ }
+    } catch (e: any) {
+      // An analysis without a saved config is not an error: the API answers with null.
+      setError(e.response?.data?.detail || 'Failed to load the saved configuration');
+    }
     markClean();
   };
 

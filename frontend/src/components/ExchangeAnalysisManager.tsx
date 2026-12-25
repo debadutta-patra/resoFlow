@@ -442,8 +442,8 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
       const savedCombined: ProfileRef[] = [...(cfg.cest_profiles || []), ...(cfg.cpmg_profiles || [])];
       parameterEditor.restore(cfg, savedCombined);
       methodEditor.restore(cfg);
-    } catch (e) {
-      console.warn("No previous exchange config loaded or error:", e);
+    } catch (e: any) {
+      setError(e.response?.data?.detail || 'Failed to load the saved configuration');
     } finally {
       // Also when nothing was saved yet (early return above): the loaded state is the baseline.
       markClean();

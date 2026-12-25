@@ -9,13 +9,24 @@ checks, reporting) resolve paths here instead of hard-coding ``cest_fitting``.
 from __future__ import annotations
 
 import json
+import logging
 import os
-from typing import Optional
+from pathlib import Path
+from typing import Any, Callable, Optional
 
-from ..path_auth import PathAuthContext, PathCapability, assert_tree_confined, authorize_path
+from ..path_auth import (
+    PathAuthContext,
+    PathCapability,
+    assert_tree_confined,
+    authorize_path,
+    open_project_file,
+    replace_project_file,
+)
 from ..path_utils import to_container_path
 from .config_normalizer import normalize_chemex_config
 from .config_paths import confine_config_paths
+
+logger = logging.getLogger(__name__)
 
 CHEMEX_ANALYSIS_TYPES = frozenset({"CEST", "15N-CEST", "CPMG", "EXCHANGE"})
 
@@ -69,6 +80,44 @@ def chemex_config_path(analysis) -> str:
     return os.path.join(run_dir, names[0])
 
 
+class ConfigDamagedError(Exception):
+    """A saved config exists but cannot be read. Treating it as empty would let the next save erase it."""
+
+    status_code = 409
+
+    def __init__(self, path: "os.PathLike[str] | str"):
+        location = "/".join(Path(path).parts[-3:])  # <type>_fitting/<uuid>/<file>
+        super().__init__(
+            "The saved configuration of this analysis is damaged and cannot be read. It was left as it is: "
+            f"{location} in the project folder. Restore this file from a backup, "
+            "or move it elsewhere to start with an empty configuration."
+        )
+
+
+def read_config_file(project, path: str) -> dict:
+    """The config saved at ``path`` as it is on disk; ``{}`` only if there is none.
+
+    Raises :class:`ConfigDamagedError` if the file is there but is not a readable JSON object.
+    """
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open_project_file(project, path, "r", encoding="utf-8") as f:
+            config = json.load(f)
+    except (OSError, ValueError) as exc:  # ValueError: bad JSON or bad UTF-8
+        logger.error("Unreadable analysis config %s: %s", path, exc)
+        raise ConfigDamagedError(path) from exc
+    if not isinstance(config, dict):
+        logger.error("Analysis config %s is not a JSON object", path)
+        raise ConfigDamagedError(path)
+    return config
+
+
+def write_config_file(project, path: str, config: dict, *, default: Optional[Callable[[Any], Any]] = None) -> None:
+    """Save a config whole or not at all; a failure leaves the previous file untouched."""
+    replace_project_file(project, path, json.dumps(config, indent=2, default=default))
+
+
 def load_chemex_config(analysis) -> dict:
     """Load and normalize the saved config of an analysis; ``{}`` if missing/unreadable."""
     path = chemex_config_path(analysis)
@@ -85,8 +134,6 @@ def last_run_input_text(run_dir: "os.PathLike[str] | str", kind: str) -> str | N
     """Text of the ``kind`` input files (``methods``, ``parameters``, …) ChemEx archived for the
     last run under ``Output/run_info/inputs/<kind>``; falls back to individual-fit residue
     folders (``Output/<residue>/run_info``). Several files are joined with a newline."""
-    from pathlib import Path
-
     output = Path(run_dir) / "Output"
     candidates = [output / "run_info" / "inputs" / kind]
     if output.is_dir():

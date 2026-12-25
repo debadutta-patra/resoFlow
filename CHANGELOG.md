@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- The saved configuration of a CEST, CPMG or Exchange analysis could be lost. A save that was interrupted, or ran out of disk space, left a damaged file; CPMG and Exchange then opened with empty settings, and the next save erased the rest. A save now replaces the file whole or not at all, and a damaged file is reported and never overwritten.
 - Peak fits with the Gaussian or PV_PV lineshape could lose the peak and save a meaningless position and amplitude without a message, mostly when the peak list has no linewidths. Fits now start from a width of at least two points. Run such a fit again if its residuals are large or a position is far from its peak.
 - Neighbouring peaks could be fitted in separate clusters although their fitting windows reached each other, mostly after the radii were made larger. Neither fit knew about the other peak, so heights could be wrong. Such peaks are now fitted together. Run a fit again if peaks in it have a high Q.
 - Peak fits could stop at a line that is too narrow when a peak lies halfway between two points, mostly with PV_PV and sometimes with Voigt. The fit matched the points, but the height could be twice as large as it should be, and the amplitude some 10 % too large. A fit that ends with narrow lines is now repeated from wider ones, and the better result is kept. Ratios between planes, and so CEST and CPMG profiles, change very little. Run a fit again if peaks in it are marked as narrower than a point.

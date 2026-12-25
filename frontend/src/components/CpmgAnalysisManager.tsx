@@ -425,8 +425,8 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
       } else {
         setHasBackup(res.data?.has_backup || false);
       }
-    } catch {
-      // ignore
+    } catch (e: any) {
+      setError(e.response?.data?.detail || "Failed to load the saved configuration");
     }
     markClean();
   };

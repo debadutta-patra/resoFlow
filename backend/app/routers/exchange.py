@@ -27,6 +27,7 @@ from ..services.path_auth import PathCapability, assert_tree_confined, copy_bene
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
 from ..services.fitting.config_paths import confine_config_paths
+from ..services.fitting.run_dirs import read_config_file, write_config_file
 
 router = APIRouter(
     prefix="/api/projects/{project_uuid}/analysis/{analysis_uuid}/exchange",
@@ -95,13 +96,7 @@ def generate_exchange_files(
     os.makedirs(experiments_dir, exist_ok=True)
 
     config_path = os.path.join(run_dir, "config.json")
-    existing_cfg: Dict[str, Any] = {}
-    if os.path.exists(config_path):
-        try:
-            with open_project_file(analysis.project, config_path, "r") as f:
-                existing_cfg = normalize_chemex_config(json.load(f))
-        except Exception:
-            pass
+    existing_cfg: Dict[str, Any] = normalize_chemex_config(read_config_file(analysis.project, config_path))
 
     cest_module_name = request.get("cest_module_name") or existing_cfg.get("cest_module_name") or "cest_15n"
     cpmg_module_name = request.get("cpmg_module_name") or existing_cfg.get("cpmg_module_name") or "cpmg_15n_ip"
@@ -398,8 +393,7 @@ def generate_exchange_files(
     }
     write_experiment_tomls(sync_masks_into_experiments(cfg_to_save), run_dir)
 
-    with open_project_file(analysis.project, config_path, "w") as f:
-        json.dump(cfg_to_save, f, indent=2, default=str)
+    write_config_file(analysis.project, config_path, cfg_to_save, default=str)
 
     # Sync parameters with Analysis model
     params_blob = json.loads(analysis.parameters) if analysis.parameters else {}
@@ -431,13 +425,7 @@ def get_exchange_config(
     """Retrieve saved Exchange configuration."""
     run_dir = _get_exchange_run_dir(analysis)
     cfg_path = os.path.join(run_dir, "config.json")
-    if os.path.exists(cfg_path):
-        try:
-            with open_project_file(analysis.project, cfg_path, "r") as f:
-                return normalize_chemex_config(json.load(f))
-        except Exception as e:
-            logger.warning(f"Failed to read exchange config: {e}")
-    return {}
+    return normalize_chemex_config(read_config_file(analysis.project, cfg_path))
 
 
 @router.put("/config")
@@ -450,19 +438,12 @@ def update_exchange_config(
     """Update Exchange configuration (parameters, methods, exclusions)."""
     run_dir = _get_exchange_run_dir(analysis)
     cfg_path = os.path.join(run_dir, "config.json")
-    existing_cfg = {}
-    if os.path.exists(cfg_path):
-        try:
-            with open_project_file(analysis.project, cfg_path, "r") as f:
-                existing_cfg = json.load(f)
-        except Exception:
-            pass
+    existing_cfg = read_config_file(analysis.project, cfg_path)
 
     existing_cfg = confine_config_paths(merge_chemex_config(existing_cfg, request), run_dir)
     # Offset masks (Pick CEST) → filter_planes of each CEST experiment TOML.
     write_experiment_tomls(sync_masks_into_experiments(existing_cfg), run_dir)
-    with open_project_file(analysis.project, cfg_path, "w") as f:
-        json.dump(existing_cfg, f, indent=2, default=str)
+    write_config_file(analysis.project, cfg_path, existing_cfg, default=str)
 
     params_blob = json.loads(analysis.parameters) if analysis.parameters else {}
     if "model" in request:
@@ -481,17 +462,11 @@ def get_exchange_profiles(
     """Return both CEST profiles and CPMG dispersion profiles."""
     run_dir = _get_exchange_run_dir(analysis)
     cfg_path = os.path.join(run_dir, "config.json")
-    if os.path.exists(cfg_path):
-        try:
-            with open_project_file(analysis.project, cfg_path, "r") as f:
-                cfg = json.load(f)
-            return {
-                "cest_profiles": cfg.get("cest_profiles", []),
-                "cpmg_profiles": cfg.get("cpmg_profiles", []),
-            }
-        except Exception as e:
-            logger.warning(f"Failed to read profiles: {e}")
-    return {"cest_profiles": [], "cpmg_profiles": []}
+    cfg = read_config_file(analysis.project, cfg_path)
+    return {
+        "cest_profiles": cfg.get("cest_profiles", []),
+        "cpmg_profiles": cfg.get("cpmg_profiles", []),
+    }
 
 
 @router.get("/method-parameters")
@@ -514,17 +489,10 @@ def run_exchange_analysis(
     """Start the combined ChemEx fitting task via Celery."""
     run_dir = _get_exchange_run_dir(analysis)
     config_path = os.path.join(run_dir, "config.json")
-    existing_config = {}
-    if os.path.exists(config_path):
-        try:
-            with open_project_file(analysis.project, config_path, "r") as f:
-                existing_config = json.load(f)
-        except Exception:
-            pass
+    existing_config = read_config_file(analysis.project, config_path)
 
     existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
-    with open_project_file(analysis.project, config_path, "w") as f:
-        json.dump(existing_config, f, indent=2, default=str)
+    write_config_file(analysis.project, config_path, existing_config, default=str)
 
     task_id = str(uuid.uuid4())
     log_path = os.path.join(run_dir, "chemex.log")

@@ -26,6 +26,7 @@ import os
 import re
 import shutil
 import stat
+import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
@@ -1109,6 +1110,54 @@ def open_project_file(
     root = authorize_path(ctx, project.local_directory_path, capability).canonical_path
     canonical = authorize_path(ctx, path, capability).canonical_path
     return open_beneath(root, canonical, mode, encoding=encoding, errors=errors)
+
+
+def replace_project_file(project: models.Project, path: Union[Path, str], text: str) -> None:
+    """Write a file of ``project`` so that it holds either the old or the new text, never a part.
+
+    The text goes to a temporary file beside the target, which then takes its place. Paths are
+    authorized as in :func:`open_project_file`.
+    """
+    ctx: Optional[PathAuthContext] = getattr(project, "_path_auth_ctx", None)
+    canonical = Path(path).resolve()
+    new_file_mode = 0o666  # less the umask, as open() does
+    if ctx is not None and ctx.is_multi_user:
+        root = authorize_path(ctx, project.local_directory_path, PathCapability.WRITE).canonical_path
+        canonical = authorize_path(ctx, path, PathCapability.WRITE).canonical_path
+        if canonical == root or not canonical.is_relative_to(root):
+            raise PathAccessDeniedError(internal_reason="file_outside_directory")
+        new_file_mode = 0o644
+
+    tmp_name = f".{canonical.name}.{uuid.uuid4().hex}.tmp"
+    dir_fd = _open_dir_fd_nofollow(canonical.parent)
+    try:
+        try:
+            current = os.stat(canonical.name, dir_fd=dir_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            current = None
+        if current is not None and not stat.S_ISREG(current.st_mode):
+            raise PathAccessDeniedError(internal_reason="not_a_regular_file")
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(tmp_name, flags, new_file_mode, dir_fd=dir_fd)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                if current is not None:
+                    try:
+                        os.fchmod(handle.fileno(), stat.S_IMODE(current.st_mode))
+                    except PermissionError:
+                        pass  # some network and Windows drives have no modes to keep
+                handle.write(text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp_name, canonical.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        except BaseException:
+            try:
+                os.unlink(tmp_name, dir_fd=dir_fd)
+            except FileNotFoundError:
+                pass
+            raise
+    finally:
+        os.close(dir_fd)
 
 
 def assert_tree_confined(directory: Union[Path, str], root: Union[Path, str]) -> None:
