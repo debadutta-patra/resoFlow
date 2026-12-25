@@ -259,6 +259,7 @@ const SpectraAnalysis: React.FC = () => {
             fetchFittingResults();
           } else if (response.data.status === 'FAILED') {
             clearInterval(interval);
+            setIsFitting(false);
             setFitError('Background job failed. Check logs for details.');
           }
         } catch (err) {
@@ -361,17 +362,17 @@ const SpectraAnalysis: React.FC = () => {
     }
   };
 
-  const fetchSpectrumData = async () => {
+  const fetchSpectrumData = async (level = baseLevel) => {
     try {
       setError('');
       setIsLoading(true);
-      const url = `/api/projects/${projectUuid}/spectra/${spectrumUuid}/data?base_level=${baseLevel}&multiplier=${multiplier}&number_contours=${numContours}`;
+      const url = `/api/projects/${projectUuid}/spectra/${spectrumUuid}/data?base_level=${level}&multiplier=${multiplier}&number_contours=${numContours}`;
       const response = await api.get(url);
       const data = response.data;
       setSpectrumData(data);
       
       // Sync baseLevel if it was 0 (auto-thresholded by backend)
-      if (baseLevel === 0 && data.base_level) {
+      if (level === 0 && data.base_level) {
         setBaseLevel(data.base_level);
       }
     } catch (err: any) {
@@ -611,7 +612,7 @@ const SpectraAnalysis: React.FC = () => {
         <div className="flex flex-col items-center justify-center p-12 bg-slate-50 dark:bg-slate-900/50 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800">
            <Activity className="w-12 h-12 text-slate-900 dark:text-slate-200 mb-4" />
            <p className="text-slate-900 dark:text-slate-200 text-sm font-medium">No contours found at the current threshold.</p>
-           <button onClick={() => setBaseLevel(prev => prev / 2)} className="mt-4 text-blue-700 dark:text-blue-500 text-xs font-bold hover:underline">
+           <button onClick={() => { setBaseLevel(baseLevel / 2); fetchSpectrumData(baseLevel / 2); }} className="mt-4 text-blue-700 dark:text-blue-500 text-xs font-bold hover:underline">
              Lower Threshold
            </button>
         </div>
@@ -663,7 +664,7 @@ const SpectraAnalysis: React.FC = () => {
                     <input type="number" value={numContours} onChange={e => setNumContours(Number(e.target.value))} className={inputClass} />
                   </div>
                 </div>
-                <button onClick={fetchSpectrumData} disabled={isLoading}
+                <button onClick={() => fetchSpectrumData()} disabled={isLoading}
                   className="w-full mt-1 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-xs font-medium py-1.5 px-3 rounded-md transition-colors">
                   {isLoading ? 'Updating...' : 'Update Plot'}
                 </button>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import { apiErrorText } from '../lib/processing';
 import { Atom, CheckCircle2 } from 'lucide-react';
 import { ThemeToggle } from '../components/ThemeToggle';
 
@@ -31,8 +32,8 @@ const Register: React.FC = () => {
         password
       });
       setSuccess(true);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Registration failed. Please try again.');
+    } catch (err) {
+      setError(apiErrorText(err, 'Registration failed. Please try again.'));
     } finally {
       setIsLoading(false);
     }

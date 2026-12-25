@@ -156,12 +156,6 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
   );
   const noeOptions = useMemo(() => eligibleSources(analyses, 'hetNOE'), [analyses]);
 
-  // Switching provenance changes which analyses are eligible, so a stale
-  // selection must not survive into the request.
-  useEffect(() => {
-    setR2Uuid('');
-  }, [r2Provenance]);
-
   const chosen = useMemo(
     () => [
       { role: 'R1', source: r1Options.find((a) => a.analysis_uuid === r1Uuid) ?? null },
@@ -395,7 +389,11 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
             id="sdm-r2-provenance"
             className={inputCls}
             value={r2Provenance}
-            onChange={(e) => setR2Provenance(e.target.value as R2Provenance)}
+            onChange={(e) => {
+              setR2Provenance(e.target.value as R2Provenance);
+              // Other analyses are eligible now: a stale choice must not reach the request.
+              setR2Uuid('');
+            }}
           >
             {R2_PROVENANCE_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>

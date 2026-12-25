@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { apiErrorText } from '../lib/processing';
 import {
   Users,
   ShieldAlert,
@@ -160,8 +161,8 @@ const AdminDashboard: React.FC = () => {
       const payload = { [field]: !currentValue };
       await api.put(`/api/admin/users/${targetId}/status`, payload);
       setUsers(users.map(u => (u.id === targetId ? { ...u, ...payload } : u)));
-    } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to update user status');
+    } catch (err) {
+      alert(apiErrorText(err, 'Failed to update user status'));
     }
   };
 
@@ -176,8 +177,8 @@ const AdminDashboard: React.FC = () => {
         external_principal: nextVal.trim() || null,
       });
       setUsers(users.map(u => (u.id === target.id ? response.data : u)));
-    } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to update external principal');
+    } catch (err) {
+      alert(apiErrorText(err, 'Failed to update external principal'));
     }
   };
 
@@ -187,8 +188,8 @@ const AdminDashboard: React.FC = () => {
     try {
       await api.delete(`/api/admin/users/${targetId}`);
       setUsers(users.filter(u => u.id !== targetId));
-    } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to delete user');
+    } catch (err) {
+      alert(apiErrorText(err, 'Failed to delete user'));
     }
   };
 
@@ -199,8 +200,8 @@ const AdminDashboard: React.FC = () => {
     try {
       await api.put(`/api/admin/users/${targetId}/password`, { new_password: newPassword });
       alert('Password changed successfully.');
-    } catch (err: any) {
-      alert(err.response?.data?.detail || 'Failed to change password');
+    } catch (err) {
+      alert(apiErrorText(err, 'Failed to change password'));
     }
   };
 
@@ -220,8 +221,8 @@ const AdminDashboard: React.FC = () => {
       setGrantRootPath('');
       setGrantDisplayName('');
       await fetchGrants();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to create path grant');
+    } catch (err) {
+      setError(apiErrorText(err, 'Failed to create path grant'));
     }
   };
 
@@ -232,8 +233,8 @@ const AdminDashboard: React.FC = () => {
     try {
       await api.delete(`/api/admin/grants/${grantUuid}`);
       await fetchGrants();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to revoke path grant');
+    } catch (err) {
+      setError(apiErrorText(err, 'Failed to revoke path grant'));
     }
   };
 
@@ -249,8 +250,8 @@ const AdminDashboard: React.FC = () => {
       setNewGroupName('');
       setNewGroupDesc('');
       await fetchGroups();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to create group');
+    } catch (err) {
+      setError(apiErrorText(err, 'Failed to create group'));
     }
   };
 
@@ -259,8 +260,8 @@ const AdminDashboard: React.FC = () => {
     try {
       await api.delete(`/api/admin/groups/${groupId}`);
       await Promise.all([fetchGroups(), fetchGrants()]);
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to delete group');
+    } catch (err) {
+      setError(apiErrorText(err, 'Failed to delete group'));
     }
   };
 
@@ -271,8 +272,8 @@ const AdminDashboard: React.FC = () => {
       await api.post(`/api/admin/groups/${groupId}/members/${uid}`);
       setMemberSelectByGroup(prev => ({ ...prev, [groupId]: '' }));
       await fetchGroups();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to add member');
+    } catch (err) {
+      setError(apiErrorText(err, 'Failed to add member'));
     }
   };
 
@@ -280,8 +281,8 @@ const AdminDashboard: React.FC = () => {
     try {
       await api.delete(`/api/admin/groups/${groupId}/members/${userId}`);
       await fetchGroups();
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to remove member');
+    } catch (err) {
+      setError(apiErrorText(err, 'Failed to remove member'));
     }
   };
 

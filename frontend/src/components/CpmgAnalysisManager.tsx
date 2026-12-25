@@ -485,6 +485,14 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
     }
   };
 
+  // Saved in the render that has the new files: saveConfig holds the state of its own render.
+  const [saveGenerated, setSaveGenerated] = useState(false);
+  useEffect(() => {
+    if (!saveGenerated) return;
+    setSaveGenerated(false);
+    void saveConfig();
+  }, [saveGenerated]);
+
   const handleGenerate = async () => {
     if (selectedSpectrumIds.length === 0) {
       setError("Please select at least one CPMG spectrum");
@@ -522,7 +530,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
 
       setSuccessMsg(`Generated ${res.data.total_data_files} data files and ${res.data.experiments?.length || 0} experiment TOMLs`);
       setTimeout(() => setSuccessMsg(""), 5000);
-      await saveConfig();
+      setSaveGenerated(true);
     } catch (e: any) {
       setError(e.response?.data?.detail || "Failed to generate CPMG files");
     } finally {
