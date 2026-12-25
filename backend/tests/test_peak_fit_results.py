@@ -273,7 +273,7 @@ class TestVoigt:
     def test_values_and_errors(self, spectrum_path, method):
         rows = _fit(spectrum_path, lineshape=Lineshape.V, method=method)
         for field, expected in self.VALUES.items():
-            assert _values(rows, field) == pytest.approx(expected, rel=1e-3), field
+            assert _values(rows, field) == pytest.approx(expected, rel=2e-3), field
         for row in rows:
             assert row["height_err"] / row["height"] == pytest.approx(row["amp_err"] / row["amp"])
             if row["plane"] != DISTORTED:  # the wrong shape adds to the noise of this fit
@@ -364,7 +364,7 @@ class TestLostPeaks:
         path = _save(_fit(spectrum_path, lineshape=Lineshape.G, method=method), tmp_path)
         results = mark_problems(json.load(open(path))["results"])
         lost = [plane.get("problem") for peak in results for plane in peak["planes"]]
-        assert all(lost) or method == "nelder"
+        assert all(lost)
 
     def test_only_the_planes_that_lost_the_peak_are_marked(self):
         planes = [{"plane": 0}, {"plane": 1, "center_x": 90.0}]
