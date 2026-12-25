@@ -701,11 +701,7 @@ class Config:
 JACOBIAN_METHODS = ("leastsq", "least_squares")
 
 # One solver step has to suit amplitudes of about 1e6 and widths of about 1.
-SOLVER_OPTIONS = {
-    "least_squares": {"x_scale": "jac"},
-    # lmfit stops the fit at its own limit of evaluations, long before maxiter.
-    "nelder": {"options": {"adaptive": True, "maxiter": 10**7}},
-}
+SOLVER_OPTIONS = {"least_squares": {"x_scale": "jac"}}
 
 
 @dataclass

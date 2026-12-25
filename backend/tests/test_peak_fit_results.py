@@ -165,7 +165,7 @@ def _values(rows, field):
 class TestAlgorithms:
     """The algorithm chosen in the form is the one that runs, and its results can be used."""
 
-    OTHERS = ["least_squares", "nelder", "powell"]
+    OTHERS = ["least_squares", "powell"]
 
     @pytest.fixture()
     def used(self, monkeypatch):
@@ -228,8 +228,7 @@ class TestAlgorithms:
         for field in ("amp", "height", "amp_err", "height_err"):
             assert _values(rows, field) == pytest.approx(_values(expected, field), rel=0.05), field
 
-    # Nelder-Mead is left out: it can lose the peak when everything is free.
-    @pytest.mark.parametrize("method", ["least_squares", "powell"])
+    @pytest.mark.parametrize("method", OTHERS)
     def test_free_shapes_agree_with_leastsq(self, spectrum_path, method):
         expected, rows = _fit(spectrum_path, ()), _fit(spectrum_path, (), method=method)
         assert _values(rows, "redchi") == pytest.approx(_values(expected, "redchi"), rel=0.01)
@@ -361,11 +360,12 @@ class TestApi:
         assert len(surface["model"]) == len(surface["y_ppm"])
         assert len(surface["model"][0]) == len(surface["x_ppm"])
 
-    def test_unknown_algorithm_is_refused(self, api):
+    @pytest.mark.parametrize("method", ["nelder", "cobyla"])
+    def test_algorithms_that_are_not_offered_are_refused(self, api, method):
         fitting = api.base.removesuffix("/results")
         for path in ("fit-cluster", "run"):
             reply = api.client.post(f"{fitting}/{path}", headers=api.headers["owner"],
-                                    json={"cluster_id": 3, "fit_method": "cobyla"})
+                                    json={"cluster_id": 3, "fit_method": method})
             assert reply.status_code == 422, path
 
     def test_unknown_cluster_or_plane(self, api):

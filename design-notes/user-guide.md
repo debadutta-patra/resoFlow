@@ -66,7 +66,7 @@ Clicking a spectrum in a project opens the peak fitting workspace — this is wh
 - **X Radius** / **Y Radius** sliders set the fitting window around a peak, in ppm — per-selected-peak, or globally if nothing is selected. **Apply to All Peaks** copies the current radius to every peak.
 - **Peaklist Format** — the format of the source peak list: NMRPipe, Sparky, Analysis v2/v3, or CSV.
 - **Lineshape** — Pseudo-Voigt, Gaussian, Lorentzian, Voigt, or PV×PV (independent pseudo-Voigt per axis).
-- **Algorithm** — the least-squares fitting method: Levenberg–Marquardt, Trust Region Reflective, Nelder–Mead, or Powell.
+- **Algorithm** — the least-squares fitting method: Levenberg–Marquardt, Trust Region Reflective, or Powell.
 - **Clustering** — **Auto** (structuring element: Disk/Square/Rectangle) groups overlapping peaks automatically for joint fitting; **Mask** clusters strictly from contour connectivity.
 - **Advanced** (collapsible) — manual noise level override, a max cluster size cap, parameters to hold fixed during fitting (fraction/sigma/center), and how many Celery worker processes to use.
 

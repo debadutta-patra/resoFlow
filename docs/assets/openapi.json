@@ -1912,7 +1912,6 @@
             "enum": [
               "leastsq",
               "least_squares",
-              "nelder",
               "powell"
             ],
             "title": "Fit Method",
@@ -3918,7 +3917,6 @@
             "enum": [
               "leastsq",
               "least_squares",
-              "nelder",
               "powell"
             ],
             "title": "Fit Method",
@@ -6117,7 +6115,6 @@
             "enum": [
               "leastsq",
               "least_squares",
-              "nelder",
               "powell"
             ],
             "title": "Fit Method",

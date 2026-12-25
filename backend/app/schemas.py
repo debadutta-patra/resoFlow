@@ -285,8 +285,9 @@ class SpectrumDataResponse(BaseModel):
     auto_base_level_sigma: Optional[float] = None
 
 # Peak Fitting
-# lmfit runs a method it does not know as Nelder-Mead, so only these may pass.
-FitMethod = Literal["leastsq", "least_squares", "nelder", "powell"]
+# lmfit runs a method it does not know as Nelder-Mead, so only these may pass. Nelder-Mead itself
+# is not offered: with free shapes it can lose a peak and still report success.
+FitMethod = Literal["leastsq", "least_squares", "powell"]
 
 
 class PeakFittingRequest(BaseModel):
