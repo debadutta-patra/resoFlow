@@ -19,6 +19,7 @@ from ..services.fitting.service import (
     dispatch_fitting_job
 )
 from ..services.fitting import cluster_surfaces
+from ..services.fitting.fit_check import mark_problems
 from ..services.fitting.plane_axis import plane_axis
 from .. services.json_sync import save_fitting_to_json, sync_project_to_json
 from ..services.path_auth import PathCapability, open_project_file
@@ -288,6 +289,7 @@ def fit_cluster(
             to_fix=request.to_fix,
             use_persistent_peaktable=request.use_persistent_peaktable,
         )
+        mark_problems(result.get("fit_params") or [])
         return result
     except Exception:
         logging.exception("Cluster fitting failed for spectrum %s", spectrum.spectrum_uuid)
@@ -335,8 +337,10 @@ def get_fitting_results(
     spectrum: models.Spectrum = Depends(get_spectrum),
     db: Session = Depends(database.get_db),
 ):
-    """Load previously saved fitting results from JSON."""
-    return _load_saved_fit(spectrum, db)
+    """Load previously saved fitting results; a plane in which a peak was lost has a `problem`."""
+    saved = _load_saved_fit(spectrum, db)
+    mark_problems(saved.get("results", []))
+    return saved
 
 
 def _open_fitted_spectrum(spectrum: models.Spectrum, db: Session):
@@ -505,6 +509,7 @@ def restore_fitting(
         # Load and return the restored results
         with open_project_file(spectrum.project, spectrum.results_json_path, 'r') as f:
             data = json.load(f)
+        mark_problems(data.get("results", []))
         return data
     except Exception:
         logging.exception("Restore failed for spectrum %s", spectrum.spectrum_uuid)

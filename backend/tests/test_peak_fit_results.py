@@ -15,9 +15,10 @@ from sqlalchemy.pool import StaticPool
 
 from app import database, models, security
 from app.main import app
-from app.services.fitting import cluster_surfaces, service
+from app.services.fitting import cluster_surfaces, fitting, service
 from app.services.fitting.experiments.cest_builder import build_cest_experiment
 from app.services.fitting.experiments.cpmg_builder import build_cpmg_experiment
+from app.services.fitting.fit_check import mark_problems, peak_problem
 from app.services.fitting.fitting import (
     Config,
     FitPeaksArgs,
@@ -86,6 +87,18 @@ def _fit(path, to_fix=("fraction", "sigma", "center"), lineshape=Lineshape.PV, m
     df = calculate_lineshape_specific_height_and_fwhm(lineshape, df)
     df = calculate_peak_linewidths_in_hz(calculate_peak_centers_in_ppm(df, spectrum), spectrum)
     return results_to_serializable(df)
+
+
+@pytest.fixture()
+def peaklist(spectrum_path, tmp_path, monkeypatch):
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    models.Base.metadata.create_all(bind=engine)
+    monkeypatch.setattr(service, "SessionLocal", sessionmaker(bind=engine))
+    spectrum = cluster_surfaces.read_planes(spectrum_path)
+    rows = [f"{name} {spectrum.uc_f1.ppm(y)} {spectrum.uc_f2.ppm(x)}" for name, x, y in PEAKS]
+    path = tmp_path / "peaks.list"
+    path.write_text("\n".join(["Assignment w1 w2", *rows]) + "\n")
+    return str(path)
 
 
 def _save(rows, folder, uuid="abc"):
@@ -180,17 +193,6 @@ class TestAlgorithms:
         monkeypatch.setattr(Minimizer, "minimize", spy)
         return methods
 
-    @pytest.fixture()
-    def peaklist(self, spectrum_path, tmp_path, monkeypatch):
-        engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool)
-        models.Base.metadata.create_all(bind=engine)
-        monkeypatch.setattr(service, "SessionLocal", sessionmaker(bind=engine))
-        spectrum = cluster_surfaces.read_planes(spectrum_path)
-        rows = [f"{name} {spectrum.uc_f1.ppm(y)} {spectrum.uc_f2.ppm(x)}" for name, x, y in PEAKS]
-        path = tmp_path / "peaks.list"
-        path.write_text("\n".join(["Assignment w1 w2", *rows]) + "\n")
-        return str(path)
-
     @pytest.mark.parametrize("method", ["leastsq", *OTHERS])
     def test_full_fit_uses_the_method_in_every_plane(self, spectrum_path, peaklist, used, method):
         spectrum = cluster_surfaces.read_planes(spectrum_path)
@@ -271,6 +273,128 @@ class TestMissingErrors:
         lines = [f.read_text().splitlines() for f in (tmp_path / "data").iterdir()]
         errors = [float(line.split()[-1]) for line in lines[0] if not line.startswith("#")]
         assert errors == [default, 5.0, default]
+
+
+class TestStartingWidth:
+    """A peak list without linewidths gives 20 Hz, a third of a point in this spectrum."""
+
+    # Reduced chi-square of plane 0 at the best fit known; the peaks are not Gaussian.
+    @pytest.mark.parametrize("lineshape, best", [(Lineshape.G, 7.77), (Lineshape.PV_PV, 1.39)])
+    @pytest.mark.parametrize("method", ["leastsq", *TestAlgorithms.OTHERS])
+    def test_the_peak_is_not_lost(self, spectrum_path, lineshape, best, method):
+        rows = _fit(spectrum_path, lineshape=lineshape, method=method)
+        for row in rows:
+            _, x, y = next(peak for peak in PEAKS if peak[0] == row["assignment"])
+            assert (row["center_x"], row["center_y"]) == pytest.approx((x, y), abs=0.1)
+            if row["plane"] == 0:
+                assert row["redchi"] == pytest.approx(best, rel=0.01)
+        expected = _fit(spectrum_path, lineshape=lineshape)
+        for field in ("amp", "height", "sigma_x", "sigma_y", "redchi"):
+            assert _values(rows, field) == pytest.approx(_values(expected, field), rel=0.01), field
+
+
+class TestLostPeaks:
+    """A fit that lost its peak must say so, whatever its height and amplitude look like."""
+
+    GOOD = {"X_AXISf": 60.0, "Y_AXISf": 30.0, "x_radius": 8.0, "y_radius": 5.0, "lineshape": "PV",
+            "center_x": 60.4, "center_y": 29.8, "sigma_x": 2.0, "sigma_y": 1.5}
+
+    @pytest.mark.parametrize("change, reason", [
+        ({}, None),
+        ({"center_x": 1037185.0}, "outside"),
+        ({"center_x": 66.0, "center_y": 34.0}, "outside"),  # inside the box, outside the ellipse
+        ({"sigma_x": 0.146}, "narrower"),
+        ({"sigma_y": 5.1}, "wider"),
+        ({"sigma_x": 0.4}, "narrower"),
+        ({"sigma_x": 0.4, "lineshape": "V"}, None),  # a Voigt line is 3.6 sigma wide
+        ({"x_radius": None}, None),
+        ({"X_AXISf": None}, None),
+        ({"sigma_x": None}, None),
+    ])
+    def test_reasons(self, change, reason):
+        problem = peak_problem({**self.GOOD, **change})
+        assert reason in problem if reason else problem is None
+
+    @pytest.mark.parametrize("lineshape", [Lineshape.G, Lineshape.L, Lineshape.PV, Lineshape.PV_PV, Lineshape.V])
+    def test_good_fits_have_no_problem(self, spectrum_path, lineshape):
+        assert [peak_problem(row) for row in _fit(spectrum_path, lineshape=lineshape)] == [None] * 2 * SHAPE[0]
+
+    @pytest.mark.parametrize("method", ["leastsq", *TestAlgorithms.OTHERS])
+    def test_fits_that_start_too_narrow_are_found(self, spectrum_path, tmp_path, monkeypatch, method):
+        """These fits did lose their peaks before the starting width had a minimum."""
+        monkeypatch.setattr(fitting, "MIN_STARTING_WIDTH", 0.0)
+        path = _save(_fit(spectrum_path, lineshape=Lineshape.G, method=method), tmp_path)
+        results = mark_problems(json.load(open(path))["results"])
+        lost = [plane.get("problem") for peak in results for plane in peak["planes"]]
+        assert all(lost) or method == "nelder"
+
+    def test_only_the_planes_that_lost_the_peak_are_marked(self):
+        planes = [{"plane": 0}, {"plane": 1, "center_x": 90.0}]
+        marked = mark_problems([{**self.GOOD, "planes": planes}])[0]
+        assert "problem" not in marked and "problem" not in marked["planes"][0]
+        assert "outside" in marked["planes"][1]["problem"]
+        assert "outside" in mark_problems([{**self.GOOD, "center_x": 90.0}])[0]["problem"]  # flat format
+
+
+class TestSavedPeakTable:
+    """The next fit can start from the saved peak table, so a lost position must not get there."""
+
+    PICKED = {name: (x, y) for name, x, y in PEAKS}
+
+    @pytest.fixture(params=[True, False], ids=["lost", "found"])
+    def lost(self, request, monkeypatch):
+        if request.param:  # Gaussian fits that start this narrow lose their peaks
+            monkeypatch.setattr(fitting, "MIN_STARTING_WIDTH", 0.0)
+        return request.param
+
+    @pytest.fixture()
+    def spectrum(self, spectrum_path, peaklist, tmp_path):
+        db = service.SessionLocal()
+        project = models.Project(name="P", local_directory_path=str(tmp_path), user_id=1)
+        db.add(project)
+        db.commit()
+        spectrum = models.Spectrum(name="S", project_id=project.id, file_path=spectrum_path)
+        db.add(spectrum)
+        db.commit()
+        yield SimpleNamespace(db=db, row=spectrum, planes=cluster_surfaces.read_planes(spectrum_path))
+        db.close()
+
+    def _check(self, spectrum, rows, name, lost):
+        """Lost peaks keep the picked position; the others take the fitted one, as before."""
+        assert len(rows) == len(PEAKS)
+        for row in rows:
+            x, y = self.PICKED[row[name]]
+            found = spectrum.planes.uc_f2.f(row["X_PPM"], "ppm"), spectrum.planes.uc_f1.f(row["Y_PPM"], "ppm")
+            assert found == pytest.approx((x, y), abs=1e-3 if lost else 0.1)
+            assert lost or found != pytest.approx((x, y), abs=1e-3)
+
+    def test_fit_of_one_cluster(self, spectrum, spectrum_path, peaklist, lost):
+        result = service.fit_single_cluster(
+            spectrum_path, peaklist, cluster_id=1, peaklist_format="sparky",
+            x_radius_ppm=0.8, y_radius_ppm=3.0, lineshape="G",
+        )
+        assert all(bool(peak_problem(row)) == lost for row in result["fit_params"])
+        spectrum.db.refresh(spectrum.row)
+        saved = json.load(open(spectrum.row.peaktable_json_path))["peaks"]
+        self._check(spectrum, saved, "ASS", lost)
+
+    def test_full_fit(self, spectrum, spectrum_path, peaklist, lost):
+        peaks = service.preview_clusters(
+            spectrum_path, peaklist, peaklist_format="sparky", x_radius_ppm=0.8, y_radius_ppm=3.0
+        )["peaks"]
+        rows = service.fit_cluster_task(
+            {"CLUSTID": peaks[0]["CLUSTID"], "peaks": peaks},
+            {
+                "spectrum_path": spectrum_path, "peaklist_path": peaklist, "peaklist_format": "sparky",
+                "plane_numbers": list(range(SHAPE[0])), "config": {"fit_method": "leastsq"},
+                "args": {"noise": 25 * NOISE, "noise_sigma": NOISE, "lineshape": "G", "dims": [0, 1, 2],
+                         "to_fix": ["fraction", "sigma", "center"]},
+            },
+            0,
+        )
+        assert all(bool(peak_problem(row)) == lost for row in rows)
+        # These rows of the first plane replace the saved peak table.
+        self._check(spectrum, [row for row in rows if row["plane"] == 0], "assignment", lost)
 
 
 class TestPlaneAxis:
@@ -371,6 +495,25 @@ class TestApi:
     def test_unknown_cluster_or_plane(self, api):
         for path in ("clusters/9/planes/0", "clusters/3/planes/5", "clusters/3/planes/-1"):
             assert api.client.get(f"{api.base}/{path}", headers=api.headers["owner"]).status_code == 404
+
+    def test_results_say_which_peaks_were_lost(self, api):
+        """In the saved fit and in the backup that replaces it."""
+        owner = api.headers["owner"]
+        path = api.spectrum.results_json_path
+        good = api.client.get(api.base, headers=owner).json()["results"]
+        assert not any("problem" in plane for peak in good for plane in peak["planes"])
+
+        saved = json.load(open(path))
+        saved["results"][0]["center_x"] = 1e6
+        with open(path.replace(".json", "_bak.json"), "w") as f:
+            json.dump(saved, f)
+        restored = api.client.post(f"{api.base.removesuffix('/results')}/restore", headers=owner)
+        for reply in (restored, api.client.get(api.base, headers=owner)):
+            assert reply.status_code == 200, reply.text
+            lost, kept = reply.json()["results"]
+            assert all("outside" in plane["problem"] for plane in lost["planes"])
+            assert not any("problem" in plane for plane in kept["planes"])
+        assert "problem" not in open(path).read()
 
     def test_other_users_are_refused(self, api):
         for path in ("planes", "clusters/3/planes/0"):

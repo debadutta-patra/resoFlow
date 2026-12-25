@@ -16,6 +16,8 @@ export interface FitResultRow {
   height_err?: number | null;
   chisqr?: number;
   redchi?: number;
+  /** Why the fit no longer describes this peak in this plane; absent when it does. */
+  problem?: string;
   [key: string]: any;
 }
 
@@ -116,6 +118,14 @@ export function worstMisfit(
   return worst;
 }
 
+/** Peaks the fit lost, each with the first plane it was lost in. */
+export function lostPeaks(peaks: FitPeak[]): { peak: FitPeak; plane: number; planeCount: number }[] {
+  return peaks.flatMap(peak => {
+    const planes = [...peak.planes].filter(([, row]) => row.problem).map(([plane]) => plane);
+    return planes.length ? [{ peak, plane: Math.min(...planes), planeCount: planes.length }] : [];
+  });
+}
+
 function sortValue(peak: FitPeak, key: PeakSortKey, plane: number, planes: FittedPlanes | null) {
   switch (key) {
     case 'assignment':
@@ -183,6 +193,7 @@ export function resultsCsv(rows: FitResultRow[], planes: FittedPlanes | null, ha
     'chisqr',
     'redchi',
     'misfit_x_noise',
+    'problem',
     axis?.values ? `${axis.name} (${axis.unit})` : 'plane_value',
   ];
   const lines = rows.map(row => {
@@ -192,6 +203,7 @@ export function resultsCsv(rows: FitResultRow[], planes: FittedPlanes | null, ha
       hasStatistics ? row.chisqr : null,
       hasStatistics ? row.redchi : null,
       misfitAt(planes, row.clustid ?? null, plane),
+      row.problem,
       axis?.values?.[plane],
     ];
   });

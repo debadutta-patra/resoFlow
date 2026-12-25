@@ -160,9 +160,15 @@ function intensityRange(surface: ClusterSurface, lockScale: boolean): [number, n
 /** Above this many peaks the labels of a cluster cover each other. */
 const MAX_LABELS = 8;
 
+/** Peaks in the drawn window. A lost peak can lie far outside and would shrink the data to a dot. */
+function drawnPeaks({ peaks, x_ppm, y_ppm }: ClusterSurface) {
+  const within = (value: number, axis: number[]) => value >= Math.min(...axis) && value <= Math.max(...axis);
+  return peaks.filter(peak => within(peak.x_ppm, x_ppm) && within(peak.y_ppm, y_ppm));
+}
+
 /** Peaks to label: all of a small cluster, only the chosen one of a large cluster. */
 function labelledPeaks(surface: ClusterSurface, chosen?: string) {
-  const { peaks } = surface;
+  const peaks = drawnPeaks(surface);
   if (peaks.length <= MAX_LABELS || !peaks.some(peak => peak.assignment === chosen)) return peaks;
   return peaks.filter(peak => peak.assignment === chosen);
 }
@@ -239,7 +245,7 @@ export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, loc
         z: labelled.map(peak => (peak.height as number) + pad),
         text: labelled.map(peak => peak.assignment),
         // Text shrinks with the extent of the scene, so the one label of a large cluster is larger.
-        textfont: { size: labelled.length < surface.peaks.length ? 26 : 14, color: colors.text },
+        textfont: { size: labelled.length < drawnPeaks(surface).length ? 26 : 14, color: colors.text },
         hoverinfo: 'skip',
         showlegend: false,
       },
@@ -273,6 +279,7 @@ export function contourFigure(
   lockScale: boolean,
   chosen?: string,
 ) {
+  const peaks = drawnPeaks(surface);
   const labels = new Set(labelledPeaks(surface, chosen));
   const isResidual = panel === 'residuals';
   const residual = residualScale(surface);
@@ -280,10 +287,10 @@ export function contourFigure(
   const markers = {
     type: 'scatter',
     mode: 'markers+text',
-    x: surface.peaks.map(peak => peak.x_ppm),
-    y: surface.peaks.map(peak => peak.y_ppm),
-    text: surface.peaks.map(peak => (labels.has(peak) ? peak.assignment : '')),
-    hovertext: surface.peaks.map(peak => peak.assignment),
+    x: peaks.map(peak => peak.x_ppm),
+    y: peaks.map(peak => peak.y_ppm),
+    text: peaks.map(peak => (labels.has(peak) ? peak.assignment : '')),
+    hovertext: peaks.map(peak => peak.assignment),
     textposition: 'top right',
     textfont: { size: 10, color: 'white' },
     marker: { symbol: 'x', color: 'white', size: 8, line: { width: 1, color: 'black' } },

@@ -1,6 +1,6 @@
 /** One row per fitted peak, with its values in the chosen plane. */
 import React from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   formatFixed,
   formatIntensity,
@@ -74,7 +74,16 @@ const PeakTable: React.FC<Props> = ({ peaks, selectedId, plane, planes, sort, on
                 isSelected ? 'bg-blue-100 dark:bg-blue-900/40' : 'hover:bg-blue-50 dark:hover:bg-blue-900/20'
               }`}
             >
-              <td className="px-3 py-2 font-medium">{peak.assignment}</td>
+              <td className="px-3 py-2 font-medium" title={row?.problem}>
+                {peak.assignment}
+                {row?.problem && (
+                  <AlertTriangle
+                    role="img"
+                    aria-label="Peak lost in this plane"
+                    className="inline w-3.5 h-3.5 ml-1.5 -mt-0.5 text-amber-800 dark:text-amber-400"
+                  />
+                )}
+              </td>
               <td className="px-3 py-2" title={`± ${formatIntensity(row?.height_err)}`}>{formatIntensity(row?.height)}</td>
               <td className="px-3 py-2">{formatFixed(misfitAt(planes, peak.clusterId, plane), 1)}</td>
               <td className="px-3 py-1">

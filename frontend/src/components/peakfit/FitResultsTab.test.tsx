@@ -144,6 +144,24 @@ describe('FitResultsTab', () => {
     expect(screen.queryByText(/educed χ²/)).toBeNull();
   });
 
+  it('warns about lost peaks and leads to the plane', async () => {
+    const problem = 'The fitted position is outside the fitting window of the peak.';
+    show({ rows: rows.map(row => (row.assignment === '17LEU' && row.plane === 1 ? { ...row, problem } : row)) });
+    const note = screen.getByRole('alert');
+    expect(note.textContent).toContain('The fit lost one peak.');
+    expect(note.textContent).toContain('(1 of 3 planes)');
+    expect(screen.queryByRole('img', { name: /Peak lost/ })).toBeNull();
+    fireEvent.click(within(note).getByRole('button', { name: '17LEU' }));
+    expect(heading()).toContain('17LEU · plane 1');
+    expect(screen.getByRole('img', { name: /Peak lost/ }).closest('tr')!.textContent).toContain('17LEU');
+    expect(screen.getByText(/Do not use its height/).textContent).toContain(problem);
+  });
+
+  it('says nothing when no peak was lost', () => {
+    show();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('stays usable without the spectrum', async () => {
     get.mockImplementation((path: string) =>
       path.endsWith('/results/planes')
