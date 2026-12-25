@@ -23,6 +23,23 @@ from app.services.export.zip_export import (
 FIXTURES_ROOT = Path(__file__).parent / "fixtures" / "chemex_trees"
 
 
+def _archive() -> bytes:
+    return b"".join(stream_analysis_zip(
+        analysis_dir=FIXTURES_ROOT / "cest_step_grid",
+        analysis_name="test_cest",
+        analysis_type="CEST",
+        include_data=True,
+        include_plots=True,
+        include_statistics=True,
+    ))
+
+
+@pytest.fixture(scope="module")
+def archive_bytes() -> bytes:
+    """One archive for the tests that read it: rendering its report takes most of a minute."""
+    return _archive()
+
+
 class TestZipExport:
     """Test suite for ZIP export generator and authentication tokens."""
 
@@ -73,21 +90,9 @@ class TestZipExport:
         assert valid is False
         assert "expired" in err.lower()
 
-    def test_streaming_zip_generation_and_manifest(self):
+    def test_streaming_zip_generation_and_manifest(self, archive_bytes):
         """Test that stream_analysis_zip produces a valid archive with verified MANIFEST.json."""
-        fixture_dir = FIXTURES_ROOT / "cest_step_grid"
-        assert fixture_dir.is_dir()
-
-        chunks = list(stream_analysis_zip(
-            analysis_dir=fixture_dir,
-            analysis_name="test_cest",
-            analysis_type="CEST",
-            include_data=True,
-            include_plots=True,
-            include_statistics=True,
-        ))
-
-        zip_bytes = b"".join(chunks)
+        zip_bytes = archive_bytes
         assert len(zip_bytes) > 10000
 
         # Open and inspect archive
@@ -119,24 +124,13 @@ class TestZipExport:
             actual_sha = hashlib.sha256(file_bytes).hexdigest()
             assert actual_sha == expected_sha, f"SHA-256 mismatch for {rel_path}"
 
-    def test_deterministic_reproducibility(self):
+    def test_deterministic_reproducibility(self, archive_bytes):
         """
         Verify that streaming the ZIP archive twice over unchanged inputs produces
         100% byte-identical archives.
         """
-        fixture_dir = FIXTURES_ROOT / "cest_step_grid"
-
-        zip1 = b"".join(stream_analysis_zip(
-            analysis_dir=fixture_dir,
-            analysis_name="test_cest",
-            analysis_type="CEST",
-        ))
-
-        zip2 = b"".join(stream_analysis_zip(
-            analysis_dir=fixture_dir,
-            analysis_name="test_cest",
-            analysis_type="CEST",
-        ))
+        zip1 = archive_bytes
+        zip2 = _archive()
 
         # Assert byte-for-byte identity
         assert len(zip1) == len(zip2)

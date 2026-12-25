@@ -17,6 +17,10 @@ jobs:
     name: Backend tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # The tests run in one process per core; more threads in each would only compete.
+      OMP_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
     services:
       redis:
         image: redis:7-alpine
@@ -43,14 +47,14 @@ jobs:
       # currently covers parity tests that take substantially longer.
       - name: Backend tests (non-slow)
         working-directory: backend
-        run: uv run pytest -m "not slow" -q
+        run: uv run pytest -m "not slow" -q -n auto --dist worksteal --durations=15
 
       # Keep the slow parity tests visible while collecting CI history before
       # making those environment-sensitive tests part of the required gate.
       - name: Slow backend tests (informational)
         working-directory: backend
         continue-on-error: true
-        run: uv run pytest -m slow -q
+        run: uv run pytest -m slow -q -n 2
 
   audit:
     name: Known vulnerabilities

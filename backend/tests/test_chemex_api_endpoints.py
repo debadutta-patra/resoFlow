@@ -54,14 +54,14 @@ def auth_headers(db_session):
 
 
 @pytest.fixture
-def test_project(db_session, auth_headers):
+def test_project(db_session, auth_headers, tmp_path):
     user = db_session.query(User).filter_by(email="test@example.com").first()
     project = db_session.query(Project).filter_by(name="ChemExTestProj").first()
     if not project:
         project = Project(
             name="ChemExTestProj",
             project_uuid="proj-chemex-test-1234",
-            local_directory_path="/tmp/resoflow_chemex_test_proj",
+            local_directory_path=str(tmp_path / "project"),
             user_id=user.id if user else None,
         )
         db_session.add(project)

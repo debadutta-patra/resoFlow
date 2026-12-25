@@ -4,10 +4,13 @@
 
 ```bash
 cd backend
-uv run pytest                        # everything
+uv run pytest                        # everything, one test at a time
+uv run pytest -n auto --dist worksteal   # everything, on all cores, as CI does
 uv run pytest -m "not slow"          # skip slow tests
 uv run pytest tests/test_structure_*.py
 ```
+
+Tests run in parallel, so each must keep its files in `tmp_path` and leave `tests/fixtures/` as it is. Copy a fixture before running code that writes to it. `tests/conftest.py` makes password hashing cheap, as most API tests create accounts.
 
 The suite covers ChemEx method emission and parsing, the output-tree parser against recorded fixtures, statistics and uncertainty resolution, file-system path-traversal protection, dashboard scoping between users, export and report generation, spectral density mapping, and the structure viewer.
 
