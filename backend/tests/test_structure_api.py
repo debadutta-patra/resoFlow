@@ -1,6 +1,5 @@
 """Tests for Structure Viewer API endpoints."""
 
-import os
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -34,7 +33,7 @@ def client_and_db():
     app.dependency_overrides.clear()
 
 
-def test_structure_endpoints_404_when_disabled(client_and_db, monkeypatch):
+def test_structure_endpoints_404_when_disabled(client_and_db, monkeypatch, tmp_path):
     """All structure endpoints should return 404 when feature flag is disabled."""
     # Ensure feature flag is disabled
     monkeypatch.delenv("RESOFLOW_ENABLE_STRUCTURE_VIEWER", raising=False)
@@ -58,8 +57,7 @@ def test_structure_endpoints_404_when_disabled(client_and_db, monkeypatch):
     db.commit()
     db.refresh(user)
 
-    proj_dir = "/tmp/test_proj"
-    os.makedirs(proj_dir, exist_ok=True)
+    proj_dir = str(tmp_path)
 
     project = models.Project(
         project_uuid="proj-test",

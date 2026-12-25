@@ -5,6 +5,7 @@ directory layout (single-step and multi-step), and ZIP integrity.
 """
 
 import io
+import shutil
 import zipfile
 from pathlib import Path
 import pytest
@@ -174,8 +175,9 @@ class TestPlotExport:
         from unittest.mock import MagicMock
         from app.routers.analysis import _render_or_serve_plots_zip
 
-        fixture_dir = FIXTURES_ROOT / "single_step"
-        assert fixture_dir.is_dir()
+        # A copy, as the ZIP is cached in the run folder
+        run_dir = tmp_path / "run"
+        shutil.copytree(FIXTURES_ROOT / "single_step", run_dir, ignore=shutil.ignore_patterns("results"))
 
         mock_project = MagicMock()
         mock_project.local_directory_path = str(tmp_path)
@@ -184,7 +186,7 @@ class TestPlotExport:
         mock_analysis.analysis_uuid = "test-serve-uuid"
         mock_analysis.name = "Special Analysis 100%"
         mock_analysis.analysis_type = "CEST"
-        mock_analysis.results_path = str(fixture_dir)
+        mock_analysis.results_path = str(run_dir)
         mock_analysis.project = mock_project
         # A MagicMock invents this attribute, which would read as a multi-user account.
         mock_analysis._path_auth_ctx = mock_project._path_auth_ctx = None
