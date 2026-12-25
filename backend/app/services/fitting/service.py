@@ -21,7 +21,9 @@ from ..json_sync import save_peaktable_to_json, sync_project_to_json
 
 logger = logging.getLogger(__name__)
 
-from .io import Peaklist, PeaklistFormat, StrucEl
+from .cluster_surfaces import spectrum_noise
+from .io import Peaklist, PeaklistFormat, StrucEl, join_overlapping_clusters
+from .fit_check import peak_problem
 from .fitting import (
     FitPeaksArgs, FitPeaksInput, Config,
     fit_peak_clusters, FitPeaksResult,
@@ -84,6 +86,16 @@ def _ensure_derived_columns(df: pd.DataFrame, peaklist: Any) -> pd.DataFrame:
         df["include"] = "yes"
         
     return df
+
+
+def _take_fitted_positions(cluster_df: pd.DataFrame) -> None:
+    """Move peaks to their fitted positions; a peak the fit lost stays where it was picked.
+
+    These positions go into the saved peak table, which the next fit can start from.
+    """
+    kept = [peak_problem(row) is None for row in cluster_df.to_dict("records")]
+    cluster_df.loc[kept, "X_PPM"] = cluster_df["center_x_ppm"]
+    cluster_df.loc[kept, "Y_PPM"] = cluster_df["center_y_ppm"]
 
 
 def _drop_out_of_range_positions(peaklist, context: str) -> int:
@@ -206,6 +218,7 @@ def run_peak_fitting(
             peaklist.mask_method()
         else:
             peaklist.clusters(struc_el=se, struc_size=tuple(struc_size))
+    join_overlapping_clusters(peaklist.df)
 
     # SAVE current peaktable to JSON if not already source-of-truth or if it's a new state
     db = SessionLocal()
@@ -238,6 +251,7 @@ def run_peak_fitting(
         dims=dims,
         max_cluster_size=max_cluster_size,
         to_fix=to_fix,
+        noise_sigma=spectrum_noise(peaklist.data),
     )
 
     config = Config(fit_method=fit_method)
@@ -270,6 +284,7 @@ def run_peak_fitting(
         "redchi_plane0": float(df[df["plane"] == 0]["redchi"].mean()) if "redchi" in df.columns and 0 in df["plane"].values else 0.0,
         "lineshape_used": lineshape,
         "fit_method_used": fit_method,
+        "statistics_per_plane": True,
     }
 
     return {
@@ -358,6 +373,7 @@ def fit_cluster_task(self, cluster_data: dict, fit_input_dict: dict, job_id: int
             dims=args_dict["dims"],
             to_fix=args_dict["to_fix"],
             verbose=False,
+            noise_sigma=args_dict.get("noise_sigma"),
         )
         config = Config(fit_method=fit_input_dict["config"]["fit_method"])
         
@@ -385,8 +401,7 @@ def fit_cluster_task(self, cluster_data: dict, fit_input_dict: dict, job_id: int
         
         # Update X_PPM and Y_PPM with fitted values
         if "center_x_ppm" in cluster_df.columns and "center_y_ppm" in cluster_df.columns:
-            cluster_df["X_PPM"] = cluster_df["center_x_ppm"]
-            cluster_df["Y_PPM"] = cluster_df["center_y_ppm"]
+            _take_fitted_positions(cluster_df)
         
         # Update progress in DB
         if job:
@@ -453,6 +468,8 @@ def compile_results_task(results_list, job_id: int):
             "avg_redchi": float(df["redchi"].mean()) if "redchi" in df.columns else 0.0,
             "lineshape_used": df["lineshape"].iloc[0] if not df.empty and "lineshape" in df.columns else "unknown",
             "fit_method_used": df["fit_method"].iloc[0] if not df.empty and "fit_method" in df.columns else "unknown",
+            # Results saved without this mark repeat the last plane's statistics on every plane.
+            "statistics_per_plane": True,
         }
         
         # Save to JSON
@@ -581,7 +598,9 @@ def dispatch_fitting_job(
             peaklist.mask_method()
         else:
             peaklist.clusters(struc_el=se, struc_size=tuple(struc_size))
-            
+    # The numbers may come from a saved table, or from before a window was made larger.
+    join_overlapping_clusters(peaklist.df)
+
     clusters = peaklist.df.groupby("CLUSTID")
     total_clusters = len(clusters)
     
@@ -619,6 +638,7 @@ def dispatch_fitting_job(
         "config": {"fit_method": request_params.get("fit_method", "leastsq")},
         "args": {
             "noise": noise if noise is not None else float(peaklist.thres),
+            "noise_sigma": spectrum_noise(peaklist.data),
             "lineshape": request_params.get("lineshape", "PV"),
             "dims": dims,
             "to_fix": request_params.get("to_fix", ["fraction", "sigma", "center"]),
@@ -1113,7 +1133,11 @@ def fit_single_cluster(
         finally:
             db.close()
 
-    # 3. Filter to the requested cluster
+    # 3. Filter to the requested cluster, with the neighbours that reach into its windows
+    requested = peaklist.df.index[peaklist.df["CLUSTID"] == cluster_id]
+    join_overlapping_clusters(peaklist.df)
+    if len(requested):
+        cluster_id = int(peaklist.df.loc[requested[0], "CLUSTID"])
     group = peaklist.df[peaklist.df["CLUSTID"] == cluster_id].copy()
     if len(group) == 0:
         raise ValueError(f"Cluster ID {cluster_id} not found in peaks.")
@@ -1134,6 +1158,7 @@ def fit_single_cluster(
         dims=dims,
         to_fix=to_fix,
         verbose=False,
+        noise_sigma=spectrum_noise(peaklist.data),
     )
     config = Config(fit_method=fit_method)
     # Only fit plane 0
@@ -1165,8 +1190,7 @@ def fit_single_cluster(
     
     # Update X_PPM and Y_PPM with fitted values
     if "center_x_ppm" in cluster_df.columns and "center_y_ppm" in cluster_df.columns:
-        cluster_df["X_PPM"] = cluster_df["center_x_ppm"]
-        cluster_df["Y_PPM"] = cluster_df["center_y_ppm"]
+        _take_fitted_positions(cluster_df)
         
         # Update the in-memory peaklist dataframe with fitted positions (Plane 0 only)
         if "plane" in cluster_df.columns:
@@ -1175,8 +1199,8 @@ def fit_single_cluster(
                 # assignments are unique in this context
                 mask = peaklist.df["ASS"] == row["assignment"]
                 if mask.any():
-                    peaklist.df.loc[mask, "X_PPM"] = row["center_x_ppm"]
-                    peaklist.df.loc[mask, "Y_PPM"] = row["center_y_ppm"]
+                    peaklist.df.loc[mask, "X_PPM"] = row["X_PPM"]
+                    peaklist.df.loc[mask, "Y_PPM"] = row["Y_PPM"]
 
         # 7.5 Save the updated peaktable to JSON sidecar
         db = SessionLocal()
@@ -1205,180 +1229,37 @@ def fit_single_cluster(
     return result
 
 
-def generate_fitted_cluster_surfaces(
-    spectrum_path: str,
-    peaklist_path: str,
-    cluster_id: int,
-    fitted_peaks: list,
-    plane_idx: int = 0,
-    peaklist_format: str = "pipe",
-    dims: list = [0, 1, 2],
-    lineshape: str = "PV",
-    clustering_method: str = "auto",
-    struc_el: str = "disk",
-    struc_size: list = [3],
-):
-    fmt = PeaklistFormat(peaklist_format)
-    peaklist = Peaklist(
-        path=peaklist_path,
-        data_path=spectrum_path,
-        fmt=fmt,
-        dims=dims,
-    )
-    peaklist.update_df()
+def export_clusters_pdf(spectrum, clusters: Dict[int, Dict[int, List[dict]]]) -> io.BytesIO:
+    """One page per cluster of a saved fit, in the plane where the cluster is strongest.
 
-    # Get data
-    # Ensure plane_idx is within bounds
-    plane_idx = max(0, min(plane_idx, peaklist.n_planes - 1))
-    plane_data = peaklist.data[plane_idx]
-    uc_f1 = peaklist.uc_f1
-    uc_f2 = peaklist.uc_f2
-
-    # Convert fitted_peaks to DataFrame for processing
-    cluster_df = pd.DataFrame(fitted_peaks)
-    
-    # Filter by plane if we are in 3D
-    if "plane" in cluster_df.columns and peaklist.ndim == 3:
-        cluster_df = cluster_df[cluster_df["plane"] == plane_idx]
-    
-    # Ensure necessary columns for plotting logic
-    # (center_x/y, radii, sigma/fraction)
-
-    if "center_x" not in cluster_df.columns:
-        cluster_df["center_x"] = cluster_df["center_x_ppm"].apply(lambda x: uc_f2.f(x, "ppm"))
-    if "center_y" not in cluster_df.columns:
-        cluster_df["center_y"] = cluster_df["center_y_ppm"].apply(lambda x: uc_f1.f(x, "ppm"))
-    
-    if "x_radius" not in cluster_df.columns:
-        if "x_radius_ppm" in cluster_df.columns:
-            cluster_df["x_radius"] = cluster_df["x_radius_ppm"].apply(lambda x: x * peaklist.pt_per_ppm_f2)
-        else:
-            cluster_df["x_radius"] = peaklist.f2_radius
-            
-    if "y_radius" not in cluster_df.columns:
-        if "y_radius_ppm" in cluster_df.columns:
-            cluster_df["y_radius"] = cluster_df["y_radius_ppm"].apply(lambda x: x * peaklist.pt_per_ppm_f1)
-        else:
-            cluster_df["y_radius"] = peaklist.f1_radius
-
-    if "assignment" not in cluster_df.columns:
-        cluster_df["assignment"] = [f"peak_{i}" for i in range(len(cluster_df))]
-    
-    if "amp" not in cluster_df.columns and "amplitude" in cluster_df.columns:
-        cluster_df["amp"] = cluster_df["amplitude"]
-        
-    if "lineshape" not in cluster_df.columns:
-        cluster_df["lineshape"] = lineshape
-
-    # Ensure sigma/fraction columns for simulation
-    if "sigma_x" not in cluster_df.columns:
-        if "fwhm_x_hz" in cluster_df.columns:
-            cluster_df["sigma_x"] = (cluster_df["fwhm_x_hz"] / peaklist.hz_per_pt_f2) / 2.0
-        else:
-            cluster_df["sigma_x"] = 1.0
-    if "sigma_y" not in cluster_df.columns:
-        if "fwhm_y_hz" in cluster_df.columns:
-            cluster_df["sigma_y"] = (cluster_df["fwhm_y_hz"] / peaklist.hz_per_pt_f1) / 2.0
-        else:
-            cluster_df["sigma_y"] = 1.0
-            
-    for col in ["fraction", "fraction_x", "fraction_y"]:
-        if col not in cluster_df.columns:
-            cluster_df[col] = 0.5
-
-    # Add fit stats if available
-    fit_stats = {}
-    if not cluster_df.empty:
-        for stat in ["chisqr", "redchi", "aic"]:
-            if stat in cluster_df.columns:
-                fit_stats[stat] = float(cluster_df[stat].iloc[0])
-                
-    result = _generate_plotting_data(peaklist, cluster_df, cluster_id, lineshape, plane_idx=plane_idx)
-    result["fit_stats"] = fit_stats
-    return result
-
-
-def export_clusters_pdf(
-    spectrum_path: str,
-    peaklist_path: str,
-    results: List[dict],
-    peaklist_format: str = "pipe",
-    dims: List[int] = [0, 1, 2],
-    lineshape: str = "PV",
-) -> io.BytesIO:
-    """Generate a multi-page PDF report for all cluster fits into a buffer."""
+    Works from the saved fit and the spectrum, so it needs neither the peak list nor its format.
+    """
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     from matplotlib.backends.backend_pdf import PdfPages
-    import io
-    import logging
-    
-    logger = logging.getLogger("uvicorn.error")
-    
-    fmt = PeaklistFormat(peaklist_format)
-    peaklist = Peaklist(
-        path=peaklist_path,
-        data_path=spectrum_path,
-        fmt=fmt,
-        dims=dims,
-    )
-    peaklist.update_df()
-    
-    # Group results by cluster
-    df_results = pd.DataFrame(results)
-    if df_results.empty:
+
+    from .cluster_surfaces import cluster_surface
+
+    if not clusters:
         raise ValueError("No results provided for PDF export.")
-        
-    cluster_ids = sorted(df_results["clustid"].unique())
-    logger.info(f"Exporting PDF for {len(cluster_ids)} clusters.")
-    
+
     buf = io.BytesIO()
     with PdfPages(buf) as pdf:
-        for i, cid in enumerate(cluster_ids):
-            if i % 10 == 0:
-                logger.info(f"Processing cluster {i}/{len(cluster_ids)}...")
-            cluster_df = df_results[df_results["clustid"] == cid]
-            
-            # Identify columns for amplitude and plane
-            amp_col = next((c for c in ["amplitude", "Amplitude", "amp"] if c in cluster_df.columns), None)
-            plane_col = next((c for c in ["plane", "Plane"] if c in cluster_df.columns), None)
-
-            # Use the plane with the maximum total amplitude for this cluster
-            # This ensures we plot a representative slice (especially for CEST/Relaxation)
-            if plane_col:
-                if amp_col:
-                    plane_sums = cluster_df.groupby(plane_col)[amp_col].sum()
-                    plane_idx = int(plane_sums.idxmax()) if not plane_sums.empty else 0
-                else:
-                    plane_idx = int(cluster_df[plane_col].iloc[0])
-            else:
-                plane_idx = 0
-            
-            # Generate plotting data for this cluster
-            plot_data = generate_fitted_cluster_surfaces(
-                spectrum_path=spectrum_path,
-                peaklist_path=peaklist_path,
-                cluster_id=int(cid),
-                fitted_peaks=cluster_df.to_dict(orient="records"),
-                plane_idx=plane_idx,
-                peaklist_format=peaklist_format,
-                dims=dims,
-                lineshape=lineshape
-            )
-            
+        for cluster_id, planes in sorted(clusters.items()):
+            plane = max(planes, key=lambda index: sum(peak.get("amp") or 0.0 for peak in planes[index]))
             fig, axes = plt.subplots(1, 3, figsize=(15, 5))
-            _plot_cluster_to_axes(axes, plot_data, cid)
-            
-            plt.tight_layout()
-            pdf.savefig(fig)
-            plt.close(fig)
-            
+            try:
+                _plot_cluster_to_axes(axes, cluster_surface(spectrum, planes, cluster_id, plane))
+                plt.tight_layout()
+                pdf.savefig(fig)
+            finally:
+                plt.close(fig)
     buf.seek(0)
     return buf
 
 
-def _plot_cluster_to_axes(axes, data, cluster_id):
+def _plot_cluster_to_axes(axes, data):
     """Helper to plot cluster data to matplotlib axes."""
     import matplotlib.pyplot as plt
     
@@ -1412,8 +1293,7 @@ def _plot_cluster_to_axes(axes, data, cluster_id):
     y_ppm = np.array(data["y_ppm"], dtype=float)
     
     # Add a figure title
-    plane_idx = data.get("plane_idx", 0)
-    axes[0].get_figure().suptitle(f"Cluster {cluster_id} (Plane {plane_idx})", fontsize=16, fontweight='bold')
+    axes[0].get_figure().suptitle(f"Cluster {data['cluster_id']} (Plane {data['plane']})", fontsize=16, fontweight='bold')
     
     for i, (ax, title, key) in enumerate(zip(axes, titles, keys)):
         # Ensure z is a float array with NaNs for None
@@ -1431,7 +1311,11 @@ def _plot_cluster_to_axes(axes, data, cluster_id):
 
         # Plot contours
         try:
-            levels = np.linspace(zmin, zmax, 15) if key != "residuals" else 15
+            if key == "residuals":  # white is zero
+                limit = float(np.nanmax(np.abs(z))) or 1.0
+                levels = np.linspace(-limit, limit, 16)
+            else:
+                levels = np.linspace(zmin, zmax, 15)
             im = ax.contourf(x_ppm, y_ppm, z, levels=levels, cmap="viridis" if key != "residuals" else "RdBu_r",
                              vmin=zmin if key != "residuals" else None, 
                              vmax=zmax if key != "residuals" else None)
@@ -1443,16 +1327,20 @@ def _plot_cluster_to_axes(axes, data, cluster_id):
         ax.invert_xaxis()
         ax.invert_yaxis()
         
-        # Get labels from data (populated in _generate_plotting_data)
         xlabel = data.get("xlabel", "F2 (ppm)")
         ylabel = data.get("ylabel", "F1 (ppm)")
         
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
         
-        # Add 'x' markers and labels for peak positions in Experimental and Model
-        if i < 2 and data.get("peak_annotations"):
-            for p in data["peak_annotations"]:
-                ax.scatter(p["x_ppm"], p["y_ppm"], marker="x", color="red", s=30, linewidths=1)
-                ax.text(p["x_ppm"], p["y_ppm"], f" {p['label']}", color='red', fontsize=8, 
+        # Mark the peaks; a lost peak outside the window would stretch the axes.
+        if i < 2:
+            for peak in data["peaks"]:
+                x, y = peak["x_ppm"], peak["y_ppm"]
+                if x is None or y is None or not (
+                    x_ppm.min() <= x <= x_ppm.max() and y_ppm.min() <= y <= y_ppm.max()
+                ):
+                    continue
+                ax.scatter(x, y, marker="x", color="red", s=30, linewidths=1)
+                ax.text(x, y, f" {peak['assignment']}", color='red', fontsize=8,
                         verticalalignment='bottom', horizontalalignment='left')

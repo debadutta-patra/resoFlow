@@ -15,6 +15,8 @@ from rich.console import Console
 
 
 from bokeh.palettes import Category20
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy import ndimage
 from skimage.morphology import binary_closing, disk, footprint_rectangle
 from skimage.filters import threshold_otsu
@@ -545,6 +547,34 @@ class Pseudo3D:
 class UnknownFormat(Exception):
     pass
 
+
+# How far from a peak its neighbours are fitted with it, in radii of its window. The flank of a
+# line just outside the window still reaches into it. On a crowded CEST spectrum 1.5 fitted as
+# well as joining all windows that touch (2.0), with clusters of up to 8 instead of 23 peaks.
+NEIGHBOUR_REACH = 1.5
+
+
+def join_overlapping_clusters(df: pd.DataFrame) -> None:
+    """Give peaks one cluster when one lies in, or just outside, the fitting window of the other.
+
+    Every point in the window of a peak is fitted. A neighbour that reaches into it but belongs
+    to another cluster is not in the model, so it distorts the fit. The joined cluster keeps its
+    lowest number and the other clusters keep theirs. Peaks without a cluster stay without one.
+    """
+    ids = pd.to_numeric(df["CLUSTID"], errors="coerce").to_numpy(dtype=float, copy=True)
+    known = np.flatnonzero(~np.isnan(ids))
+    if known.size:
+        peaks = df.iloc[known]
+        x, y, x_radius, y_radius = (
+            peaks[column].to_numpy(dtype=float) for column in ("X_AXISf", "Y_AXISf", "X_RADIUS", "Y_RADIUS")
+        )
+        with np.errstate(divide="ignore", invalid="ignore"):
+            near = ((x - x[:, None]) / x_radius[:, None]) ** 2 + ((y - y[:, None]) / y_radius[:, None]) ** 2 <= NEIGHBOUR_REACH**2
+        same_cluster = ids[known] == ids[known][:, None]
+        _, joined = connected_components(csr_matrix(near | same_cluster), directed=False)
+        ids[known] = pd.Series(ids[known]).groupby(joined).transform("min")
+        df["CLUSTID"] = ids if known.size < len(df) else ids.astype(int)
+    df["MEMCNT"] = df.groupby("CLUSTID")["CLUSTID"].transform("count").fillna(1).astype(int)
 
 
 class Peaklist(Pseudo3D):
@@ -1165,8 +1195,7 @@ class Peaklist(Pseudo3D):
             new_ids = np.arange(max_clustid + 1, n_new + max_clustid + 1, dtype=int)
             self.df.loc[mask, "CLUSTID"] = new_ids
 
-        # count how many peaks per cluster
-        self.df["MEMCNT"] = self.df.groupby("CLUSTID")["CLUSTID"].transform("count").astype(int)
+        join_overlapping_clusters(self.df)
 
         self.df["color"] = self.df.apply(
             lambda x: Category20[20][int(x.CLUSTID) % 20] if x.MEMCNT > 1 else "black",
@@ -1211,9 +1240,7 @@ class Peaklist(Pseudo3D):
             max_clustid + 1, n_of_zeros + max_clustid + 1, dtype=int
         )
 
-        # count how many peaks per cluster
-        for ind, group in self.df.groupby("CLUSTID"):
-            self.df.loc[group.index, "MEMCNT"] = len(group)
+        join_overlapping_clusters(self.df)
 
         self.df.loc[:, "color"] = self.df.apply(
             lambda x: Category20[20][int(x.CLUSTID) % 20] if x.MEMCNT > 1 else "black",

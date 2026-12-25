@@ -12,6 +12,7 @@ from .. import models, schemas, database, security
 from ..celery_app import celery_app
 from ..services.log_parser import extract_failure_reason, extract_current_step
 from ..services.fitting.chemex_runner import is_chemex_container_running
+from ..services.fitting.job_liveness import PeakFitTaskProbe, is_quiet
 from ..services.path_auth import (
     open_project_file,
     PathAuthContext,
@@ -33,6 +34,15 @@ def _can_read_path(ctx: Optional[PathAuthContext], path: Optional[str]) -> bool:
     if ctx is None:
         return os.path.exists(path)
     return check_authorized_exists(ctx, path, PathCapability.READ)
+
+
+def _job_stopped(db: Session, job: models.Job, task_probe: PeakFitTaskProbe) -> bool:
+    """True when a RUNNING job has no Celery task left and did not finish meanwhile."""
+    if task_probe.may_have_tasks(job.id):
+        return False
+    # The worker may have finished the job while Celery was asked
+    db.refresh(job)
+    return job.status == "RUNNING"
 
 
 def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAuthContext] = None):
@@ -183,6 +193,7 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
         .all()
     )
 
+    task_probe = PeakFitTaskProbe()
     for job in active_jobs:
         if job.status == "PENDING":
             if job.created_at:
@@ -196,16 +207,19 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
             db.commit()
             continue
 
+        log_mtime = None
         if _can_read_path(auth_ctx, job.log_path):
             try:
                 with open_project_file(job.project, job.log_path, "r", encoding="utf-8", errors="replace") as f:
+                    log_mtime = os.fstat(f.fileno()).st_mtime
                     log_text = f.read()
                 if "FITTING COMPLETE" in log_text or "Final results saved to" in log_text:
                     job.status = "COMPLETED"
                     job.completed_at = job.completed_at or datetime.now(timezone.utc)
                     db.commit()
                     continue
-                if "ERROR" in log_text or "Traceback" in log_text:
+                # The log is shared by all fits of a spectrum: the error can be from an earlier job
+                if ("ERROR" in log_text or "Traceback" in log_text) and _job_stopped(db, job, task_probe):
                     job.status = "FAILED"
                     job.error_message = extract_failure_reason(job.log_path, "Peak fitting failed in worker")
                     job.completed_at = job.completed_at or datetime.now(timezone.utc)
@@ -214,16 +228,14 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
             except Exception:
                 pass
 
-        if job.created_at:
-            created_tz = job.created_at.replace(tzinfo=timezone.utc) if job.created_at.tzinfo is None else job.created_at
-            now_tz = datetime.now(timezone.utc)
-            age_seconds = (now_tz - created_tz).total_seconds()
-            if age_seconds > 180:
-                job.status = "FAILED"
-                safe_job_log = job.log_path if _can_read_path(auth_ctx, job.log_path) else None
-                job.error_message = extract_failure_reason(safe_job_log, "Peak fitting worker timed out or terminated")
-                job.completed_at = datetime.now(timezone.utc)
-                db.commit()
+        # A long cluster writes nothing to the log, so a quiet job is failed only if Celery has no task for it
+        if not is_quiet(job, log_mtime) or not _job_stopped(db, job, task_probe):
+            continue
+        job.status = "FAILED"
+        safe_job_log = job.log_path if _can_read_path(auth_ctx, job.log_path) else None
+        job.error_message = extract_failure_reason(safe_job_log, "Peak fitting worker timed out or terminated")
+        job.completed_at = datetime.now(timezone.utc)
+        db.commit()
 
 
 def _get_analysis_reduced_chi2(analysis: models.Analysis, auth_ctx: Optional[PathAuthContext] = None) -> Optional[float]:

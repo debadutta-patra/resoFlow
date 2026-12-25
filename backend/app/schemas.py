@@ -285,6 +285,11 @@ class SpectrumDataResponse(BaseModel):
     auto_base_level_sigma: Optional[float] = None
 
 # Peak Fitting
+# lmfit runs a method it does not know as Nelder-Mead, so only these may pass. Nelder-Mead itself
+# is not offered: with free shapes it can lose a peak and still report success.
+FitMethod = Literal["leastsq", "least_squares", "powell"]
+
+
 class PeakFittingRequest(BaseModel):
     peaks: Optional[List[dict]] = None
     peaklist_format: str = "pipe"  # pipe, sparky, a2, a3, csv
@@ -292,7 +297,7 @@ class PeakFittingRequest(BaseModel):
     x_radius_ppm: float = 0.04
     y_radius_ppm: float = 0.4
     lineshape: str = "PV"  # PV, G, L, V, PV_PV
-    fit_method: str = "leastsq"  # leastsq, least_squares, nelder, powell
+    fit_method: FitMethod = "leastsq"
     clustering_method: str = "auto"  # auto, mask
     struc_el: str = "disk"  # disk, square, rectangle
     struc_size: List[int] = [3]
@@ -322,6 +327,8 @@ class PeakFittingSummary(BaseModel):
     redchi_plane0: Optional[float] = None
     lineshape_used: Optional[str] = "unknown"
     fit_method_used: Optional[str] = "unknown"
+    # False for fits saved when every plane carried the last plane's statistics.
+    statistics_per_plane: bool = False
 
 class PeakFittingResponse(BaseModel):
     results: list
@@ -343,29 +350,13 @@ class SingleClusterFitRequest(BaseModel):
     x_radius_ppm: float = 0.04
     y_radius_ppm: float = 0.4
     lineshape: str = "PV"
-    fit_method: str = "leastsq"
+    fit_method: FitMethod = "leastsq"
     clustering_method: str = "auto"
     struc_el: str = "disk"
     struc_size: List[int] = [3]
     noise: Optional[float] = None
     to_fix: List[str] = ["fraction", "sigma", "center"]
     use_persistent_peaktable: bool = False
-
-class PlotFittedClusterRequest(BaseModel):
-    cluster_id: int
-    fitted_peaks: list
-    plane: int = 0
-    peaklist_format: str = "pipe"
-    dims: List[int] = [0, 1, 2]
-    lineshape: str = "PV"
-    clustering_method: str = "auto"
-    struc_el: str = "disk"
-    struc_size: List[int] = [3]
-
-class ExportPDFRequest(PeakFittingRequest):
-    """Request to export all cluster fits as a PDF."""
-    results: List[dict]
-
 
 class ReclusterRequest(BaseModel):
     peaks: list  # list of dicts with X_PPM, Y_PPM, X_RADIUS, Y_RADIUS, etc.
@@ -389,6 +380,51 @@ class SingleClusterFitResponse(BaseModel):
     cluster_id: int
     peaks_in_cluster: int
     peak_annotations: list = []  # [{label, x_ppm, y_ppm, z_intensity, volume, height}]
+
+class PlaneAxis(BaseModel):
+    name: str
+    unit: str = ""
+    values: Optional[List[Optional[float]]] = None  # null entry: reference plane
+
+class LargestResidual(BaseModel):
+    plane: int
+    residual: float
+
+class PeakResiduals(BaseModel):
+    """Data minus fit of a peak, in the units of the spectrum."""
+    at_top: List[Optional[float]]  # at the top of the peak, one value per plane
+    largest: Optional[LargestResidual] = None  # in the window of the peak, over all planes
+    q: Optional[float] = None  # rms(data - fit) / rms(data) in that window, over all planes
+    q_noise: Optional[float] = None  # the q that noise alone would give
+
+class FittedPlanesResponse(BaseModel):
+    n_planes: int
+    axis: PlaneAxis
+    # Per cluster, one entry per peak.
+    residuals: Dict[int, List[PeakResiduals]]
+    noise_sigma: Optional[float] = None
+    message: Optional[str] = None  # why there are no residuals
+
+class SurfacePeak(BaseModel):
+    assignment: str
+    x_ppm: Optional[float] = None
+    y_ppm: Optional[float] = None
+    height: Optional[float] = None
+
+class ClusterSurfaceResponse(BaseModel):
+    cluster_id: int
+    plane: int
+    x_ppm: List[float]
+    y_ppm: List[float]
+    xlabel: str
+    ylabel: str
+    experimental: List[List[Optional[float]]]  # null outside the fitting window
+    model: List[List[Optional[float]]]
+    residuals: List[List[Optional[float]]]
+    intensity_range: List[float]  # of this cluster over all planes
+    noise_sigma: Optional[float] = None
+    largest_residual: Optional[float] = None  # fraction of the strongest point
+    peaks: List[SurfacePeak]
 
 # Jobs
 class JobBase(BaseModel):

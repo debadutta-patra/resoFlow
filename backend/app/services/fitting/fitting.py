@@ -194,6 +194,17 @@ def estimate_amplitude(peak, data):
     return amplitude_est
 
 
+# Smallest full width at half maximum, in points, that a fit starts from. A peak list without
+# linewidths gives 20 Hz, often a fraction of a point. Such a line is almost zero at every
+# point, so the solver cannot tell which way to go and loses the peak.
+MIN_STARTING_WIDTH = 2.0
+
+
+def starting_fraction(earlier) -> float:
+    """The Lorentzian fraction of an earlier fit, kept off 0 and 1: a solver cannot leave a limit."""
+    return 0.5 if pd.isna(earlier) else min(max(float(earlier), 0.05), 0.95)
+
+
 def make_param_dict(peaks, data, lineshape: Lineshape = Lineshape.PV):
     """Make dict of parameter names using prefix"""
 
@@ -207,22 +218,24 @@ def make_param_dict(peaks, data, lineshape: Lineshape = Lineshape.PV):
         # estimate peak volume
         amplitude_est = estimate_amplitude(peak, data)
         param_dict[str_form("amplitude")] = amplitude_est
-        # sigma linewidth esimate
-        param_dict[str_form("sigma_x")] = peak.XW / 2.0
-        param_dict[str_form("sigma_y")] = peak.YW / 2.0
+        # sigma linewidth estimate; only a starting value, the fit may go below the minimum
+        width_x = max(peak.XW, MIN_STARTING_WIDTH)
+        width_y = max(peak.YW, MIN_STARTING_WIDTH)
+        param_dict[str_form("sigma_x")] = width_x / 2.0
+        param_dict[str_form("sigma_y")] = width_y / 2.0
 
         match lineshape:
             case lineshape.V:
                 #  Voigt G sigma from linewidth esimate
-                param_dict[str_form("sigma_x")] = peak.XW / (
+                param_dict[str_form("sigma_x")] = width_x / (
                     2.0 * sqrt(2.0 * log2)
                 )  # 3.6013
-                param_dict[str_form("sigma_y")] = peak.YW / (
+                param_dict[str_form("sigma_y")] = width_y / (
                     2.0 * sqrt(2.0 * log2)
                 )  # 3.6013
                 #  Voigt L gamma from linewidth esimate
-                param_dict[str_form("gamma_x")] = peak.XW / 2.0
-                param_dict[str_form("gamma_y")] = peak.YW / 2.0
+                param_dict[str_form("gamma_x")] = width_x / 2.0
+                param_dict[str_form("gamma_y")] = width_y / 2.0
                 # height
                 # add height here
 
@@ -232,14 +245,11 @@ def make_param_dict(peaks, data, lineshape: Lineshape = Lineshape.PV):
                 param_dict[str_form("fraction")] = 1.0
             case lineshape.PV_PV:
                 # Use previously fitted values if available
-                frac_x = peak.get("fraction_x")
-                frac_y = peak.get("fraction_y")
-                param_dict[str_form("fraction_x")] = frac_x if not pd.isna(frac_x) else 0.5
-                param_dict[str_form("fraction_y")] = frac_y if not pd.isna(frac_y) else 0.5
+                param_dict[str_form("fraction_x")] = starting_fraction(peak.get("fraction_x"))
+                param_dict[str_form("fraction_y")] = starting_fraction(peak.get("fraction_y"))
             case _:
                 # Use previously fitted values if available
-                frac = peak.get("fraction")
-                param_dict[str_form("fraction")] = frac if not pd.isna(frac) else 0.5
+                param_dict[str_form("fraction")] = starting_fraction(peak.get("fraction"))
 
     return param_dict
 
@@ -416,7 +426,24 @@ def update_params(
                 case _:
                     pass
 
+    if lineshape == Lineshape.V:
+        tie_parameters_the_voigt_model_ignores(params)
+
     # return params
+
+
+def tie_parameters_the_voigt_model_ignores(params):
+    """Take gamma and fraction out of a Voigt fit; free, they make it singular.
+
+    ``voigt2d`` uses sigma as gamma, so tying them keeps the saved gamma and the width
+    calculated from it true to the fitted line.
+    """
+    for name in params:
+        if name.endswith(("gamma_x", "gamma_y")):
+            prefix, axis = name[: -len("gamma_x")], name[-1]
+            params[name].expr = f"{prefix}sigma_{axis}"
+        elif name.endswith("fraction"):
+            params[name].vary = False
 
 
 def make_mask_from_peak_cluster(group, data):
@@ -670,6 +697,7 @@ def simulate_lineshapes_from_fitted_peak_parameters(
 
 @dataclass
 class FitPeaksArgs:
+    # Intensity level that weights the fit. It is a clustering threshold, not the noise.
     noise: float
     uc_dics: dict
     lineshape: Lineshape
@@ -687,11 +715,20 @@ class FitPeaksArgs:
     mp: bool = True
     verbose: bool = False
     vclist_data: Optional[np.array] = None
+    # Spectrum noise (one standard deviation); chi-square is reported relative to it.
+    noise_sigma: Optional[float] = None
 
 
 @dataclass
 class Config:
     fit_method: str = "leastsq"
+
+
+# Solvers that work on the residual vector; lmfit derives sound errors from their Jacobian.
+JACOBIAN_METHODS = ("leastsq", "least_squares")
+
+# One solver step has to suit amplitudes of about 1e6 and widths of about 1.
+SOLVER_OPTIONS = {"least_squares": {"x_scale": "jac"}}
 
 
 @dataclass
@@ -940,6 +977,25 @@ def unpack_fitted_parameters_for_lineshape(
     return unpacked_params
 
 
+def with_wider_lines(params):
+    """A second start for a fit that ended with narrow lines; None when it has none.
+
+    When a peak lies halfway between two points, a line that is much too narrow also passes close
+    to every point, with far too large a height between them. The solver can stop there although
+    a wider line fits better, so the fit is repeated from a wider one.
+    """
+    narrowest = MIN_STARTING_WIDTH / 2.0
+    if not any("sigma" in name and param.vary and param.value < narrowest for name, param in params.items()):
+        return None
+    wider = params.copy()
+    for name, param in wider.items():
+        if "sigma" in name:
+            param.value = max(param.value, narrowest)
+        elif "fraction" in name and param.vary:
+            param.value = 0.5
+    return wider
+
+
 def perform_initial_lineshape_fit_on_cluster_of_peaks(
     fit_peak_cluster_input: FitPeakClusterInput,
 ) -> FitResult:
@@ -962,9 +1018,24 @@ def perform_initial_lineshape_fit_on_cluster_of_peaks(
     verbose = fit_peak_cluster_input.verbose
     uc_dics = fit_peak_cluster_input.uc_dics
 
-    out = mod.fit(
-        peak_slices, XY=XY_slices, params=p_guess, weights=weights, method=fit_method
-    )
+    def fit(params):
+        return mod.fit(
+            peak_slices,
+            XY=XY_slices,
+            params=params,
+            weights=weights,
+            method=fit_method,
+            fit_kws=SOLVER_OPTIONS.get(fit_method),
+            calc_covar=fit_method in JACOBIAN_METHODS,
+        )
+
+    out = fit(p_guess)
+    wider = with_wider_lines(out.params)
+    if wider is not None:
+        again = fit(wider)
+        # The same solution differs in the last digits only; the first fit then stays.
+        if again.chisqr < 0.999 * out.chisqr:
+            out = again
 
     if verbose:
         print(out.fit_report())
@@ -998,25 +1069,111 @@ def perform_initial_lineshape_fit_on_cluster_of_peaks(
     )
 
 
+def set_errors_from_jacobian(out: ModelResult) -> None:
+    """Set the standard errors of a fit made by a solver that has no Jacobian.
+
+    lmfit estimates them from a numerical Hessian, which fails or is several times too small
+    for parameters of such different sizes. This is the estimate `leastsq` makes. The errors
+    stay None where the data do not determine the parameters.
+    """
+    params = out.params.copy()
+    for param in params.values():
+        param.set(min=-np.inf, max=np.inf)
+    columns = []
+    for name in out.var_names:
+        value = params[name].value
+        # Positions and widths are in points. The model is linear in the amplitude.
+        step = 1e-4 * max(1.0, abs(value)) if name.endswith("amplitude") else 1e-4
+        params[name].value = value + step
+        above = out.model.eval(params, **out.userkws)
+        params[name].value = value - step
+        below = out.model.eval(params, **out.userkws)
+        params[name].value = value
+        columns.append((above - below) / (2 * step) * out.weights)
+        out.params[name].stderr = None
+    jacobian = np.array(columns).T
+    if not np.isfinite(jacobian).all():
+        return
+    scale = np.linalg.norm(jacobian, axis=0)
+    if not scale.all() or np.linalg.matrix_rank(jacobian / scale) < len(columns):
+        return
+    scaled = jacobian / scale
+    variances = np.diag(np.linalg.inv(scaled.T @ scaled)) * out.redchi / scale**2
+    for name, variance in zip(out.var_names, variances):
+        out.params[name].stderr = float(np.sqrt(variance))
+
+
+def with_linear_amplitudes(out: ModelResult, data: np.ndarray):
+    """Parameters of ``out`` with the amplitudes that fit ``data`` best for these shapes.
+
+    The model is linear in the amplitudes, so they need no iteration. Trust Region needs this
+    start: its gradient limit is absolute, and amplitudes of 1e9 meet it anywhere, so it would
+    keep the amplitudes of the plane before.
+    """
+    params = out.params.copy()
+    names = [name for name in out.var_names if name.endswith("amplitude")]
+    for name in names:
+        params[name].value = 0.0
+    rest = out.model.eval(params, **out.userkws)
+    columns = []
+    for name in names:
+        params[name].value = 1.0
+        columns.append(out.model.eval(params, **out.userkws) - rest)
+        params[name].value = 0.0
+    columns = np.array(columns).T
+    if not names or not np.isfinite(columns).all():
+        return out.params
+    for name, amplitude in zip(names, np.linalg.lstsq(columns, data - rest, rcond=None)[0]):
+        params[name].value = float(amplitude)
+    return params
+
+
 def refit_peak_cluster_with_constraints(
     fit_input: FitPeakClusterInput, fit_result: FitPeaksResult
 ):
     fit_results = []
     for num, d in enumerate(fit_input.masked_plane_data):
         plane_number = fit_input.plane_numbers[num]
+        params = fit_result.out.params
+        if fit_input.fit_method == "least_squares":
+            params = with_linear_amplitudes(fit_result.out, d)
         fit_result.out.fit(
             data=d,
-            params=fit_result.out.params,
+            params=params,
             weights=fit_result.weights,
+            method=fit_input.fit_method,
         )
-        fit_results.extend(
-            unpack_fitted_parameters_for_lineshape(
-                fit_input.args.lineshape,
-                list(fit_result.out.params.items()),
-                plane_number,
-            )
-        )
+        if fit_input.fit_method not in JACOBIAN_METHODS:
+            set_errors_from_jacobian(fit_result.out)
+        # The next plane reuses this ModelResult, so its statistics must be read now.
+        statistics = plane_fit_statistics(fit_result.out, fit_input.args)
+        for peak in unpack_fitted_parameters_for_lineshape(
+            fit_input.args.lineshape,
+            list(fit_result.out.params.items()),
+            plane_number,
+        ):
+            fit_results.append({**peak, **statistics})
     return fit_results
+
+
+def plane_fit_statistics(out: ModelResult, args: FitPeaksArgs) -> dict:
+    """Statistics of the fit to one plane.
+
+    The fit is weighted by ``args.noise``. When the spectrum noise is known, chi-square is
+    rescaled to it, which makes a reduced chi-square of about 1 mean "fits to the noise".
+    """
+    scale = args.noise / args.noise_sigma if args.noise_sigma else 1.0
+    # AIC and BIC contain ndata * ln(chisqr / ndata).
+    shift = out.ndata * np.log(scale**2)
+    return {
+        "chisqr": out.chisqr * scale**2,
+        "redchi": out.redchi * scale**2,
+        "residual_sum": float(np.sum(out.residual)) * scale,
+        "aic": out.aic + shift,
+        "bic": out.bic + shift,
+        "nfev": out.nfev,
+        "ndata": out.ndata,
+    }
 
 
 def merge_unpacked_parameters_with_metadata(cluster_fit_df, group_of_peaks_df):
@@ -1042,17 +1199,6 @@ def merge_unpacked_parameters_with_metadata(cluster_fit_df, group_of_peaks_df):
     # cleanup prefix column
     merged_cluster_fit_df.drop(columns=["prefix"], inplace=True)
     return merged_cluster_fit_df
-
-
-def update_cluster_df_with_fit_statistics(cluster_df, fit_result: ModelResult):
-    cluster_df["chisqr"] = fit_result.chisqr
-    cluster_df["redchi"] = fit_result.redchi
-    cluster_df["residual_sum"] = np.sum(fit_result.residual)
-    cluster_df["aic"] = fit_result.aic
-    cluster_df["bic"] = fit_result.bic
-    cluster_df["nfev"] = fit_result.nfev
-    cluster_df["ndata"] = fit_result.ndata
-    return cluster_df
 
 
 def rename_columns_for_compatibility(df):
@@ -1137,7 +1283,7 @@ def prepare_group_of_peaks_for_fitting(clustid, group, fit_peaks_input: FitPeaks
         peak_slices=peak_slices,
         XY_slices=XY_slices,
         weights=weights,
-        fit_method=Config.fit_method,
+        fit_method=fit_peaks_input.config.fit_method,
         first_plane_data=first_plane_data,
         uc_dics=fit_peaks_input.args.uc_dics,
         min_x=min_x,
@@ -1155,7 +1301,7 @@ def fit_cluster_of_peaks(data_for_fitting: FitPeakClusterInput) -> pd.DataFrame:
     )
     fit_results = refit_peak_cluster_with_constraints(data_for_fitting, fit_result)
     cluster_df = pd.DataFrame(fit_results)
-    cluster_df = update_cluster_df_with_fit_statistics(cluster_df, fit_result.out)
+    cluster_df["noise_sigma"] = data_for_fitting.args.noise_sigma
     cluster_df["clustid"] = data_for_fitting.clustid
     cluster_df = merge_unpacked_parameters_with_metadata(
         cluster_df, data_for_fitting.group

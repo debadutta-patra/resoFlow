@@ -565,31 +565,16 @@ def test_protocol_3_13_step_order_natural_sort(tmp_path: Path):
     assert res.primary_step.name == "STEP10"
 
 
-def test_real_world_regression_analysis_ba38acbb():
+def test_cest_grid_search_followed_by_a_fit():
     """
-    Regression test against real-world analysis ba38acbb-3055-4a52-a228-9977a0d8d903:
-    1. Multi-step detected (STEP1, STEP2)
-    2. Global parameter kex_ab parsed with error bar
-    3. Global statistics chisqr & redchi populated (no em-dash)
-    4. Residues populated (13N, 15N, 20N) with resoFlow-derived chi2 & redchi
-    5. Multi-field profile curves populated (exp_points & calc_points)
-    """
-def test_real_world_regression_analysis_ba38acbb():
-    """
-    Regression test against real-world analysis ba38acbb-3055-4a52-a228-9977a0d8d903:
+    A real run with a grid search (STEP1) and a fit (STEP2) of three residues at two B1 fields:
     1. Multi-step detected (STEP1, STEP2) with per-step has_grid flags.
     2. Global parameter kex_ab parsed.
     3. Global statistics chisqr & redchi populated.
     4. Residues populated (14N, 55N, 65N) with resoFlow-derived chi2 & redchi.
-    5. Multi-field profile curves populated (exp_points & calc_points).
+    5. Profile curves of both fields populated (exp_points & calc_points).
     """
-    real_path = FIXTURES_ROOT / "cest_step_grid"
-    if not real_path.exists():
-        real_path = Path("/home/debadutta/Documents/test/cest_fitting/ba38acbb-3055-4a52-a228-9977a0d8d903/Output")
-    if not real_path.exists():
-        pytest.skip("Real-world analysis path not present in test environment")
-
-    res = parse_output_tree(real_path)
+    res = parse_output_tree(FIXTURES_ROOT / "cest_step_grid")
 
     # 1. Step detection & has_grid
     assert res.is_multi_step is True
