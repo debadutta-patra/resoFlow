@@ -10,9 +10,13 @@ Every resoFlow user has an account. New accounts stay inactive until an administ
 
 ## Signing in
 
-Sign in with your email address and password. A session lasts as long as your administrator set it to, usually 8 or 24 hours, after which you sign in again. After ten wrong passwords in five minutes, wait a few minutes before trying again.
+Sign in with your email address and password. A session lasts as long as your administrator set it to, usually 8 or 24 hours. When it ends while a page is open, resoFlow asks for your password over the page: unsaved changes are kept, and a save that was waiting is finished. After ten wrong passwords in five minutes, wait a few minutes before trying again.
 
 Use the theme toggle in the top corner to switch between light and dark mode. The choice is remembered per browser.
+
+## Signing out
+
+Choose the sign-out icon in the top bar. This ends all your sessions, including those in other browsers.
 
 ## Changing your password
 

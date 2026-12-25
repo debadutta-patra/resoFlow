@@ -15,6 +15,7 @@
 
 ### Security
 
+- Signing out did not reach the server, so a copied sign-in token kept working until it expired. Signing out now ends all your sessions, in other browsers too.
 - In multi-user mode, a ChemEx configuration could name data files, output folders or experiment paths outside the project and so read or write another user's files. Every such path is now confined to the project, as are links inside run folders.
 - Ten wrong passwords in five minutes block an account, whatever addresses they come from. Refusing an unknown email takes as long as refusing a wrong password.
 - The login limit counted everyone behind an HTTPS proxy as one address. The proxy's client address is now used when the port is on loopback only.
@@ -24,6 +25,7 @@
 
 ### Fixed
 
+- When a session ended while a page was open, saving failed and logs stopped without saying why, and signing in again meant losing unsaved changes. The page now asks for the password in place, keeps the changes and finishes what was waiting.
 - The saved configuration of a CEST, CPMG or Exchange analysis could be lost. A save that was interrupted, or ran out of disk space, left a damaged file; CPMG and Exchange then opened with empty settings, and the next save erased the rest. A save now replaces the file whole or not at all, and a damaged file is reported and never overwritten.
 - Peak fits with the Gaussian or PV_PV lineshape could lose the peak and save a meaningless position and amplitude without a message, mostly when the peak list has no linewidths. Fits now start from a width of at least two points. Run such a fit again if its residuals are large or a position is far from its peak.
 - Neighbouring peaks could be fitted in separate clusters although their fitting windows reached each other, mostly after the radii were made larger. Neither fit knew about the other peak, so heights could be wrong. Such peaks are now fitted together. Run a fit again if peaks in it have a high Q.

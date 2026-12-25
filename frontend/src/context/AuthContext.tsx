@@ -1,13 +1,6 @@
-import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import api from '../services/api';
-
-interface User {
-  id: number;
-  email: string;
-  full_name: string | null;
-  is_active: boolean;
-  is_superuser: boolean;
-}
+import React, { createContext, useContext, useState, useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { isSignInNeeded, setSessionActive, subscribeToSession } from '../services/session';
+import { fetchUser, signOut, type User } from '../services/signIn';
 
 interface AuthContextType {
   token: string | null;
@@ -16,6 +9,8 @@ interface AuthContextType {
   logout: () => void;
   isAuthenticated: boolean;
   isLoading: boolean;
+  /** The server no longer accepts the sign-in; the page stays open until the user signs in again. */
+  signInNeeded: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -25,22 +20,33 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const signInNeeded = useSyncExternalStore(subscribeToSession, isSignInNeeded);
+
+  const clearSession = () => {
+    localStorage.removeItem('token');
+    setToken(null);
+    setUser(null);
+    setSessionActive(false);
+  };
+
+  // Only the token kept from an earlier visit needs checking; login() brings a fresh one.
   useEffect(() => {
-    const initAuth = async () => {
-      if (token) {
+    const checkStoredToken = async () => {
+      const stored = localStorage.getItem('token');
+      if (stored) {
         try {
           // Verify token by fetching user profile via dashboard stats
-          const response = await api.get('/api/users/me/dashboard');
-          setUser(response.data.user);
+          setUser(await fetchUser(stored));
+          setSessionActive(true);
         } catch (error) {
           console.error("Token invalid or expired", error);
-          logout();
+          clearSession();
         }
       }
       setIsLoading(false);
     };
-    initAuth();
-  }, [token]);
+    checkStoredToken();
+  }, []);
 
   const login = (newToken: string, userData?: User) => {
     localStorage.setItem('token', newToken);
@@ -48,16 +54,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (userData) {
       setUser(userData);
     }
+    setSessionActive(true);
   };
 
   const logout = () => {
     const activeToken = localStorage.getItem('token');
     if (activeToken) {
-      api.post('/auth/logout').catch(() => {});
+      signOut(activeToken).catch(() => {});
     }
-    localStorage.removeItem('token');
-    setToken(null);
-    setUser(null);
+    clearSession();
   };
 
   return (
@@ -67,7 +72,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       login,
       logout,
       isAuthenticated: !!token,
-      isLoading
+      isLoading,
+      signInNeeded
     }}>
       {children}
     </AuthContext.Provider>

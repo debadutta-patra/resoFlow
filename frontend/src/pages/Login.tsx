@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
+import { signIn } from '../services/signIn';
 import { Atom } from 'lucide-react';
 import { ThemeToggle } from '../components/ThemeToggle';
 
@@ -19,24 +19,8 @@ const Login: React.FC = () => {
     setError('');
 
     try {
-      const formData = new URLSearchParams();
-      formData.append('username', email); // OAuth2 expects 'username' for email
-      formData.append('password', password);
-
-      const response = await api.post('/auth/login', formData, {
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded'
-        }
-      });
-
-      const token = response.data.access_token;
-
-      // Fetch user profile immediately using the new token to populate context
-      const profileResponse = await api.get('/api/users/me/dashboard', {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-
-      login(token, profileResponse.data.user);
+      const { token, user } = await signIn(email, password);
+      login(token, user);
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Failed to login. Please check your credentials.');

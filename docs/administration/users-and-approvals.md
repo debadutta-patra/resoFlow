@@ -18,7 +18,7 @@ Administrators manage accounts in the **Admin Console**, reached from the shield
 
 Sign-in tokens are JSON Web Tokens signed with `SECRET_KEY` and valid for `ACCESS_TOKEN_EXPIRE_MINUTES` (default 1440, 24 hours). The installer generates `SECRET_KEY` once and keeps it across re-installs, so existing sessions survive updates. Changing it signs everyone out.
 
-Deactivating a user takes effect on their next request.
+Signing out ends all sessions of that user. Deactivating a user takes effect on their next request.
 
 ## Recovering admin access
 
