@@ -16,9 +16,11 @@ import json
 import logging
 import os
 import shutil
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Union
 
+from ..fitting.sdm_runner import NOE_THRESHOLD_UNSET
 from .fingerprint import compute_bundle_fingerprint
 from .schema import ArtifactIndexEntry
 
@@ -44,7 +46,10 @@ def render_key(
     """
     ex_list = sorted([str(r).strip().upper() for r in (excluded_residues or []) if str(r).strip()])
     ex_str = ",".join(ex_list)
-    noe_str = "" if (noe_threshold is None or str(noe_threshold) == "-1") else str(noe_threshold)
+    # Analyses without a hetNOE cutoff pass the sentinel or nothing. The text of the sentinel
+    # is a memory address, which would give every process a key of its own.
+    no_threshold = noe_threshold is None or noe_threshold is NOE_THRESHOLD_UNSET or str(noe_threshold) == "-1"
+    noe_str = "" if no_threshold else str(noe_threshold)
     palette_clean = str(palette or "okabe_ito").strip().lower()
     style_clean = str(style or "publication").strip().lower()
 
@@ -194,7 +199,7 @@ def get_or_render_artifact(
     )
     report_model.provenance.spectra = list(spectra_processing or [])
 
-    tmp_path = target_path.with_suffix(f".tmp.{os.getpid()}")
+    tmp_path = target_path.with_suffix(f".tmp.{os.getpid()}-{threading.get_ident()}")
 
     try:
         if kind == "report":

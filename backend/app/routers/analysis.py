@@ -1999,6 +1999,7 @@ def export_analysis_zip(
         style=style,
         chemex_image_digest=analysis.chemex_image_digest,
         spectra_processing=spectra_processing(db, analysis, run_dir),
+        excluded_residues=_extract_excluded_residues(analysis),
     )
 
     return StreamingResponse(

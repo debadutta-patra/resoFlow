@@ -23,8 +23,13 @@
 - `--public-url` turns on multi-user mode. Re-running the installer adds security settings that older installs lack.
 - Dependencies with known vulnerabilities are updated, and CI checks for new ones.
 
+### Changed
+
+- Exporting an analysis as a ZIP takes seconds instead of most of a minute. It uses the PDF report that is prepared after each fit, and leaves out the same residues as the report. PDF reports of fits with several steps are also made faster.
+
 ### Fixed
 
+- The PDF report prepared after a fit was never used by the report button, which made it again after every restart.
 - When a session ended while a page was open, saving failed and logs stopped without saying why, and signing in again meant losing unsaved changes. The page now asks for the password in place, keeps the changes and finishes what was waiting.
 - The saved configuration of a CEST, CPMG or Exchange analysis could be lost. A save that was interrupted, or ran out of disk space, left a damaged file; CPMG and Exchange then opened with empty settings, and the next save erased the rest. A save now replaces the file whole or not at all, and a damaged file is reported and never overwritten.
 - Peak fits with the Gaussian or PV_PV lineshape could lose the peak and save a meaningless position and amplitude without a message, mostly when the peak list has no linewidths. Fits now start from a width of at least two points. Run such a fit again if its residuals are large or a position is far from its peak.
