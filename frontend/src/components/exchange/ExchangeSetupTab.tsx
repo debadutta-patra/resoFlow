@@ -29,7 +29,7 @@ export const ExchangeSetupTab: React.FC<ExchangeSetupTabProps> = ({
     useHeight, setUseHeight, cestModuleName, setCestModuleName, cpmgModuleName,
     setCpmgModuleName, b1Distribution, setB1Distribution, filterOffsets, setFilterOffsets,
     filterOffsetsBySpectrum, setFilterOffsetsBySpectrum, filterPlanes, setFilterPlanes,
-    dataError, setDataError, cpmgTimeT2, setCpmgTimeT2, cpmgCarrier, setCpmgCarrier,
+    dataError, setDataError, cpmgDataError, setCpmgDataError, cpmgTimeT2, setCpmgTimeT2, cpmgCarrier, setCpmgCarrier,
     selectedSpectrumIds, toggleSpectrumSelection,
   } = setup;
   return (
@@ -194,6 +194,17 @@ export const ExchangeSetupTab: React.FC<ExchangeSetupTabProps> = ({
             <p className="text-[11px] text-slate-900 dark:text-slate-200 mb-4">
               Used for spectra that have no value of their own. The values of a spectrum are shown below its name.
             </p>
+
+            <label htmlFor="exchange-cpmg-error" className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-1">Uncertainty Error Mode</label>
+            <select
+              id="exchange-cpmg-error"
+              value={cpmgDataError}
+              onChange={e => setCpmgDataError(e.target.value as 'duplicates' | 'file')}
+              className={`${inputCls} mb-4`}
+            >
+              <option value="duplicates">Duplicates (Repeated νcpmg)</option>
+              <option value="file">File (Peak fitting errors)</option>
+            </select>
 
             <label className="block text-xs font-bold text-slate-900 dark:text-slate-200 mb-2">Select CPMG Spectra</label>
             <div className="space-y-2 max-h-56 overflow-y-auto pr-1">

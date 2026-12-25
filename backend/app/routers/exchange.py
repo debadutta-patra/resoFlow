@@ -64,6 +64,7 @@ SETUP_KEYS = (
     "filter_offsets_by_spectrum",
     "filter_planes",
     "data_error",
+    "cpmg_data_error",
     "cpmg_time_t2",
     "cpmg_carrier",
 )
@@ -286,6 +287,8 @@ def generate_exchange_files(
             for form_key, key in (("cpmg_time_t2", "time_t2"), ("cpmg_carrier", "carrier")):
                 if form_key in setup:
                     block_settings[key] = setup[form_key]
+            # Not the mode of the CEST data: "scatter" takes the shape of a short dispersion curve for noise.
+            block_settings["data_error"] = setup.get("cpmg_data_error", "duplicates")
             block_settings["module_name"] = cpmg_module_name
             block_settings["use_height"] = use_height
 

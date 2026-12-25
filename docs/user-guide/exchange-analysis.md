@@ -19,6 +19,7 @@ For when this helps, see [Fitting strategy](../concepts/fitting-strategy.md#comb
 1. Create the analysis with type **Combined Exchange**.
 2. On **Experiments**, select the CEST spectra and choose the CEST module, then select the CPMG spectra and choose the CPMG module. Set the **Kinetic Exchange Model** once for both.
     - **T-Relax** and **Carrier** of the CPMG section are used for spectra that have no value of their own. A spectrum's own values are shown below its name.
+    - Each section has its own error mode. For CPMG it is **Duplicates** by default, as in a CPMG analysis: the *scatter* estimate used for CEST takes the shape of a short dispersion curve for noise.
 3. Generate the experiment files. resoFlow writes one experiment file per spectrum and runs them as a single ChemEx job.
 4. Review residues on **Pick CEST** and **Inspect Dispersion**. See [Pick CEST](cest-analysis.md#pick-cest) and [Inspect Dispersion](cpmg-analysis.md#inspect-dispersion).
 

@@ -12,6 +12,7 @@ export function useExchangeSetup() {
   const [filterOffsetsBySpectrum, setFilterOffsetsBySpectrum] = useState<Record<number, Array<[number, number]>>>({});
   const [filterPlanes, setFilterPlanes] = useState<number[]>([]);
   const [dataError, setDataError] = useState<'file' | 'scatter'>('scatter');
+  const [cpmgDataError, setCpmgDataError] = useState<'duplicates' | 'file'>('duplicates');
   const [cpmgTimeT2, setCpmgTimeT2] = useState<number>(0.04);
   const [cpmgCarrier, setCpmgCarrier] = useState<number>(117.0);
 
@@ -33,6 +34,7 @@ export function useExchangeSetup() {
     if (cfg.filter_offsets_by_spectrum) setFilterOffsetsBySpectrum(cfg.filter_offsets_by_spectrum);
     if (Array.isArray(cfg.filter_planes)) setFilterPlanes(cfg.filter_planes);
     if (cfg.data_error) setDataError(cfg.data_error);
+    if (cfg.cpmg_data_error) setCpmgDataError(cfg.cpmg_data_error);
     if (cfg.cpmg_time_t2 != null) setCpmgTimeT2(cfg.cpmg_time_t2);
     if (cfg.cpmg_carrier != null) setCpmgCarrier(cfg.cpmg_carrier);
   };
@@ -48,6 +50,7 @@ export function useExchangeSetup() {
     filter_offsets_by_spectrum: filterOffsetsBySpectrum,
     filter_planes: filterPlanes,
     data_error: dataError,
+    cpmg_data_error: cpmgDataError,
     cpmg_time_t2: cpmgTimeT2,
     cpmg_carrier: cpmgCarrier,
   };
@@ -56,8 +59,8 @@ export function useExchangeSetup() {
     selectedSpectrumIds, toggleSpectrumSelection, useHeight, setUseHeight, cestModuleName,
     setCestModuleName, cpmgModuleName, setCpmgModuleName, b1Distribution, setB1Distribution,
     filterOffsets, setFilterOffsets, filterOffsetsBySpectrum, setFilterOffsetsBySpectrum,
-    filterPlanes, setFilterPlanes, dataError, setDataError, cpmgTimeT2, setCpmgTimeT2,
-    cpmgCarrier, setCpmgCarrier, restore, config,
+    filterPlanes, setFilterPlanes, dataError, setDataError, cpmgDataError, setCpmgDataError,
+    cpmgTimeT2, setCpmgTimeT2, cpmgCarrier, setCpmgCarrier, restore, config,
   };
 }
 

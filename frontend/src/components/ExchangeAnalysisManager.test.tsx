@@ -102,7 +102,8 @@ describe('ExchangeAnalysisManager', () => {
       filter_offsets: [[0, 40]],
       filter_offsets_by_spectrum: { 2: [[0, 77]] },
       filter_planes: [3],
-      data_error: 'file',
+      data_error: 'scatter',
+      cpmg_data_error: 'file',
       cpmg_time_t2: 0.03,
       cpmg_carrier: 121.5,
     };
@@ -115,6 +116,7 @@ describe('ExchangeAnalysisManager', () => {
 
     expect(await screen.findByDisplayValue('0.03')).toBeDefined();
     expect(screen.getByDisplayValue('121.5')).toBeDefined();
+    expect((screen.getByLabelText('Uncertainty Error Mode') as HTMLSelectElement).value).toBe('file');
     // The spectrum's own time, which is used in place of the one in the form.
     expect(screen.getByText('T-Relax: 0.05 s')).toBeDefined();
 
