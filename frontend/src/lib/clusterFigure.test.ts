@@ -65,6 +65,17 @@ describe('surfaceFigure', () => {
     expect(labels()).toHaveLength(12);
   });
 
+  it('keeps the data visible when a lost peak has an absurd height', () => {
+    for (const height of [2.7e14, -2.7e14]) {
+      const figure = surfaceFigure({ ...surface, peaks: [{ ...surface.peaks[0], height }] }, colors, false);
+      const [bottom, top] = figure.layout.scene.zaxis.range;
+      const label = (figure.data[3] as any).z[0];
+      expect(top - bottom).toBeLessThan(200); // the data span 80
+      expect(label).toBeGreaterThan(bottom);
+      expect(label).toBeLessThan(top);
+    }
+  });
+
   it('leaves out peaks the fit lost outside the window, which would stretch the axes', () => {
     const peaks = [...surface.peaks, { assignment: '4ASN', x_ppm: -13000, y_ppm: 120, height: 5e6 }];
     expect((surfaceFigure({ ...surface, peaks }, colors, false, '4ASN').data[3] as any).text).toEqual(['10ALA']);

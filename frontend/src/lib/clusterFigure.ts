@@ -190,8 +190,10 @@ export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, loc
     showspikes: false,
   });
   const labelled = labelledPeaks(surface, chosen).filter(peak => peak.height != null);
-  // The top of a peak may lie between two points, above everything drawn.
-  const top = Math.max(high, ...labelled.map(peak => peak.height as number)) + 2 * pad;
+  // The top of a peak may lie between two points, above everything drawn. The height of a lost
+  // peak can be anything; its label must not stretch the axis until the data look flat.
+  const tops = labelled.map(peak => Math.min(Math.max(peak.height as number, low), high + (high - low) / 2));
+  const top = Math.max(high, ...tops) + 2 * pad;
 
   return {
     data: [
@@ -242,7 +244,7 @@ export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, loc
         mode: 'text',
         x: labelled.map(peak => peak.x_ppm),
         y: labelled.map(peak => peak.y_ppm),
-        z: labelled.map(peak => (peak.height as number) + pad),
+        z: tops.map(height => height + pad),
         text: labelled.map(peak => peak.assignment),
         // Text shrinks with the extent of the scene, so the one label of a large cluster is larger.
         textfont: { size: labelled.length < drawnPeaks(surface).length ? 26 : 14, color: colors.text },
