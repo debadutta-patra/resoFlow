@@ -25,8 +25,8 @@ The values are set on the [Parameters tab](../user-guide/parameters.md); fixing 
 | `DW_AB` (CPMG) | About 1–3 ppm for 15N, never exactly 0 | Rex estimate, or the 2.0 ppm quick fix |
 | `PB` | 0.02–0.05 | ChemEx default 0.05 |
 | `KEX_AB` | 50–200 s⁻¹ for CEST; 500–2000 s⁻¹ for CPMG | ChemEx default 200 |
-| `R2_A` | The plateau of the dispersion curve, or a value from an R2 analysis | Inherit from a relaxation analysis (CEST) |
-| `R1_A` | A value from an R1 analysis | Inherit from a relaxation analysis (CEST) |
+| `R2_A` | The plateau of the dispersion curve, or a value from an R2 analysis | [Inherit R2 from Analysis](../user-guide/cest-analysis.md#experiments) (CEST) |
+| `R1_A` | A value from an R1 analysis | [Inherit R1 from Analysis](../user-guide/cest-analysis.md#experiments) (CEST) |
 | `TAUC_A` | MW(kDa)/2.6 ns at 300 K in water | The τc estimator |
 
 !!! warning "Never start CPMG Δϖ at zero"

@@ -29,6 +29,7 @@
 
 ### Fixed
 
+- CEST: *Inherit R1 from Analysis* and *Inherit R2 from Analysis* did nothing. The rates of the chosen analysis are now the starting values of `R1_A` and `R2_A`, residue by residue. The method decides whether they are fitted, as before.
 - Combined exchange: the CPMG data used the error mode of the CEST data, *scatter* by default, which can overestimate the noise of a dispersion curve and so give the CPMG data too little weight. CPMG now has its own choice, *Duplicates* by default, as in a CPMG analysis. Generating the files of an existing analysis again can change its results.
 - Combined exchange: opening an analysis again put the B₁ distribution, the CEST filters, the error mode, and the CPMG relaxation time and carrier back to their defaults, and the next save or *Generate Experiment Files* used those. Check these settings in analyses that were opened and generated again.
 - Combined exchange: the CPMG relaxation time and carrier entered in the form were ignored. For a spectrum without values of its own, 0.04 s and 117 ppm were used. The form now fills in for those spectra, and the page shows the values that a spectrum has.

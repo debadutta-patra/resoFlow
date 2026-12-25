@@ -20,8 +20,11 @@ For the science, see [CEST and D-CEST](../concepts/cest.md). For a guided first 
 1. **Select CEST spectra**, one per B1 field. Each needs fitted peaks, an F3 offset list, B1 and a saturation time.
 2. **Choose the ChemEx module**: 9 CEST and D-CEST modules are available, such as `cest_15n` (pure in-phase 15N CEST) and `dcest_15n`. See [Experiments](../experiments/index.md).
 3. **Choose the kinetic model** (`2st` by default) and the **Intensity** (**Height** or **Amplitude**).
-4. **Inherit R1 or R2** (optional). **Inherit R1 from Analysis** and **Inherit R2 from Analysis** take per-residue rates from a completed relaxation analysis instead of fitting them. **None (Fit R1)** and **None (Fit R2)** leave them to ChemEx.
-5. **Generate** the experiment files and preview them. The **B₁ Fields & Colors** legend sets the colour used for each field in every plot.
+4. **Generate** the experiment files and preview them. The **B₁ Fields & Colors** legend sets the colour used for each field in every plot.
+5. **Inherit R1 or R2** (optional). **Inherit R1 from Analysis** and **Inherit R2 from Analysis** take per-residue rates from a completed relaxation analysis as starting values. **None (ChemEx default)** leaves the starting value to ChemEx.
+    - The rates are written to **Parameters** as `R1_A` or `R2_A`. The method is not changed: whether they are then fitted or held fixed is set on **Methods**.
+    - Residues are matched by number, amino acid and nucleus. Residues without a rate start from ChemEx's default and are listed. Residues excluded in the relaxation analysis are left out.
+    - Relaxation rates depend on the field. resoFlow says so when the rates were measured at another field than the CEST data.
 
 !!! example "Screenshot placeholder · `cest-experiments`"
     CEST **Experiments** with two B1 spectra selected, module and kinetic model chosen, and the generated experiment preview.

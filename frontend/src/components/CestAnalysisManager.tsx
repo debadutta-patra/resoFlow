@@ -22,6 +22,12 @@ import {
 import { committedGlobalsByStep, lastCommittedStep } from '../lib/committedResults';
 import { getNucleusInfoForModule } from '../lib/experimentPlugin';
 import {
+  applyMeasuredRates,
+  clearMeasuredRates,
+  type RateKey,
+  type RateSourceAnalysis,
+} from '../lib/measuredRates';
+import {
   canonicalizeParameterConfig,
   isResidueExcluded,
   seedCsAFromPeakPositions,
@@ -457,6 +463,43 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     }
   };
 
+  const [isLoadingRates, setIsLoadingRates] = useState(false);
+  const ratesLocked = runLocked
+    ? 'Can be changed when the run has finished.'
+    : parameterEditor.isRawParamEditMode
+      ? 'Parameters is being edited as raw TOML. Apply or discard that first.'
+      : profiles.length === 0
+        ? 'Generate the data files first, so that the rates can be matched to their residues.'
+        : isLoadingRates ? 'Loading the rates…' : null;
+
+  /** Start from the rates of a relaxation analysis, or (null) from ChemEx's defaults again. */
+  const handleInheritRates = async (rateKey: RateKey, source: RateSourceAnalysis | null) => {
+    const name = rateKey.toUpperCase();
+    setError('');
+    if (!source) {
+      setParameterConfig(prev => clearMeasuredRates(prev, rateKey));
+      notify(`${name} starts from ChemEx's default again`);
+      return;
+    }
+    setIsLoadingRates(true);
+    try {
+      const res = await api.get(`/api/projects/${projectUuid}/analysis/${source.analysis_uuid}/results`);
+      const rates = res.data.results?.peak_results ?? [];
+      const { count } = applyMeasuredRates(parameterConfig, rateKey, source, rates, profiles);
+      if (count === 0) {
+        setError(`No rate in '${source.name}' belongs to a residue of this analysis`);
+        return;
+      }
+      setParameterConfig(prev => applyMeasuredRates(prev, rateKey, source, rates, profiles).config);
+      notify(`Starting values of ${name} for ${count} residue${count === 1 ? '' : 's'} taken from '${source.name}'`, 5000);
+    } catch (e) {
+      const detail = (e as { response?: { data?: { detail?: string } } }).response?.data?.detail;
+      setError(detail || `Failed to load the rates of '${source.name}'`);
+    } finally {
+      setIsLoadingRates(false);
+    }
+  };
+
   const handleGenerate = async () => {
     if (selectedSpectrumIds.length === 0) {
       setError('Please select at least one CEST spectrum');
@@ -771,7 +814,10 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         <div className="flex-1 p-6 overflow-x-hidden">
           {activeTab === 'experiments' && (
             <CestSetupTab
-              allAnalyses={allAnalyses}
+              measuredRates={{
+                analyses: allAnalyses, config: parameterConfig, profiles,
+                locked: ratesLocked, onSelect: handleInheritRates,
+              }}
               cestSpectra={cestSpectra}
               model={model}
               setModel={setModel}

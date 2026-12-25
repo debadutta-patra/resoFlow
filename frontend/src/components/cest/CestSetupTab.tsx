@@ -3,13 +3,14 @@ import { Beaker, Loader2 } from 'lucide-react';
 import type { CestSetup } from '../../hooks/useCestSetup';
 import { KINETIC_MODELS } from '../../lib/methodConfig';
 import { btnPrimary, inputCls, labelCls, sectionCls } from '../chemex/styles';
+import { MeasuredRateSelect } from './MeasuredRateSelect';
 import { ModuleSelectorCard } from './ModuleSelectorCard';
 import { NestedConfigGroup } from './NestedConfigGroup';
 import { ProfileFilterControls } from './ProfileFilterControls';
-import type { CestAnalysis, CestSpectrum } from './types';
+import type { CestSpectrum } from './types';
 
 interface CestSetupTabProps {
-  allAnalyses: CestAnalysis[];
+  measuredRates: Omit<React.ComponentProps<typeof MeasuredRateSelect>, 'rateKey' | 'cestSpectra'>;
   cestSpectra: CestSpectrum[];
   model: string;
   setModel: React.Dispatch<React.SetStateAction<string>>;
@@ -22,14 +23,11 @@ interface CestSetupTabProps {
 
 /** Spectra, exchange model, profile filters and the generated experiment files. */
 export const CestSetupTab: React.FC<CestSetupTabProps> = ({
-  allAnalyses, cestSpectra, model, setModel, generatedExperiments, isGenerating, setup,
+  measuredRates, cestSpectra, model, setModel, generatedExperiments, isGenerating, setup,
   handleGenerate, handlePreviewFile,
 }) => {
-  const r1Analyses = (allAnalyses || []).filter(a => a.analysis_type === 'R1' && a.status === 'COMPLETED');
-  const r2Analyses = (allAnalyses || []).filter(a => a.analysis_type === 'R2' && a.status === 'COMPLETED');
   const {
-    selectedSpectrumIds, useHeight, setUseHeight, r1AnalysisUuid, setR1AnalysisUuid,
-    r2AnalysisUuid, setR2AnalysisUuid, selectedModule, setSelectedModule,
+    selectedSpectrumIds, useHeight, setUseHeight, selectedModule, setSelectedModule,
     moduleExtraValues, setModuleExtraValues, moduleFlags, setModuleFlags,
     b1Distribution, setB1Distribution, filterOffsets, setFilterOffsets,
     filterOffsetsBySpectrum, filterPlanes, setFilterPlanes, dataError, setDataError,
@@ -83,20 +81,9 @@ export const CestSetupTab: React.FC<CestSetupTabProps> = ({
             </div>
 
             <div className="space-y-3">
-              <div>
-                <label className={labelCls}>Inherit R1 from Analysis</label>
-                <select value={r1AnalysisUuid} onChange={e => setR1AnalysisUuid(e.target.value)} className={inputCls}>
-                  <option value="">None (Fit R1)</option>
-                  {r1Analyses.map(a => <option key={a.analysis_uuid} value={a.analysis_uuid}>{a.name}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className={labelCls}>Inherit R2 from Analysis</label>
-                <select value={r2AnalysisUuid} onChange={e => setR2AnalysisUuid(e.target.value)} className={inputCls}>
-                  <option value="">None (Fit R2)</option>
-                  {r2Analyses.map(a => <option key={a.analysis_uuid} value={a.analysis_uuid}>{a.name}</option>)}
-                </select>
-              </div>
+              {(['r1_a', 'r2_a'] as const).map(key => (
+                <MeasuredRateSelect key={key} rateKey={key} cestSpectra={selectedCestSpectra} {...measuredRates} />
+              ))}
             </div>
           </div>
           <button onClick={handleGenerate} disabled={isGenerating || selectedSpectrumIds.length === 0} className={`w-full ${btnPrimary} flex items-center justify-center gap-2 mb-4`}>
