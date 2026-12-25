@@ -1,7 +1,7 @@
 from enum import Enum
 
 import pandas as pd
-from numpy import sqrt, exp, log
+from numpy import sqrt, exp, log, nan
 from scipy.special import wofz
 
 from .constants import π, tiny, log2
@@ -327,8 +327,13 @@ def voigt2d(
     gamma_y=1.0,
     fraction=0.5,
 ):
-    fraction = 0.5
-    gamma_x = None
+    """2D Voigt model with one width per axis: gamma is always equal to sigma.
+
+    ``gamma_x``, ``gamma_y`` and ``fraction`` are ignored, as in peakipy. The full width at
+    half maximum is therefore about 3.6013 sigma. A fit must not vary the ignored arguments,
+    or it has no covariance and gives no errors (see ``fitting.update_params``).
+    """
+    gamma_x = None  # voigt() then takes sigma
     gamma_y = None
     x, y = XY
     voigt_x = voigt(x, center_x, sigma_x, gamma_x)
@@ -355,6 +360,13 @@ def get_lineshape_function(lineshape: Lineshape):
     return lineshape_function
 
 
+def _height_error(row):
+    """Error of the height; missing, never zero, when the fit gave none for the amplitude."""
+    if pd.isna(row.amp_err) or row.amp == 0:
+        return nan
+    return row.amp_err * (row.height / row.amp)
+
+
 def calculate_height_for_voigt_lineshape(df):
     df["height"] = df.apply(
         lambda x: voigt2d(
@@ -369,10 +381,7 @@ def calculate_height_for_voigt_lineshape(df):
         ),
         axis=1,
     )
-    df["height_err"] = df.apply(
-        lambda x: x.amp_err * (x.height / x.amp) if (x.amp_err is not None and x.amp != 0) else 0.0,
-        axis=1,
-    )
+    df["height_err"] = df.apply(_height_error, axis=1)
     return df
 
 
@@ -409,10 +418,7 @@ def calculate_height_for_pseudo_voigt_lineshape(df):
         ),
         axis=1,
     )
-    df["height_err"] = df.apply(
-        lambda x: x.amp_err * (x.height / x.amp) if (x.amp_err is not None and x.amp != 0) else 0.0,
-        axis=1,
-    )
+    df["height_err"] = df.apply(_height_error, axis=1)
     return df
 
 
@@ -435,10 +441,7 @@ def calculate_height_for_gaussian_lineshape(df):
         ),
         axis=1,
     )
-    df["height_err"] = df.apply(
-        lambda x: x.amp_err * (x.height / x.amp) if (x.amp_err is not None and x.amp != 0) else 0.0,
-        axis=1,
-    )
+    df["height_err"] = df.apply(_height_error, axis=1)
     return df
 
 
@@ -455,10 +458,7 @@ def calculate_height_for_lorentzian_lineshape(df):
         ),
         axis=1,
     )
-    df["height_err"] = df.apply(
-        lambda x: x.amp_err * (x.height / x.amp) if (x.amp_err is not None and x.amp != 0) else 0.0,
-        axis=1,
-    )
+    df["height_err"] = df.apply(_height_error, axis=1)
     return df
 
 
@@ -476,10 +476,7 @@ def calculate_height_for_pv_pv_lineshape(df):
         ),
         axis=1,
     )
-    df["height_err"] = df.apply(
-        lambda x: x.amp_err * (x.height / x.amp) if (x.amp_err is not None and x.amp != 0) else 0.0,
-        axis=1,
-    )
+    df["height_err"] = df.apply(_height_error, axis=1)
     return df
 
 

@@ -43,7 +43,9 @@ The algorithm is used for the first fit of a cluster, which finds the shapes fro
 | **Trust** | A check on L-M. It is about as fast and gives the same result. |
 | **Powell** | When L-M stops at a poor fit. It does not use slopes and is several times slower. |
 
-The errors of height and amplitude are calculated in the same way for every algorithm, from how strongly the model responds to each parameter. When the data do not determine all parameters, no error is given. This is always the case for the Voigt lineshape.
+The errors of height and amplitude are calculated in the same way for every algorithm, from how strongly the model responds to each parameter. When the data do not determine all parameters, no error is given.
+
+The Voigt lineshape has one width per axis: its Gaussian σ and Lorentzian γ are always equal. Use Pseudo-Voigt to fit the balance between Gaussian and Lorentzian.
 
 ## Running a fit
 
