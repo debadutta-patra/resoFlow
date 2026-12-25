@@ -134,6 +134,11 @@ def _save(rows, folder, uuid="abc"):
     return save_fitting_to_json(spectrum, str(folder), rows, summary, fitting_dir=str(folder / "fit"))
 
 
+def _chi_square(surface):
+    values = [value for row in surface["residuals"] for value in row if value is not None]
+    return sum((value / surface["noise_sigma"]) ** 2 for value in values)
+
+
 def _clusters(json_path):
     with open(json_path) as f:
         return cluster_surfaces.group_by_cluster(cluster_surfaces.flatten_results(json.load(f)["results"]))
@@ -162,7 +167,7 @@ def test_saved_fit_reproduces_chi_square_of_every_plane(spectrum_path, tmp_path,
         surface = cluster_surfaces.cluster_surface(spectrum, clusters[3], 3, plane)
         points = sum(value is not None for row in surface["experimental"] for value in row)
         assert points == peaks[0]["ndata"]
-        assert surface["misfit"] ** 2 * points == pytest.approx(peaks[0]["chisqr"], rel=1e-3)
+        assert _chi_square(surface) == pytest.approx(peaks[0]["chisqr"], rel=1e-3)
 
 
 @pytest.mark.parametrize("lineshape", [Lineshape.G, Lineshape.L, Lineshape.V, Lineshape.PV_PV])
@@ -170,7 +175,7 @@ def test_surface_matches_the_fit_for_other_lineshapes(spectrum_path, tmp_path, l
     clusters = _clusters(_save(_fit(spectrum_path, lineshape=lineshape), tmp_path))
     surface = cluster_surfaces.cluster_surface(cluster_surfaces.read_planes(spectrum_path), clusters[3], 3, 0)
     peak = clusters[3][0][0]
-    assert surface["misfit"] ** 2 * peak["ndata"] == pytest.approx(peak["chisqr"], rel=1e-3)
+    assert _chi_square(surface) == pytest.approx(peak["chisqr"], rel=1e-3)
 
 
 def test_shape_is_saved_per_plane_only_when_it_changes(spectrum_path, tmp_path):
@@ -182,11 +187,37 @@ def test_shape_is_saved_per_plane_only_when_it_changes(spectrum_path, tmp_path):
     assert free["center_x"] == centres[0]
 
 
-def test_misfits_find_the_distorted_plane(spectrum_path, tmp_path):
+def test_residuals_of_each_peak(spectrum_path, tmp_path):
     clusters = _clusters(_save(_fit(spectrum_path), tmp_path))
-    misfits = cluster_surfaces.cluster_misfits(cluster_surfaces.read_planes(spectrum_path), clusters)[3]
-    assert len(misfits) == SHAPE[0]
-    assert int(np.argmax(misfits)) == DISTORTED
+    spectrum = cluster_surfaces.read_planes(spectrum_path)
+    residuals = cluster_surfaces.peak_residuals(spectrum, clusters)[3]
+    assert len(residuals) == len(PEAKS)
+    for (_, x, y), peak in zip(PEAKS, residuals):
+        assert len(peak["at_top"]) == SHAPE[0]
+        for plane, value in enumerate(peak["at_top"]):
+            model = cluster_surfaces.model_surface(clusters[3][plane], np.array([[[x]], [[y]]]))[0, 0]
+            assert value == pytest.approx(spectrum.data[plane, int(y), int(x)] - model, rel=1e-4)
+
+
+def test_largest_residual_finds_a_signal_beside_the_peak(spectrum_path, tmp_path):
+    """The residual at the top does not see it."""
+    clusters = _clusters(_save(_fit(spectrum_path), tmp_path))
+    first, _ = cluster_surfaces.peak_residuals(cluster_surfaces.read_planes(spectrum_path), clusters)[3]
+    assert first["largest"]["plane"] == DISTORTED
+    assert first["largest"]["residual"] > 10 * NOISE
+    assert abs(first["at_top"][DISTORTED]) < 3 * NOISE
+
+
+def test_a_lost_peak_shows_what_the_fit_misses(spectrum_path, tmp_path):
+    clusters = _clusters(_save(_fit(spectrum_path), tmp_path))
+    spectrum = cluster_surfaces.read_planes(spectrum_path)
+    clusters[3][0][0]["center_x"] = 7.9e4
+    _, x, y = PEAKS[0]
+    residual = cluster_surfaces.peak_residuals(spectrum, clusters)[3][0]["at_top"][0]
+    assert residual == pytest.approx(spectrum.data[0, int(y), int(x)], rel=0.1)
+    for key in ("X_AXISf", "Y_AXISf"):
+        clusters[3][0][0].pop(key)
+    assert cluster_surfaces.peak_residuals(spectrum, clusters)[3][0]["at_top"][0] is None
 
 
 def test_flat_results_are_read_too():
@@ -547,14 +578,27 @@ class TestApi:
         assert planes.status_code == 200, planes.text
         body = planes.json()
         assert body["n_planes"] == SHAPE[0] and body["message"] is None
-        assert int(np.argmax(body["misfits"]["3"])) == DISTORTED
+        assert body["residuals"]["3"][0]["largest"]["plane"] == DISTORTED
+        assert len(body["residuals"]["3"][1]["at_top"]) == SHAPE[0]
+        assert body["noise_sigma"] == pytest.approx(NOISE, rel=0.1)
 
         surface = api.client.get(f"{api.base}/clusters/3/planes/{DISTORTED}", headers=owner).json()
         assert surface["plane"] == DISTORTED
         assert [peak["assignment"] for peak in surface["peaks"]] == ["10ALA", "17LEU"]
-        assert surface["misfit"] == pytest.approx(body["misfits"]["3"][DISTORTED])
         assert len(surface["model"]) == len(surface["y_ppm"])
         assert len(surface["model"][0]) == len(surface["x_ppm"])
+
+    def test_pdf_report_needs_only_the_saved_fit(self, api):
+        """This spectrum has no peak list, and the form may be set for another format."""
+        url = f"{api.base.removesuffix('/results')}/export-pdf"
+        reply = api.client.post(url, headers=api.headers["owner"])
+        assert reply.status_code == 200, reply.text
+        assert reply.headers["content-type"] == "application/pdf" and reply.content.startswith(b"%PDF")
+        assert reply.content.count(b"/Type /Page ") == 1  # one cluster
+        assert api.client.post(url, headers=api.headers["other"]).status_code == 403
+        api.spectrum.file_path = "/nonexistent/s.ft2"
+        api.db.commit()
+        assert api.client.post(url, headers=api.headers["owner"]).status_code == 409
 
     @pytest.mark.parametrize("method", ["nelder", "cobyla"])
     def test_algorithms_that_are_not_offered_are_refused(self, api, method):
@@ -596,6 +640,6 @@ class TestApi:
         api.spectrum.file_path = "/nowhere/test.ft2"
         api.db.commit()
         body = api.client.get(f"{api.base}/planes", headers=api.headers["owner"]).json()
-        assert body["misfits"] == {} and "not found" in body["message"]
+        assert body["residuals"] == {} and "not found" in body["message"]
         reply = api.client.get(f"{api.base}/clusters/3/planes/0", headers=api.headers["owner"])
         assert reply.status_code == 409

@@ -358,11 +358,6 @@ class SingleClusterFitRequest(BaseModel):
     to_fix: List[str] = ["fraction", "sigma", "center"]
     use_persistent_peaktable: bool = False
 
-class ExportPDFRequest(PeakFittingRequest):
-    """Request to export all cluster fits as a PDF."""
-    results: List[dict]
-
-
 class ReclusterRequest(BaseModel):
     peaks: list  # list of dicts with X_PPM, Y_PPM, X_RADIUS, Y_RADIUS, etc.
     peaklist_format: str = "pipe"
@@ -391,12 +386,22 @@ class PlaneAxis(BaseModel):
     unit: str = ""
     values: Optional[List[Optional[float]]] = None  # null entry: reference plane
 
+class LargestResidual(BaseModel):
+    plane: int
+    residual: float
+
+class PeakResiduals(BaseModel):
+    """Data minus fit of a peak, in the units of the spectrum."""
+    at_top: List[Optional[float]]  # at the top of the peak, one value per plane
+    largest: Optional[LargestResidual] = None  # in the window of the peak, over all planes
+
 class FittedPlanesResponse(BaseModel):
     n_planes: int
     axis: PlaneAxis
-    # Per cluster, the RMS residual of each plane in units of the spectrum noise.
-    misfits: Dict[int, List[Optional[float]]]
-    message: Optional[str] = None  # why there are no misfits
+    # Per cluster, one entry per peak.
+    residuals: Dict[int, List[PeakResiduals]]
+    noise_sigma: Optional[float] = None
+    message: Optional[str] = None  # why there are no residuals
 
 class SurfacePeak(BaseModel):
     assignment: str
@@ -416,7 +421,6 @@ class ClusterSurfaceResponse(BaseModel):
     residuals: List[List[Optional[float]]]
     intensity_range: List[float]  # of this cluster over all planes
     noise_sigma: Optional[float] = None
-    misfit: Optional[float] = None
     largest_residual: Optional[float] = None  # fraction of the strongest point
     peaks: List[SurfacePeak]
 

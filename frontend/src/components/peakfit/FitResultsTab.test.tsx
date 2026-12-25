@@ -38,7 +38,11 @@ const summary = {
 const PLANES = {
   n_planes: 3,
   axis: { name: 'Offset', unit: 'ppm', values: [null, 106, 107] },
-  misfits: { 1: [1, 2, 9.5], 2: [1, 1, 1] },
+  residuals: {
+    1: [{ at_top: [1, 2, -5], largest: { plane: 2, residual: -95 } }],
+    2: [{ at_top: [1, 1, 1], largest: { plane: 0, residual: 1 } }],
+  },
+  noise_sigma: 1,
   message: null,
 };
 
@@ -49,7 +53,7 @@ function reply(path: string) {
     data: {
       cluster_id: Number(cluster), plane: Number(plane), x_ppm: [8], y_ppm: [120], xlabel: 'x', ylabel: 'y',
       experimental: [[1]], model: [[1]], residuals: [[0]], intensity_range: [0, 1], noise_sigma: 1,
-      misfit: 1, largest_residual: 0.25, peaks: [],
+      largest_residual: 0.25, peaks: [],
     },
   });
 }
@@ -78,15 +82,24 @@ describe('FitResultsTab', () => {
     expect(screen.getByText(/reduced χ² 1\.50/)).toBeTruthy();
   });
 
-  it('draws the plane the row, the profile or the worst misfit points to', async () => {
+  it('draws the plane the row, the profile or the largest residual points to', async () => {
     show();
     fireEvent.click(peakRow('17LEU'));
     await waitFor(() => expect(get).toHaveBeenCalledWith('/fit/results/clusters/2/planes/0'));
     fireEvent.click(await screen.findByTestId('scatter'));
     await waitFor(() => expect(get).toHaveBeenCalledWith('/fit/results/clusters/2/planes/2'));
     fireEvent.change(screen.getByRole('slider'), { target: { value: '0' } });
-    fireEvent.click(screen.getByRole('button', { name: '9.5 (plane 2)' }));
+    fireEvent.click(screen.getByRole('button', { name: '-9.50e+1 (plane 2)' }));
     expect(heading()).toBe('10ALA · plane 2 (107 ppm)');
+  });
+
+  it('offers both exports above the results', () => {
+    const onExportPdf = vi.fn();
+    show({ onExportPdf });
+    const exports = within(screen.getByRole('group', { name: 'Export' }));
+    expect(exports.getByRole('button', { name: 'Export CSV' })).toBeTruthy();
+    fireEvent.click(exports.getByRole('button', { name: 'Export PDF report' }));
+    expect(onExportPdf).toHaveBeenCalledOnce();
   });
 
   it('moves with the arrow keys', () => {
@@ -165,7 +178,7 @@ describe('FitResultsTab', () => {
   it('stays usable without the spectrum', async () => {
     get.mockImplementation((path: string) =>
       path.endsWith('/results/planes')
-        ? Promise.resolve({ data: { ...PLANES, misfits: {}, message: 'Spectrum file not found on disk.' } })
+        ? Promise.resolve({ data: { ...PLANES, residuals: {}, message: 'Spectrum file not found on disk.' } })
         : Promise.reject({ response: { data: { detail: 'Spectrum file not found on disk.' } } }),
     );
     show();

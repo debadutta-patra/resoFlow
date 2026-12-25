@@ -1,10 +1,10 @@
-/** Height of a peak and misfit of its cluster over the planes; a click chooses a plane. */
+/** Height and residual of a peak over the planes; a click chooses a plane. */
 import React, { useMemo } from 'react';
 import Plot from '../Plot';
 import { useTheme } from '../../context/ThemeContext';
 import { FIGURE_COLORS } from '../../lib/clusterFigure';
 import { profileFigure } from '../../lib/planeProfile';
-import type { FitPeak, FittedPlanes } from '../../lib/peakFitResults';
+import { residualsOf, type FitPeak, type FittedPlanes } from '../../lib/peakFitResults';
 
 interface Props {
   peak: FitPeak;
@@ -22,7 +22,7 @@ const PlaneProfile: React.FC<Props> = ({ peak, plane, planes, onSelectPlane }) =
       data={data}
       layout={layout}
       config={{ responsive: true, displaylogo: false, displayModeBar: false }}
-      style={{ width: '100%', height: planes?.misfits[peak.clusterId ?? -1] ? '300px' : '220px' }}
+      style={{ width: '100%', height: residualsOf(planes, peak) ? '320px' : '220px' }}
       onClick={event => {
         const chosen = event.points[0]?.customdata;
         if (typeof chosen === 'number') onSelectPlane(chosen);

@@ -6,7 +6,7 @@ import type { FittedPlanes, FitResultRow } from '../lib/peakFitResults';
 const errorText = (err: any, fallback: string) =>
   typeof err?.response?.data?.detail === 'string' ? err.response.data.detail : fallback;
 
-/** Plane values and misfits of the saved fit. `rows` marks the fit: new rows load them again. */
+/** Plane values and residuals of the saved fit. `rows` marks the fit: new rows load them again. */
 export function useFittedPlanes(base: string, rows: FitResultRow[]) {
   const [state, setState] = useState<{ planes: FittedPlanes | null; error: string }>({ planes: null, error: '' });
   const hasRows = rows.length > 0;
@@ -19,7 +19,7 @@ export function useFittedPlanes(base: string, rows: FitResultRow[]) {
       .then(response => !cancelled && setState({ planes: response.data, error: '' }))
       .catch(
         err =>
-          !cancelled && setState({ planes: null, error: errorText(err, 'Could not load the misfit of the planes.') }),
+          !cancelled && setState({ planes: null, error: errorText(err, 'Could not load the residuals of the planes.') }),
       );
     return () => {
       cancelled = true;

@@ -11,9 +11,9 @@ import {
   formatFixed,
   formatIntensity,
   lostPeaks,
-  misfitAt,
   peaksFromRows,
   planeValue,
+  residualsOf,
   resultsCsv,
   sortPeaks,
   type FitPeak,
@@ -26,7 +26,7 @@ const CARD = 'rounded-lg border border-slate-200 dark:border-slate-700 bg-white 
 const NOTE =
   'p-3 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 text-xs text-amber-800 dark:text-amber-400';
 const BUTTON =
-  'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-60';
+  'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-60';
 
 /** Larger values first the first time a column of values is chosen. */
 const TEXT_COLUMNS: PeakSortKey[] = ['assignment', 'cluster'];
@@ -88,16 +88,19 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
   }
 
   const hasStatistics = summary?.statistics_per_plane === true;
-  const allMisfits = Object.values(planes?.misfits ?? {})
+  const allResiduals = Object.values(planes?.residuals ?? {})
     .flat()
+    .flatMap(peak => peak.at_top)
     .filter((value): value is number => value != null)
+    .map(Math.abs)
     .sort((a, b) => a - b);
   const stats: [string, string | number][] = summary
     ? [
         ['Peaks', peaks.length],
         ['Clusters', summary.total_clusters],
         ['Planes', summary.total_planes],
-        ['Median misfit', allMisfits.length ? `${allMisfits[Math.floor(allMisfits.length / 2)].toFixed(1)} × noise` : '—'],
+        ['Median |residual|', formatIntensity(allResiduals[Math.floor(allResiduals.length / 2)])],
+        ['Noise', formatIntensity(planes?.noise_sigma)],
         ...(hasStatistics ? ([['Mean reduced χ²', formatFixed(summary.avg_redchi, 2)]] as [string, string][]) : []),
         ['Lineshape', summary.lineshape_used],
         ['Method', summary.fit_method_used],
@@ -131,23 +134,41 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
 
   const row = selected?.planes.get(plane);
   const current = surface?.cluster_id === selected?.clusterId && surface?.plane === plane ? surface : null;
-  const misfit = misfitAt(planes, selected?.clusterId ?? null, plane) ?? current?.misfit;
+  const residual = residualsOf(planes, selected)?.at_top[plane];
   const quality = [
-    misfit != null && `misfit ${misfit.toFixed(1)} × noise`,
+    residual != null && `residual ${formatIntensity(residual)} at the top of the peak`,
     current?.largest_residual != null &&
-      `largest residual ${(100 * current.largest_residual).toFixed(1)} % of the strongest point`,
+      `largest residual of the cluster ${(100 * current.largest_residual).toFixed(1)} % of the strongest point`,
     hasStatistics && row?.redchi != null && `reduced χ² ${row.redchi.toFixed(2)}`,
   ].filter(Boolean);
   const neighbours = peaks.filter(peak => peak.clusterId === selected?.clusterId && peak.id !== selected?.id);
 
   return (
     <div ref={root} tabIndex={-1} onKeyDown={onKeyDown} className="space-y-4 focus:outline-none">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-200">Results of the fit</h2>
+        <div role="group" aria-label="Export" className="flex flex-wrap gap-2">
+          <button type="button" className={BUTTON} onClick={exportCsv} title="Every peak in every plane">
+            <Download className="w-4 h-4" /> Export CSV
+          </button>
+          <button
+            type="button"
+            className={BUTTON}
+            onClick={onExportPdf}
+            disabled={isExportingPdf}
+            title="Data, fit and residuals of every cluster"
+          >
+            {isExportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
+            Export PDF report
+          </button>
+        </div>
+      </div>
       {log && <div className={NOTE}>{log}</div>}
       {summary && !hasStatistics && (
         <div className={NOTE}>
           This fit was saved with the χ² of its last plane in every plane, so χ² is not shown. Run the fit again to get it
           for each plane. Heights and amplitudes are not affected. If position or width was free to change between planes,
-          only their values in the first plane were saved, so the model and misfit of the other planes are off.
+          only their values in the first plane were saved, so the model and residuals of the other planes are off.
         </div>
       )}
 
@@ -180,27 +201,18 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 items-start">
         <div className="space-y-3 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="relative flex-1 min-w-[9rem]">
-              <span className="sr-only">Search peaks</span>
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-900 dark:text-slate-200" />
-              <input
-                type="search"
-                value={query}
-                onChange={event => setQuery(event.target.value)}
-                placeholder="Search peaks"
-                className="w-full pl-8 pr-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-900 dark:placeholder:text-slate-200"
-              />
-            </label>
-            <button type="button" className={BUTTON} onClick={exportCsv} title="Every peak in every plane">
-              <Download className="w-3.5 h-3.5" /> Export CSV
-            </button>
-            <button type="button" className={BUTTON} onClick={onExportPdf} disabled={isExportingPdf}>
-              {isExportingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
-              Export PDF Report
-            </button>
-          </div>
-          {(planesError || planes?.message) && <div className={NOTE}>No misfits: {planesError || planes?.message}</div>}
+          <label className="relative block">
+            <span className="sr-only">Search peaks</span>
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-900 dark:text-slate-200" />
+            <input
+              type="search"
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              placeholder="Search peaks"
+              className="w-full pl-8 pr-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-900 dark:placeholder:text-slate-200"
+            />
+          </label>
+          {(planesError || planes?.message) && <div className={NOTE}>No residuals: {planesError || planes?.message}</div>}
           <PeakTable
             peaks={listed}
             selectedId={currentId ?? null}

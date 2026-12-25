@@ -1249,13 +1249,9 @@ const SpectraAnalysis: React.FC = () => {
   const exportPDF = async () => {
     try {
       setIsSaving(true);
-      const payload = {
-        ...fitConfig,
-        results: fitResults,
-      };
       const response = await api.post(
         `/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting/export-pdf`,
-        payload,
+        null,
         { responseType: 'blob' }
       );
       

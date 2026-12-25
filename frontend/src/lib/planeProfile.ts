@@ -1,12 +1,12 @@
 /** Plotly figure of one peak over the planes. */
 import type { FigureColors } from './clusterFigure';
-import { planeValue, type FitPeak, type FittedPlanes } from './peakFitResults';
+import { planeValue, residualsOf, type FitPeak, type FittedPlanes } from './peakFitResults';
 
 export function profileFigure(peak: FitPeak, plane: number, planes: FittedPlanes | null, colors: FigureColors) {
   const axis = planes?.axis;
   const values = axis?.values ?? null;
   const position = (index: number) => (values ? values[index] : index);
-  const misfits = peak.clusterId != null ? planes?.misfits[peak.clusterId] : undefined;
+  const residuals = residualsOf(planes, peak)?.at_top;
 
   // Reference planes have no place on the axis; their height is drawn as a level instead.
   const points = [...peak.planes.keys()]
@@ -43,18 +43,18 @@ export function profileFigure(peak: FitPeak, plane: number, planes: FittedPlanes
       showlegend: false,
     },
   ];
-  if (misfits) {
+  if (residuals) {
     data.push({
       type: 'scatter',
       mode: 'lines+markers',
       x,
-      y: points.map(index => misfits[index] ?? null),
+      y: points.map(index => residuals[index] ?? null),
       yaxis: 'y2',
       line: { color: colors.fit, width: 1.5 },
       marker: marker(colors.fit),
       customdata: points,
       text: points.map(label),
-      hovertemplate: '%{text}<br>misfit %{y:.1f} × noise<extra></extra>',
+      hovertemplate: '%{text}<br>residual %{y:.3e}<extra></extra>',
       showlegend: false,
     });
   }
@@ -69,22 +69,23 @@ export function profileFigure(peak: FitPeak, plane: number, planes: FittedPlanes
       hovermode: 'closest',
       xaxis: {
         title: { text: axis?.values ? `${axis.name} (${axis.unit})` : 'Plane' },
-        anchor: misfits ? 'y2' : 'y',
+        anchor: residuals ? 'y2' : 'y',
       },
       yaxis: {
         title: { text: 'Height' },
-        domain: misfits ? [0.4, 1] : [0, 1],
+        domain: residuals ? [0.4, 1] : [0, 1],
         exponentformat: 'e',
         rangemode: 'tozero',
       },
-      ...(misfits && {
+      ...(residuals && {
         yaxis2: {
-          title: { text: 'Misfit', font: text },
+          title: { text: 'Residual', font: text },
           domain: [0, 0.27],
-          rangemode: 'tozero',
+          exponentformat: 'e',
           tickfont: { size: 10, color: colors.text },
           gridcolor: colors.grid,
-          zeroline: false,
+          zeroline: true,
+          zerolinecolor: colors.text,
           nticks: 4,
         },
       }),

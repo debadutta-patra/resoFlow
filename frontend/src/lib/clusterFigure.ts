@@ -16,8 +16,6 @@ export interface ClusterSurface {
   /** Lowest and highest data point of the cluster over all planes. */
   intensity_range: [number, number] | null;
   noise_sigma: number | null;
-  /** RMS residual in units of the noise. */
-  misfit: number | null;
   /** Largest residual as a fraction of the strongest data point. */
   largest_residual: number | null;
   peaks: { assignment: string; x_ppm: number; y_ppm: number; height?: number | null }[];
@@ -37,7 +35,6 @@ export function surfaceFromClusterFit(reply: any): ClusterSurface {
     residuals: reply.residuals,
     intensity_range: null,
     noise_sigma: null,
-    misfit: null,
     largest_residual: null,
     peaks: (reply.peak_annotations ?? []).map((peak: any) => ({
       assignment: peak.label,
@@ -119,20 +116,10 @@ export function wireframe(x: number[], y: number[], z: Grid) {
   return line;
 }
 
-/** Residuals in units of the noise when it is known, and the symmetric limit of their colours. */
-export function residualScale(surface: ClusterSurface): { values: Grid; limit: number; label: string } {
-  const noise = surface.noise_sigma;
-  const values = noise
-    ? surface.residuals.map(row => row.map(value => (value == null ? null : value / noise)))
-    : surface.residuals;
-  const [low, high] = gridRange(values);
-  const largest = Math.max(Math.abs(low), Math.abs(high));
-  // Residuals that are only noise stay pale instead of filling the scale.
-  return {
-    values,
-    limit: noise ? Math.max(5, largest) : largest || 1,
-    label: noise ? 'Residual<br>(× noise)' : 'Residual',
-  };
+/** Symmetric limit of the residual colours. Residuals that are only noise stay pale. */
+export function residualLimit(surface: ClusterSurface): number {
+  const [low, high] = gridRange(surface.residuals);
+  return Math.max(Math.abs(low), Math.abs(high), 5 * (surface.noise_sigma ?? 0)) || 1;
 }
 
 const residualColorscale = ([low, zero, high]: FigureColors['residual']) => [
@@ -175,10 +162,9 @@ function labelledPeaks(surface: ClusterSurface, chosen?: string) {
 
 export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, lockScale: boolean, chosen?: string) {
   const { x_ppm: x, y_ppm: y, experimental, model } = surface;
-  const residual = residualScale(surface);
+  const residualMax = residualLimit(surface);
   const [low, high] = intensityRange(surface, lockScale);
   const pad = (high - low) * 0.05 || 1;
-  const unit = surface.noise_sigma ? ' × noise' : '';
 
   const axis = (title: string) => ({
     title: { text: title, font: { size: 13, color: colors.text } },
@@ -203,20 +189,20 @@ export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, loc
         x,
         y,
         z: model,
-        surfacecolor: residual.values,
+        surfacecolor: surface.residuals,
         colorscale: residualColorscale(colors.residual),
-        cmin: -residual.limit,
-        cmax: residual.limit,
+        cmin: -residualMax,
+        cmax: residualMax,
         opacity: 0.75,
         lighting: { ambient: 0.9, diffuse: 0.2, specular: 0 },
         contours: { x: { highlight: false }, y: { highlight: false }, z: { highlight: false } },
-        colorbar: colorbar(residual.label, colors),
+        colorbar: colorbar('Residual', colors),
         text: model.map((row, j) =>
           row.map((value, i) =>
             value == null
               ? ''
               : `${x[i].toFixed(3)}, ${y[j].toFixed(2)} ppm<br>data ${experimental[j][i]?.toExponential(2)}` +
-                `<br>fit ${value.toExponential(2)}<br>residual ${formatResidual(residual.values[j][i])}${unit}`,
+                `<br>fit ${value.toExponential(2)}<br>residual ${surface.residuals[j][i]?.toExponential(2)}`,
           ),
         ),
         hoverinfo: 'text',
@@ -269,9 +255,6 @@ export function surfaceFigure(surface: ClusterSurface, colors: FigureColors, loc
   };
 }
 
-const formatResidual = (value: number | null) =>
-  value == null ? '—' : Math.abs(value) < 1000 ? value.toFixed(1) : value.toExponential(2);
-
 export type ContourPanel = 'experimental' | 'model' | 'residuals';
 
 export function contourFigure(
@@ -284,8 +267,8 @@ export function contourFigure(
   const peaks = drawnPeaks(surface);
   const labels = new Set(labelledPeaks(surface, chosen));
   const isResidual = panel === 'residuals';
-  const residual = residualScale(surface);
-  const [zmin, zmax] = isResidual ? [-residual.limit, residual.limit] : intensityRange(surface, lockScale);
+  const residualMax = residualLimit(surface);
+  const [zmin, zmax] = isResidual ? [-residualMax, residualMax] : intensityRange(surface, lockScale);
   const markers = {
     type: 'scatter',
     mode: 'markers+text',
@@ -305,14 +288,14 @@ export function contourFigure(
         type: 'contour',
         x: surface.x_ppm,
         y: surface.y_ppm,
-        z: isResidual ? residual.values : surface[panel],
+        z: surface[panel],
         zmin,
         zmax,
         autocontour: false,
         contours: { coloring: 'fill', start: zmin, end: zmax, size: (zmax - zmin) / 16 || 1 },
         line: { width: 0.5 },
         colorscale: isResidual ? residualColorscale(colors.residual) : 'Viridis',
-        colorbar: colorbar(isResidual ? residual.label : 'Intensity', colors),
+        colorbar: colorbar(isResidual ? 'Residual' : 'Intensity', colors),
       },
       ...(isResidual ? [] : [markers]),
     ],

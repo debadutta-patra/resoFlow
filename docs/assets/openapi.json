@@ -1158,17 +1158,6 @@
             ],
             "title": "Largest Residual"
           },
-          "misfit": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Misfit"
-          },
           "model": {
             "items": {
               "items": {
@@ -1887,145 +1876,6 @@
         "title": "ErrorMethod",
         "type": "string"
       },
-      "ExportPDFRequest": {
-        "description": "Request to export all cluster fits as a PDF.",
-        "properties": {
-          "clustering_method": {
-            "default": "auto",
-            "title": "Clustering Method",
-            "type": "string"
-          },
-          "dims": {
-            "default": [
-              0,
-              1,
-              2
-            ],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Dims",
-            "type": "array"
-          },
-          "fit_method": {
-            "default": "leastsq",
-            "enum": [
-              "leastsq",
-              "least_squares",
-              "powell"
-            ],
-            "title": "Fit Method",
-            "type": "string"
-          },
-          "lineshape": {
-            "default": "PV",
-            "title": "Lineshape",
-            "type": "string"
-          },
-          "max_cluster_size": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Max Cluster Size"
-          },
-          "noise": {
-            "anyOf": [
-              {
-                "type": "null"
-              },
-              {
-                "type": "number"
-              }
-            ],
-            "title": "Noise"
-          },
-          "peaklist_format": {
-            "default": "pipe",
-            "title": "Peaklist Format",
-            "type": "string"
-          },
-          "peaks": {
-            "anyOf": [
-              {
-                "items": {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Peaks"
-          },
-          "processors": {
-            "default": 1,
-            "title": "Processors",
-            "type": "integer"
-          },
-          "results": {
-            "items": {
-              "additionalProperties": true,
-              "type": "object"
-            },
-            "title": "Results",
-            "type": "array"
-          },
-          "struc_el": {
-            "default": "disk",
-            "title": "Struc El",
-            "type": "string"
-          },
-          "struc_size": {
-            "default": [
-              3
-            ],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Struc Size",
-            "type": "array"
-          },
-          "to_fix": {
-            "default": [
-              "fraction",
-              "sigma",
-              "center"
-            ],
-            "items": {
-              "type": "string"
-            },
-            "title": "To Fix",
-            "type": "array"
-          },
-          "use_persistent_peaktable": {
-            "default": false,
-            "title": "Use Persistent Peaktable",
-            "type": "boolean"
-          },
-          "x_radius_ppm": {
-            "default": 0.04,
-            "title": "X Radius Ppm",
-            "type": "number"
-          },
-          "y_radius_ppm": {
-            "default": 0.4,
-            "title": "Y Radius Ppm",
-            "type": "number"
-          }
-        },
-        "required": [
-          "results"
-        ],
-        "title": "ExportPDFRequest",
-        "type": "object"
-      },
       "FetchStructureRequest": {
         "properties": {
           "id": {
@@ -2139,32 +1989,36 @@
             ],
             "title": "Message"
           },
-          "misfits": {
-            "additionalProperties": {
-              "items": {
-                "anyOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "type": "number"
-                  }
-                ]
-              },
-              "type": "array"
-            },
-            "title": "Misfits",
-            "type": "object"
-          },
           "n_planes": {
             "title": "N Planes",
             "type": "integer"
+          },
+          "noise_sigma": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Noise Sigma"
+          },
+          "residuals": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/PeakResiduals"
+              },
+              "type": "array"
+            },
+            "title": "Residuals",
+            "type": "object"
           }
         },
         "required": [
           "n_planes",
           "axis",
-          "misfits"
+          "residuals"
         ],
         "title": "FittedPlanesResponse",
         "type": "object"
@@ -2329,6 +2183,24 @@
           "created_at"
         ],
         "title": "JobStatus",
+        "type": "object"
+      },
+      "LargestResidual": {
+        "properties": {
+          "plane": {
+            "title": "Plane",
+            "type": "integer"
+          },
+          "residual": {
+            "title": "Residual",
+            "type": "number"
+          }
+        },
+        "required": [
+          "plane",
+          "residual"
+        ],
+        "title": "LargestResidual",
         "type": "object"
       },
       "LinearPrediction": {
@@ -4127,6 +3999,40 @@
           "avg_chisqr"
         ],
         "title": "PeakFittingSummary",
+        "type": "object"
+      },
+      "PeakResiduals": {
+        "description": "Data minus fit of a peak, in the units of the spectrum.",
+        "properties": {
+          "at_top": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            },
+            "title": "At Top",
+            "type": "array"
+          },
+          "largest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LargestResidual"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "at_top"
+        ],
+        "title": "PeakResiduals",
         "type": "object"
       },
       "PlaneAxis": {
@@ -19699,7 +19605,7 @@
     },
     "/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/export-pdf": {
       "post": {
-        "description": "Export all fitted clusters as a multi-page PDF report.",
+        "description": "Data, fit and residuals of every cluster of the saved fit, as a multi-page PDF.",
         "operationId": "export_pdf_report_api_projects__project_uuid__spectra__spectrum_uuid__fitting_export_pdf_post",
         "parameters": [
           {
@@ -19721,16 +19627,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExportPDFRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {
@@ -20341,7 +20237,7 @@
     },
     "/api/projects/{project_uuid}/spectra/{spectrum_uuid}/fitting/results/planes": {
       "get": {
-        "description": "What each plane was recorded with, and how well every cluster was fitted in it.",
+        "description": "What each plane was recorded with, and the residual of every peak in it.",
         "operationId": "get_fitted_planes_api_projects__project_uuid__spectra__spectrum_uuid__fitting_results_planes_get",
         "parameters": [
           {

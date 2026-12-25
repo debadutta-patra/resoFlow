@@ -357,7 +357,7 @@ def get_fitted_planes(
     spectrum: models.Spectrum = Depends(get_spectrum),
     db: Session = Depends(database.get_db),
 ):
-    """What each plane was recorded with, and how well every cluster was fitted in it."""
+    """What each plane was recorded with, and the residual of every peak in it."""
     clusters = cluster_surfaces.group_by_cluster(
         cluster_surfaces.flatten_results(_load_saved_fit(spectrum, db).get("results", []))
     )
@@ -371,20 +371,23 @@ def get_fitted_planes(
                 authorize_or_http(ctx, path, PathCapability.READ, base_dir=base_dir, db=db)
 
     # The table and the profiles stay useful without the spectrum, so its absence is no error.
-    misfits, message = {}, None
+    residuals, noise, message = {}, None, None
     try:
-        misfits = cluster_surfaces.cluster_misfits(_open_fitted_spectrum(spectrum, db), clusters)
+        fitted = _open_fitted_spectrum(spectrum, db)
+        residuals = cluster_surfaces.peak_residuals(fitted, clusters)
+        noise = cluster_surfaces.fit_noise(fitted, clusters)
     except cluster_surfaces.SurfaceError as exc:
         message = str(exc)
     except HTTPException:
         raise
     except Exception:
-        logging.exception("Misfit calculation failed for spectrum %s", spectrum.spectrum_uuid)
+        logging.exception("Residual calculation failed for spectrum %s", spectrum.spectrum_uuid)
         message = "The spectrum could not be read. Please check server logs."
     return {
         "n_planes": n_planes,
         "axis": plane_axis(spectrum, n_planes),
-        "misfits": misfits,
+        "residuals": residuals,
+        "noise_sigma": noise,
         "message": message,
     }
 
@@ -420,28 +423,15 @@ def get_cluster_surface(
 
 @router.post("/export-pdf")
 def export_pdf_report(
-    request: schemas.ExportPDFRequest,
     spectrum: models.Spectrum = Depends(get_spectrum),
     db: Session = Depends(database.get_db),
 ):
-    """Export all fitted clusters as a multi-page PDF report."""
-
-    _authorize_spectrum_inputs(spectrum, db)
-
-    if not spectrum.file_path or not os.path.exists(spectrum.file_path):
-        raise HTTPException(status_code=400, detail="Spectrum file not found on disk.")
-    if not spectrum.peaklist_path or not os.path.exists(spectrum.peaklist_path):
-        raise HTTPException(status_code=400, detail="Peaklist file not found on disk.")
-
+    """Data, fit and residuals of every cluster of the saved fit, as a multi-page PDF."""
+    clusters = cluster_surfaces.group_by_cluster(
+        cluster_surfaces.flatten_results(_load_saved_fit(spectrum, db).get("results", []))
+    )
     try:
-        pdf_buffer = export_clusters_pdf(
-            spectrum_path=spectrum.file_path,
-            peaklist_path=spectrum.peaklist_path,
-            results=request.results,
-            peaklist_format=request.peaklist_format,
-            dims=request.dims,
-            lineshape=request.lineshape,
-        )
+        pdf_buffer = export_clusters_pdf(_open_fitted_spectrum(spectrum, db), clusters)
         return StreamingResponse(
             pdf_buffer,
             media_type="application/pdf",
@@ -449,6 +439,10 @@ def export_pdf_report(
                 "Content-Disposition": f"attachment; filename=spectrum_{spectrum.spectrum_uuid}_report.pdf"
             }
         )
+    except cluster_surfaces.SurfaceError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except HTTPException:
+        raise
     except Exception:
         logging.exception("PDF export failed for spectrum %s", spectrum.spectrum_uuid)
         raise HTTPException(

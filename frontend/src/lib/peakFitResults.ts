@@ -37,6 +37,8 @@ export interface FitPeak {
   id: number;
   assignment: string;
   clusterId: number | null;
+  /** Place among the peaks of its cluster, as in `FittedPlanes.residuals`. */
+  clusterIndex: number;
   /** Peaks fitted together with this one, itself included. */
   clusterSize: number;
   planes: Map<number, FitResultRow>;
@@ -49,11 +51,20 @@ export interface PlaneAxis {
   values: (number | null)[] | null;
 }
 
+/** Data − fit, in the units of the spectrum. */
+export interface PeakResiduals {
+  /** At the top of the peak, one value per plane. */
+  at_top: (number | null)[];
+  /** The one farthest from zero in the window of the peak, over all planes. */
+  largest: { plane: number; residual: number } | null;
+}
+
 export interface FittedPlanes {
   n_planes: number;
   axis: PlaneAxis;
-  /** Per cluster, the RMS residual of each plane in units of the noise. */
-  misfits: Record<string, (number | null)[]>;
+  /** Per cluster, one entry per peak. */
+  residuals: Record<string, PeakResiduals[]>;
+  noise_sigma: number | null;
   message: string | null;
 }
 
@@ -62,8 +73,8 @@ export type PeakSortKey =
   | 'cluster'
   | 'height'
   | 'amp'
-  | 'misfit'
-  | 'worst'
+  | 'residual'
+  | 'largest'
   | 'center_x_ppm'
   | 'center_y_ppm'
   | 'fwhm_x_hz'
@@ -79,6 +90,7 @@ export function flattenResults(results: any[]): FitResultRow[] {
 export function peaksFromRows(rows: FitResultRow[]): FitPeak[] {
   const peaks: FitPeak[] = [];
   const byName = new Map<string, FitPeak[]>();
+  const inCluster = new Map<number | null, number>();
   for (const row of rows) {
     const plane = row.plane ?? 0;
     const name = row.assignment ?? '—';
@@ -88,10 +100,14 @@ export function peaksFromRows(rows: FitResultRow[]): FitPeak[] {
     // Two peaks may carry one name; a second value for a plane belongs to the other peak.
     let peak = sameName.find(candidate => !candidate.planes.has(plane));
     if (!peak) {
+      const clusterId = row.clustid ?? null;
+      const clusterIndex = inCluster.get(clusterId) ?? 0;
+      inCluster.set(clusterId, clusterIndex + 1);
       peak = {
         id: peaks.length,
         assignment: name,
-        clusterId: row.clustid ?? null,
+        clusterId,
+        clusterIndex,
         clusterSize: row.memcnt ?? 1,
         planes: new Map(),
       };
@@ -103,19 +119,8 @@ export function peaksFromRows(rows: FitResultRow[]): FitPeak[] {
   return peaks;
 }
 
-export function misfitAt(planes: FittedPlanes | null, clusterId: number | null, plane: number): number | null {
-  return (clusterId != null && planes?.misfits[clusterId]?.[plane]) || null;
-}
-
-export function worstMisfit(
-  planes: FittedPlanes | null,
-  clusterId: number | null,
-): { plane: number; misfit: number } | null {
-  let worst: { plane: number; misfit: number } | null = null;
-  (clusterId != null ? planes?.misfits[clusterId] : undefined)?.forEach((misfit, plane) => {
-    if (misfit != null && (!worst || misfit > worst.misfit)) worst = { plane, misfit };
-  });
-  return worst;
+export function residualsOf(planes: FittedPlanes | null, peak: FitPeak | null): PeakResiduals | undefined {
+  return peak?.clusterId != null ? planes?.residuals[peak.clusterId]?.[peak.clusterIndex] : undefined;
 }
 
 /** Peaks the fit lost, each with the first plane it was lost in. */
@@ -126,16 +131,19 @@ export function lostPeaks(peaks: FitPeak[]): { peak: FitPeak; plane: number; pla
   });
 }
 
+const size = (value: number | null | undefined) => (value == null ? null : Math.abs(value));
+
 function sortValue(peak: FitPeak, key: PeakSortKey, plane: number, planes: FittedPlanes | null) {
   switch (key) {
     case 'assignment':
       return peak.assignment;
     case 'cluster':
       return peak.clusterId;
-    case 'misfit':
-      return misfitAt(planes, peak.clusterId, plane);
-    case 'worst':
-      return worstMisfit(planes, peak.clusterId)?.misfit ?? null;
+    // By size: the sign says only on which side of the data the fit lies.
+    case 'residual':
+      return size(residualsOf(planes, peak)?.at_top[plane]);
+    case 'largest':
+      return size(residualsOf(planes, peak)?.largest?.residual);
     default:
       return peak.planes.get(plane)?.[key] ?? null;
   }
@@ -188,11 +196,15 @@ const CSV_COLUMNS = [
 /** Every peak in every plane. Statistics that are not those of the plane are left out. */
 export function resultsCsv(rows: FitResultRow[], planes: FittedPlanes | null, hasStatistics: boolean): string {
   const axis = planes?.axis;
+  const residuals = new Map<FitResultRow, number | null | undefined>();
+  for (const peak of peaksFromRows(rows)) {
+    for (const [plane, row] of peak.planes) residuals.set(row, residualsOf(planes, peak)?.at_top[plane]);
+  }
   const header = [
     ...CSV_COLUMNS,
     'chisqr',
     'redchi',
-    'misfit_x_noise',
+    'residual',
     'problem',
     axis?.values ? `${axis.name} (${axis.unit})` : 'plane_value',
   ];
@@ -202,7 +214,7 @@ export function resultsCsv(rows: FitResultRow[], planes: FittedPlanes | null, ha
       ...CSV_COLUMNS.map(column => row[column]),
       hasStatistics ? row.chisqr : null,
       hasStatistics ? row.redchi : null,
-      misfitAt(planes, row.clustid ?? null, plane),
+      residuals.get(row),
       row.problem,
       axis?.values?.[plane],
     ];

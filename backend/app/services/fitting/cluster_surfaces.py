@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""Data and model of a fitted cluster in one plane, and how well each plane was fitted.
+"""Data and model of a fitted cluster in one plane, and the residual of every peak in every plane.
 
 Works from the saved fit and the spectrum alone: the saved rows hold every shape parameter and
 the fitting window, so neither the peak list nor the options of the fit are needed again.
@@ -109,16 +109,22 @@ class ClusterWindow:
         return not self.mask.any()
 
 
+def _starting_ellipse(peak: Dict[str, Any]) -> tuple:
+    return (
+        _first(peak, "X_AXISf", "center_x"),
+        _first(peak, "Y_AXISf", "center_y"),
+        _first(peak, "x_radius", "X_RADIUS"),
+        _first(peak, "y_radius", "Y_RADIUS"),
+    )
+
+
+def _ellipse(grid: np.ndarray, x: float, y: float, rx: float, ry: float) -> np.ndarray:
+    return ((grid[0] - x) / (rx or 1.0)) ** 2 + ((grid[1] - y) / (ry or 1.0)) ** 2 <= 1.0
+
+
 def cluster_window(peaks: Rows, plane_shape: Tuple[int, int]) -> ClusterWindow:
     """The fitting window: one ellipse per peak around its starting position."""
-    ellipses = []
-    for peak in peaks:
-        ellipses.append((
-            _first(peak, "X_AXISf", "center_x"),
-            _first(peak, "Y_AXISf", "center_y"),
-            _first(peak, "x_radius", "X_RADIUS"),
-            _first(peak, "y_radius", "Y_RADIUS"),
-        ))
+    ellipses = [_starting_ellipse(peak) for peak in peaks]
     if not ellipses or any(value is None for ellipse in ellipses for value in ellipse):
         raise SurfaceError("The saved fit has no fitting window for this cluster. Run the fit again.")
     xs, ys, rxs, rys = zip(*ellipses)
@@ -129,8 +135,8 @@ def cluster_window(peaks: Rows, plane_shape: Tuple[int, int]) -> ClusterWindow:
     )
     grid = np.array(np.meshgrid(np.arange(min_x, max_x), np.arange(min_y, max_y)))
     mask = np.zeros(grid.shape[1:], dtype=bool)
-    for x, y, rx, ry in ellipses:
-        mask |= ((grid[0] - x) / (rx or 1.0)) ** 2 + ((grid[1] - y) / (ry or 1.0)) ** 2 <= 1.0
+    for ellipse in ellipses:
+        mask |= _ellipse(grid, *ellipse)
     return ClusterWindow(slice(min_x, max_x), slice(min_y, max_y), mask, grid)
 
 
@@ -179,7 +185,6 @@ def cluster_surface(spectrum: Pseudo3D, planes: Dict[int, Rows], cluster_id: int
         "residuals": grid(residual),
         "intensity_range": [float(inside.min()), float(inside.max())],
         "noise_sigma": noise,
-        "misfit": _misfit(residual[window.mask], noise),
         "largest_residual": _largest(residual[window.mask], data[plane][window.mask]),
         "peaks": [
             {
@@ -193,19 +198,52 @@ def cluster_surface(spectrum: Pseudo3D, planes: Dict[int, Rows], cluster_id: int
     }
 
 
-def cluster_misfits(spectrum: Pseudo3D, clusters: Dict[int, Dict[int, Rows]]) -> Dict[int, List[Optional[float]]]:
-    """Misfit of every cluster in every plane."""
-    noise = _noise(spectrum, next(iter(clusters.values()))) if clusters else None
-    misfits: Dict[int, List[Optional[float]]] = {}
+def peak_residuals(spectrum: Pseudo3D, clusters: Dict[int, Dict[int, Rows]]) -> Dict[int, List[dict]]:
+    """Data minus model of every peak, per cluster in the order in which the saved rows name the peaks.
+
+    ``at_top`` has one value per plane. It does not see a wrong shape or an unknown neighbour, so
+    ``largest`` is the residual farthest from zero in the peak's own window, over all planes.
+    """
+    residuals: Dict[int, List[dict]] = {}
     for cluster_id, planes in clusters.items():
         _check_planes(spectrum, planes)
-        values: List[Optional[float]] = [None] * spectrum.data.shape[0]
         window = _checked_window(next(iter(planes.values())), spectrum)
+        found: Dict[Tuple[Any, int], dict] = {}
         for plane, peaks in planes.items():
             residual = spectrum.data[plane, window.y, window.x] - model_surface(peaks, window.grid)
-            values[plane] = _misfit(residual[window.mask], noise)
-        misfits[cluster_id] = values
-    return misfits
+            seen: Dict[Any, int] = defaultdict(int)
+            for peak in peaks:
+                name = peak.get("assignment")
+                key = (name, seen[name])  # two peaks may carry one name
+                seen[name] += 1
+                entry = found.setdefault(key, {"at_top": [None] * spectrum.data.shape[0], "largest": None})
+                entry["at_top"][plane] = _at_top(residual, window, peak)
+                inside = residual[_ellipse(window.grid, *_starting_ellipse(peak))]
+                if inside.size:
+                    value = float(inside[np.abs(inside).argmax()])
+                    if entry["largest"] is None or abs(value) > abs(entry["largest"]["residual"]):
+                        entry["largest"] = {"plane": plane, "residual": value}
+        residuals[cluster_id] = list(found.values())
+    return residuals
+
+
+def _at_top(residual: np.ndarray, window: ClusterWindow, peak: Dict[str, Any]) -> Optional[float]:
+    """The value at the data point nearest to the peak.
+
+    A lost peak can lie outside the window; its picked position shows what the fit misses there.
+    """
+    for keys in (("center_x", "center_y"), ("X_AXISf", "Y_AXISf")):
+        x, y = _first(peak, keys[0]), _first(peak, keys[1])
+        if x is None or y is None or not (math.isfinite(x) and math.isfinite(y)):
+            continue
+        row, column = round(y) - window.y.start, round(x) - window.x.start
+        if 0 <= row < window.mask.shape[0] and 0 <= column < window.mask.shape[1] and window.mask[row, column]:
+            return float(residual[row, column])
+    return None
+
+
+def fit_noise(spectrum: Pseudo3D, clusters: Dict[int, Dict[int, Rows]]) -> Optional[float]:
+    return _noise(spectrum, next(iter(clusters.values()))) if clusters else None
 
 
 def _noise(spectrum: Pseudo3D, planes: Dict[int, Rows]) -> Optional[float]:
@@ -224,11 +262,6 @@ def _checked_window(peaks: Rows, spectrum: Pseudo3D) -> ClusterWindow:
     if window.empty:
         raise SurfaceError("This cluster lies outside the spectrum. Run the fit again.")
     return window
-
-
-def _misfit(residual: np.ndarray, noise: Optional[float]) -> Optional[float]:
-    """Root-mean-square residual in units of the noise: about 1 when only noise is left."""
-    return float(np.sqrt(np.mean(np.square(residual, dtype=float))) / noise) if noise else None
 
 
 def _largest(residual: np.ndarray, data: np.ndarray) -> Optional[float]:

@@ -81,7 +81,7 @@ The **Loaded Peaks** table has a **Fit** checkbox on every row. Clearing it excl
 
 ## Reading the results
 
-**Peak Fitting Results** shows one plane at a time. A summary strip gives the number of peaks, clusters and planes, the median misfit, the mean reduced χ², the lineshape and the algorithm.
+**Peak Fitting Results** shows one plane at a time. A summary strip gives the number of peaks, clusters and planes, the median size of the residuals, the noise of the spectrum, the mean reduced χ², the lineshape and the algorithm.
 
 ### Choosing a plane
 
@@ -89,11 +89,14 @@ Move the **Plane** slider, or press ++left++ and ++right++. The slider also show
 
 ### The table
 
-The table has one row per peak. Height, amplitude and misfit are those of the chosen plane. Press ++up++ and ++down++ to go through the peaks, or click a column title to sort.
+The table has one row per peak. Height, amplitude and residual are those of the chosen plane. Press ++up++ and ++down++ to go through the peaks, or click a column title to sort.
 
-**Misfit** is the typical size of the residuals in the peak's cluster, divided by the noise of the spectrum. A value near 1 means that the model describes the data to within the noise. **Worst misfit** names the plane where the cluster fits least well; click it to go there. Peaks of one cluster are fitted together and share these values.
+A residual is data − fit, in the same units as the height. It is positive where the data lie above the fit.
 
-A strong peak can have a misfit well above 1 and still be fitted well, because a small error in its shape is large compared with the noise. Compare it with the **largest residual**, given as a percentage of the strongest point.
+- **Residual** is taken at the top of the peak. Compare it with the height, and with the **Noise** in the summary strip: residuals of up to about three times the noise are expected.
+- **Largest residual** is the largest one anywhere in the fitting window of the peak, over all planes; click it to go to its plane. It also shows a wrong shape or a neighbour that was not fitted, which the residual at the top can miss.
+
+Both columns are sorted by size, ignoring the sign. A strong peak has larger residuals than a weak one, because a small error in its shape counts for more. Above the figure, the largest residual of the cluster in the chosen plane is therefore given as a percentage of its strongest point.
 
 ### Lost peaks
 
@@ -107,7 +110,7 @@ Do not use the height and amplitude of a lost peak. Analyses that use the fit st
 
 A lost peak keeps its position in the saved peak table, so the next fit can start from there. If an older version saved a lost position, load the peaks from the peaklist file again.
 
-The check runs whenever results are opened, so it covers older fits too. A peak without a warning can still be fitted poorly: look at its misfit.
+The check runs whenever results are opened, so it covers older fits too. A peak without a warning can still be fitted poorly: look at its residuals.
 
 ### Data and fit
 
@@ -117,12 +120,14 @@ Next to the table, the selected cluster is drawn in the chosen plane.
 - **Contours** shows the data, the model and the residuals as separate plots.
 - **Same scale in all planes** keeps the height scale fixed, so that intensities can be compared between planes.
 
-Below it, the height and the misfit of the peak are plotted over all planes. Click a point to go to that plane.
+Below it, the height of the peak and the residual at its top are plotted over all planes. In a good fit the residuals scatter around zero. Click a point to go to that plane.
 
 ### Exporting
 
-- **Export CSV** downloads the values of every peak in every plane. The `problem` column says why a peak counts as lost.
-- **Export PDF Report** creates a formatted report.
+Both buttons are at the top of the results.
+
+- **Export CSV** downloads the values of every peak in every plane, with the residual at the top of the peak. The `problem` column says why a peak counts as lost.
+- **Export PDF report** draws the data, the fit and the residuals of every cluster, in the plane where the cluster is strongest.
 
 !!! note "Fits made with an older version"
     Older versions saved the χ² of the last plane for every plane. For such a fit the χ² is not shown; run the fit again to get it. Heights and amplitudes are not affected.

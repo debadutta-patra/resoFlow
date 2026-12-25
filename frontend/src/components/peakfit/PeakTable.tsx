@@ -4,8 +4,7 @@ import { AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   formatFixed,
   formatIntensity,
-  misfitAt,
-  worstMisfit,
+  residualsOf,
   type FitPeak,
   type FittedPlanes,
   type PeakSortKey,
@@ -14,8 +13,8 @@ import {
 const COLUMNS: { key: PeakSortKey; label: string; title?: string }[] = [
   { key: 'assignment', label: 'Peak' },
   { key: 'height', label: 'Height', title: 'In the chosen plane' },
-  { key: 'misfit', label: 'Misfit', title: 'RMS residual of the cluster in the chosen plane, in units of the noise. About 1 means only noise is left.' },
-  { key: 'worst', label: 'Worst misfit', title: 'Largest misfit over all planes, and the plane it is in' },
+  { key: 'residual', label: 'Residual', title: 'Data − fit at the top of the peak, in the chosen plane. Sorted by size, ignoring the sign.' },
+  { key: 'largest', label: 'Largest residual', title: 'Largest data − fit anywhere in the window of the peak, over all planes, and its plane' },
   { key: 'cluster', label: 'Cluster', title: 'Cluster, and how many peaks were fitted together' },
   { key: 'amp', label: 'Amplitude', title: 'Fitted volume in the chosen plane' },
   { key: 'center_x_ppm', label: 'X (ppm)' },
@@ -62,7 +61,8 @@ const PeakTable: React.FC<Props> = ({ peaks, selectedId, plane, planes, sort, on
       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
         {peaks.map(peak => {
           const row = peak.planes.get(plane);
-          const worst = worstMisfit(planes, peak.clusterId);
+          const residuals = residualsOf(planes, peak);
+          const largest = residuals?.largest;
           const isSelected = peak.id === selectedId;
           return (
             <tr
@@ -85,19 +85,19 @@ const PeakTable: React.FC<Props> = ({ peaks, selectedId, plane, planes, sort, on
                 )}
               </td>
               <td className="px-3 py-2" title={`± ${formatIntensity(row?.height_err)}`}>{formatIntensity(row?.height)}</td>
-              <td className="px-3 py-2">{formatFixed(misfitAt(planes, peak.clusterId, plane), 1)}</td>
+              <td className="px-3 py-2">{formatIntensity(residuals?.at_top[plane])}</td>
               <td className="px-3 py-1">
-                {worst ? (
+                {largest ? (
                   <button
                     type="button"
-                    title={`Show plane ${worst.plane}`}
+                    title={`Show plane ${largest.plane}`}
                     onClick={event => {
                       event.stopPropagation();
-                      onSelectPlane(peak, worst.plane);
+                      onSelectPlane(peak, largest.plane);
                     }}
                     className="px-1 -mx-1 py-1 rounded underline decoration-dotted underline-offset-2 hover:bg-slate-200 dark:hover:bg-slate-700"
                   >
-                    {worst.misfit.toFixed(1)} (plane {worst.plane})
+                    {formatIntensity(largest.residual)} (plane {largest.plane})
                   </button>
                 ) : (
                   '—'

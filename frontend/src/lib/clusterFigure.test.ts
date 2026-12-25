@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contourFigure, FIGURE_COLORS, residualScale, surfaceFigure, wireframe, type ClusterSurface } from './clusterFigure';
+import { contourFigure, FIGURE_COLORS, residualLimit, surfaceFigure, wireframe, type ClusterSurface } from './clusterFigure';
 import { profileFigure } from './planeProfile';
 import { peaksFromRows, type FittedPlanes } from './peakFitResults';
 
@@ -15,7 +15,6 @@ const surface: ClusterSurface = {
   residuals: [[10, -2], [null, -1]],
   intensity_range: [-40, 400],
   noise_sigma: 1,
-  misfit: 6,
   largest_residual: 0.1,
   peaks: [{ assignment: '10ALA', x_ppm: 8.5, y_ppm: 120, height: 110 }],
 };
@@ -29,18 +28,15 @@ describe('wireframe', () => {
   });
 });
 
-describe('residualScale', () => {
-  it('is symmetric and in units of the noise', () => {
-    expect(residualScale({ ...surface, noise_sigma: 2 })).toMatchObject({ limit: 5, values: [[5, -1], [null, -0.5]] });
-    expect(residualScale(surface).limit).toBe(10);
+describe('residualLimit', () => {
+  it('is the largest residual, in either direction', () => {
+    expect(residualLimit(surface)).toBe(10);
+    expect(residualLimit({ ...surface, residuals: [[1, -20]] })).toBe(20);
+    expect(residualLimit({ ...surface, noise_sigma: null })).toBe(10);
   });
 
   it('does not stretch pure noise over the whole scale', () => {
-    expect(residualScale({ ...surface, noise_sigma: 10 }).limit).toBe(5);
-  });
-
-  it('falls back to intensities when the noise is unknown', () => {
-    expect(residualScale({ ...surface, noise_sigma: null }).limit).toBe(10);
+    expect(residualLimit({ ...surface, noise_sigma: 10 })).toBe(50);
   });
 });
 
@@ -98,14 +94,15 @@ describe('profileFigure', () => {
   const planes: FittedPlanes = {
     n_planes: 3,
     axis: { name: 'Offset', unit: 'ppm', values: [null, 120, 110] },
-    misfits: { 1: [3, 1, 2] },
+    residuals: { 1: [{ at_top: [3, -1, 2], largest: null }] },
+    noise_sigma: 1,
     message: null,
   };
 
   it('sorts by plane value and draws the reference as a level', () => {
     const { data, layout } = profileFigure(peak, 1, planes, colors);
     expect(data[0]).toMatchObject({ x: [110, 120], y: [5, 4], customdata: [2, 1] });
-    expect(data[1].y).toEqual([2, 1]);
+    expect(data[1].y).toEqual([2, -1]);
     expect(layout.shapes[0]).toMatchObject({ y0: 10, y1: 10 });
   });
 

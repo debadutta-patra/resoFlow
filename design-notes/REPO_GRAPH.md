@@ -259,7 +259,7 @@ graph TD
 | `projects.py` | `/api/projects` | CRUD, `/import`, spectra CRUD, `/{p}/spectra/{s}/data` | `deps`, `json_sync`, `path_auth`, `path_utils` |
 | `dashboard.py` | `/api/users/me` | `/dashboard`, `/runs/active`, `/runs/{uuid}/cancel` | `models`, `chemex_runner.cancel_chemex_job` |
 | `fs.py` | `/api/fs` | `/browse`, `/read` (5 MB cap), `/mkdir`, `/validate` | `path_auth`, `path_utils`, `SENSITIVE_PATTERNS` |
-| `peak_fitting.py` | `/api/projects/{p}/spectra/{s}/fitting` | `/run`, cluster preview/recluster, single-cluster fit, PDF export, `/results` (marks lost peaks), `/results/planes` (axis + misfits), `/results/clusters/{c}/planes/{n}` (data, model, residuals) | `fitting.service`, `cluster_surfaces`, `fit_check`, `plane_axis`, `json_sync`, `path_auth` |
+| `peak_fitting.py` | `/api/projects/{p}/spectra/{s}/fitting` | `/run`, cluster preview/recluster, single-cluster fit, PDF export, `/results` (marks lost peaks), `/results/planes` (axis + residuals), `/results/clusters/{c}/planes/{n}` (data, model, residuals) | `fitting.service`, `cluster_surfaces`, `fit_check`, `plane_axis`, `json_sync`, `path_auth` |
 | `analysis.py` | `/api/projects/{p}/analysis` (+`/analysis` report router) | analysis CRUD, CEST/relaxation run + cancel, method/parameter TOML, statistics, report HTML/PDF, scoped async status polling, ZIP export | `method_emitter`, `cest_tasks`, `relaxation_tasks`, `reporting.*`, `export.*`, `statistics_engine`, `path_auth` |
 | `cpmg.py` | `/api/projects/{p}/analysis` | `/{a}/cpmg/config`, run, profiles, diagnostics | `chemex_registry`, `cpmg_tasks`, `cpmg_reduction`, `spin_system` |
 | `exchange.py` | `/api/projects/{p}/analysis/{a}/exchange` | combined CEST + CPMG: `/generate`, `/config`, `/profiles`, `/run`, `/stop`, `/logs`, `/restore`, `/preflight` | `exchange_tasks`, `experiments/*_builder`, `cest_sources`, `config_paths` |
@@ -284,7 +284,7 @@ graph TD
 | `job_liveness.py` | `PeakFitTaskProbe` (does Celery still hold tasks of a job), `is_quiet` | `celery_app`, `service` | `routers/dashboard` |
 | `io.py` | `Peaklist`, `PeaklistFormat`, `Pseudo3D`, `StrucEl` | `utils`, `fitting`, nmrglue | `service`, `plotting` |
 | `fitting.py` / `lineshapes.py` | lineshape models, `make_mask`, fit drivers | `constants` | `service`, `io` |
-| `cluster_surfaces.py` | `cluster_surface`, `cluster_misfits`, `spectrum_noise`: data, model and residuals of a saved fit, rebuilt from `peak_fitting` JSON and the spectrum | `io`, `fitting`, `lineshapes`, nmrglue | `routers/peak_fitting`, `service` |
+| `cluster_surfaces.py` | `cluster_surface`, `peak_residuals`, `spectrum_noise`: data, model and residuals of a saved fit, rebuilt from `peak_fitting` JSON and the spectrum | `io`, `fitting`, `lineshapes`, nmrglue | `routers/peak_fitting`, `service` |
 | `fit_check.py` | `peak_problem`, `mark_problems`: planes in which a fit lost its peak, found from the saved rows when they are read | — | `routers/peak_fitting` |
 | `plane_axis.py` | `plane_axis`: offset, CPMG frequency or delay of each plane, `None` when the list does not match | `experiments/{cest,cpmg}_builder`, `relaxation` | `routers/peak_fitting` |
 | `chemex_runner.py` | `run_chemex_job`, `cancel_chemex_job`, `is_chemex_container_running`, `reap_orphaned_chemex_containers`, `get_chemex_image_info` | `path_utils`, podman CLI/socket | `cest_tasks`, `cpmg_tasks`, `celery_app`, `dashboard` |

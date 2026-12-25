@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   flattenResults,
   lostPeaks,
-  misfitAt,
   peaksFromRows,
   planeValue,
+  residualsOf,
   resultsCsv,
   sortPeaks,
-  worstMisfit,
   type FittedPlanes,
 } from './peakFitResults';
 
@@ -19,7 +18,14 @@ const nested = [
 const planes: FittedPlanes = {
   n_planes: 2,
   axis: { name: 'Offset', unit: 'ppm', values: [null, 106.5] },
-  misfits: { 1: [1.1, 2.5], 2: [7.1, null] },
+  residuals: {
+    1: [
+      { at_top: [1, -2.5], largest: { plane: 1, residual: -6 } },
+      { at_top: [0.5, null], largest: { plane: 0, residual: 3 } },
+    ],
+    2: [{ at_top: [7, null], largest: { plane: 0, residual: 7 } }],
+  },
+  noise_sigma: 1,
   message: null,
 };
 
@@ -66,17 +72,18 @@ describe('sortPeaks', () => {
     expect(names('height', true, 1)).toEqual(['10ALA', '9LEU', '23ILE']);
   });
 
-  it('sorts by the worst misfit', () => {
-    expect(names('worst', false, 1)[0]).toBe('10ALA');
+  it('sorts residuals by size, not by sign', () => {
+    expect(names('largest', false, 1)).toEqual(['10ALA', '9LEU', '23ILE']);
+    expect(names('residual', false, 1)[0]).toBe('9LEU');
   });
 });
 
-it('finds misfits', () => {
-  expect(misfitAt(planes, 1, 1)).toBe(2.5);
-  expect(misfitAt(planes, 2, 1)).toBeNull();
-  expect(misfitAt(null, 1, 0)).toBeNull();
-  expect(worstMisfit(planes, 1)).toEqual({ plane: 1, misfit: 2.5 });
-  expect(worstMisfit(planes, 9)).toBeNull();
+it('finds the residuals of each peak of a cluster', () => {
+  const [, leu, ile] = peaksFromRows(flattenResults(nested));
+  expect(residualsOf(planes, leu)?.at_top).toEqual([1, -2.5]);
+  expect(residualsOf(planes, ile)?.at_top).toEqual([0.5, null]);
+  expect(residualsOf(null, leu)).toBeUndefined();
+  expect(residualsOf({ ...planes, residuals: {} }, leu)).toBeUndefined();
 });
 
 it('lists lost peaks with the first plane they were lost in', () => {
@@ -99,14 +106,14 @@ it('names what a plane was recorded with', () => {
 describe('resultsCsv', () => {
   const rows = flattenResults([{ assignment: 'A,1', clustid: 1, planes: [{ plane: 1, height: 5, chisqr: 3, redchi: 1.5 }] }]);
 
-  it('holds the plane value, statistics and misfit', () => {
+  it('holds the plane value, statistics and residual', () => {
     const [header, line] = resultsCsv(rows, planes, true).split('\n');
-    expect(header.endsWith('chisqr,redchi,misfit_x_noise,problem,Offset (ppm)')).toBe(true);
+    expect(header.endsWith('chisqr,redchi,residual,problem,Offset (ppm)')).toBe(true);
     expect(line.startsWith('"A,1",')).toBe(true);
-    expect(line.endsWith('3,1.5,2.5,,106.5')).toBe(true);
+    expect(line.endsWith('3,1.5,-2.5,,106.5')).toBe(true);
   });
 
   it('leaves out statistics that are those of another plane', () => {
-    expect(resultsCsv(rows, planes, false).split('\n')[1].endsWith(',,,2.5,,106.5')).toBe(true);
+    expect(resultsCsv(rows, planes, false).split('\n')[1].endsWith(',,,-2.5,,106.5')).toBe(true);
   });
 });
