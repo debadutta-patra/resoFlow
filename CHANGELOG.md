@@ -29,6 +29,11 @@
 
 ### Fixed
 
+- CPMG: after *Generate Data Files*, the previous list of experiment files was saved. Opening the page again before a run showed that list, and a run then used it. If you generated files again, left the page and ran the fit later, check the experiments of that fit.
+- Spectral density mapping forgot its R₂ source when a mapping that takes R₂,₀ from a CPMG fit was opened again.
+- After a peak fitting job failed, it could not be started again until the page was reloaded.
+- *Lower Threshold*, shown when a spectrum has no contours, did not draw the spectrum again.
+- A password that is too short turned the registration page blank, and an administrator saw "[object Object]". Both now say what is wrong with it.
 - The PDF report prepared after a fit was never used by the report button, which made it again after every restart.
 - When a session ended while a page was open, saving failed and logs stopped without saying why, and signing in again meant losing unsaved changes. The page now asks for the password in place, keeps the changes and finishes what was waiting.
 - The saved configuration of a CEST, CPMG or Exchange analysis could be lost. A save that was interrupted, or ran out of disk space, left a damaged file; CPMG and Exchange then opened with empty settings, and the next save erased the rest. A save now replaces the file whole or not at all, and a damaged file is reported and never overwritten.
