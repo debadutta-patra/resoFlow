@@ -794,7 +794,7 @@ const SpectraAnalysis: React.FC = () => {
                   <div><label className={labelClass}>Algorithm</label>
                     <select value={fitConfig.fit_method} onChange={e => updateFitConfig('fit_method', e.target.value)} className={inputClass}>
                       <option value="leastsq">L-M</option><option value="least_squares">Trust</option>
-                      <option value="nelder">Nelder</option><option value="powell">Powell</option>
+                      <option value="powell">Powell</option>
                     </select></div>
                 </div>
                 <div>

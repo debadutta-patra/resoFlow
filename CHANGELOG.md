@@ -25,7 +25,7 @@
 
 - Peak fits saved the χ², reduced χ², AIC and BIC of the last plane for every plane, and weighted them by the contour threshold instead of the noise. Run a fit again to correct them; heights and amplitudes were right.
 - Positions and widths that were free to change between planes were saved for the first plane only.
-- Peak fitting always used Levenberg–Marquardt, whatever algorithm was chosen, and reported the chosen one. The chosen algorithm now runs in every plane; fits made with the default are unchanged.
+- Peak fitting always used Levenberg–Marquardt, whatever algorithm was chosen, and reported the chosen one. The chosen algorithm now runs in every plane; fits made with the default are unchanged. Nelder–Mead is no longer offered, because it can lose a peak without an error message.
 - CEST and CPMG input files could not be written when a peak fit had no error for a height or amplitude.
 - The installer reported success while the API was still preparing its database. It and `resoflow restart` now wait for the API before they remove old images.
 - A short network problem no longer ends an image build: downloads are tried again for several minutes.
