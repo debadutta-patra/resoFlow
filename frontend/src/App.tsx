@@ -16,6 +16,7 @@ import StructureViewerPage from './pages/StructureViewer';
 import ProcessingRuns from './pages/ProcessingRuns';
 import ProcessingRunPage from './pages/ProcessingRun';
 import Layout from './components/Layout';
+import { SignInAgain } from './components/SignInAgain';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isLoading } = useAuth();
@@ -133,6 +134,7 @@ function App() {
           <AppRoutes />
         </BrowserRouter>
       </RunsProvider>
+      <SignInAgain />
     </AuthProvider>
   );
 }
