@@ -40,6 +40,7 @@ from ..services.path_auth import PathCapability, open_project_file
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
 from ..services.fitting.config_paths import confine_config_paths
+from ..services.fitting.run_dirs import read_config_file, write_config_file
 
 router = APIRouter(
     prefix="/api/projects/{project_uuid}/analysis",
@@ -59,14 +60,8 @@ def get_cpmg_config(
         require_project_dir(project, ctx, PathCapability.READ)
     run_dir = authorized_run_dir(analysis, "cpmg_fitting")
     config_path = os.path.join(run_dir, "cpmg_config.json")
-    if os.path.exists(config_path):
-        try:
-            with open_project_file(analysis.project, config_path, "r") as f:
-                data = json.load(f)
-            return {"config": normalize_chemex_config(data), "has_backup": analysis.has_backup}
-        except Exception:
-            pass
-    return {"config": None, "has_backup": analysis.has_backup}
+    config = read_config_file(analysis.project, config_path)
+    return {"config": normalize_chemex_config(config) if config else None, "has_backup": analysis.has_backup}
 
 
 @router.put("/{analysis_uuid}/cpmg/config")
@@ -81,16 +76,9 @@ def save_cpmg_config(
         require_project_dir(project, ctx, PathCapability.WRITE)
     run_dir = authorized_run_dir(analysis, "cpmg_fitting", PathCapability.WRITE, create=True)
     config_path = os.path.join(run_dir, "cpmg_config.json")
-    existing_config = {}
-    if os.path.exists(config_path):
-        try:
-            with open_project_file(analysis.project, config_path, "r") as f:
-                existing_config = json.load(f)
-        except Exception:
-            pass
+    existing_config = read_config_file(analysis.project, config_path)
     merged = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
-    with open_project_file(analysis.project, config_path, "w") as f:
-        json.dump(merged, f, indent=2)
+    write_config_file(analysis.project, config_path, merged)
     return {"status": "saved"}
 
 
@@ -131,13 +119,7 @@ def generate_cpmg_files(
     os.makedirs(experiments_dir, exist_ok=True)
 
     config_path = os.path.join(run_dir, "cpmg_config.json")
-    existing_cfg_temp = {}
-    if os.path.exists(config_path):
-        try:
-            with open_project_file(analysis.project, config_path, "r") as f:
-                existing_cfg_temp = normalize_chemex_config(json.load(f))
-        except Exception:
-            pass
+    existing_cfg_temp = normalize_chemex_config(read_config_file(analysis.project, config_path))
 
     selected_module = request.get("selected_module") or request.get("module_name") or existing_cfg_temp.get("selected_module") or "cpmg_15n_ip"
     
@@ -238,8 +220,7 @@ def generate_cpmg_files(
         "spectrum_ids": spectrum_ids,
     })
 
-    with open_project_file(analysis.project, config_path, "w") as f:
-        json.dump(existing_cfg_temp, f, indent=2)
+    write_config_file(analysis.project, config_path, existing_cfg_temp)
 
 
     params = json.loads(analysis.parameters) if analysis.parameters else {}
@@ -271,15 +252,7 @@ def get_cpmg_profiles(
         require_project_dir(project, ctx, PathCapability.READ)
     run_dir = authorized_run_dir(analysis, "cpmg_fitting")
     config_path = os.path.join(run_dir, "cpmg_config.json")
-    if os.path.exists(config_path):
-        try:
-            with open_project_file(analysis.project, config_path, "r") as f:
-                cfg = json.load(f)
-            if "profiles" in cfg:
-                return {"profiles": cfg["profiles"]}
-        except Exception:
-            pass
-    return {"profiles": []}
+    return {"profiles": read_config_file(analysis.project, config_path).get("profiles", [])}
 
 
 @router.get("/{analysis_uuid}/cpmg/diagnostics")
@@ -392,17 +365,10 @@ def run_cpmg_analysis(
     run_dir = authorized_run_dir(analysis, "cpmg_fitting", PathCapability.WRITE, create=True)
 
     config_path = os.path.join(run_dir, "cpmg_config.json")
-    existing_config = {}
-    if os.path.exists(config_path):
-        try:
-            with open_project_file(analysis.project, config_path, "r") as f:
-                existing_config = json.load(f)
-        except Exception:
-            pass
+    existing_config = read_config_file(analysis.project, config_path)
 
     existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
-    with open_project_file(analysis.project, config_path, "w") as f:
-        json.dump(existing_config, f, indent=2)
+    write_config_file(analysis.project, config_path, existing_config)
 
     # Clean up stale progress.json from prior run
     stale_progress = os.path.join(run_dir, "progress.json")

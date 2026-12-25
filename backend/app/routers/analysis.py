@@ -51,7 +51,7 @@ from ..services.inspection.cest_sources import sync_masks_into_experiments, writ
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
 from ..services.fitting.config_paths import confine_config_paths, read_experiment_toml, data_file_allowed
-from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config
+from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config, read_config_file, write_config_file
 from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse, Response
 from ..services.processing.records import spectra_processing
 from ..services.reporting.model import build_report_model
@@ -710,16 +710,12 @@ def run_cest_analysis(
 
     # Update config for later retrieval (merging with existing data config)
     config_path = os.path.join(run_dir, "config.json")
-    existing_config = {}
-    if os.path.exists(config_path):
-        with open_project_file(analysis.project, config_path, "r") as f:
-            existing_config = json.load(f)
+    existing_config = read_config_file(analysis.project, config_path)
     
     # Merge new fit parameters into config
     existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
     
-    with open_project_file(analysis.project, config_path, "w") as f:
-        json.dump(existing_config, f, indent=2)
+    write_config_file(analysis.project, config_path, existing_config)
 
     import uuid
     task_id = str(uuid.uuid4())
@@ -871,8 +867,7 @@ def get_cest_config(
     if not os.path.exists(config_path):
         return {"config": None, "has_backup": False}
 
-    with open_project_file(analysis.project, config_path, "r") as f:
-        config = json.load(f)
+    config = read_config_file(analysis.project, config_path)
     
     output_bak = os.path.join(run_dir, "Output_bak")
     return {"config": normalize_chemex_config(config), "has_backup": os.path.exists(output_bak)}
@@ -1112,10 +1107,7 @@ def save_cest_config(
     run_dir = authorized_run_dir(analysis, "cest_fitting", PathCapability.WRITE, create=True)
 
     config_path = os.path.join(run_dir, "config.json")
-    existing_config = {}
-    if os.path.exists(config_path):
-        with open_project_file(analysis.project, config_path, "r") as f:
-            existing_config = json.load(f)
+    existing_config = read_config_file(analysis.project, config_path)
 
     existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
 
@@ -1140,8 +1132,7 @@ def save_cest_config(
         write_experiment_tomls(updated_exps, run_dir)
         existing_config["generatedExperiments"] = updated_exps
 
-    with open_project_file(analysis.project, config_path, "w") as f:
-        json.dump(existing_config, f, indent=2)
+    write_config_file(analysis.project, config_path, existing_config)
 
     params = json.loads(analysis.parameters) if analysis.parameters else {}
     params["config_path"] = config_path
@@ -2097,8 +2088,7 @@ def get_cest_profiles(
     if not os.path.exists(config_path):
         return {"profiles": []}
 
-    with open_project_file(analysis.project, config_path, "r") as f:
-        config = json.load(f)
+    config = read_config_file(analysis.project, config_path)
 
     data_files = config.get("data_files", {})
     grouped_profiles = {}  # residue -> list of experiment data
@@ -2218,13 +2208,7 @@ def generate_cest_files(
     hsqc_shifts: dict = {}
 
     config_path = os.path.join(run_dir, "config.json")
-    existing_cfg_temp = {}
-    if os.path.exists(config_path):
-        try:
-            with open_project_file(analysis.project, config_path, "r") as f:
-                existing_cfg_temp = json.load(f)
-        except Exception:
-            pass
+    existing_cfg_temp = read_config_file(analysis.project, config_path)
 
     module_name = request.get("selected_module") or request.get("module_name") or existing_cfg_temp.get("selected_module") or "cest_15n"
     
@@ -2326,10 +2310,7 @@ def generate_cest_files(
         error_detail = "Failed to generate CEST data files. " + " ".join(skipped_reasons)
         raise HTTPException(status_code=400, detail=error_detail)
 
-    existing_config = {}
-    if os.path.exists(config_path):
-        with open_project_file(analysis.project, config_path, "r") as f:
-            existing_config = json.load(f)
+    existing_config = read_config_file(analysis.project, config_path)
 
     existing_config["data_files"] = generated_data_files
     existing_config["experiments_dir"] = experiments_dir
@@ -2341,8 +2322,7 @@ def generate_cest_files(
     existing_config["use_height"] = bool(request.get("use_height", False))
     write_experiment_tomls(sync_masks_into_experiments(existing_config), run_dir)
 
-    with open_project_file(analysis.project, config_path, "w") as f:
-        json.dump(existing_config, f, indent=2)
+    write_config_file(analysis.project, config_path, existing_config)
 
 
     # Update analysis parameters for frontend

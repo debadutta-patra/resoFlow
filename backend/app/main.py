@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from . import models, database
+from .services.fitting.run_dirs import ConfigDamagedError
 from .services.processing.errors import ProcessingError
 from .services.path_auth import PathAuthError
 from .routers import (
@@ -57,6 +58,11 @@ def handle_path_auth_error(_request: Request, exc: PathAuthError):
 
 @app.exception_handler(ProcessingError)
 def handle_processing_error(_request: Request, exc: ProcessingError):
+    return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
+
+
+@app.exception_handler(ConfigDamagedError)
+def handle_damaged_config(_request: Request, exc: ConfigDamagedError):
     return JSONResponse(status_code=exc.status_code, content={"detail": str(exc)})
 
 
