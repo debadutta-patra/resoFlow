@@ -1,7 +1,11 @@
-import os
 import json
-import unittest
 import math
+import os
+import unittest
+from pathlib import Path
+
+import pytest
+
 from app.services.fitting.chemex_parser import (
     parse_fitted_toml_content,
     parse_statistics_toml,
@@ -9,6 +13,65 @@ from app.services.fitting.chemex_parser import (
     parse_chemex_run_parameters,
     evaluate_source_compatibility,
 )
+
+FIXTURES = Path(__file__).parent / "fixtures" / "chemex_trees"
+
+
+def test_parse_global_run():
+    """A CEST grid search followed by a fit, with one kex and pB for three residues."""
+    res = parse_chemex_run_parameters(str(FIXTURES / "cest_step_grid"))
+    assert res["fit_mode"] == "global"
+    assert res["globals"]["kex_ab"]["value"] == pytest.approx(379.269)
+    assert res["globals"]["pb"]["value"] == pytest.approx(0.00353022)
+
+    assert set(res["residues"]) == {"14N", "55N", "65N"}
+    dw = res["residues"]["14N"]["dw_ab"]
+    assert (dw["value"], dw["err"]) == pytest.approx((6.62457, 0.0691168))
+    assert res["fields_mhz"] == [600.3]
+
+    assert res["statistics"]["chi2"] == pytest.approx(709.255)
+    assert res["statistics"]["chi2_red"] == pytest.approx(1.86156)
+
+
+def test_parse_individual_run(tmp_path):
+    """Each residue has its own kex and pB, in folders named like ChemEx names them.
+
+    The number before the residue counts the groups. Here it is the number of another residue, so
+    that a mix-up of the two would show.
+    """
+    # Residue: kex, pB and dw with their errors. ChemEx gives no error for the last one.
+    fits = {
+        "A3": ((400.0, 10.0), (0.010, 0.001), (2.5, 0.1)),
+        "G1": ((500.0, 20.0), (0.020, 0.002), (-1.5, 0.2)),
+        "L2": ((900.0, None), (0.030, None), (0.5, None)),
+    }
+
+    def line(key, value, err):
+        return f"{key} = {value:.5e} # " + (f"±{err:.5e}" if err else "(error not calculated)")
+
+    for number, (residue, (kex, pb, dw)) in enumerate(fits.items(), start=1):
+        parameters = tmp_path / "Output" / "Groups" / f"{number}_{residue}" / "Parameters"
+        parameters.mkdir(parents=True)
+        (parameters / "fitted.toml").write_text("\n".join([
+            "[DW_AB]", line(f"{residue}N", *dw), "[KEX_AB]", line(residue, *kex), "[PB]", line(residue, *pb),
+        ]))
+        (parameters / "fixed.toml").write_text(f"[CS_A]\n{residue}N = 1.20000e+02 # (fixed)\n")
+
+    res = parse_chemex_run_parameters(str(tmp_path))
+    assert res["fit_mode"] == "individual"
+    assert set(res["residues"]) == {"A3N", "G1N", "L2N"}
+    for residue, (kex, pb, dw) in fits.items():
+        values = res["residues"][f"{residue}N"]
+        assert (values["kex_ab"]["value"], values["kex_ab"]["err"]) == kex
+        assert (values["pb"]["value"], values["pb"]["err"]) == pb
+        assert (values["dw_ab"]["value"], values["dw_ab"]["err"]) == dw
+        assert values["cs_b"]["value"] == pytest.approx(120.0 + dw[0])
+
+    # The run as a whole: the mean weighted by the errors, and the spread over all residues.
+    kex = res["globals"]["kex_ab"]
+    assert (kex["value"], kex["err"]) == pytest.approx((420.0, 80**0.5))
+    assert (kex["stats"]["median"], kex["stats"]["count"], kex["stats"]["valid_err_count"]) == (500.0, 3, 2)
+    assert res["globals"]["pb"]["value"] == pytest.approx(0.012)
 
 
 class TestChemExParser(unittest.TestCase):
@@ -84,39 +147,6 @@ PB = 0.05 # (fixed)
         self.assertEqual(stats_no_err["median"], 20.0)
         self.assertEqual(stats_no_err["min"], 10.0)
         self.assertEqual(stats_no_err["max"], 30.0)
-
-    def test_parse_real_global_run(self):
-        run_dir = "/home/debadutta/Documents/test/cest_fitting/ba38acbb-3055-4a52-a228-9977a0d8d903"
-        if not os.path.exists(run_dir) or not os.path.exists(os.path.join(run_dir, "Output", "parameters.toml")):
-            self.skipTest("Test run Output directory not ready or in progress")
-
-        res = parse_chemex_run_parameters(run_dir)
-        self.assertEqual(res["fit_mode"], "global")
-        self.assertIn("kex_ab", res["globals"])
-        self.assertGreater(res["globals"]["kex_ab"]["value"], 0.0)
-        self.assertGreater(res["globals"]["pb"]["value"], 0.0)
-
-        self.assertGreaterEqual(len(res["residues"]), 3)
-        self.assertIn("14N", res["residues"])
-        self.assertIn("55N", res["residues"])
-        self.assertIn("65N", res["residues"])
-        self.assertGreater(res["residues"]["14N"]["dw_ab"]["value"], 0.0)
-
-        self.assertGreater(res["statistics"]["chi2_red"], 0.0)
-
-
-
-    def test_parse_real_individual_run(self):
-        run_dir = "/home/debadutta/Documents/drb2d1_relaxation/high_conc/drb2d1/cest_fitting/785a5349-2366-43df-acc4-fb51a44a03af"
-        if not os.path.exists(run_dir):
-            self.skipTest("Test run directory not found")
-
-        res = parse_chemex_run_parameters(run_dir)
-        self.assertEqual(res["fit_mode"], "individual")
-        self.assertIn("kex_ab", res["globals"])
-        self.assertIsNotNone(res["globals"]["kex_ab"]["stats"])
-        self.assertGreater(res["globals"]["kex_ab"]["stats"]["median"], 0)
-        self.assertGreaterEqual(len(res["residues"]), 50)
 
     def test_evaluate_source_compatibility(self):
         base_target = {
