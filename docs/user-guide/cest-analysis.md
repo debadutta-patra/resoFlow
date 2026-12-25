@@ -57,7 +57,7 @@ Pick CEST shows each residue's profile, I/I0 against offset, for every B1 field.
 Use the profile filter controls to leave out planes or offset ranges:
 
 - **Exclude planes** by index, for example a plane affected by an artefact.
-- **Exclude offset ranges** by centre offset and bandwidth in Hz.
+- **Exclude offset ranges** by centre offset and bandwidth in Hz. By default the range at the resonance, one B1 wide, is left out. Remove every range to use all points, or press **Reset** to bring the default back.
 
 ChemEx filters points per experiment, not per residue, so a mask removes that plane for every residue of that B1 experiment. Masks change only the generated experiment file (`filter_planes`); raw data files are never modified.
 

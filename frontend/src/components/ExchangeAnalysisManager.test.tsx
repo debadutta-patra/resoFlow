@@ -94,6 +94,39 @@ describe('ExchangeAnalysisManager', () => {
     expect((checkboxes[0] as HTMLInputElement).checked).toBe(true);
   });
 
+  it('brings back the saved setup and generates with it', async () => {
+    const api = (await import('../services/api')).default;
+    const setup = {
+      spectrum_ids: [1, 2],
+      b1_distribution: { type: 'gaussian', scale: 0.2, res: 9 },
+      filter_offsets: [[0, 40]],
+      filter_offsets_by_spectrum: { 2: [[0, 77]] },
+      filter_planes: [3],
+      data_error: 'scatter',
+      cpmg_data_error: 'file',
+      cpmg_time_t2: 0.03,
+      cpmg_carrier: 121.5,
+    };
+    mockExchangeConfig(api, setup);
+    const spectra = [
+      { id: 1, name: 'cpmg.ft2', experiment_type: 'CPMG', b0: 600, t_relax: 0.05 },
+      { id: 2, name: 'cest.ft2', experiment_type: 'CEST', b0: 600, b1: 30 },
+    ];
+    render(<ExchangeAnalysisManager projectUuid="proj-123" analysis={baseAnalysis} availableSpectra={spectra} onUpdate={vi.fn()} />);
+
+    expect(await screen.findByDisplayValue('0.03')).toBeDefined();
+    expect(screen.getByDisplayValue('121.5')).toBeDefined();
+    expect((screen.getByLabelText('Uncertainty Error Mode') as HTMLSelectElement).value).toBe('file');
+    // The spectrum's own time, which is used in place of the one in the form.
+    expect(screen.getByText('T-Relax: 0.05 s')).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Generate Experiment Files' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(
+      expect.stringContaining('/exchange/generate'),
+      expect.objectContaining(setup)
+    ));
+  });
+
   it('handles empty or missing spectra gracefully', () => {
     render(
       <ExchangeAnalysisManager

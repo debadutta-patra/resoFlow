@@ -1,5 +1,6 @@
 import json
 import os
+import tomllib
 from unittest.mock import patch, MagicMock
 import pytest
 from sqlalchemy import create_engine
@@ -294,3 +295,96 @@ def test_exchange_logs_include_progress_and_status(db_session):
     assert res["logs"] == "hello\n"
     assert res["status"] == "SETUP"
     assert res["progress"]["step"]["name"] == "GLOBAL_FIT"
+
+
+# ── The values of the setup form ─────────────────────────────────────────
+
+SETUP = {
+    "b1_distribution": {"type": "gaussian", "scale": 0.2, "res": 9},
+    "filter_planes": [2],
+    "data_error": "scatter",
+    "cpmg_data_error": "file",
+    "cpmg_time_t2": 0.03,
+    "cpmg_carrier": 121.5,
+}
+
+
+def _fitted_spectra(db, project, tmp_path, **cpmg):
+    """A CEST and a CPMG spectrum with peak fits, ready for the real builders."""
+    peak = {"assignment": "G2N", "center_x_ppm": 8.5, "center_y_ppm": 118.0}
+    planes = [{"plane": i, "height": v, "height_err": 5.0, "amp": v, "amp_err": 5.0}
+              for i, v in enumerate([1000.0, 800.0, 850.0, 950.0])]
+    results = tmp_path / "fit.json"
+    results.write_text(json.dumps({"results": [{**peak, "planes": planes}]}))
+    offsets = tmp_path / "f3list"
+    offsets.write_text("0.0\n100.0\n200.0\n300.0\n")
+    common = {"project_id": project.id, "is_fitted": True, "b0": 600.0, "results_json_path": str(results)}
+    cest = models.Spectrum(name="cest.ft2", experiment_type="CEST", b1=30.0, carrier=117.0, t_relax=0.5,
+                           f3list_path=str(offsets), **common)
+    cpmg = models.Spectrum(name="cpmg.ft2", experiment_type="CPMG", **common, **cpmg)
+    db.add_all([cest, cpmg])
+    db.commit()
+    return cest, cpmg
+
+
+def _generate(db_session, spectra, **request):
+    db, user, _, analysis = db_session
+    res = generate_exchange_files(
+        request={"spectrum_ids": [s.id for s in spectra], **request}, analysis=analysis, db=db, current_user=user)
+    return {e["type"]: tomllib.loads(e["toml_content"]) for e in res["experiments"]}, res
+
+
+def test_setup_values_reach_the_experiment_files(db_session, tmp_path):
+    spectra = _fitted_spectra(db_session[0], db_session[2], tmp_path)
+    files, res = _generate(db_session, spectra, **SETUP)
+
+    assert files["CEST"]["experiment"]["b1_distribution"] == SETUP["b1_distribution"]
+    assert files["CEST"]["data"]["filter_planes"] == [2]
+    assert files["CEST"]["data"]["error"] == "scatter"
+    assert files["CPMG"]["data"]["error"] == "file"
+    # Neither is stored with the spectrum, so the form's values are used, also for R2eff.
+    assert files["CPMG"]["experiment"]["time_t2"] == 0.03
+    assert files["CPMG"]["experiment"]["carrier"] == 121.5
+    assert res["cpmg_profiles"][0]["experiments"][0]["time_t2"] == 0.03
+
+
+def test_a_cpmg_spectrum_keeps_its_own_time_and_carrier(db_session, tmp_path):
+    spectra = _fitted_spectra(db_session[0], db_session[2], tmp_path, t_relax=0.05, carrier=118.0)
+    files, _ = _generate(db_session, spectra, **SETUP)
+
+    assert files["CPMG"]["experiment"]["time_t2"] == 0.05
+    assert files["CPMG"]["experiment"]["carrier"] == 118.0
+
+
+def test_generating_saves_the_setup(db_session, tmp_path):
+    _, user, project, analysis = db_session
+    spectra = _fitted_spectra(db_session[0], project, tmp_path)
+    offsets = {str(spectra[0].id): [[0.0, 77.0]]}
+    _generate(db_session, spectra, **SETUP, filter_offsets_by_spectrum=offsets)
+
+    saved = get_exchange_config(analysis=analysis, current_user=user)
+    assert {k: saved[k] for k in SETUP} == SETUP
+    assert saved["filter_offsets_by_spectrum"] == offsets
+
+    # A value left out keeps what was saved; one that was cleared stays cleared.
+    files, _ = _generate(db_session, spectra, filter_planes=[], filter_offsets_by_spectrum={})
+    assert files["CPMG"]["experiment"]["time_t2"] == 0.03
+    assert "filter_planes" not in files["CEST"]["data"]
+    assert files["CEST"]["data"]["filter_offsets"] == [[0.0, 30.0]]
+
+
+def test_cpmg_files_do_not_take_the_error_mode_of_the_cest_data(db_session, tmp_path):
+    spectra = _fitted_spectra(db_session[0], db_session[2], tmp_path)
+    files, _ = _generate(db_session, spectra, data_error="scatter")
+
+    assert files["CEST"]["data"]["error"] == "scatter"
+    assert files["CPMG"]["data"]["error"] == "duplicates"
+
+
+def test_removing_every_offset_filter_leaves_nothing_out(db_session, tmp_path):
+    spectra = _fitted_spectra(db_session[0], db_session[2], tmp_path)
+    cest_id = str(spectra[0].id)
+    files, _ = _generate(
+        db_session, spectra, filter_offsets=[[0.0, 25.0]], filter_offsets_by_spectrum={cest_id: []})
+
+    assert files["CEST"]["data"]["filter_offsets"] == []

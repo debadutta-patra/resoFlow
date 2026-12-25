@@ -57,6 +57,19 @@ def _get_exchange_run_dir(
     return run_dir
 
 
+# Values of the setup form that only shape the experiment files.
+SETUP_KEYS = (
+    "b1_distribution",
+    "filter_offsets",
+    "filter_offsets_by_spectrum",
+    "filter_planes",
+    "data_error",
+    "cpmg_data_error",
+    "cpmg_time_t2",
+    "cpmg_carrier",
+)
+
+
 @router.post("/generate")
 def generate_exchange_files(
     request: dict,
@@ -111,6 +124,10 @@ def generate_exchange_files(
         or []
     ))
 
+    # The setup form, saved with the files made from it. A key the request leaves out keeps its value.
+    setup = {key: request.get(key, existing_cfg.get(key)) for key in SETUP_KEYS}
+    setup = {key: value for key, value in setup.items() if value is not None}
+
     experiment_tomls = []
     generated_data_files = {}
     metadata: Dict[str, Any] = {}
@@ -140,8 +157,8 @@ def generate_exchange_files(
             exp_filename = f"cest_{b1_label}.toml"
             exp_path = os.path.join(experiments_dir, exp_filename)
 
-            offsets_by_spec = request.get("filter_offsets_by_spectrum") or existing_cfg.get("filter_offsets_by_spectrum")
-            raw_filter_offsets = request.get("filter_offsets") or existing_cfg.get("filter_offsets")
+            offsets_by_spec = setup.get("filter_offsets_by_spectrum")
+            raw_filter_offsets = setup.get("filter_offsets")
             spec_offsets = None
             if isinstance(offsets_by_spec, dict):
                 spec_offsets = offsets_by_spec.get(spectrum.id) or offsets_by_spec.get(str(spectrum.id))
@@ -169,16 +186,13 @@ def generate_exchange_files(
                     adapted.insert(0, [0.0, float(b1)])
                 filter_offsets = adapted
 
-            block_settings = dict(request)
+            block_settings = {**request, **setup}
             block_settings["module_name"] = cest_module_name
             block_settings["use_height"] = use_height
             if filter_offsets is not None:
                 block_settings["filter_offsets"] = filter_offsets
             else:
                 block_settings["filter_offsets"] = [[0.0, float(b1)]]
-
-            if "b1_distribution" in request:
-                block_settings["b1_distribution"] = request["b1_distribution"]
 
             try:
                 gen_exp = build_cest_experiment(
@@ -268,7 +282,13 @@ def generate_exchange_files(
             exp_filename = f"cpmg_{label}.toml"
             exp_path = os.path.join(experiments_dir, exp_filename)
 
-            block_settings = dict(request)
+            block_settings = {**request, **setup}
+            # Values for a spectrum that has none of its own; the builder prefers the spectrum's.
+            for form_key, key in (("cpmg_time_t2", "time_t2"), ("cpmg_carrier", "carrier")):
+                if form_key in setup:
+                    block_settings[key] = setup[form_key]
+            # Not the mode of the CEST data: "scatter" takes the shape of a short dispersion curve for noise.
+            block_settings["data_error"] = setup.get("cpmg_data_error", "duplicates")
             block_settings["module_name"] = cpmg_module_name
             block_settings["use_height"] = use_height
 
@@ -388,8 +408,8 @@ def generate_exchange_files(
         # Review state survives regeneration.
         "residue_review": request.get("residue_review") or existing_cfg.get("residue_review", {}),
         "cest_masks": request.get("cest_masks") or existing_cfg.get("cest_masks", {}),
-        "filter_planes": request.get("filter_planes") or existing_cfg.get("filter_planes", []),
         "rex_seed": existing_cfg.get("rex_seed"),
+        **setup,
     }
     write_experiment_tomls(sync_masks_into_experiments(cfg_to_save), run_dir)
 
