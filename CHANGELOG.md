@@ -27,6 +27,8 @@
 - Positions and widths that were free to change between planes were saved for the first plane only.
 - Peak fitting always used Levenberg–Marquardt, whatever algorithm was chosen, and reported the chosen one. The chosen algorithm now runs in every plane; fits made with the default are unchanged.
 - CEST and CPMG input files could not be written when a peak fit had no error for a height or amplitude.
+- Peak fits with the Voigt lineshape had no error for the amplitude and an error of zero for the height, and their linewidths did not match the fitted line. Run these fits again to correct them; heights and amplitudes were right.
+- A height whose error could not be estimated was saved with an error of zero, for any lineshape. The error is now missing.
 - The installer reported success while the API was still preparing its database. It and `resoflow restart` now wait for the API before they remove old images.
 - A short network problem no longer ends an image build: downloads are tried again for several minutes.
 - The API health check requested a page the installer turns off, so the container was reported unhealthy.

@@ -47,7 +47,9 @@ The algorithm is used for the first fit of a cluster, which finds the shapes fro
 !!! warning "Nelder–Mead with free shapes"
     When fraction, sigma and centre are free to change between planes, Nelder–Mead can lose a peak in a weak plane or a crowded cluster and return a meaningless amplitude, without an error message. Use another algorithm, or check the misfit of every plane.
 
-The errors of height and amplitude are calculated in the same way for every algorithm, from how strongly the model responds to each parameter. When the data do not determine all parameters, no error is given. This is always the case for the Voigt lineshape.
+The errors of height and amplitude are calculated in the same way for every algorithm, from how strongly the model responds to each parameter. When the data do not determine all parameters, no error is given.
+
+The Voigt lineshape has one width per axis: its Gaussian σ and Lorentzian γ are always equal. Use Pseudo-Voigt to fit the balance between Gaussian and Lorentzian.
 
 ## Running a fit
 

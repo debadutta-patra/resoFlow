@@ -15,7 +15,7 @@ from sqlalchemy.pool import StaticPool
 
 from app import database, models, security
 from app.main import app
-from app.services.fitting import cluster_surfaces, service
+from app.services.fitting import cluster_surfaces, fitting, service
 from app.services.fitting.experiments.cest_builder import build_cest_experiment
 from app.services.fitting.experiments.cpmg_builder import build_cpmg_experiment
 from app.services.fitting.fitting import (
@@ -31,7 +31,9 @@ from app.services.fitting.lineshapes import (
     calculate_lineshape_specific_height_and_fwhm,
     calculate_peak_centers_in_ppm,
     calculate_peak_linewidths_in_hz,
+    gaussian_lorentzian,
     pvoigt2d,
+    voigt2d,
 )
 from app.services.fitting.plane_axis import plane_axis
 from app.services.fitting.service import _ensure_derived_columns, results_to_serializable
@@ -242,10 +244,47 @@ class TestAlgorithms:
         assert _values(rows, "redchi") == pytest.approx(_values(expected, "redchi"), rel=0.01)
 
     @pytest.mark.parametrize("method", ["leastsq", *OTHERS])
-    def test_errors_that_cannot_be_estimated_are_missing(self, spectrum_path, method):
-        """The Voigt model ignores some of its parameters, so the fit has no covariance."""
+    def test_errors_that_cannot_be_estimated_are_missing(self, spectrum_path, monkeypatch, method):
+        """This model ignores its fraction, so the fit has no covariance when fraction is free."""
+        monkeypatch.setattr(fitting, "get_lineshape_function", lambda _: gaussian_lorentzian)
+        rows = _fit(spectrum_path, ("sigma", "center"), method=method)
+        for field in ("amp_err", "height_err"):
+            assert _values(rows, field) == [None] * 2 * SHAPE[0], field
+
+
+class TestVoigt:
+    """The Voigt model takes sigma as gamma; what it ignores must stay out of the fit."""
+
+    # Fitted before the parameters were taken out of the fit, which must not change them.
+    # 10ALA in planes 0-4, then 17LEU.
+    VALUES = {
+        "amp": [
+            2155500, 1071900, 892010, 210120, 1069600,
+            2084000, 1036300, 852580, 214690, 1048100,
+        ],
+        "height": [
+            102800, 51120, 42542, 10021, 51011,
+            104720, 52072, 42842, 10788, 52668,
+        ],
+    }
+
+    @pytest.mark.parametrize("method", ["leastsq", *TestAlgorithms.OTHERS])
+    def test_values_and_errors(self, spectrum_path, method):
         rows = _fit(spectrum_path, lineshape=Lineshape.V, method=method)
-        assert _values(rows, "amp_err") == [None] * 2 * SHAPE[0]
+        for field, expected in self.VALUES.items():
+            assert _values(rows, field) == pytest.approx(expected, rel=1e-3), field
+        for row in rows:
+            assert row["height_err"] / row["height"] == pytest.approx(row["amp_err"] / row["amp"])
+            if row["plane"] != DISTORTED:  # the wrong shape adds to the noise of this fit
+                assert NOISE / 5 < row["height_err"] < NOISE
+
+    @pytest.mark.parametrize("to_fix", [("fraction", "sigma", "center"), ()])
+    def test_saved_width_is_that_of_the_fitted_line(self, spectrum_path, to_fix):
+        for row in _fit(spectrum_path, to_fix, lineshape=Lineshape.V):
+            half = [voigt2d((row[f"fwhm_{axis}"] / 2 * (axis == "x"), row[f"fwhm_{axis}"] / 2 * (axis == "y")),
+                            row["amp"], 0.0, 0.0, row["sigma_x"], row["sigma_y"]) for axis in "xy"]
+            assert half == pytest.approx([row["height"] / 2] * 2, rel=1e-3)
+            assert (row["gamma_x"], row["gamma_y"]) == (row["sigma_x"], row["sigma_y"])
 
 
 class TestMissingErrors:

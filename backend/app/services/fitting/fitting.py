@@ -416,7 +416,24 @@ def update_params(
                 case _:
                     pass
 
+    if lineshape == Lineshape.V:
+        tie_parameters_the_voigt_model_ignores(params)
+
     # return params
+
+
+def tie_parameters_the_voigt_model_ignores(params):
+    """Take gamma and fraction out of a Voigt fit; free, they make it singular.
+
+    ``voigt2d`` uses sigma as gamma, so tying them keeps the saved gamma and the width
+    calculated from it true to the fitted line.
+    """
+    for name in params:
+        if name.endswith(("gamma_x", "gamma_y")):
+            prefix, axis = name[: -len("gamma_x")], name[-1]
+            params[name].expr = f"{prefix}sigma_{axis}"
+        elif name.endswith("fraction"):
+            params[name].vary = False
 
 
 def make_mask_from_peak_cluster(group, data):
