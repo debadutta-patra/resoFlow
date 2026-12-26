@@ -17,7 +17,8 @@ from datetime import datetime
 
 from ...celery_app import celery_app
 from ... import models, database
-from .cest_tasks import _update_experiment_toml_exclusions, _backup_output_directory, _parse_chemex_output
+from .cest_tasks import _update_experiment_toml_exclusions, _parse_chemex_output
+from .run_backup import backup_run
 from .chemex_runner import run_chemex_job, get_chemex_image_info
 from .chemex_jobs import build_fit_spec
 from .config_normalizer import normalize_chemex_config
@@ -207,7 +208,7 @@ def run_cpmg_analysis_task(self, analysis_uuid: str, config: dict):
         db.commit()
 
         # Backup existing output before run
-        _backup_output_directory(run_dir)
+        backup_run(project, run_dir, config)
 
         # Setup directory structure and write config files
         dirs = _setup_cpmg_directory(run_dir, config)

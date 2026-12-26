@@ -40,6 +40,7 @@ from ..services.path_auth import PathCapability, open_project_file
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config, requested_exclusions
 from ..services.fitting.config_paths import confine_config_paths
+from ..services.fitting.run_backup import NoPreviousRunError, backup_run, restore_run
 from ..services.fitting.run_dirs import read_config_file, write_config_file
 
 router = APIRouter(
@@ -361,6 +362,7 @@ def run_cpmg_analysis(
     config_path = os.path.join(run_dir, "cpmg_config.json")
     existing_config = read_config_file(analysis.project, config_path)
 
+    previous_config = existing_config
     existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
     write_config_file(analysis.project, config_path, existing_config)
 
@@ -385,8 +387,7 @@ def run_cpmg_analysis(
     analysis.summary_n_residues = None
 
     # Backup previous outputs immediately so no stale outputs exist during the run
-    from ..services.fitting.cest_tasks import _backup_output_directory
-    _backup_output_directory(run_dir)
+    backup_run(analysis.project, run_dir, previous_config)
 
     # Initialize / clear log for the new run
     try:
@@ -468,59 +469,18 @@ def restore_cpmg_analysis(
     current_user: models.User = Depends(security.get_current_user),
 ):
     """Restore the last backed-up CPMG results."""
-    project = analysis.project
-    ctx = getattr(analysis, "_path_auth_ctx", None)
-    if ctx is not None:
-        require_project_dir(project, ctx, PathCapability.WRITE, db=db)
-    run_dir = authorized_run_dir(analysis, "cpmg_fitting")
-    
-    output_dir = os.path.join(run_dir, "Output")
-    output_bak = os.path.join(run_dir, "Output_bak")
-    output_tmp = os.path.join(run_dir, "Output_tmp")
-    
-    results_path = os.path.join(run_dir, "results.json")
-    results_bak = os.path.join(run_dir, "results_bak.json")
-    results_tmp = os.path.join(run_dir, "results_tmp.json")
-    
-    log_path = os.path.join(run_dir, "chemex.log")
-    log_bak = os.path.join(run_dir, "chemex_bak.log")
-    log_tmp = os.path.join(run_dir, "chemex_tmp.log")
-
-    if not os.path.exists(output_bak) and not os.path.exists(results_bak):
-        raise HTTPException(status_code=404, detail="No backup found to restore")
-
+    run_dir = authorized_run_dir(analysis, "cpmg_fitting", PathCapability.WRITE, db=db)
     try:
-        # Swap Output directories
-        if os.path.exists(output_dir):
-            os.rename(output_dir, output_tmp)
-        if os.path.exists(output_bak):
-            os.rename(output_bak, output_dir)
-        if os.path.exists(output_tmp):
-            os.rename(output_tmp, output_bak)
-
-        # Swap Results JSON files
-        if os.path.exists(results_path):
-            os.rename(results_path, results_tmp)
-        if os.path.exists(results_bak):
-            os.rename(results_bak, results_path)
-        if os.path.exists(results_tmp):
-            os.rename(results_tmp, results_bak)
-
-        # Swap Log files
-        if os.path.exists(log_path):
-            os.rename(log_path, log_tmp)
-        if os.path.exists(log_bak):
-            os.rename(log_bak, log_path)
-        if os.path.exists(log_tmp):
-            os.rename(log_tmp, log_bak)
-
-        # Update analysis status back to completed 
-        analysis.status = "COMPLETED"
-        db.commit()
-        
-        return {"message": "Results restored from backup"}
-    except Exception:
+        record = restore_run(analysis.project, run_dir, os.path.join(run_dir, "cpmg_config.json"))
+    except NoPreviousRunError:
+        raise HTTPException(status_code=404, detail="No backup found to restore")
+    except OSError:
         logger.exception("Restore failed for analysis %s", analysis.analysis_uuid)
         raise HTTPException(status_code=500, detail="Restore failed. Please check server logs.")
+
+    analysis.status = "COMPLETED"
+    analysis.error_message = None
+    db.commit()
+    return {"message": "Results restored from backup", **record}
 
 

@@ -17,7 +17,8 @@ from pathlib import Path
 
 from ...celery_app import celery_app
 from ... import models, database
-from .cest_tasks import _update_experiment_toml_exclusions, _backup_output_directory, _parse_chemex_output
+from .cest_tasks import _update_experiment_toml_exclusions, _parse_chemex_output
+from .run_backup import backup_run
 from .chemex_runner import run_chemex_job, get_chemex_image_info
 from .chemex_jobs import build_fit_spec
 from ..path_utils import to_container_path, resolve_existing_path
@@ -226,7 +227,7 @@ def run_exchange_analysis_task(self, analysis_uuid: str, config: dict):
         db.commit()
 
         # Backup Output, results.json, and chemex.log
-        _backup_output_directory(run_dir)
+        backup_run(project, run_dir, config)
 
         # Setup directory structure & write TOML files
         dirs = _setup_exchange_directory(run_dir, config)

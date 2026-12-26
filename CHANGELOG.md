@@ -29,6 +29,9 @@
 
 ### Fixed
 
+- CEST, CPMG and combined exchange: after *Restore previous results*, the page could still show the results of the newer run: in CEST until it was opened again, in the other two for up to a minute. *Config changed since last run* compared the settings with the newer run too, and the log of the restored run was lost. All of them now belong to the restored run. For a run that was replaced before this update, there is no record to compare with, so the notice stays away after it is restored.
+- Combined exchange: *Restore previous results* deleted the newer run. It is now kept, so restoring again brings it back, as in CEST and CPMG.
+- Peak fitting: when the log file of a fit was missing at the end, the results were lost. They are now saved.
 - CEST, CPMG and combined exchange: after clearing all excluded residues, *Generate Experiment Files* still left out the residues excluded in the saved configuration, so they were missing from the fit. Combined exchange did the same with cleared picks. If you cleared all exclusions of an analysis, check that its residues are in the files, and generate again if not.
 - Combined exchange: *Generate Experiment Files* put unsaved parameter changes back to the saved values, and replaced a parameter file edited as text by the values of the form. Both now stay as they are on the page.
 - Combined exchange: *Generate Experiment Files* dropped the record of the last run, so an analysis opened again no longer showed *Config changed since last run* when it should.

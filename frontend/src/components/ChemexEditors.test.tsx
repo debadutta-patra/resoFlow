@@ -214,4 +214,25 @@ describe.each(EDITORS)('$family editor', ({ family, type, Editor, savedIds }) =>
     expect(sent(`/${family}/restore`)).toHaveLength(1);
     expect(screen.getByText('Results restored successfully!')).toBeTruthy();
   });
+
+  it('shows the restored results, and compares the settings with the run they are from', async () => {
+    hasBackup = true;
+    config = { ...config, last_run_hash: 'newer' };
+    const notice = () => screen.queryByText('Config changed since last run');
+    const asked = () => server.get.mock.calls.filter(([url]) => url === `${URL}/results`).length;
+    let askedBefore = 0;
+    posts[`/${family}/restore`] = () => {
+      askedBefore = asked();
+      config = { ...config, last_run_hash: '' }; // kept before there was a record of the run
+      return {};
+    };
+    routes['/results'] = { status: 'COMPLETED', results: { residues: {}, step_order: [], steps: {} } };
+    await open('COMPLETED');
+    expect(notice()).toBeTruthy();
+    await click('Restore previous results');
+    await pass(500);
+    expect(asked()).toBeGreaterThan(askedBefore);
+    expect(notice()).toBeNull();
+    expect(button('Save').disabled).toBe(true);
+  });
 });

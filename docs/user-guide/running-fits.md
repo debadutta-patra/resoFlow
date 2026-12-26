@@ -43,7 +43,7 @@ When a new run is in progress, **Results** keeps showing the last completed run,
 
 ## Restoring previous results
 
-If a run overwrote results you wanted, **Restore previous results** brings back the run before it.
+If a run overwrote results you wanted, **Restore previous results** brings back the run before it, with its log. The newer run is kept in its place, so restoring again returns to it. Your settings stay as they are: if they differ from those of the restored run, **Config changed since last run** says so.
 
 ## How long a fit takes
 
