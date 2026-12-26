@@ -644,11 +644,22 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   const handleStop = async () => {
     if (isCancelling || status === 'CANCELLING') return;
     if (!window.confirm("Are you sure you want to stop the current fitting run? Any partial results will be lost.")) return;
+    const before = status;
+    const goOn = () => { // following the run, which shows how it ends
+      setStatus(before);
+      onStatusChange?.(before);
+    };
     setIsCancelling(true);
     setStatus('CANCELLING');
     onStatusChange?.('CANCELLING');
     try {
-      await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/stop`);
+      const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/stop`);
+      if (res.data?.status !== 'CANCELLED') {
+        goOn();
+        setSuccessMsg(res.data?.message || '');
+        setTimeout(() => setSuccessMsg(''), 3000);
+        return;
+      }
       setSuccessMsg("Analysis cancelled successfully.");
       setStatus('CANCELLED');
       onStatusChange?.('CANCELLED');
@@ -658,10 +669,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       userRuns?.refreshRuns();
     } catch (err: any) {
       setError(err.response?.data?.detail || "Failed to stop analysis");
-      setStatus('FAILED');
-      onStatusChange?.('FAILED');
-      setIsRunning(false);
-      setProgressInfo(null);
+      goOn();
     } finally {
       setIsCancelling(false);
     }

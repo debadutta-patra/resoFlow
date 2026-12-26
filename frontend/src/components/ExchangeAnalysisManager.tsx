@@ -547,10 +547,12 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
     setIsCancelling(true);
     try {
       const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/exchange/cancel`);
-      if (res.data?.status === 'CANCELLED') { // otherwise it had just ended by itself, which the next look at it shows
+      if (res.data?.status === 'CANCELLED') {
         setStatus('CANCELLED');
         setProgressInfo(null);
         onStatusChange?.('CANCELLED');
+      } else if (res.data?.message) { // go on following the run, which shows how it ends
+        notify(res.data.message);
       }
       onUpdate?.();
       userRuns?.refreshRuns();

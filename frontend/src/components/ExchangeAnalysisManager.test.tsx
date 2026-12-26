@@ -429,7 +429,7 @@ describe('ExchangeAnalysisManager', () => {
 
     it('is cancelled when the stop returns, unless it had just ended', async () => {
       const api = await open('RUNNING');
-      (api.post as any).mockResolvedValueOnce({ data: { message: 'Analysis is already in COMPLETED state' } });
+      (api.post as any).mockResolvedValueOnce({ data: { message: 'Analysis is already in COMPLETED state', status: 'COMPLETED' } });
       onServer = 'COMPLETED';
       await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Stop Run/ })));
       expect(onStatusChange).not.toHaveBeenCalledWith('CANCELLED');

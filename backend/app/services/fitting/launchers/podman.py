@@ -200,6 +200,7 @@ class PodmanLauncher(Launcher):
             container_name,
             "--replace",
             "--rm",
+            "--stop-timeout=2",  # while it starts, the engine ignores the signal, and a cancel waits 10 s
             "--network=none",
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges",

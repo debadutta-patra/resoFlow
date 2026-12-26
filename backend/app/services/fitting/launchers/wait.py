@@ -91,8 +91,12 @@ def wait_for_job(
     poll_interval: float = 0.5,
     timeout_seconds: float | None = None,
     stale_heartbeat_timeout: float = 30.0,
+    should_stop: Callable[[], bool] | None = None,
 ) -> JobState:
     """Wait for a launched job to complete, tailing progress.jsonl and engine.log.
+
+    ``should_stop`` is asked every second. Once it says so the job is cancelled, again if need be,
+    and CANCELLED is returned when it has ended.
 
     Returns the terminal JobState (DONE, FAILED, CANCELLED, LOST).
     """
@@ -119,6 +123,8 @@ def wait_for_job(
     run_info: dict[str, Any] = {}
     last_heartbeat_seen = time.time()
     start_time = time.time()
+    stopping = False
+    next_stop_check = 0.0
 
     def _drain_progress() -> None:
         nonlocal progress_offset, last_file_write_time, current_step
@@ -253,10 +259,21 @@ def wait_for_job(
                 launcher.cancel(handle)
                 return JobState.CANCELLED
 
+            if should_stop and now >= next_stop_check:
+                stopping = stopping or should_stop()
+                if stopping:
+                    try:
+                        launcher.cancel(handle)
+                    except Exception as exc:
+                        logger.warning(f"Could not cancel job {handle.id}, trying again: {exc}")
+                next_stop_check = time.time() + 1.0
+
             state = launcher.poll(handle)
+            if stopping and state != JobState.RUNNING:
+                state = JobState.CANCELLED
 
             # Check for stale heartbeat
-            if state == JobState.RUNNING:
+            if state == JobState.RUNNING and not stopping:
                 if (now - last_heartbeat_seen) > stale_heartbeat_timeout:
                     # Double-check state
                     latest_state = launcher.poll(handle)

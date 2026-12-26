@@ -19,8 +19,9 @@ from app.routers import cpmg as cpmg_router
 from app.routers import dashboard
 from app.routers import exchange as exchange_router
 from app.services.fitting import cest_tasks, cpmg_tasks, exchange_tasks
+from app.services.fitting import stop_run as stopping
 from app.services.fitting.chemex_runner import run_chemex_job
-from app.services.fitting.launchers import JobHandle, LocalLauncher
+from app.services.fitting.launchers import JobHandle, JobState, LocalLauncher, wait_for_job
 from app.services.fitting.stop_run import stop_run
 from resoflow.chemex_api.spec import FitJobSpec
 
@@ -47,6 +48,22 @@ def db(tmp_path, monkeypatch):
 def revoked():
     with patch("app.celery_app.celery_app.control.revoke") as revoke:
         yield revoke
+
+
+@pytest.fixture
+def busy(revoked):
+    """The tasks the one worker is at work on."""
+    tasks = set()
+    with patch("app.celery_app.celery_app.control.inspect") as inspect:
+        inspect.return_value.active.side_effect = lambda: {"worker": [{"id": t} for t in tasks]}
+        yield tasks
+
+
+@pytest.fixture
+def cancel():
+    """ChemEx ended by the API itself, which in an installation cannot reach Podman."""
+    with patch("app.services.fitting.stop_run.cancel_chemex_job") as cancel:
+        yield cancel
 
 
 def make(db, tmp_path, status="RUNNING", kind="cpmg"):
@@ -82,7 +99,7 @@ def alive(pid):
     return True
 
 
-def test_the_fit_has_ended_when_the_stop_returns(db, tmp_path, revoked):
+def test_the_worker_has_ended_the_fit_when_the_stop_returns(db, tmp_path, revoked, busy, cancel):
     _, analysis = make(db, tmp_path)
     run_dir = tmp_path / "run"
     shutil.copytree(INPUTS, run_dir)
@@ -92,9 +109,16 @@ def test_the_fit_has_ended_when_the_stop_returns(db, tmp_path, revoked):
         include=["2N", "3N", "4N", "5N", "6N", "7N", "8N"], output_dir="Output", plot="nothing",
     )
     codes = []
-    worker = threading.Thread(
-        target=lambda: codes.append(run_chemex_job("a1", work_dir=run_dir, spec=spec, launcher_name="local"))
-    )
+
+    def task():
+        codes.append(run_chemex_job("a1", work_dir=run_dir, spec=spec, launcher_name="local"))
+        with database.SessionLocal() as own:
+            own.query(models.Analysis).update({"status": "CANCELLED"})
+            own.commit()
+        busy.clear()
+
+    busy.add("task-1")
+    worker = threading.Thread(target=task)
     worker.start()
 
     def handle():
@@ -108,10 +132,61 @@ def test_the_fit_has_ended_when_the_stop_returns(db, tmp_path, revoked):
     assert stop_run(db, analysis)
     assert not alive(pid)
     worker.join(timeout=10)
-    assert codes == [130]
+    assert codes[0] in (130, 137, 143)
     assert not (run_dir / "Output").exists() and not (run_dir / "Output.tmp").exists()
     db.expire_all()
     assert (analysis.status, analysis.launcher_handle) == ("CANCELLED", None)
+    cancel.assert_not_called()
+    assert not revoked.call_args.kwargs.get("terminate")  # it would kill the task that ends ChemEx
+
+
+def test_a_run_is_not_called_cancelled_while_chemex_goes_on(db, tmp_path, busy, monkeypatch):
+    user, analysis = make(db, tmp_path)
+    busy.add("task-1")
+    monkeypatch.setattr(stopping, "_WAIT_SECONDS", 0)
+    reply = cpmg_router.stop_cpmg_analysis(analysis=analysis, db=db, current_user=user)
+    assert reply == {"message": "The fit is still being stopped", "status": "RUNNING"}
+    assert analysis.cancel_requested
+    assert Path(analysis.log_path).read_text() == ""
+
+
+def test_without_the_broker_the_worker_is_still_asked(db, tmp_path, busy, cancel, monkeypatch):
+    _, analysis = make(db, tmp_path)
+    monkeypatch.setattr(stopping, "_WAIT_SECONDS", 0)
+    with patch("app.celery_app.celery_app.control.inspect", side_effect=OSError("no broker")):
+        assert not stop_run(db, analysis)
+    assert (analysis.status, analysis.cancel_requested) == ("RUNNING", True)
+    cancel.assert_not_called()
+
+
+class SlowToStop:
+    """A container that is gone only at the third attempt."""
+
+    attempts = 0
+
+    def cancel(self, handle):
+        self.attempts += 1
+        if self.attempts == 1:
+            raise OSError("no answer from Podman")
+
+    def poll(self, handle):
+        return JobState.FAILED if self.attempts == 3 else JobState.RUNNING
+
+
+def test_the_worker_tries_until_the_container_is_gone(tmp_path):
+    launcher = SlowToStop()
+    job = JobHandle("podman", "rf-chemex-a1", str(tmp_path))
+    state = wait_for_job(launcher, job, poll_interval=0.05, stale_heartbeat_timeout=0, should_stop=lambda: True)
+    assert (state, launcher.attempts) == (JobState.CANCELLED, 3)
+
+
+def test_a_fit_stopped_while_it_is_prepared_does_not_start(db, tmp_path):
+    _, analysis = make(db, tmp_path)
+    analysis.cancel_requested = True
+    db.commit()
+    with patch.object(LocalLauncher, "submit") as submit:
+        assert run_chemex_job("a1", work_dir=tmp_path / "run", spec=FitJobSpec(), launcher_name="local") == 130
+    submit.assert_not_called()
 
 
 def test_the_handle_can_be_saved_while_the_process_runs():
@@ -132,35 +207,31 @@ def test_another_program_with_the_number_of_an_old_run_is_left_alone():
         other.wait()
 
 
-@pytest.mark.parametrize("status", ["PENDING", "RUNNING", "CANCELLING"])
+@pytest.mark.parametrize("left_behind", [False, True], ids=["queued", "worker gone"])
 @pytest.mark.parametrize("kind", KINDS)
-def test_every_page_stops_the_task_and_the_fit(db, tmp_path, revoked, kind, status):
-    user, analysis = make(db, tmp_path, status, kind)
-    with patch("app.services.fitting.stop_run.cancel_chemex_job") as cancel:
-        reply = KINDS[kind][1](analysis=analysis, db=db, current_user=user)
+def test_every_page_closes_a_run_that_no_worker_has(db, tmp_path, revoked, busy, cancel, kind, left_behind):
+    user, analysis = make(db, tmp_path, "RUNNING" if left_behind else "PENDING", kind)
+    if left_behind:
+        analysis.launcher_handle = {"launcher": "local", "id": "1"}
+    reply = KINDS[kind][1](analysis=analysis, db=db, current_user=user)
     assert reply["status"] == "CANCELLED"
-    assert revoked.call_args.args == ("task-1",) and revoked.call_args.kwargs["terminate"]
-    cancel.assert_called_once_with("a1")
+    assert revoked.call_args.args == ("task-1",)
+    assert cancel.called == left_behind
     assert (analysis.status, analysis.error_message) == ("CANCELLED", "Cancelled by user")
     assert "CANCELLED BY USER" in Path(analysis.log_path).read_text()
 
 
-def test_the_runs_menu_stops_the_task_and_the_fit(db, tmp_path, revoked):
+def test_the_runs_menu_stops_a_run_too(db, tmp_path, revoked, busy):
     user, analysis = make(db, tmp_path)
-    with patch("app.services.fitting.stop_run.cancel_chemex_job") as cancel:
-        reply = dashboard.cancel_user_run("a1", current_user=user, db=db)
-    assert reply["status"] == "CANCELLED"
+    assert dashboard.cancel_user_run("a1", current_user=user, db=db)["status"] == "CANCELLED"
     assert revoked.call_args.args == ("task-1",)
-    cancel.assert_called_once_with("a1")
 
 
 @pytest.mark.parametrize("kind", KINDS)
-def test_a_run_that_has_just_ended_keeps_its_result(db, tmp_path, revoked, kind):
+def test_a_run_that_has_just_ended_keeps_its_result(db, tmp_path, revoked, cancel, kind):
     user, analysis = make(db, tmp_path, "COMPLETED", kind)
-    with patch("app.services.fitting.stop_run.cancel_chemex_job") as cancel:
-        reply = KINDS[kind][1](analysis=analysis, db=db, current_user=user)
-    assert "status" not in reply
-    assert analysis.status == "COMPLETED"
+    reply = KINDS[kind][1](analysis=analysis, db=db, current_user=user)
+    assert reply["status"] == analysis.status == "COMPLETED"
     cancel.assert_not_called()
     revoked.assert_not_called()
 
