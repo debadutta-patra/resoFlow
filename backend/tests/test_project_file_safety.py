@@ -5,6 +5,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
@@ -136,6 +137,32 @@ def test_a_refit_that_cannot_be_saved_keeps_the_previous_fit(project, tmp_path, 
         with pytest.raises(OSError, match="No space left"):
             fit("third")
     assert (result.read_bytes(), backup.read_bytes()) == (second, before)
+    db.close()
+
+
+@pytest.mark.parametrize("missing", ["log file", "run folder", "log path"])
+def test_a_fit_is_saved_without_its_log(project, tmp_path, missing):
+    folder = tmp_path / "peak_fitting" / "spectrum_one"
+    if missing == "log file":
+        folder.mkdir(parents=True)
+    db = service.SessionLocal()
+    job = models.Job(project_id=project.id, spectrum_id=project.spectra[0].id, status="RUNNING",
+                     log_path=None if missing == "log path" else str(folder / "fitting.log"))
+    db.add(job)
+    db.commit()
+
+    def fit(name):
+        service.compile_results_task([[{"assignment": name, "clustid": 1, "plane": 0, "chisqr": 1.0}]], job.id)
+        db.refresh(job)
+        assert job.status == "COMPLETED"
+        return json.loads(Path(job.spectrum.results_json_path).read_text())["results"][0]["assignment"]
+
+    assert fit("first") == "first"
+    if missing != "log path":
+        assert Path(job.spectrum.results_json_path).parent == folder
+        assert fit("second") == "second"
+        backup = json.loads((folder / "peak_fitting_one_bak.json").read_text())
+        assert backup["results"][0]["assignment"] == "first"
     db.close()
 
 

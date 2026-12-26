@@ -2,7 +2,6 @@ import os
 import json
 import logging
 import uuid
-import shutil
 from typing import Optional, List, Dict, Any
 from pathlib import Path
 from datetime import datetime, timezone
@@ -23,10 +22,11 @@ from .deps import (
     get_project_spectra_or_400,
     require_project_dir,
 )
-from ..services.path_auth import PathCapability, assert_tree_confined, copy_beneath, open_project_file
+from ..services.path_auth import PathCapability, assert_tree_confined, open_project_file
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config, requested_exclusions
 from ..services.fitting.config_paths import confine_config_paths
+from ..services.fitting.run_backup import NoPreviousRunError, backup_run, restore_run
 from ..services.fitting.run_dirs import read_config_file, write_config_file
 
 router = APIRouter(
@@ -508,6 +508,7 @@ def run_exchange_analysis(
     config_path = os.path.join(run_dir, "config.json")
     existing_config = read_config_file(analysis.project, config_path)
 
+    previous_config = existing_config
     existing_config = confine_config_paths(merge_chemex_config(existing_config, request), run_dir)
     write_config_file(analysis.project, config_path, existing_config, default=str)
 
@@ -525,8 +526,7 @@ def run_exchange_analysis(
     analysis.summary_n_residues = None
 
     # Backup previous outputs immediately so no stale outputs exist during the run
-    from ..services.fitting.cest_tasks import _backup_output_directory
-    _backup_output_directory(run_dir)
+    backup_run(analysis.project, run_dir, previous_config)
 
     try:
         with open_project_file(analysis.project, log_path, "w") as f:
@@ -607,30 +607,20 @@ def restore_exchange_backup(
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(security.get_current_user),
 ):
-    """Restore previous run from Output_bak and results_bak.json."""
+    """Swap the results with those of the previous run."""
     run_dir = _get_exchange_run_dir(analysis)
-    output_bak = os.path.join(run_dir, "Output_bak")
-    output_cur = os.path.join(run_dir, "Output")
-    results_bak = os.path.join(run_dir, "results_bak.json")
-    results_cur = os.path.join(run_dir, "results.json")
-
-    if not os.path.exists(output_bak) and not os.path.exists(results_bak):
+    try:
+        record = restore_run(analysis.project, run_dir, os.path.join(run_dir, "config.json"))
+    except NoPreviousRunError:
         raise HTTPException(status_code=400, detail="No backup available to restore")
-
-    if os.path.exists(output_bak):
-        if os.path.exists(output_cur):
-            shutil.rmtree(output_cur, ignore_errors=True)
-        copy_beneath(run_dir, output_bak, output_cur)
-
-    if os.path.exists(results_bak):
-        copy_beneath(run_dir, results_bak, results_cur)
-        analysis.results_path = results_cur
+    except OSError:
+        logger.exception("Restore failed for analysis %s", analysis.analysis_uuid)
+        raise HTTPException(status_code=500, detail="Restore failed. Please check server logs.")
 
     analysis.status = "COMPLETED"
     analysis.error_message = None
     db.commit()
-
-    return {"status": "success", "message": "Restored previous run successfully"}
+    return {"message": "Results restored from backup", **record}
 
 
 @router.post("/preflight")

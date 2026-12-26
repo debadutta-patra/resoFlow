@@ -334,6 +334,27 @@ describe('ExchangeAnalysisManager', () => {
     expect(await screen.findByText('Config changed since last run')).toBeDefined();
   });
 
+  it('compares the settings with the restored run', async () => {
+    const api = (await import('../services/api')).default;
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    mockExchangeConfig(api, { spectrum_ids: [1], cpmg_time_t2: 0.03, last_run_hash: 'newer' });
+    let restored = { last_run_hash: '', last_run_timestamp: '' };
+    (api.post as any).mockImplementation(async () => ({ data: restored }));
+    render(<ExchangeAnalysisManager projectUuid="proj-123" analysis={{ ...baseAnalysis, status: 'COMPLETED', has_backup: true } as any}
+      availableSpectra={[{ id: 1, name: 'cpmg.ft2', experiment_type: 'CPMG', b0: 600 }]} onUpdate={vi.fn()} />);
+    await screen.findByText('Config changed since last run');
+    await new Promise(done => setTimeout(done, 500)); // the loaded setup counts as saved
+
+    const restore = () => fireEvent.click(screen.getByRole('button', { name: 'Restore previous results' }));
+    restore();
+    await waitFor(() => expect(screen.queryByText('Config changed since last run')).toBeNull());
+    restored = { last_run_hash: 'older', last_run_timestamp: 'before' };
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Restore previous results' })).toHaveProperty('disabled', false));
+    restore();
+    expect(await screen.findByText('Config changed since last run')).toBeDefined();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true));
+  });
+
   it('calls exchange/cancel endpoint when Stop Run is clicked during RUNNING status', async () => {
     const api = (await import('../services/api')).default;
     const runningAnalysis = {

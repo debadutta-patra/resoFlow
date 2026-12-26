@@ -19,6 +19,7 @@ from ...celery_app import celery_app
 from ... import models, database
 from .chemex_runner import run_chemex_job, get_chemex_image_info
 from .chemex_jobs import build_fit_spec
+from .run_backup import backup_run
 from ..path_utils import resolve_existing_path
 from .config_normalizer import normalize_chemex_config
 from ..path_auth import open_beneath, open_project_file
@@ -227,81 +228,6 @@ def _setup_cest_directory(run_dir: str, config: dict):
         "data_dir": data_dir,
         "output_dir": output_dir,
     }
-
-
-def _backup_output_directory(run_dir: str):
-    """Backup any existing Output, results bundle, results.json, and chemex.log."""
-    output_dir = os.path.join(run_dir, "Output")
-    output_bak = os.path.join(run_dir, "Output_bak")
-
-    bundle_dir = os.path.join(run_dir, "results")
-    bundle_bak = os.path.join(run_dir, "results_bak")
-    
-    results_path = os.path.join(run_dir, "results.json")
-    results_bak = os.path.join(run_dir, "results_bak.json")
-    
-    log_path = os.path.join(run_dir, "chemex.log")
-    log_bak = os.path.join(run_dir, "chemex_bak.log")
-
-    # Invalidate results bundle fingerprint cache
-    try:
-        from ..results_bundle.fingerprint import invalidate_fingerprint_cache
-        invalidate_fingerprint_cache(run_dir)
-    except Exception:
-        pass
-
-    # Backup results bundle directory
-    if os.path.exists(bundle_dir):
-        try:
-            if os.path.exists(bundle_bak):
-                shutil.rmtree(bundle_bak, ignore_errors=True)
-            shutil.move(bundle_dir, bundle_bak)
-        except Exception as e:
-            logger.warning(f"Failed to backup results bundle directory: {e}")
-
-    # Backup Output folder
-    if os.path.exists(output_dir):
-        try:
-            if os.path.exists(output_bak):
-                shutil.rmtree(output_bak, ignore_errors=True)
-            shutil.move(output_dir, output_bak)
-        except Exception as e:
-            logger.warning(f"Failed to backup Output directory: {e}")
-
-    # Backup results.json
-    if os.path.exists(results_path):
-        try:
-            if os.path.exists(results_bak):
-                os.remove(results_bak)
-            shutil.move(results_path, results_bak)
-        except Exception as e:
-            logger.warning(f"Failed to backup results.json: {e}")
-        if os.path.exists(results_path):
-            try:
-                os.remove(results_path)
-            except Exception:
-                pass
-
-    # Backup chemex.log
-    if os.path.exists(log_path):
-        try:
-            if os.path.exists(log_bak):
-                os.remove(log_bak)
-            shutil.copy2(log_path, log_bak)
-        except Exception as e:
-            logger.warning(f"Failed to backup chemex.log: {e}")
-
-    # Remove stale progress.json
-    progress_path = os.path.join(run_dir, "progress.json")
-    if os.path.exists(progress_path):
-        try:
-            os.remove(progress_path)
-        except Exception:
-            pass
-
-
-
-
 
 
 def parse_individual_plot(filepath):
@@ -547,7 +473,7 @@ def run_cest_analysis_task(self, analysis_uuid: str, config: dict):
         db.commit()
 
         # Backup existing results before creating new ones
-        _backup_output_directory(run_dir)
+        backup_run(project, run_dir, config)
 
         # Setup directory structure and write config files
         dirs = _setup_cest_directory(run_dir, config)

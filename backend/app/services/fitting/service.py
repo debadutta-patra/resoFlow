@@ -477,9 +477,9 @@ def compile_results_task(results_list, job_id: int):
         from ..json_sync import save_fitting_to_json
         spectrum = job.spectrum
         previous_fit = None
-        # Re-use the run directory from dispatch_fitting_job
-        if job.log_path and os.path.exists(job.log_path):
-            fitting_dir = os.path.dirname(job.log_path)
+        # The run directory of dispatch_fitting_job, even if the log in it is gone.
+        fitting_dir = os.path.dirname(job.log_path) if job.log_path else None
+        if fitting_dir:
             json_filename = f"peak_fitting_{spectrum.spectrum_uuid}.json"
             json_path = os.path.join(fitting_dir, json_filename)
             
@@ -502,7 +502,8 @@ def compile_results_task(results_list, job_id: int):
             import shutil
             try:
                 replace_project_file(spectrum.project, json_path.replace(".json", "_bak.json"), previous_fit)
-                shutil.copy(job.log_path, job.log_path.replace(".log", "_bak.log"))
+                if os.path.exists(job.log_path):
+                    shutil.copy(job.log_path, job.log_path.replace(".log", "_bak.log"))
             except Exception as e:
                 logger.warning(f"Could not create backup: {e}")
 

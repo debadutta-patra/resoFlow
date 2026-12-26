@@ -573,10 +573,15 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
   // Restore Backup
   const handleRestoreBackup = async () => {
-    if (!confirm("Are you sure you want to restore the previous run? Current results will be overwritten.")) return;
+    if (!confirm("This will restore the last version of your results. Current results will become the new backup. Proceed?")) return;
     setIsRestoring(true);
     try {
-      await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/exchange/restore`);
+      const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/exchange/restore`);
+      setLastRunConfigHash(res.data?.last_run_hash || '');
+      setLastRunTimestamp(res.data?.last_run_timestamp || '');
+      if (!unsaved) markClean(); // the server has already saved the new run record
+      setStatus('COMPLETED');
+      onStatusChange?.('COMPLETED');
       await loadResults();
       onUpdate?.();
       setSuccessMsg("Restored previous run successfully!");

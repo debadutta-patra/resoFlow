@@ -319,8 +319,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         if (c.cest_masks) setCestMasks(c.cest_masks);
         setup.restore(c);
         if (c.generatedExperiments) setGeneratedExperiments(c.generatedExperiments);
-        if (c.last_run_hash) setLastRunConfigHash(c.last_run_hash);
-        if (c.last_run_timestamp) setLastRunTimestamp(c.last_run_timestamp);
+        setLastRunConfigHash(c.last_run_hash || '');
+        setLastRunTimestamp(c.last_run_timestamp || '');
         setHasBackup(res.data.has_backup || false);
 
         parameterEditor.restore(c, profiles);
@@ -626,7 +626,10 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       setError('');
       await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/restore`);
       setSuccessMsg("Results restored successfully!");
+      setStatus('COMPLETED');
+      onStatusChange?.('COMPLETED');
       loadSavedConfig();
+      loadResults();
       const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/logs`);
       setLogs(res.data.logs || '');
       setTimeout(() => setSuccessMsg(''), 3000);

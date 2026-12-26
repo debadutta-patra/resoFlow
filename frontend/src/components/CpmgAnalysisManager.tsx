@@ -284,8 +284,8 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
         if (c.residue_review) setResidueReview(normalizeReviewBook(c.residue_review));
         if (c.rex_seed) setRexSeed(c.rex_seed);
         if (c.fit_mode) setFitMode(c.fit_mode);
-        if (c.last_run_hash) setLastRunConfigHash(c.last_run_hash);
-        if (c.last_run_timestamp) setLastRunTimestamp(c.last_run_timestamp);
+        setLastRunConfigHash(c.last_run_hash || "");
+        setLastRunTimestamp(c.last_run_timestamp || "");
         const savedProfiles: CpmgProfileItem[] = Array.isArray(c.profiles) ? c.profiles : [];
         parameterEditor.restore(c, savedProfiles);
         if (savedProfiles.length > 0) {

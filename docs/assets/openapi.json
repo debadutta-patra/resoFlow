@@ -14840,7 +14840,7 @@
     },
     "/api/projects/{project_uuid}/analysis/{analysis_uuid}/exchange/restore": {
       "post": {
-        "description": "Restore previous run from Output_bak and results_bak.json.",
+        "description": "Swap the results with those of the previous run.",
         "operationId": "restore_exchange_backup_api_projects__project_uuid__analysis__analysis_uuid__exchange_restore_post",
         "parameters": [
           {
