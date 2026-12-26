@@ -260,6 +260,37 @@ describe('ExchangeAnalysisManager', () => {
     });
   });
 
+  it('says after reopening whether the settings changed since the last run', async () => {
+    const api = (await import('../services/api')).default;
+    const spectra = [{ id: 1, name: 'cpmg.ft2', experiment_type: 'CPMG', b0: 600 }];
+    const open = (config: any, status: string) => {
+      cleanup();
+      mockExchangeConfig(api, config);
+      render(<ExchangeAnalysisManager projectUuid="proj-123" analysis={{ ...baseAnalysis, status }} availableSpectra={spectra} onUpdate={vi.fn()} />);
+    };
+    const setup = {
+      spectrum_ids: [1],
+      cpmg_time_t2: 0.03,
+      generatedExperiments: [{ filename: 'exp1.toml', path: '/work/exp1.toml' }],
+      parameter_config: { globals: { pb: { value: 0.03, source: { kind: 'user' } } }, residues: {}, excludedResidues: [] },
+    };
+    open(setup, 'SETUP');
+    await screen.findByDisplayValue('0.03');
+    fireEvent.click(screen.getByRole('button', { name: /Run ChemEx/i }));
+    const runCall = () => (api.post as any).mock.calls.find(([url]: [string]) => url.endsWith('/exchange/run'));
+    await waitFor(() => expect(runCall()).toBeDefined());
+    const saved = { ...setup, ...runCall()[1] };
+    expect(saved.last_run_hash).toBeTruthy();
+
+    open(saved, 'COMPLETED');
+    fireEvent.click(screen.getByRole('button', { name: /^Experiments/ }));
+    await screen.findByDisplayValue('0.03');
+    expect(screen.queryByText('Config changed since last run')).toBeNull();
+
+    open({ ...saved, parameter_config: { ...saved.parameter_config, globals: { pb: { value: 0.08, source: { kind: 'user' } } } } }, 'COMPLETED');
+    expect(await screen.findByText('Config changed since last run')).toBeDefined();
+  });
+
   it('calls exchange/cancel endpoint when Stop Run is clicked during RUNNING status', async () => {
     const api = (await import('../services/api')).default;
     const runningAnalysis = {

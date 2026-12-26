@@ -29,6 +29,7 @@
 
 ### Fixed
 
+- Combined exchange: *Generate Experiment Files* dropped the record of the last run, so an analysis opened again no longer showed *Config changed since last run* when it should.
 - An interrupted save or a full disk could leave `project.json`, or the settings, peak table or peak fit of a spectrum, cut off or empty. These files now hold either the old or the new content, and a new peak fit replaces the previous one only once it is saved.
 - CEST: *Inherit R1 from Analysis* and *Inherit R2 from Analysis* did nothing. The rates of the chosen analysis are now the starting values of `R1_A` and `R2_A`, residue by residue. The method decides whether they are fitted, as before.
 - Combined exchange: the CPMG data used the error mode of the CEST data, *scatter* by default, which can overestimate the noise of a dispersion curve and so give the CPMG data too little weight. CPMG now has its own choice, *Duplicates* by default, as in a CPMG analysis. Generating the files of an existing analysis again can change its results.
