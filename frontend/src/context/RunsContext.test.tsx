@@ -92,7 +92,11 @@ describe('list of runs', () => {
     server.post.mockRejectedValueOnce(refused('already finished'));
     await act(async () => expect(await runs.current.cancelRun('a')).toBe(false));
     expect(runs.current.runs[0].status).toBe('RUNNING');
+    server.post.mockResolvedValueOnce({ data: { message: 'The fit is still being stopped', status: 'RUNNING' } });
+    await act(async () => expect(await runs.current.cancelRun('a')).toBe(true));
+    expect(runs.current.runs[0].status).toBe('RUNNING');
     server.get.mockResolvedValue({ data: { runs: [] } });
+    server.post.mockResolvedValueOnce({ data: { status: 'CANCELLED' } });
     await act(async () => expect(await runs.current.cancelRun('a')).toBe(true));
     expect(runs.current.runs[0].status).toBe('FAILED');
   });

@@ -161,6 +161,19 @@ def _save_launcher_handle(job_id: str, handle: Optional[JobHandle]) -> None:
         logger.warning(f"Could not save the launcher handle of {job_id}; stopping it may not work: {exc}")
 
 
+def _stop_requested(job_id: str) -> bool:
+    """Whether the user has asked to stop this run (``stop_run``)."""
+    try:
+        from ...database import SessionLocal
+        from ...models import Analysis
+
+        with SessionLocal() as db:
+            return bool(db.query(Analysis.cancel_requested).filter_by(analysis_uuid=job_id).scalar())
+    except Exception as exc:
+        logger.warning(f"Could not look up whether {job_id} is to be stopped: {exc}")
+        return False
+
+
 def cancel_chemex_job(job_id: str, timeout: int = 2) -> bool:
     """Cancel an active ChemEx fit by handle or container name."""
     logger.info(f"cancel_chemex_job requested for job_id={job_id}")
@@ -342,7 +355,9 @@ def run_chemex_job(
 
     resources = Resources(cpus=cpus, memory=memory_limit, walltime_s=timeout_seconds)
 
-    # 4. Submit job
+    # 4. Submit job, unless it was stopped while it was prepared
+    if _stop_requested(job_id):
+        return 130
     handle = launcher.submit(target_dir, run_spec, resources)
 
     _save_launcher_handle(job_id, handle)
@@ -354,6 +369,7 @@ def run_chemex_job(
         on_progress=progress_callback,
         log_file=log_file,
         timeout_seconds=timeout_seconds,
+        should_stop=lambda: _stop_requested(job_id),
     )
     _save_launcher_handle(job_id, None)
 
@@ -387,7 +403,7 @@ def run_chemex_job(
     elif state == JobState.CANCELLED:
         return_code = 130
         proc = handle.metadata.get("proc")
-        if proc is not None and hasattr(proc, "returncode") and isinstance(proc.returncode, int):
+        if proc is not None and getattr(proc, "returncode", None) in (130, 137, 143):
             return_code = proc.returncode
         result_file = target_dir / "engine_result.json"
         if result_file.exists():

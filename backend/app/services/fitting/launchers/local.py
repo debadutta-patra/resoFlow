@@ -195,8 +195,13 @@ class LocalLauncher(Launcher):
                 return
 
         # Short grace period for graceful shutdown
+        proc = handle.metadata.get("proc")
         for _ in range(20):
             time.sleep(0.1)
+            if proc is not None:  # our own child: it exists until its exit code is read
+                if proc.poll() is not None:
+                    return
+                continue
             try:
                 os.kill(pid, 0)
             except OSError:

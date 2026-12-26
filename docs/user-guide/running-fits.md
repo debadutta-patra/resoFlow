@@ -29,7 +29,7 @@ CPMG, CEST and combined exchange analyses share one action bar above their pages
 
 ## Stopping a run
 
-**Stop Run**, or **Cancel** on the dashboard, stops the job. resoFlow cancels the ChemEx process or container through the launcher that started it. A stopped run has no results. **Restore previous results** brings back the last run that has some, also after several stopped or failed runs.
+**Stop Run**, or **Cancel** on the dashboard, stops the job. The page shows **Cancelled** once ChemEx has ended, usually after a few seconds. If it says that the fit is still being stopped, the status changes by itself when it has ended. A stopped run has no results. **Restore previous results** brings back the last run that has some, also after several stopped or failed runs.
 
 ## Status badges
 

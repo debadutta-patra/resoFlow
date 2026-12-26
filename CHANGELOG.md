@@ -29,7 +29,8 @@
 
 ### Fixed
 
-- *Stop Run* did not end the fit with the `local` launcher, which is used when no container is configured, as in a development setup. ChemEx went on in the background and wrote into the run folder; a run started meanwhile could end as completed without results. Stopping now ends ChemEx before the page says so. Containers were not affected.
+- *Stop Run*, and *Cancel* on the dashboard, did not end the fit. The page said *Cancelled*, but ChemEx went on in the background until it was done, in installations with Podman and in development setups. The worker, which started ChemEx, now ends it, and the page says *Cancelled* only once it has ended.
+- When a stop failed, CEST and CPMG showed the run as failed although it went on. They now go on following it.
 - Combined exchange: a run that was stopped while it waited in the queue started anyway.
 - CEST, CPMG and combined exchange: a stopped or failed run took the place of the previous results when the next run started, so the last good fit was lost and *Restore previous results* brought back an empty run. The last good fit is now kept until another run has results.
 - Combined exchange: the page went on showing a run as pending, running or cancelling after it had ended, until it was opened again.
