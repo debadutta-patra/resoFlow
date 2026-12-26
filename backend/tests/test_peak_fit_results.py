@@ -129,7 +129,7 @@ def peaklist(spectrum_path, tmp_path, monkeypatch):
 
 
 def _save(rows, folder, uuid="abc"):
-    spectrum = SimpleNamespace(spectrum_uuid=uuid, id=1)
+    spectrum = SimpleNamespace(spectrum_uuid=uuid, id=1, project=None)
     summary = {
         "total_peaks_fitted": 2, "total_clusters": 1, "total_planes": SHAPE[0],
         "avg_chisqr": 1.0, "statistics_per_plane": True,
