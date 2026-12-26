@@ -376,7 +376,9 @@ class Analysis(Base):
             else:
                 dir_name = "cest_fitting"
             output_bak = os.path.join(self.project.local_directory_path, dir_name, self.analysis_uuid, "Output_bak")
-            return _exists(output_bak)
+            from .services.fitting.run_backup import has_files
+
+            return _exists(output_bak) and has_files(output_bak)
         return False
 
     project = relationship("Project", back_populates="analyses")

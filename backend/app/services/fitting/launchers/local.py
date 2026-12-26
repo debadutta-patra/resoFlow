@@ -30,6 +30,20 @@ _SECRET_ENV = frozenset({
 })
 
 
+def _is_engine(pid: int) -> bool:
+    """Whether a process is a ChemEx engine. Once a run is over, its number can be another program's."""
+    try:
+        command = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+    except OSError:  # no such process, or no /proc (macOS)
+        try:
+            command = subprocess.run(
+                ["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, timeout=5
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            return False
+    return "resoflow.engine" in command
+
+
 class LocalLauncher(Launcher):
     """Executes ChemEx jobs as direct subprocesses with new session / process group isolation."""
 
@@ -167,6 +181,9 @@ class LocalLauncher(Launcher):
     def cancel(self, handle: JobHandle) -> None:
         pid = int(handle.id)
         pgid = handle.metadata.get("pgid", pid)
+        if not _is_engine(pid):
+            logger.info(f"LocalLauncher job {handle.id} is no longer running")
+            return
         logger.info(f"LocalLauncher cancelling job {handle.id} (pgid={pgid})")
 
         try:

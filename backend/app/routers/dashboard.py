@@ -13,12 +13,11 @@ from ..celery_app import celery_app
 from ..services.log_parser import extract_failure_reason, extract_current_step
 from ..services.fitting.chemex_runner import is_chemex_container_running
 from ..services.fitting.job_liveness import PeakFitTaskProbe, is_quiet
+from ..services.fitting.stop_run import note_stop_in_log, stop_run
 from ..services.path_auth import (
     open_project_file,
     PathAuthContext,
-    PathAuthError,
     PathCapability,
-    authorize_path,
     build_path_auth_context,
     check_authorized_exists,
 )
@@ -586,42 +585,12 @@ def cancel_user_run(
     )
 
     if analysis:
-        if analysis.status not in ["RUNNING", "PENDING"]:
+        if not stop_run(db, analysis):
             return {"message": f"Analysis is already in {analysis.status} state"}
 
-        # Terminate Celery task if task_id recorded
-        task_id = analysis.celery_task_id
-        if not task_id and analysis.parameters:
-            try:
-                params = json.loads(analysis.parameters)
-                task_id = params.get("task_id")
-            except Exception:
-                pass
-        if task_id:
-            try:
-                celery_app.control.revoke(task_id, terminate=True, signal="SIGTERM")
-            except Exception:
-                pass
-
-        # Terminate ChemEx ephemeral container
-        from ..services.fitting.chemex_runner import cancel_chemex_job
-        cancel_chemex_job(analysis.analysis_uuid)
-
-        analysis.cancel_requested = True
-        analysis.status = "CANCELLED"
-        analysis.error_message = "Cancelled by user"
-        analysis.completed_at = datetime.now(timezone.utc)
-
         auth_ctx = build_path_auth_context(db, current_user)
-        if analysis.log_path and os.path.exists(analysis.log_path):
-            try:
-                authorize_path(auth_ctx, analysis.log_path, PathCapability.WRITE, db=db)
-                with open_project_file(analysis.project, analysis.log_path, "a") as f:
-                    f.write(f"\n\n{'=' * 60}\nCANCELLED BY USER AT: {datetime.now().isoformat()}\n{'=' * 60}\n")
-            except (PathAuthError, Exception):
-                pass
-
-        db.commit()
+        if analysis.log_path and check_authorized_exists(auth_ctx, analysis.log_path, PathCapability.WRITE):
+            note_stop_in_log(analysis)
         return {"message": "Analysis cancelled successfully", "status": "CANCELLED"}
 
     # 2. Check if it's a Job

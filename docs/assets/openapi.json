@@ -12118,7 +12118,7 @@
     },
     "/api/projects/{project_uuid}/analysis/{analysis_uuid}/cancel": {
       "post": {
-        "description": "Terminate a running CPMG fitting job inside its ephemeral container.",
+        "description": "Terminate a running CPMG fitting job.",
         "operationId": "stop_cpmg_analysis_api_projects__project_uuid__analysis__analysis_uuid__cancel_post",
         "parameters": [
           {
@@ -12847,7 +12847,7 @@
     },
     "/api/projects/{project_uuid}/analysis/{analysis_uuid}/cest/stop": {
       "post": {
-        "description": "Terminate a running CEST/CPMG fitting job inside its ephemeral container.",
+        "description": "Terminate a running CEST/CPMG fitting job.",
         "operationId": "stop_cest_analysis_api_projects__project_uuid__analysis__analysis_uuid__cest_stop_post",
         "parameters": [
           {
@@ -14301,7 +14301,7 @@
     },
     "/api/projects/{project_uuid}/analysis/{analysis_uuid}/cpmg/stop": {
       "post": {
-        "description": "Terminate a running CPMG fitting job inside its ephemeral container.",
+        "description": "Terminate a running CPMG fitting job.",
         "operationId": "stop_cpmg_analysis_api_projects__project_uuid__analysis__analysis_uuid__cpmg_stop_post",
         "parameters": [
           {

@@ -197,6 +197,10 @@ def run_exchange_analysis_task(self, analysis_uuid: str, config: dict):
             db.commit()
             return
 
+        if analysis.cancel_requested:  # stopped while it was still in the queue
+            logger.info("Analysis %s was stopped before it started", analysis_uuid)
+            return
+
         project = analysis.project
         container_project_dir = to_container_path(project.local_directory_path) or project.local_directory_path
         run_dir = os.path.join(container_project_dir, "exchange_fitting", analysis.analysis_uuid)

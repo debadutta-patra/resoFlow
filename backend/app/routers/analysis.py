@@ -52,6 +52,7 @@ from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config, requested_exclusions
 from ..services.fitting.config_paths import confine_config_paths, read_experiment_toml, data_file_allowed
 from ..services.fitting.run_backup import NoPreviousRunError, backup_run, restore_run
+from ..services.fitting.stop_run import note_stop_in_log, stop_run
 from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config, read_config_file, write_config_file
 from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse, Response
 from ..services.processing.records import spectra_processing
@@ -730,6 +731,9 @@ def run_cest_analysis(
         except OSError:
             pass
 
+    # Backup previous outputs immediately so no stale outputs exist during the run
+    backup_run(analysis.project, run_dir, previous_config, stopped=analysis.status == "CANCELLED")
+
     # Set up log and results paths
     analysis.log_path = os.path.join(run_dir, "chemex.log")
     analysis.results_path = os.path.join(run_dir, "results.json")
@@ -741,9 +745,6 @@ def run_cest_analysis(
     analysis.bundle_status = "NONE"
     analysis.summary_redchi = None
     analysis.summary_n_residues = None
-
-    # Backup previous outputs immediately so no stale outputs exist during the run
-    backup_run(analysis.project, run_dir, previous_config)
 
     # Initialize / clear log for the new run
     try:
@@ -775,45 +776,10 @@ def stop_cest_analysis(
     db: Session = Depends(database.get_db),
     current_user: models.User = Depends(security.get_current_user),
 ):
-    """Terminate a running CEST/CPMG fitting job inside its ephemeral container."""
-    if analysis.status not in ["RUNNING", "PENDING"]:
+    """Terminate a running CEST/CPMG fitting job."""
+    if not stop_run(db, analysis):
         return {"message": f"Analysis is already in {analysis.status} state"}
-
-    # 1. Terminate Celery task if recorded
-    task_id = analysis.celery_task_id
-    if not task_id and analysis.parameters:
-        try:
-            params = json.loads(analysis.parameters)
-            task_id = params.get("task_id")
-        except Exception:
-            pass
-    if task_id:
-        try:
-            celery_app.control.revoke(task_id, terminate=True, signal="SIGTERM")
-        except Exception:
-            pass
-
-    # 2. Terminate ChemEx ephemeral container
-    from ..services.fitting.chemex_runner import cancel_chemex_job
-    cancel_chemex_job(analysis.analysis_uuid)
-
-    # 3. Update analysis status
-    analysis.cancel_requested = True
-    analysis.status = "CANCELLED"
-    analysis.error_message = "Cancelled by user"
-    analysis.completed_at = datetime.utcnow()
-    db.commit()
-
-    # Append stop message to log if possible
-    if analysis.log_path and os.path.exists(analysis.log_path):
-        try:
-            with open_project_file(analysis.project, analysis.log_path, "a") as f:
-                f.write(f"\n\n{'=' * 60}\n")
-                f.write(f"ANALYSIS CANCELLED BY USER AT: {datetime.utcnow().isoformat()}\n")
-                f.write(f"{'=' * 60}\n")
-        except Exception:
-            pass
-
+    note_stop_in_log(analysis)
     return {"message": "Analysis cancelled successfully", "status": "CANCELLED"}
 
 
@@ -869,9 +835,7 @@ def get_cest_config(
         return {"config": None, "has_backup": False}
 
     config = read_config_file(analysis.project, config_path)
-    
-    output_bak = os.path.join(run_dir, "Output_bak")
-    return {"config": normalize_chemex_config(config), "has_backup": os.path.exists(output_bak)}
+    return {"config": normalize_chemex_config(config), "has_backup": analysis.has_backup}
 
 
 @router.get("/{analysis_uuid}/cest/method-parameters")

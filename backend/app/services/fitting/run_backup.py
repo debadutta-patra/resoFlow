@@ -44,15 +44,28 @@ def _remove(path: str) -> None:
         os.remove(path)
 
 
-def backup_run(project, run_dir: str, config: dict) -> None:
+def has_files(folder: str) -> bool:
+    """Every start makes the output folders; only a fit puts files in them."""
+    return any(files for _, _, files in os.walk(folder))
+
+
+def has_kept_run(run_dir: str) -> bool:
+    return has_files(os.path.join(run_dir, "Output_bak")) or os.path.exists(os.path.join(run_dir, "results_bak.json"))
+
+
+def backup_run(project, run_dir: str, config: dict, stopped: bool = False) -> None:
     """Keep the run in ``run_dir`` as the previous one, in place of the run kept before.
 
     ``config`` is the saved config of the run that is there now. Without any output there is no
-    run to keep: a start calls this in the API and again in the worker, and the second call must
-    not replace the kept log and record by those of the run that is only starting.
+    run to keep: it failed or was stopped, or it is only starting, since a start calls this in
+    the API and again in the worker. What a run ``stopped`` by the user had finished is kept
+    only if there is nothing better to go back to.
     """
     invalidate_fingerprint_cache(run_dir)
-    if any(os.path.exists(os.path.join(run_dir, name)) for name in ("Output", "results", "results.json")):
+    there = has_files(os.path.join(run_dir, "Output")) or any(
+        os.path.exists(os.path.join(run_dir, name)) for name in ("results", "results.json")
+    )
+    if there and not (stopped and has_kept_run(run_dir)):
         for name, kept in _PARTS:
             current_path, kept_path = os.path.join(run_dir, name), os.path.join(run_dir, kept)
             try:
@@ -67,6 +80,12 @@ def backup_run(project, run_dir: str, config: dict) -> None:
             replace_project_file(project, record_path, json.dumps(_record_of(config)))
         except OSError as exc:
             logger.warning("Failed to keep the record of the previous run: %s", exc)
+    else:
+        for name in ("Output", "results", "results.json"):
+            try:
+                _remove(os.path.join(run_dir, name))
+            except OSError as exc:
+                logger.warning("Failed to remove %s of an unfinished run: %s", name, exc)
     try:
         _remove(os.path.join(run_dir, "progress.json"))
     except OSError:
@@ -88,8 +107,10 @@ def restore_run(project, run_dir: str, config_path: str) -> dict:
 
     The settings in the config stay as they are; only its run record changes.
     """
-    if not any(os.path.exists(os.path.join(run_dir, kept)) for kept in ("Output_bak", "results_bak.json")):
+    if not has_kept_run(run_dir):
         raise NoPreviousRunError
+    if not has_files(os.path.join(run_dir, "Output")):
+        _remove(os.path.join(run_dir, "Output"))  # nothing to come back to
 
     config = read_config_file(project, config_path)
     record_path = os.path.join(run_dir, RECORD_BACKUP)

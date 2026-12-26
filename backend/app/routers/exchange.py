@@ -13,7 +13,6 @@ from .. import models, database, security
 from ..services.fitting.exchange_tasks import run_exchange_analysis_task
 from ..services.fitting.experiments.cest_builder import build_cest_experiment
 from ..services.fitting.experiments.cpmg_builder import build_cpmg_experiment
-from ..services.fitting.chemex_runner import run_chemex_job, cancel_chemex_job, is_chemex_container_running
 from ..services.path_utils import to_container_path, to_host_path
 from ..services.inspection.cest_sources import sync_masks_into_experiments, write_experiment_tomls
 from .deps import (
@@ -27,6 +26,7 @@ from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config, requested_exclusions
 from ..services.fitting.config_paths import confine_config_paths
 from ..services.fitting.run_backup import NoPreviousRunError, backup_run, restore_run
+from ..services.fitting.stop_run import note_stop_in_log, stop_run
 from ..services.fitting.run_dirs import read_config_file, write_config_file
 
 router = APIRouter(
@@ -514,6 +514,9 @@ def run_exchange_analysis(
 
     task_id = str(uuid.uuid4())
     log_path = os.path.join(run_dir, "chemex.log")
+    # Backup previous outputs immediately so no stale outputs exist during the run
+    backup_run(analysis.project, run_dir, previous_config, stopped=analysis.status == "CANCELLED")
+
     analysis.log_path = log_path
     analysis.results_path = os.path.join(run_dir, "results.json")
     analysis.status = "PENDING"
@@ -524,9 +527,6 @@ def run_exchange_analysis(
     analysis.bundle_status = "NONE"
     analysis.summary_redchi = None
     analysis.summary_n_residues = None
-
-    # Backup previous outputs immediately so no stale outputs exist during the run
-    backup_run(analysis.project, run_dir, previous_config)
 
     try:
         with open_project_file(analysis.project, log_path, "w") as f:
@@ -563,16 +563,10 @@ def stop_exchange_analysis(
     current_user: models.User = Depends(security.get_current_user),
 ):
     """Cancel an active ChemEx combined fit."""
-    analysis.cancel_requested = True
-    analysis.status = "CANCELLING"
-    db.commit()
-
-    try:
-        cancel_chemex_job(analysis.analysis_uuid)
-    except Exception as e:
-        logger.warning(f"Error cancelling chemex job {analysis.analysis_uuid}: {e}")
-
-    return {"message": "Cancellation requested"}
+    if not stop_run(db, analysis):
+        return {"message": f"Analysis is already in {analysis.status} state"}
+    note_stop_in_log(analysis)
+    return {"message": "Analysis cancelled successfully", "status": "CANCELLED"}
 
 
 @router.get("/logs")
