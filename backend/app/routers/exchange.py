@@ -25,7 +25,7 @@ from .deps import (
 )
 from ..services.path_auth import PathCapability, assert_tree_confined, copy_beneath, open_project_file
 from ..services.fitting.param_catalog import method_parameters_response
-from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
+from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config, requested_exclusions
 from ..services.fitting.config_paths import confine_config_paths
 from ..services.fitting.run_dirs import read_config_file, write_config_file
 
@@ -116,13 +116,7 @@ def generate_exchange_files(
     model = request.get("model") or existing_cfg.get("model") or "2st"
     use_height = request.get("use_height", existing_cfg.get("use_height", False))
 
-    param_cfg_temp = existing_cfg.get("parameter_config") or {}
-    excluded_residues = list(set(
-        request.get("excluded_residues", [])
-        or param_cfg_temp.get("excludedResidues", [])
-        or existing_cfg.get("excluded_residues", [])
-        or []
-    ))
+    excluded_residues = requested_exclusions(request, existing_cfg)
 
     # The setup form, saved with the files made from it. A key the request leaves out keeps its value.
     setup = {key: request.get(key, existing_cfg.get(key)) for key in SETUP_KEYS}
@@ -404,7 +398,8 @@ def generate_exchange_files(
         "method_toml": existing_cfg.get("method_toml", ""),
         "method_config": existing_cfg.get("method_config"),
         "excluded_residues": excluded_residues,
-        "picks": request.get("picks") or existing_cfg.get("picks", {}),
+        # Empty picks were cleared on the page; only a request without them keeps the saved ones.
+        "picks": request["picks"] if request.get("picks") is not None else existing_cfg.get("picks", {}),
         # Review state survives regeneration.
         "residue_review": request.get("residue_review") or existing_cfg.get("residue_review", {}),
         "cest_masks": request.get("cest_masks") or existing_cfg.get("cest_masks", {}),

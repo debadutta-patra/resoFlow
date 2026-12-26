@@ -408,3 +408,53 @@ def test_generating_keeps_the_record_of_the_last_run(db_session, tmp_path):
     _generate(db_session, spectra, **SETUP, model="2st", picks=page["picks"], excluded_residues=["A9N"])
     saved = get_exchange_config(analysis=analysis, current_user=user)
     assert {k: saved.get(k) for k in page} == page
+
+
+@pytest.mark.parametrize("kind,route", [("15N-CEST", "cest"), ("CPMG", "cpmg"), ("EXCHANGE", "exchange")])
+def test_cleared_exclusions_stay_cleared_when_generating(db_session, tmp_path, kind, route):
+    from fastapi.testclient import TestClient
+    from app import database
+    from app.main import app
+
+    db, user, project, _ = db_session
+    cest, cpmg = _fitted_spectra(db, project, tmp_path)
+    fit = json.loads((tmp_path / "fit.json").read_text())
+    fit["results"].append({**fit["results"][0], "assignment": "A3N"})
+    (tmp_path / "fit.json").write_text(json.dumps(fit))
+    db.add(models.Analysis(name=route, analysis_uuid="an-clear", analysis_type=kind, status="SETUP", project_id=project.id))
+    db.commit()
+    base = f"/api/projects/{project.project_uuid}/analysis/an-clear/{route}"
+    ids = {"cest": [cest.id], "cpmg": [cpmg.id], "exchange": [cest.id, cpmg.id]}[route]
+
+    app.dependency_overrides[database.get_db] = lambda: db
+    app.dependency_overrides[security.get_current_user] = lambda: user
+    try:
+        client = TestClient(app)
+
+        def residues(**request):
+            """The residue numbers in each generated experiment file."""
+            res = client.post(f"{base}/generate", json={"spectrum_ids": ids, **request})
+            assert res.status_code == 200, res.text
+            files = [tomllib.loads(e["toml_content"]) for e in res.json()["experiments"]]
+            assert len(files) == len(ids)
+            return [sorted(name.strip("GAN") for name in f["data"]["profiles"]) for f in files]
+
+        assert residues(excluded_residues=[]) == [["2", "3"]] * len(ids)
+        saved = {"globals": {"pb": {"value": 0.05}}, "residues": {}, "excludedResidues": ["G2N"]}
+        assert client.put(f"{base}/config", json={"parameter_config": saved}).status_code == 200
+
+        assert residues() == [["3"]] * len(ids)  # left out of the request: the saved ones apply
+        assert residues(excluded_residues=[]) == [["2", "3"]] * len(ids)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_cleared_picks_stay_cleared_when_generating(db_session, tmp_path):
+    _, user, project, analysis = db_session
+    spectra = _fitted_spectra(db_session[0], project, tmp_path)
+    picks = {"G2N": {"cs_a": 118.0}}
+    _generate(db_session, spectra, picks=picks)
+    _generate(db_session, spectra)
+    assert get_exchange_config(analysis=analysis, current_user=user)["picks"] == picks
+    _generate(db_session, spectra, picks={})
+    assert get_exchange_config(analysis=analysis, current_user=user)["picks"] == {}

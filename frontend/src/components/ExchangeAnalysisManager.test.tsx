@@ -260,6 +260,49 @@ describe('ExchangeAnalysisManager', () => {
     });
   });
 
+  describe('keeps the parameters on the page when files are generated', () => {
+    const user = (value: number) => ({ value, source: { kind: 'user' } });
+    const savedParameters = { globals: { pb: user(0.05) }, residues: { G2N: { r1_a: user(1.5) } }, excludedResidues: [] };
+
+    /** Open the Parameters tab, change something, generate, and come back to the tab. */
+    const generateAfter = async (parameterConfig: any, change: () => void) => {
+      const api = (await import('../services/api')).default;
+      mockExchangeConfig(api, { spectrum_ids: [1], cpmg_time_t2: 0.03, parameter_config: parameterConfig });
+      // The server answers with the parameters it has saved, and with the peak positions.
+      (api.post as any).mockResolvedValue({ data: {
+        experiments: [], cpmg_profiles: [], parameter_config: parameterConfig,
+        cest_profiles: [{ residue: 'G2N', full_residue: 'G2N', cs_hsqc: 118.2, experiments: [] }],
+      } });
+      render(<ExchangeAnalysisManager projectUuid="proj-123" analysis={baseAnalysis} onUpdate={vi.fn()}
+        availableSpectra={[{ id: 1, name: 'cpmg.ft2', experiment_type: 'CPMG', b0: 600 }]} />);
+      await screen.findByDisplayValue('0.03');
+      fireEvent.click(screen.getByRole('button', { name: /^Parameters/ }));
+      change();
+      fireEvent.click(screen.getByRole('button', { name: /^Experiments/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Generate Experiment Files' }));
+      await screen.findByText(/generated successfully/);
+      fireEvent.click(screen.getByRole('button', { name: /^Parameters/ }));
+    };
+
+    it('an edit that is not saved yet', async () => {
+      await generateAfter(savedParameters, () => {
+        const pb = screen.getByDisplayValue('0.05');
+        fireEvent.change(pb, { target: { value: '0.077' } });
+        fireEvent.blur(pb);
+      });
+      expect(screen.getByDisplayValue('0.077')).toBeDefined();
+      expect(screen.queryByDisplayValue('0.05')).toBeNull();
+      // The peak position is still filled in.
+      expect(screen.getByDisplayValue('118.2')).toBeDefined();
+    });
+
+    it('text edited by hand', async () => {
+      const text = '# mine\n[GLOBAL]\nPB = 0.09\n';
+      await generateAfter({ ...savedParameters, rawOverride: text }, () => {});
+      expect([...document.querySelectorAll('textarea')].map(t => t.value)).toContain(text);
+    });
+  });
+
   it('says after reopening whether the settings changed since the last run', async () => {
     const api = (await import('../services/api')).default;
     const spectra = [{ id: 1, name: 'cpmg.ft2', experiment_type: 'CPMG', b0: 600 }];

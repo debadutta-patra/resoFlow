@@ -440,13 +440,12 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
         }
       }
       const nextCombined = Array.from(map.values());
-      const base = (data.parameter_config && Object.keys(data.parameter_config.residues || {}).length > 0)
-        ? data.parameter_config
-        : parameterConfig;
-      // Auto-fill CS_A from the fitted peak positions (never over picks or user values).
+      // Auto-fill CS_A from the fitted peak positions (never over picks or user values). The
+      // parameters on the page stay: the server only has the saved ones, without unsaved edits.
       const basePicks: Record<string, CestPick> = data.picks || picks;
-      const seededPeaks = seedCsAFromPeakPositions(canonicalizeParameterConfig(base, nextCombined), newCest, basePicks);
-      parameterEditor.replaceConfig(seededPeaks.config);
+      setParameterConfig(prev =>
+        seedCsAFromPeakPositions(canonicalizeParameterConfig(prev, nextCombined), newCest, basePicks).config
+      );
       const initPicks = initPicksFromPeaks(basePicks, newCest, EMPTY_CEST_PICK);
       if (initPicks.filled.length) setPicks(initPicks.picks);
 
