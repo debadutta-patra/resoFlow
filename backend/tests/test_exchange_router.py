@@ -388,3 +388,23 @@ def test_removing_every_offset_filter_leaves_nothing_out(db_session, tmp_path):
         db_session, spectra, filter_offsets=[[0.0, 25.0]], filter_offsets_by_spectrum={cest_id: []})
 
     assert files["CEST"]["data"]["filter_offsets"] == []
+
+
+def test_generating_keeps_the_record_of_the_last_run(db_session, tmp_path):
+    _, user, project, analysis = db_session
+    spectra = _fitted_spectra(db_session[0], project, tmp_path)
+    ids = [s.id for s in spectra]
+    # What the page saves: every key has to survive, or reopening the analysis loses it.
+    page = {
+        "spectrum_ids": ids, **SETUP, "model": "2st",
+        "picks": {"G2N": {"cs_a": 118.0}}, "residue_review": {"G2N": {"status": "accepted"}},
+        "cest_masks": {"G2N": {}}, "rex_seed": {"kex": 400},
+        "parameter_toml": "[GLOBAL]\nPB = 0.03\n", "parameter_config": {"globals": {}, "residues": {}, "excludedResidues": ["A9N"]},
+        "method_toml": "[STEP1]\nFIT = ['PB']\n", "method_config": {"steps": []},
+        "excluded_residues": ["A9N"], "last_run_hash": "abc", "last_run_timestamp": "26/12/2026, 10:00:00",
+    }
+    update_exchange_config(request=page, analysis=analysis, db=db_session[0], current_user=user)
+
+    _generate(db_session, spectra, **SETUP, model="2st", picks=page["picks"], excluded_residues=["A9N"])
+    saved = get_exchange_config(analysis=analysis, current_user=user)
+    assert {k: saved.get(k) for k in page} == page

@@ -409,6 +409,8 @@ def generate_exchange_files(
         "residue_review": request.get("residue_review") or existing_cfg.get("residue_review", {}),
         "cest_masks": request.get("cest_masks") or existing_cfg.get("cest_masks", {}),
         "rex_seed": existing_cfg.get("rex_seed"),
+        # What the last run used, for the notice that the settings have changed since.
+        **{key: existing_cfg[key] for key in ("last_run_hash", "last_run_timestamp") if key in existing_cfg},
         **setup,
     }
     write_experiment_tomls(sync_masks_into_experiments(cfg_to_save), run_dir)
