@@ -18,6 +18,7 @@ from celery import shared_task, group
 from ...database import SessionLocal
 from ... import models
 from ..json_sync import save_peaktable_to_json, sync_project_to_json
+from ..path_auth import replace_project_file
 
 logger = logging.getLogger(__name__)
 
@@ -475,23 +476,19 @@ def compile_results_task(results_list, job_id: int):
         # Save to JSON
         from ..json_sync import save_fitting_to_json
         spectrum = job.spectrum
+        previous_fit = None
         # Re-use the run directory from dispatch_fitting_job
         if job.log_path and os.path.exists(job.log_path):
             fitting_dir = os.path.dirname(job.log_path)
             json_filename = f"peak_fitting_{spectrum.spectrum_uuid}.json"
             json_path = os.path.join(fitting_dir, json_filename)
             
-            # Backup existing results before overwrite
+            # The previous fit becomes the backup, but only once the new one is saved.
             if os.path.exists(json_path):
-                import shutil
-                bak_path = json_path.replace(".json", "_bak.json")
                 try:
-                    shutil.move(json_path, bak_path)
-                    # Also backup log
-                    if os.path.exists(job.log_path):
-                        shutil.copy(job.log_path, job.log_path.replace(".log", "_bak.log"))
-                except Exception as e:
-                    logger.warning(f"Could not create backup: {e}")
+                    previous_fit = Path(json_path).read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError) as e:
+                    logger.warning(f"Could not read the previous fit for a backup: {e}")
 
         json_path = save_fitting_to_json(
             spectrum=spectrum,
@@ -500,7 +497,15 @@ def compile_results_task(results_list, job_id: int):
             summary=summary,
             fitting_dir=fitting_dir
         )
-        
+
+        if previous_fit is not None:
+            import shutil
+            try:
+                replace_project_file(spectrum.project, json_path.replace(".json", "_bak.json"), previous_fit)
+                shutil.copy(job.log_path, job.log_path.replace(".log", "_bak.log"))
+            except Exception as e:
+                logger.warning(f"Could not create backup: {e}")
+
         # Update spectrum and job
         spectrum.is_fitted = True
         spectrum.results_json_path = json_path

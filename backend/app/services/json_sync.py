@@ -13,8 +13,25 @@ from .path_auth import (
     authorize_child_path,
     authorize_existing_path,
     authorize_path,
+    open_project_file,
+    replace_project_file,
 )
 from .path_utils import to_container_path, to_host_path, resolve_existing_path
+
+def _save_if_changed(project: models.Project, path: str, data: Dict[str, Any]) -> None:
+    """Replace a metadata file whole or not at all; leave one that already holds ``data`` alone.
+
+    Every change in a project syncs all its spectra, and each replaced file waits for the disk.
+    """
+    text = json.dumps(data, indent=4)
+    try:
+        with open_project_file(project, path, "r", encoding="utf-8") as f:
+            if f.read() == text:
+                return
+    except (OSError, UnicodeDecodeError):
+        pass  # missing or damaged: write it
+    replace_project_file(project, path, text)
+
 
 def sync_project_to_json(db: Session, project: models.Project, *, auth_ctx: Optional[PathAuthContext] = None):
     """
@@ -83,8 +100,7 @@ def sync_project_to_json(db: Session, project: models.Project, *, auth_ctx: Opti
             "peaktable_file": peaktable_file
         }
         spectrum_json_path = os.path.join(project.local_directory_path, spectrum_filename)
-        with open(spectrum_json_path, "w") as f:
-            json.dump(spectrum_data, f, indent=4)
+        _save_if_changed(project, spectrum_json_path, spectrum_data)
 
     # Serialize analyses index
     analyses_data = []
@@ -131,8 +147,7 @@ def sync_project_to_json(db: Session, project: models.Project, *, auth_ctx: Opti
     }
     
     project_json_path = os.path.join(project.local_directory_path, "project.json")
-    with open(project_json_path, "w") as f:
-        json.dump(project_data, f, indent=4)
+    _save_if_changed(project, project_json_path, project_data)
 
 
 def save_fitting_to_json(spectrum: models.Spectrum, project_path: str, results: list, summary: dict, fitting_dir: str = None):
@@ -208,8 +223,7 @@ def save_fitting_to_json(spectrum: models.Spectrum, project_path: str, results: 
     filename = f"peak_fitting_{s_uuid}.json"
     filepath = os.path.join(fitting_dir, filename)
     
-    with open(filepath, "w") as f:
-        json.dump(fitting_data, f, indent=4)
+    replace_project_file(spectrum.project, filepath, json.dumps(fitting_data, indent=4))
     
     return filepath
 
@@ -489,7 +503,6 @@ def save_peaktable_to_json(spectrum: models.Spectrum, project_path: str, peaks: 
         "peaks": peaks
     }
 
-    with open(filepath, "w") as f:
-        json.dump(data, f, indent=4)
+    replace_project_file(spectrum.project, filepath, json.dumps(data, indent=4))
 
     return filepath
