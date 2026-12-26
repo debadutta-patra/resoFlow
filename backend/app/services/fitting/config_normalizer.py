@@ -50,6 +50,18 @@ def normalize_chemex_config(cfg: dict | None) -> dict:
     return out
 
 
+def requested_exclusions(request: dict, saved: dict) -> list[str]:
+    """Residues to leave out of generated files: those of ``request``, else the saved ones.
+
+    An empty list in the request means that nothing is excluded; only a request without the
+    key falls back to the saved config.
+    """
+    excluded = request.get("excluded_residues")
+    if excluded is None:
+        excluded = (saved.get("parameter_config") or {}).get("excludedResidues") or saved.get("excluded_residues")
+    return list(dict.fromkeys(excluded or []))
+
+
 def merge_chemex_config(existing: dict | None, update: dict | None) -> dict:
     """Merge a config update into an existing config, both normalized.
 

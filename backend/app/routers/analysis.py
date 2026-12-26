@@ -49,7 +49,7 @@ from ..services.fitting.cest_report import generate_cest_pdf_report
 from ..services.fitting.cest_tasks import _update_experiment_toml_exclusions
 from ..services.inspection.cest_sources import sync_masks_into_experiments, write_experiment_tomls
 from ..services.fitting.param_catalog import method_parameters_response
-from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
+from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config, requested_exclusions
 from ..services.fitting.config_paths import confine_config_paths, read_experiment_toml, data_file_allowed
 from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config, read_config_file, write_config_file
 from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse, Response
@@ -2213,13 +2213,7 @@ def generate_cest_files(
 
     module_name = request.get("selected_module") or request.get("module_name") or existing_cfg_temp.get("selected_module") or "cest_15n"
     
-    param_cfg_temp = existing_cfg_temp.get("parameter_config") or {}
-    excluded_residues = list(set(
-        request.get("excluded_residues", [])
-        or param_cfg_temp.get("excludedResidues", [])
-        or existing_cfg_temp.get("excluded_residues", [])
-        or []
-    ))
+    excluded_residues = requested_exclusions(request, existing_cfg_temp)
 
     base_block_settings = dict(request)
     base_block_settings.update({

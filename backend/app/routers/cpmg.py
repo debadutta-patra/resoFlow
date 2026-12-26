@@ -38,7 +38,7 @@ from .deps import (
 )
 from ..services.path_auth import PathCapability, open_project_file
 from ..services.fitting.param_catalog import method_parameters_response
-from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config
+from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config, requested_exclusions
 from ..services.fitting.config_paths import confine_config_paths
 from ..services.fitting.run_dirs import read_config_file, write_config_file
 
@@ -123,13 +123,7 @@ def generate_cpmg_files(
 
     selected_module = request.get("selected_module") or request.get("module_name") or existing_cfg_temp.get("selected_module") or "cpmg_15n_ip"
     
-    param_cfg_temp = existing_cfg_temp.get("parameter_config") or {}
-    excluded_residues = list(set(
-        request.get("excluded_residues", [])
-        or param_cfg_temp.get("excludedResidues", [])
-        or existing_cfg_temp.get("excluded_residues", [])
-        or []
-    ))
+    excluded_residues = requested_exclusions(request, existing_cfg_temp)
 
     block_settings = dict(request)
     block_settings["module_name"] = selected_module
