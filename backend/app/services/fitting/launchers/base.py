@@ -42,12 +42,15 @@ class JobHandle:
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        """Serialize handle to a JSON-compatible dictionary for database persistence."""
+        """Serialize handle to a JSON-compatible dictionary for database persistence.
+
+        The live process object stays behind: only the process that launched the job can use it.
+        """
         return {
             "launcher": self.launcher,
             "id": self.id,
             "job_dir": self.job_dir,
-            "metadata": self.metadata,
+            "metadata": {k: v for k, v in self.metadata.items() if k != "proc"},
         }
 
     @classmethod

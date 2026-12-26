@@ -442,8 +442,12 @@ def run_cest_analysis_task(self, analysis_uuid: str, config: dict):
         db.close()
         return
 
+    if analysis.cancel_requested:  # stopped while it was still in the queue
+        logger.info("Analysis %s was stopped before it started", analysis_uuid)
+        db.close()
+        return
+
     analysis.status = "RUNNING"
-    analysis.cancel_requested = False
     analysis.completed_at = None
     analysis.error_message = None
     analysis.celery_task_id = task_id
@@ -529,7 +533,8 @@ def run_cest_analysis_task(self, analysis_uuid: str, config: dict):
             )
 
             # Check for cancellation (SIGINT=130, SIGKILL=137, SIGTERM=143)
-            if return_code in (130, 137, 143):
+            db.refresh(analysis)
+            if return_code in (130, 137, 143) or analysis.cancel_requested:
                 logger.info(f"CEST Analysis {analysis_uuid} was cancelled by user (exit code {return_code})")
                 analysis.status = "CANCELLED"
                 analysis.error_message = "Cancelled by user"

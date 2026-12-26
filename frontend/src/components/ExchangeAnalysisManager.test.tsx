@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { within } from '@testing-library/react';
 import { ExchangeAnalysisManager } from './ExchangeAnalysisManager';
 
@@ -377,6 +377,72 @@ describe('ExchangeAnalysisManager', () => {
     expect(api.post).toHaveBeenCalledWith(
       '/api/projects/proj-123/analysis/test-uuid-123/exchange/cancel'
     );
+  });
+
+  describe('a run', () => {
+    const URL = '/api/projects/proj-123/analysis/test-uuid-123';
+    const onStatusChange = vi.fn();
+    const onUpdate = vi.fn();
+    let onServer: string;
+    const open = async (status: string) => {
+      onServer = status;
+      const api = (await import('../services/api')).default;
+      (api.get as any).mockImplementation(async (url: string) => ({
+        data: url.endsWith('/exchange/logs') ? { logs: `log while ${onServer}`, status: onServer, progress: null }
+          : url.endsWith('/results') ? { results: { residues: {}, step_order: [], steps: {} } } : {},
+      }));
+      render(<ExchangeAnalysisManager projectUuid="proj-123" analysis={{ ...baseAnalysis, status }} availableSpectra={[]}
+        onStatusChange={onStatusChange} onUpdate={onUpdate} />);
+      await pass(0);
+      return api;
+    };
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    const asked = (api: any, end: string) => api.get.mock.calls.filter(([url]: [string]) => url === URL + end).length;
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('is followed to its end, and its results are shown', async () => {
+      const api = await open('PENDING');
+      onServer = 'RUNNING';
+      await pass(2100);
+      expect(screen.getAllByText('RUNNING').length).toBeGreaterThan(0);
+      expect(asked(api, '/results')).toBe(0);
+      onServer = 'COMPLETED';
+      await pass(2100);
+      expect(screen.getAllByText('COMPLETED').length).toBeGreaterThan(0);
+      expect(screen.queryByRole('button', { name: /Stop Run/ })).toBeNull();
+      expect(asked(api, '/results')).toBe(1);
+      expect(onStatusChange).toHaveBeenLastCalledWith('COMPLETED');
+      expect(onUpdate).toHaveBeenCalled();
+      const looks = asked(api, '/exchange/logs');
+      await pass(10000);
+      expect(asked(api, '/exchange/logs')).toBeLessThanOrEqual(looks + 1); // one last look, then no more
+    });
+
+    it.each(['FAILED', 'CANCELLED'])('that ends as %s says so', async (end) => {
+      await open('CANCELLING');
+      onServer = end;
+      await pass(2100);
+      expect(screen.getAllByText(end).length).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: 'Run ChemEx' })).toHaveProperty('disabled', false);
+    });
+
+    it('is cancelled when the stop returns, unless it had just ended', async () => {
+      const api = await open('RUNNING');
+      (api.post as any).mockResolvedValueOnce({ data: { message: 'Analysis is already in COMPLETED state' } });
+      onServer = 'COMPLETED';
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Stop Run/ })));
+      expect(onStatusChange).not.toHaveBeenCalledWith('CANCELLED');
+      await pass(2100);
+      expect(screen.getAllByText('COMPLETED').length).toBeGreaterThan(0);
+
+      cleanup();
+      await open('RUNNING');
+      (api.post as any).mockResolvedValueOnce({ data: { status: 'CANCELLED' } });
+      onServer = 'CANCELLED';
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: /Stop Run/ })));
+      expect(screen.getAllByText('CANCELLED').length).toBeGreaterThan(0);
+    });
   });
 
   it('calls exchange/config endpoint when Save Config is clicked', async () => {

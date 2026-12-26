@@ -146,6 +146,21 @@ def get_chemex_image_info(
     return digest, version
 
 
+def _save_launcher_handle(job_id: str, handle: Optional[JobHandle]) -> None:
+    """Record how to reach the running job, so that another process can stop it; None once it is over."""
+    try:
+        from ...database import SessionLocal
+        from ...models import Analysis
+
+        with SessionLocal() as db:
+            analysis = db.query(Analysis).filter_by(analysis_uuid=job_id).first()
+            if analysis:
+                analysis.launcher_handle = handle.to_dict() if handle else None
+                db.commit()
+    except Exception as exc:
+        logger.warning(f"Could not save the launcher handle of {job_id}; stopping it may not work: {exc}")
+
+
 def cancel_chemex_job(job_id: str, timeout: int = 2) -> bool:
     """Cancel an active ChemEx fit by handle or container name."""
     logger.info(f"cancel_chemex_job requested for job_id={job_id}")
@@ -161,9 +176,11 @@ def cancel_chemex_job(job_id: str, timeout: int = 2) -> bool:
                 handle = JobHandle.from_dict(analysis.launcher_handle)
                 launcher = get_launcher(handle.launcher)
                 launcher.cancel(handle)
+                analysis.launcher_handle = None
+                db.commit()
                 return True
     except Exception as exc:
-        logger.debug(f"DB lookup for launcher_handle during cancel failed: {exc}")
+        logger.warning(f"Could not cancel {job_id} by its launcher handle: {exc}")
 
     # 2. Fallback to Podman / container cancellation
     launcher = PodmanLauncher()
@@ -328,18 +345,7 @@ def run_chemex_job(
     # 4. Submit job
     handle = launcher.submit(target_dir, run_spec, resources)
 
-    # Persist launcher_handle to DB if analysis record exists
-    try:
-        from ...database import SessionLocal
-        from ...models import Analysis
-
-        with SessionLocal() as db:
-            analysis = db.query(Analysis).filter_by(analysis_uuid=job_id).first()
-            if analysis:
-                analysis.launcher_handle = handle.to_dict()
-                db.commit()
-    except Exception:
-        pass
+    _save_launcher_handle(job_id, handle)
 
     # 5. Wait for job completion with real-time log/progress streaming
     state = wait_for_job(
@@ -349,6 +355,7 @@ def run_chemex_job(
         log_file=log_file,
         timeout_seconds=timeout_seconds,
     )
+    _save_launcher_handle(job_id, None)
 
     # 6. Collect finished job
     launcher.collect(handle)

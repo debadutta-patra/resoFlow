@@ -313,10 +313,10 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
     }
   }, [analysisResults]);
 
-  // Poll logs when RUNNING or PENDING
+  // Follow the run until it has ended
   useEffect(() => {
     let interval: number;
-    if (status === 'RUNNING' || status === 'PENDING') {
+    if (isRunActive(status)) {
       fetchLogs();
       interval = window.setInterval(fetchLogs, 2000);
     }
@@ -399,6 +399,12 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
       const incoming = res.data.status;
       const terminal = ['COMPLETED', 'COMPLETED_WITH_ERRORS', 'FAILED', 'CANCELLED'].includes(incoming);
       setProgressInfo(res.data.progress && !terminal ? res.data.progress : null);
+      if (incoming && incoming !== status) {
+        setStatus(incoming);
+        onStatusChange?.(incoming);
+        onUpdate?.();
+        if (incoming === 'COMPLETED' || incoming === 'COMPLETED_WITH_ERRORS') loadResults();
+      }
     } catch (error) {
       console.error('Error fetching logs', error);
     }
@@ -540,9 +546,12 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
   const handleCancelFit = async () => {
     setIsCancelling(true);
     try {
-      await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/exchange/cancel`);
-      setStatus('CANCELLING');
-      onStatusChange?.('CANCELLING');
+      const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/exchange/cancel`);
+      if (res.data?.status === 'CANCELLED') { // otherwise it had just ended by itself, which the next look at it shows
+        setStatus('CANCELLED');
+        setProgressInfo(null);
+        onStatusChange?.('CANCELLED');
+      }
       onUpdate?.();
       userRuns?.refreshRuns();
     } catch (err: any) {

@@ -82,6 +82,15 @@ class Lab:
         self.analysis.status = "COMPLETED"
         self.db.commit()
 
+    def stop_midway(self, *done):
+        """Start a run and stop it. ``done``: residues of an individual fit that were finished."""
+        self.start("stopped")
+        (self.dir / "Output" / "G10").mkdir(parents=True)
+        for residue in done:
+            shutil.copytree(TREES / OLDER, self.dir / "Output" / residue)
+        self.analysis.status = "CANCELLED"
+        self.db.commit()
+
     def restore(self):
         return self._call(self.kind.restore)
 
@@ -154,6 +163,43 @@ def test_a_failed_run_can_be_undone(two_runs):
     two_runs.restore()
     assert (two_runs.analysis.status, two_runs.analysis.error_message) == ("COMPLETED", None)
     assert two_runs.results() == two_runs.newer_results
+
+
+@pytest.mark.parametrize("done", [(), ("G11",)], ids=["nothing finished", "one residue finished"])
+def test_a_stopped_run_does_not_cost_the_last_good_one(two_runs, done):
+    two_runs.stop_midway(*done)
+    two_runs.stop_midway(*done)
+    two_runs.start("next")
+    assert not (two_runs.dir / "Output").exists()
+    assert two_runs.restore()["last_run_hash"] == "newer"
+    assert two_runs.results() == two_runs.newer_results
+    assert (two_runs.dir / "chemex.log").read_text() == "log of newer"
+
+
+def test_what_a_stopped_run_finished_is_kept_if_there_is_nothing_else(lab):
+    lab.stop_midway("G11")
+    lab.start("next")
+    assert (lab.dir / "Output_bak" / "G11").is_dir()
+    assert lab.analysis.has_backup
+
+
+def test_a_stopped_run_is_not_offered_as_the_previous_one(two_runs):
+    two_runs.stop_midway()
+    assert two_runs.analysis.has_backup
+    two_runs.restore()
+    assert not two_runs.analysis.has_backup
+    with pytest.raises(HTTPException) as refused:
+        two_runs.restore()
+    assert refused.value.status_code in (400, 404)
+    assert two_runs.results() == two_runs.newer_results
+
+
+def test_an_empty_backup_of_an_earlier_version_is_not_offered(lab):
+    lab.run(OLDER, "older")
+    (lab.dir / "Output_bak").mkdir()
+    assert not lab.analysis.has_backup
+    if lab.kind.folder == "cest_fitting":
+        assert cest_router.get_cest_config(lab.analysis)["has_backup"] is False
 
 
 def test_nothing_to_restore(lab):

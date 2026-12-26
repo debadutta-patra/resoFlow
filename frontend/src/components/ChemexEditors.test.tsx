@@ -197,6 +197,19 @@ describe.each(EDITORS)('$family editor', ({ family, type, Editor, savedIds }) =>
     expect(sent(`/${family}/run`)).toHaveLength(1);
   });
 
+  it('offers the run before this one as soon as a new one has started', async () => {
+    const offer = () => screen.queryByRole('button', { name: 'Restore previous results' });
+    posts[`/${family}/run`] = () => {
+      hasBackup = true; // the start keeps it
+      return { status: 'PENDING' };
+    };
+    await open('COMPLETED');
+    expect(offer()).toBeNull();
+    await click('Run ChemEx');
+    await pass(0);
+    expect(offer()).toBeTruthy();
+  });
+
   it('stops a run after a question', async () => {
     vi.mocked(window.confirm).mockReturnValueOnce(false);
     await open('RUNNING');

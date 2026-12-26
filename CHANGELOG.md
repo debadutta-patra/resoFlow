@@ -29,6 +29,11 @@
 
 ### Fixed
 
+- *Stop Run* did not end the fit with the `local` launcher, which is used when no container is configured, as in a development setup. ChemEx went on in the background and wrote into the run folder; a run started meanwhile could end as completed without results. Stopping now ends ChemEx before the page says so. Containers were not affected.
+- Combined exchange: a run that was stopped while it waited in the queue started anyway.
+- CEST, CPMG and combined exchange: a stopped or failed run took the place of the previous results when the next run started, so the last good fit was lost and *Restore previous results* brought back an empty run. The last good fit is now kept until another run has results.
+- Combined exchange: the page went on showing a run as pending, running or cancelling after it had ended, until it was opened again.
+- CPMG: *Restore previous results* appeared only after the page was opened again.
 - CEST, CPMG and combined exchange: after *Restore previous results*, the page could still show the results of the newer run: in CEST until it was opened again, in the other two for up to a minute. *Config changed since last run* compared the settings with the newer run too, and the log of the restored run was lost. All of them now belong to the restored run. For a run that was replaced before this update, there is no record to compare with, so the notice stays away after it is restored.
 - Combined exchange: *Restore previous results* deleted the newer run. It is now kept, so restoring again brings it back, as in CEST and CPMG.
 - Peak fitting: when the log file of a fit was missing at the end, the results were lost. They are now saved.

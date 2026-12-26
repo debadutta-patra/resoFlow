@@ -304,6 +304,14 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
     markClean();
   };
 
+  /** Only this: loading the whole configuration would drop unsaved changes. */
+  const refreshBackup = async () => {
+    try {
+      const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cpmg/config`);
+      setHasBackup(res.data?.has_backup || false);
+    } catch { /* the button shows up when the page is opened again */ }
+  };
+
   const currentConfigHash = chemexConfigHash({
     parameterToml: parameterEditor.effectiveParameterToml,
     methodToml: methodEditor.effectiveMethodToml,
@@ -510,6 +518,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
       const nextStatus = res.data?.status || "PENDING";
       setStatus(nextStatus);
       setIsFitting(true);
+      refreshBackup(); // the start keeps the run before this one
       userRuns?.refreshRuns();
       onUpdate?.();
     } catch (e: any) {
