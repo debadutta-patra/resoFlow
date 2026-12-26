@@ -2,8 +2,9 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CestAnalysisManager from './CestAnalysisManager';
+import { BASELINE_SETTLE_MS } from '../hooks/useUnsavedChanges';
 import api from '../services/api';
 
 vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
@@ -88,5 +89,62 @@ describe('CEST results tab', () => {
     const label = screen.getAllByText('G12N-H').find(el => !table.contains(el))!;
     fireEvent.click(label);
     expect(screen.getByRole('heading', { name: 'G12N-H' })).toBeTruthy();
+  });
+});
+
+describe('Inherit R1/R2 from Analysis', () => {
+  const spectrum = (id: number, b0: number) => ({ id, spectrum_uuid: `s-${id}`, name: `cest-${id}`, experiment_type: 'CEST', is_fitted: true, b0, b1: 25 });
+  const relaxation = (uuid: string, type: string, b0: number) => ({ ...ANALYSIS, analysis_uuid: uuid, name: `${type} at ${b0}`, analysis_type: type, spectra: [{ b0 }] });
+  const profile = (residue: string, full_residue: string) => ({ residue, full_residue, experiments: [] });
+  const setup = (profiles: object[], config: object = {}) => {
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (/\/r1-\d+\/results/.test(url)) return { data: { results: { peak_results: [{ assignment: 'A7N-HN', rate: 1.8, rate_err: 0.1 }] } } };
+      if (url.endsWith('/cest/config')) return { data: { config: { spectrum_ids: [1], ...config } } };
+      if (url.endsWith('/cest/profiles')) return { data: { profiles } };
+      return { data: {} };
+    });
+    vi.mocked(api.put).mockResolvedValue({ data: {} });
+    const analyses = [relaxation('r1-600', 'R1', 600), relaxation('r1-800', 'R1', 800), relaxation('r2-600', 'R2', 600)];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    render(<CestAnalysisManager projectUuid="p-1" analysis={{ ...ANALYSIS, status: 'CONFIGURED' } as any} availableSpectra={[spectrum(1, 600)]} allAnalyses={analyses as any} onUpdate={vi.fn()} />);
+  };
+  const r1 = () => screen.getByLabelText('Inherit R1 from Analysis') as HTMLSelectElement;
+  /** Edits count as unsaved only after the loaded configuration has settled. */
+  const settled = () => new Promise(resolve => setTimeout(resolve, BASELINE_SETTLE_MS + 100));
+  const saved = async () => {
+    fireEvent.click(screen.getByRole('button', { name: /^save/i }));
+    await waitFor(() => expect(api.put).toHaveBeenCalled());
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return vi.mocked(api.put).mock.lastCall![1] as any;
+  };
+
+  it('puts the rates into the parameters, leaves the method alone, and brings the choice back', async () => {
+    setup([profile('7N', 'A7N'), profile('12N', 'G12N')]);
+    await waitFor(() => expect(r1().disabled).toBe(false));
+    await settled();
+    fireEvent.change(r1(), { target: { value: 'r1-800' } });
+    expect(await screen.findByText(/measured at 800 MHz, the CEST data at 600 MHz/)).toBeTruthy();
+    fireEvent.change(r1(), { target: { value: 'r1-600' } });
+    expect(await screen.findByText(/R1_A of 1 residue starts from the measured rate.*No rate for 12N/)).toBeTruthy();
+    expect(screen.queryByText(/Rates depend on the field/)).toBeNull();
+    const payload = await saved();
+    expect(payload.parameter_toml).toContain('[R1_A]\n7N = 1.8');
+    expect(payload.method_toml).not.toContain('R1_A'); // fitted or fixed is the method's choice
+
+    cleanup();
+    setup([profile('7N', 'A7N'), profile('12N', 'G12N')], { parameter_config: payload.parameter_config, method_config: payload.method_config });
+    await waitFor(() => expect(r1().value).toBe('r1-600'));
+    await settled();
+
+    fireEvent.change(r1(), { target: { value: '' } });
+    vi.mocked(api.put).mockClear();
+    const cleared = await saved();
+    expect(cleared.parameter_toml).not.toContain('R1_A');
+  });
+
+  it('waits for the data files', async () => {
+    setup([]);
+    expect(await screen.findAllByText(/Generate the data files first/)).toHaveLength(2);
+    expect(r1().disabled).toBe(true);
   });
 });

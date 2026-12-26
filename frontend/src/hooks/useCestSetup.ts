@@ -8,8 +8,6 @@ import type { B1DistributionConfig } from '../components/cest/NestedConfigGroup'
 export function useCestSetup(cestSpectra: CestSpectrum[]) {
   const [selectedSpectrumIds, setSelectedSpectrumIds] = useState<number[]>([]);
   const [useHeight, setUseHeight] = useState(false); // amplitude by default
-  const [r1AnalysisUuid, setR1AnalysisUuid] = useState('');
-  const [r2AnalysisUuid, setR2AnalysisUuid] = useState('');
   const [selectedModule, setSelectedModule] = useState<string>('cest_15n');
   const [moduleExtraValues, setModuleExtraValues] = useState<Record<string, any>>({
     carrier_dec: 8.5,
@@ -124,8 +122,7 @@ export function useCestSetup(cestSpectra: CestSpectrum[]) {
   };
 
   return {
-    selectedSpectrumIds, setSelectedSpectrumIds, useHeight, setUseHeight, r1AnalysisUuid,
-    setR1AnalysisUuid, r2AnalysisUuid, setR2AnalysisUuid, selectedModule, setSelectedModule,
+    selectedSpectrumIds, setSelectedSpectrumIds, useHeight, setUseHeight, selectedModule, setSelectedModule,
     moduleExtraValues, setModuleExtraValues, moduleFlags, setModuleFlags, b1Distribution,
     setB1Distribution, filterOffsets, setFilterOffsets, filterOffsetsBySpectrum,
     setFilterOffsetsBySpectrum, filterPlanes, setFilterPlanes, dataError, setDataError,
