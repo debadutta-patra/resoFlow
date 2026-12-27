@@ -56,13 +56,15 @@ Opening a project shows three tabs:
 
 Clicking a spectrum in a project opens the peak fitting workspace — this is where you pick peaks on the 2D contour plot and fit lineshapes to get intensities/positions per residue, per plane.
 
-**Plot controls** (left sidebar):
+The bar across the top has its steps: **General Information**, **Spectra Viewer**, **Logs** and **Peak Fitting Results**.
+
+**Plot controls** (left of the spectrum, in **Spectra Viewer**):
 - **Base Level Threshold** — the minimum contour intensity; use **Auto (6σ)** to set it from the spectrum's estimated noise.
 - **Multiplier** / **Contours** — geometric spacing and count of the drawn contour levels.
 - **Update Plot** redraws with the current settings.
 
 **Peak fitting controls**:
-- **Load Peaks** reads an existing peak list (or the persistent JSON sidecar, if you've enabled **Use persistent peaktable**) and displays them as markers on the plot. Click a peak marker to select it (shift-click for multiple); dragging repositions it.
+- **Load Peaks** reads an existing peak list (or the persistent JSON sidecar, if you've enabled **Use persistent peaktable**) and displays them as markers on the plot. Click a peak marker to select it, or use the box or lasso tool for several; positions are edited in the **Loaded Peaks** table.
 - **X Radius** / **Y Radius** sliders set the fitting window around a peak, in ppm — per-selected-peak, or globally if nothing is selected. **Apply to All Peaks** copies the current radius to every peak.
 - **Peaklist Format** — the format of the source peak list: NMRPipe, Sparky, Analysis v2/v3, or CSV.
 - **Lineshape** — Pseudo-Voigt, Gaussian, Lorentzian, Voigt, or PV×PV (independent pseudo-Voigt per axis).
@@ -75,20 +77,20 @@ Clicking a spectrum in a project opens the peak fitting workspace — this is wh
 - **Save Peaks to JSON Sidecar** persists your current peak positions/radii to a JSON file next to the spectrum, independent of the original peak list — recommended once you've adjusted peaks, so re-opening the workspace doesn't lose your edits.
 - **Fit All Clusters** (or **Rerun Fitting**, if the spectrum was already fitted) runs the full fit across every cluster and plane, in the background via Celery.
 - Selecting a single peak surfaces a **Fit Cluster `<id>`** button to re-fit just that cluster's peaks — much faster for iterating on one region.
-- If a previous fit exists, **Restore Backup Fitting** reverts to it.
+- If a previous fit exists, **Restore previous results** in the header reverts to it.
 
-**Results**: once fitting completes, a summary strip (peaks, clusters, planes, average χ²/reduced χ², lineshape, method used) appears above a sortable results table (per-residue amplitude, position, FWHM, height, and fit statistics, one row per plane/cluster). Use **Export CSV** for the raw table or **Export PDF Report** for a formatted report.
+**Results**: once fitting completes, a summary strip (peaks, clusters, planes, average χ²/reduced χ², lineshape, method used) appears above a sortable results table (per-residue amplitude, position, FWHM, height, and fit statistics, one row per plane/cluster). Use **Export Peaks (CSV)** for the raw table or **Report (PDF)** for a formatted report.
 
 ## Relaxation analysis (R1 / R2 / hetNOE)
 
-These analyses fit an exponential decay (R1/R2) or compute a peak-intensity ratio (hetNOE) across a project's already-fitted spectra. Opening one of these analyses shows:
+These analyses fit an exponential decay (R1/R2) or compute a peak-intensity ratio (hetNOE) across a project's already-fitted spectra. The step bar of these analyses has:
 
-- **General Information** — the analysis metadata and which spectra it draws from.
-- **Fit Parameters** — pick the source spectra and confirm/edit their relaxation delay values before running.
-- **Results** — fitted rates/ratios per residue, with model-fit and observed-intensity plots.
-- **Analysis Log** — the backend log for the run.
+- **Spectra** — the source spectra, and the planes to leave out.
+- **Fit Parameters** — peak height or volume, noise model and uncertainty method.
+- **Logs** — the backend log for the run.
+- **Results** — summary, residue table, the decay of the chosen residue (delays in ms) and the values over the sequence.
 
-Use **Run Analysis** to start it (or **Rerun Analysis** once it has already completed/failed — this overwrites existing results). **Restore Backup** brings back the previous run's results if one exists.
+Use **Run Analysis** to start it; it asks before it replaces existing results. **Restore previous results** brings back the results of the run before, if there are any.
 
 ## Spectral density mapping (RSDM)
 
@@ -276,7 +278,7 @@ Two corrections are offered:
 
 ## CPMG relaxation dispersion
 
-CPMG analyses drive [ChemEx](https://github.com/gbouvignies/chemex) fits inside an isolated container. Opening a CPMG analysis shows a sidebar with:
+CPMG analyses drive [ChemEx](https://github.com/gbouvignies/chemex) fits inside an isolated container. Opening a CPMG analysis shows a bar with its steps across the top:
 
 - **Experiments** — select which spectra (CPMG vclist series) feed the fit, and generate/preview the ChemEx experiment TOML files from them.
 - **Inspect Dispersion** — view raw dispersion curves (R2,eff vs. νCPMG) per residue before fitting.
@@ -298,7 +300,7 @@ The Results tab shows the fitted global/per-residue parameter table (with sparkl
 
 ## CEST
 
-CEST analyses follow the same shape as CPMG (ChemEx-driven, same container execution model), with a sidebar of **Experiments**, **Pick CEST**, **Parameters**, **Methods**, **Logs**, and **Results**.
+CEST analyses follow the same shape as CPMG (ChemEx-driven, same container execution model), with the steps **Experiments**, **Pick CEST**, **Parameters**, **Methods**, **Logs**, and **Results**.
 
 - **Pick CEST** is where you select and inspect the CEST saturation profile for each residue before fitting. A click places the pick where you click; Alt-click snaps it to the nearest dip minimum.
 - **Parameters** additionally supports **inheriting parameters from another completed run** (via the source-run picker) — useful for chaining a refit off a prior analysis's fitted values. A run started this way is marked "Seeded from `<source run>`" in its header, with a link back to that run.

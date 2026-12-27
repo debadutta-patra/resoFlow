@@ -123,6 +123,18 @@ export function reviewProgress(ids: string[], status: (id: string) => ReviewStat
   return { reviewed, total: ids.length };
 }
 
+/**
+ * Status of a residue on the Pick CEST page: one with a CS_A that the user picked or confirmed
+ * counts as accepted until a status is set on it (a reset included).
+ */
+export function pickedStatus(
+  status: ReviewStatus,
+  stored: StoredStatus | undefined,
+  pick: { cs_a?: number | null; cs_a_auto?: boolean } | undefined,
+): ReviewStatus {
+  return status === 'unreviewed' && stored === undefined && pick?.cs_a != null && !pick.cs_a_auto ? 'accepted' : status;
+}
+
 // ── Rows, with numbering gaps ────────────────────────────────────────────
 
 export interface BrowserResidue {

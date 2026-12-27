@@ -93,6 +93,27 @@ def test_residuals_strip_svg(sample_residue_record):
     assert "</svg>" in svg
 
 
+def test_residual_axis_keeps_every_point_in_view(sample_residue_record):
+    """The axis was fixed at ±3.5 sigma, so the worst points of a poor fit were left out."""
+    import matplotlib.pyplot as plt
+
+    from app.services.reporting.figures import _draw_residuals_strip
+
+    def limits(record):
+        fig, ax = plt.subplots()
+        try:
+            _draw_residuals_strip(ax, record, analysis_type="CEST")
+            return ax.get_ylim()
+        finally:
+            plt.close(fig)
+
+    assert limits(sample_residue_record) == (-3.5, 3.5)
+    sample_residue_record["experiments"][0]["exp_points"]["y"][2] = 0.97  # 11 sigma above the fit
+    low, high = limits(sample_residue_record)
+    assert high == pytest.approx(12.1)
+    assert low == -high
+
+
 def test_detailed_residue_plot_svg(sample_residue_record):
     svg = detailed_residue_plot(sample_residue_record, analysis_type="CEST")
     assert isinstance(svg, str)

@@ -1,14 +1,22 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { answers, refused } from '../testing/fakeServer';
 
 const server = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }));
 vi.mock('../services/api', () => ({ default: server }));
 vi.mock('../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light' }) }));
-vi.mock('./Plot', () => ({ default: () => null, PLOT_COLORS: {} }));
-vi.mock('plotly.js', () => ({ default: { toImage: vi.fn() } }));
-vi.mock('jspdf', () => ({ jsPDF: vi.fn() }));
+interface PlotProps { data: any[]; layout: any; onClick?: (event: unknown) => void }
+/** The plots of the last drawing, by the title of their x axis. */
+const plots = vi.hoisted(() => ({ byTitle: {} as Record<string, PlotProps> }));
+vi.mock('./Plot', () => ({
+  PLOT_COLORS: {},
+  default: (props: PlotProps) => {
+    plots.byTitle[props.layout.xaxis.title ?? 'decay'] = props;
+    return null;
+  },
+}));
 
 import AnalysisManager from './AnalysisManager';
 
@@ -35,8 +43,13 @@ const open = (over = {}) =>
       availableSpectra={[T1, T1b]}
       onStatusChange={onStatusChange}
       onDelete={onDelete}
+      onClose={() => {}}
     />,
+    { wrapper: MemoryRouter },
   );
+const step = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`) });
+const openStep = (label: string) => fireEvent.click(step(label));
+const savedParameters = () => JSON.parse(server.put.mock.lastCall![1].parameters);
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
@@ -109,44 +122,104 @@ describe('relaxation analysis', () => {
     let status = 'RUNNING';
     routes['/api/projects/p1/analysis'] = () => [{ ...analysis, status }];
     open({ status });
-    click('Results');
-    expect(screen.getByText('Fitting Engine Active')).toBeTruthy();
+    expect(step('Logs').textContent).toContain('Running');
+    expect((step('Results') as HTMLButtonElement).disabled).toBe(true);
     await pass(3000);
     expect(onStatusChange).not.toHaveBeenCalled();
     status = 'COMPLETED';
     await pass(3000);
     expect(onStatusChange).toHaveBeenCalledWith('COMPLETED');
-    expect((await screen.findAllByText('A12N-H')).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('cell', { name: 'A12' })).toBeTruthy();
+  });
+
+  it('does not call a finished run empty while its results load', async () => {
+    open({ status: 'COMPLETED' });
+    expect(screen.getByRole('status').textContent).toBe('Loading the results…');
+    expect(screen.queryByText('No fit results found.')).toBeNull();
+    expect(await screen.findByRole('cell', { name: 'A12' })).toBeTruthy();
+  });
+
+  it('lists the spectra in use first', () => {
+    open({ spectra: [T1b] });
+    expect(screen.getAllByRole('checkbox').map(box => box.closest('label')!.textContent)).toEqual([
+      expect.stringContaining(T1b.name), expect.stringContaining(T1.name),
+    ]);
+  });
+
+  it('names the state of every step', async () => {
+    open({ status: 'COMPLETED', use_height: true, spectra: [{ ...T1, b0: 600.26 }] });
+    await waitFor(() => expect(step('Results').textContent).toContain('2 residues fitted'));
+    expect(step('Spectra').textContent).toContain('1 spectrum · 600.26 MHz');
+    expect(step('Fit Parameters').textContent).toContain('Peak height · covariance');
+    expect(step('Logs').textContent).toContain('Run completed');
+  });
+
+  it('keeps the changes of this visit when a run ends', async () => {
+    open({ spectra: [] });
+    fireEvent.click(screen.getByText('T1 800'));
+    await waitFor(() => expect(step('Spectra').textContent).toContain('1 spectrum'));
+    click('Run Analysis');
+    await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('RUNNING'));
+    openStep('Spectra');
+    expect((screen.getByRole('checkbox', { name: /T1 800/ }) as HTMLInputElement).checked).toBe(true);
   });
 
   it('shows why a run failed', async () => {
     routes['/logs'] = { logs: 'Traceback', error_message: 'The delay count does not match the planes.' };
     open({ status: 'FAILED' });
-    click('Results');
-    expect(await screen.findByText('The delay count does not match the planes.')).toBeTruthy();
-    click('View Analysis Log');
-    expect(await screen.findByText('Traceback')).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toContain('The delay count does not match the planes.');
+    expect(screen.getByText('Traceback')).toBeTruthy();
+    openStep('Results');
+    expect(screen.getByText('No fit results found.')).toBeTruthy();
   });
 
   it('overwrites results only after a question', async () => {
     open({ status: 'COMPLETED' });
-    click('Rerun Analysis');
+    click('Run Analysis');
     expect(screen.getByText('Rerun Analysis?')).toBeTruthy();
     click('Cancel');
     expect(server.post).not.toHaveBeenCalled();
-    click('Rerun Analysis');
+    click('Run Analysis');
     click('Start Rerun');
     await waitFor(() => expect(server.post).toHaveBeenCalledWith(`${URL}/run`, expect.anything()));
     await waitFor(() => expect(screen.queryByText('Rerun Analysis?')).toBeNull());
   });
 
+  it('draws delays in ms and opens the residue that is clicked in the sequence', async () => {
+    open({ status: 'COMPLETED' });
+    expect(await screen.findByRole('heading', { name: 'A3' })).toBeTruthy();
+    expect(plots.byTitle['Relaxation delay (ms)'].data.at(-1).x).toEqual([0, 1000]);
+    act(() => plots.byTitle['Residue number'].onClick!({ points: [{ customdata: 'A12N-H' }] }));
+    expect(screen.getByRole('heading', { name: 'A12' })).toBeTruthy();
+  });
+
+  it('shows a ratio without a decay', async () => {
+    plots.byTitle = {};
+    open({ status: 'COMPLETED', analysis_type: 'hetNOE' });
+    await screen.findByRole('heading', { name: 'A3' });
+    expect(Object.keys(plots.byTitle)).toEqual(['Residue number']);
+    expect(screen.queryByRole('columnheader', { name: /χ²/ })).toBeNull();
+    expect(screen.getByText('Below 0.65')).toBeTruthy();
+  });
+
+  it('saves excluded residues, error bars and colours together', async () => {
+    open({ status: 'COMPLETED', parameters: JSON.stringify({ noise_model: 'rmsd' }) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Exclude A3N-H' }));
+    expect(screen.getByRole('button', { name: 'Include A3N-H' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Error bars:'), { target: { value: 'none' } });
+    fireEvent.change(screen.getByLabelText('Fit'), { target: { value: '#112233' } });
+    expect(savedParameters()).toEqual({ noise_model: 'rmsd', excludedResidues: ['A3N-H'], ratePlotErrorType: 'none', plotColor: '#112233' });
+    click('Default colors');
+    expect(savedParameters()).not.toHaveProperty('plotColor');
+  });
+
   it('exports the results without the excluded residues', async () => {
     let csv: Blob | undefined;
     window.URL.createObjectURL = vi.fn((blob: Blob) => ((csv = blob), 'blob:csv')) as never;
+    window.URL.revokeObjectURL = vi.fn();
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     open({ status: 'COMPLETED', parameters: JSON.stringify({ excludedResidues: ['A3N-H'] }) });
-    click('Results');
-    await screen.findAllByText('A12N-H');
+    await screen.findByRole('cell', { name: 'A12' });
     click(/CSV/);
     const lines = (await csv!.text()).split('\n');
     expect(lines).toHaveLength(2);
@@ -161,5 +234,11 @@ describe('relaxation analysis', () => {
     fireEvent.click(screen.getByTitle('Delete Analysis'));
     await waitFor(() => expect(onDelete).toHaveBeenCalled());
     expect(server.delete).toHaveBeenCalledWith(URL);
+  });
+
+  it.each([['COMPLETED', 'Results'], ['PENDING', 'Spectra']])('a link to the results of a %s analysis opens %s', (status, label) => {
+    window.history.replaceState(null, '', '/?tab=results');
+    open({ status });
+    expect(step(label).getAttribute('aria-current')).toBe('step');
   });
 });

@@ -58,6 +58,10 @@ def create_jinja_env(template_dir: Optional[Path] = None) -> Environment:
     return env
 
 
+# A value stopped by a bound was still varied in the fit.
+FITTED_STATUSES = (ParameterStatus.FITTED, ParameterStatus.AT_BOUND)
+
+
 def build_summary_data(model: ReportModel) -> Dict[str, Any]:
     """Prepare context variables for the executive summary table and derived kinetics."""
     global_rows = []
@@ -154,7 +158,7 @@ def build_summary_data(model: ReportModel) -> Dict[str, Any]:
     kex_res = next((p for name, p in model.global_params if name == "kex_ab"), None)
     if kex_res:
         kex_html = format_with_error(kex_res, style="html")
-        kex_src = kex_res.source.value if kex_res.status == ParameterStatus.FITTED else "—"
+        kex_src = kex_res.source.value if kex_res.status in FITTED_STATUSES else "—"
         global_rows.append({
             "name": "Exchange Rate",
             "symbol": format_subscript_html("k_ex"),
@@ -167,7 +171,7 @@ def build_summary_data(model: ReportModel) -> Dict[str, Any]:
     pb_res = next((p for name, p in model.global_params if name == "pb"), None)
     if pb_res:
         pb_html = format_with_error(pb_res, style="html")
-        pb_src = pb_res.source.value if pb_res.status == ParameterStatus.FITTED else "—"
+        pb_src = pb_res.source.value if pb_res.status in FITTED_STATUSES else "—"
         global_rows.append({
             "name": "Excited Population",
             "symbol": format_subscript_html("p_b"),
@@ -240,7 +244,7 @@ def build_summary_data(model: ReportModel) -> Dict[str, Any]:
         for step in model.steps:
             fitted_g = []
             for name, p in step.global_params:
-                if p.status == ParameterStatus.FITTED:
+                if p.status in FITTED_STATUSES:
                     sym = "k_ex" if name == "kex_ab" else ("p_b" if name == "pb" else name)
                     fitted_g.append(format_subscript_html(sym))
             fitted_g_str = ", ".join(fitted_g) if fitted_g else "None (Fixed)"
@@ -622,23 +626,23 @@ def _collect_fitted_params_from_model(model: ReportModel) -> List[Tuple[str, str
     if model.analysis_type in ("R1", "R2", "HETNOE"):
         for r_rec in model.residues:
             d_name = r_rec.display_name
-            if r_rec.rate and r_rec.rate.value is not None and r_rec.rate.status in (ParameterStatus.FITTED, ParameterStatus.AT_BOUND):
+            if r_rec.rate and r_rec.rate.value is not None and r_rec.rate.status in FITTED_STATUSES:
                 r_lbl = f"R₁ ({d_name})" if model.analysis_type == "R1" else (f"R₂ ({d_name})" if model.analysis_type == "R2" else f"NOE ({d_name})")
                 params_list.append((r_lbl, f"rate_{d_name}", r_rec.rate))
-            if r_rec.amplitude and r_rec.amplitude.value is not None and r_rec.amplitude.status in (ParameterStatus.FITTED, ParameterStatus.AT_BOUND):
+            if r_rec.amplitude and r_rec.amplitude.value is not None and r_rec.amplitude.status in FITTED_STATUSES:
                 params_list.append((f"I₀ ({d_name})", f"amp_{d_name}", r_rec.amplitude))
     else:
         for r_rec in model.residues:
             d_name = r_rec.display_name
-            if r_rec.dw.value is not None and r_rec.dw.status in (ParameterStatus.FITTED, ParameterStatus.AT_BOUND):
+            if r_rec.dw.value is not None and r_rec.dw.status in FITTED_STATUSES:
                 params_list.append((f"Δω ({d_name})", f"dw_{d_name}", r_rec.dw))
-            if r_rec.r2a.value is not None and r_rec.r2a.status in (ParameterStatus.FITTED, ParameterStatus.AT_BOUND):
+            if r_rec.r2a.value is not None and r_rec.r2a.status in FITTED_STATUSES:
                 params_list.append((f"R₂A ({d_name})", f"r2a_{d_name}", r_rec.r2a))
-            if r_rec.r2b.value is not None and r_rec.r2b.status in (ParameterStatus.FITTED, ParameterStatus.AT_BOUND):
+            if r_rec.r2b.value is not None and r_rec.r2b.status in FITTED_STATUSES:
                 params_list.append((f"R₂B ({d_name})", f"r2b_{d_name}", r_rec.r2b))
-            if r_rec.csa.value is not None and r_rec.csa.status in (ParameterStatus.FITTED, ParameterStatus.AT_BOUND):
+            if r_rec.csa.value is not None and r_rec.csa.status in FITTED_STATUSES:
                 params_list.append((f"CS_A ({d_name})", f"csa_{d_name}", r_rec.csa))
-            if r_rec.r1a.value is not None and r_rec.r1a.status in (ParameterStatus.FITTED, ParameterStatus.AT_BOUND):
+            if r_rec.r1a.value is not None and r_rec.r1a.status in FITTED_STATUSES:
                 params_list.append((f"R₁A ({d_name})", f"r1a_{d_name}", r_rec.r1a))
 
     if len(params_list) > 24:
@@ -964,7 +968,7 @@ def build_step_context(
     kex_res = next((p for name, p in step.global_params if name == "kex_ab"), None)
     if kex_res:
         kex_html = format_with_error(kex_res, style="html")
-        kex_src = kex_res.source.value if kex_res.status == ParameterStatus.FITTED else "—"
+        kex_src = kex_res.source.value if kex_res.status in FITTED_STATUSES else "—"
         global_rows.append({
             "name": "Exchange Rate",
             "symbol": format_subscript_html("k_ex"),
@@ -977,7 +981,7 @@ def build_step_context(
     pb_res = next((p for name, p in step.global_params if name == "pb"), None)
     if pb_res:
         pb_html = format_with_error(pb_res, style="html")
-        pb_src = pb_res.source.value if pb_res.status == ParameterStatus.FITTED else "—"
+        pb_src = pb_res.source.value if pb_res.status in FITTED_STATUSES else "—"
         global_rows.append({
             "name": "Excited Population",
             "symbol": format_subscript_html("p_b"),

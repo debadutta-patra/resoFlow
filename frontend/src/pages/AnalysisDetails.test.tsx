@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answers, refused } from '../testing/fakeServer';
@@ -7,7 +7,7 @@ import { answers, refused } from '../testing/fakeServer';
 const server = vi.hoisted(() => ({ get: vi.fn() }));
 interface EditorProps {
   projectUuid: string;
-  analysis: { analysis_uuid: string };
+  analysis: { analysis_uuid: string; name: string; status: string };
   analyses?: unknown[];
   availableSpectra?: unknown[];
   spectra?: unknown[];
@@ -31,7 +31,6 @@ vi.mock('../components/ExchangeAnalysisManager', () => ({ ExchangeAnalysisManage
 
 import AnalysisDetails from './AnalysisDetails';
 
-const REPORT = 'View Interactive Report';
 let analysis: Record<string, unknown>;
 const spectra = [{ id: 7, spectrum_uuid: 's7', name: 'T1 600' }];
 
@@ -41,7 +40,6 @@ function open(path = '/projects/p1/analysis/a1') {
       <Routes>
         <Route path="/projects/:projectUuid" element={<p>Project page</p>} />
         <Route path="/projects/:projectUuid/analysis/:analysisUuid" element={<AnalysisDetails />} />
-        <Route path="/projects/:projectUuid/analysis/:analysisUuid/report" element={<p>Report page</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -73,14 +71,11 @@ describe('analysis page', () => {
     else expect(editor.props.availableSpectra ?? editor.props.spectra).toEqual(spectra);
   });
 
-  it('offers the report once there are results', async () => {
+  it('passes a new status on to the editor', async () => {
     open();
     await screen.findByText('Relaxation editor');
-    expect(screen.queryByRole('button', { name: REPORT })).toBeNull();
-    analysis.status = 'COMPLETED';
     act(() => editor.props.onStatusChange('COMPLETED'));
-    fireEvent.click(await screen.findByRole('button', { name: REPORT }));
-    expect(screen.getByText('Report page')).toBeTruthy();
+    expect(editor.props.analysis.status).toBe('COMPLETED');
   });
 
   it('loads the analysis again on request, without closing the editor', async () => {
@@ -92,7 +87,15 @@ describe('analysis page', () => {
     expect(screen.getByText('CPMG editor')).toBeTruthy();
     analysis.name = 'Renamed';
     await act(() => editor.props.onUpdate());
-    expect(screen.getByRole('heading', { name: 'Renamed' })).toBeTruthy();
+    expect(editor.props.analysis.name).toBe('Renamed');
+  });
+
+  it.each(['R2', 'SDM', 'CEST', 'CPMG', 'EXCHANGE'])('leaves the header of %s to its editor', async type => {
+    Object.assign(analysis, { analysis_type: type, status: 'COMPLETED' });
+    open();
+    await screen.findByText(/editor$/);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('goes back to the project after the analysis was deleted', async () => {

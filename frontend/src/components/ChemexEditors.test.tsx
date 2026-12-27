@@ -8,7 +8,7 @@ import { answers, refused } from '../testing/fakeServer';
 const server = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock('../services/api', () => ({ default: server }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => navigate }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => navigate, useLocation: () => ({ key: 'default', pathname: '/' }) }));
 vi.mock('../context/RunsContext', () => ({ useOptionalUserRuns: () => ({ refreshRuns: vi.fn() }) }));
 vi.mock('../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light' }) }));
 vi.mock('./Plot', () => ({ default: () => null, PLOT_COLORS: { primary: '#2563eb', secondary: '#9333ea' } }));
@@ -108,6 +108,33 @@ describe.each(EDITORS)('$family editor', ({ family, type, Editor, savedIds }) =>
     expect(button('Save').disabled).toBe(true);
   });
 
+  it('opens the step of the link, and the usual one for a link it does not know', async () => {
+    window.history.replaceState(null, '', '/?tab=methods');
+    await open();
+    expect(button(/^Methods/).getAttribute('aria-current')).toBe('step');
+    await click(/^Logs/);
+    expect(window.location.search).toBe('?tab=logs');
+    cleanup();
+    window.history.replaceState(null, '', '/?tab=nonsense');
+    await open();
+    expect(button(/^Experiments/).getAttribute('aria-current')).toBe('step');
+  });
+
+  it('shows the method step of the link', async () => {
+    const globals = (kex: number) => ({ kex_ab: { value: kex, stderr: 1 } });
+    const residues = { G10: { chi2_red: 1 } };
+    routes['/results'] = {
+      status: 'COMPLETED',
+      results: { is_multi_step: true, step_order: ['ONE', 'TWO'], residues, steps: { ONE: { globals: globals(111), residues }, TWO: { globals: globals(222), residues } } },
+    };
+    log.status = 'COMPLETED';
+    window.history.replaceState(null, '', '/?tab=results&step=ONE');
+    await open('COMPLETED');
+    const chosen = screen.getByDisplayValue(/ONE/);
+    fireEvent.change(chosen, { target: { value: 'TWO' } });
+    expect(new URLSearchParams(window.location.search).get('step')).toBe('TWO');
+  });
+
   it('keeps unsaved changes when saving fails', async () => {
     server.put.mockRejectedValue(refused('The project folder is read-only.', 403));
     await open();
@@ -169,6 +196,30 @@ describe.each(EDITORS)('$family editor', ({ family, type, Editor, savedIds }) =>
     expect(screen.getByText('COMPLETED')).toBeTruthy();
     expect(button('Run ChemEx').disabled).toBe(false);
     expect(screen.getByRole('button', { name: 'Results' })).toBeTruthy();
+  });
+
+  it('says why no run can start yet, and which step comes next', async () => {
+    config = { ...config, generatedExperiments: [], profiles: [] };
+    routes['/cest/profiles'] = { profiles: [] };
+    await open();
+    expect(button('Run ChemEx').disabled).toBe(true);
+    expect(button('Run ChemEx').title).toBe('Cannot run: generate the data files in Experiments first');
+    const noteOf = (step: string) => document.getElementById(button(step).getAttribute('aria-describedby')!)?.textContent;
+    expect(noteOf('Experiments')).toBe('Choose spectra, next step');
+    expect(noteOf('Parameters')).toBe('Needs experiments');
+    expect(button('Results').disabled).toBe(true);
+  });
+
+  it('has its name, the way back and the report in one row', async () => {
+    await open();
+    expect(screen.getByRole('heading', { level: 1, name: 'Fit' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Interactive Report' })).toBeNull();
+    await click('Back to project');
+    expect(navigate).toHaveBeenLastCalledWith('/projects/p1');
+    cleanup();
+    await open('COMPLETED');
+    await click('Interactive Report');
+    expect(navigate).toHaveBeenLastCalledWith('/projects/p1/analysis/a1/report');
   });
 
   it('does not run a setup that ChemEx would refuse', async () => {

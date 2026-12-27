@@ -5,6 +5,7 @@ import { ResidueNavBar, ResidueNotePanel, ResidueTable, type ResidueColumn, type
 import { EMPTY_REVIEW, buildBrowserRows, isFlagged, noteOf, type GapContext, type ReviewState } from "../../lib/residueReview";
 import { Plot } from "../Plot";
 import api from "../../services/api";
+import { fieldColorAt } from "../../lib/fieldColors";
 import { fallbackDefaults } from "../../lib/chemexDefaults";
 import { useTheme } from "../../context/ThemeContext";
 import { SpinSystemKey } from "../../lib/spinSystem";
@@ -102,7 +103,6 @@ export interface CpmgDispersionTabProps {
   onRexSeed?: (record: RexSeedRecord) => void;
 }
 
-const FIELD_PALETTE = ["#3b82f6", "#a855f7", "#06b6d4", "#f43f5e", "#10b981", "#f59e0b"];
 const num = (v: number | null | undefined, d = 1) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(d) : null);
 const dot = <span className="text-slate-900 dark:text-slate-200">·</span>;
 
@@ -130,8 +130,6 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
 }) => {
   const { theme } = useTheme();
   const isDark = theme === "dark";
-  const axisFont = { color: isDark ? "#cbd5e1" : "#475569" };
-  const gridColor = isDark ? "#334155" : "#e2e8f0";
 
   const safeProfiles = useMemo(() => (Array.isArray(profiles) ? profiles : []), [profiles]);
 
@@ -143,14 +141,19 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
   const [showSeedDialog, setShowSeedDialog] = useState(false);
   const [screening, setScreening] = useState<Record<string, ResidueScreening>>({});
 
-  // Seed assumptions: last recorded, else the parameter config, else ChemEx's defaults.
+  // Seed assumptions: edited here, else last recorded, else the parameter config, else ChemEx's defaults.
   const defaultPb = parameterConfig?.globals?.pb?.value ?? fallbackDefaults("PB")?.value ?? 0.05;
   const defaultKex = parameterConfig?.globals?.kex_ab?.value ?? fallbackDefaults("KEX_AB")?.value ?? 200;
-  const [assume, setAssume] = useState<SeedAssumptions>(() =>
-    rexSeed
-      ? { pb: rexSeed.pb, kex: rexSeed.kex, pbRange: rexSeed.pbRange, kexRange: rexSeed.kexRange }
-      : { pb: defaultPb, kex: defaultKex, pbRange: [defaultPb / 2, Math.min(0.5, defaultPb * 2)], kexRange: [defaultKex / 2, defaultKex * 2] }
+  const [editedAssumptions, setEditedAssumptions] = useState<SeedAssumptions | null>(null);
+  const assume = useMemo<SeedAssumptions>(
+    () =>
+      editedAssumptions ??
+      (rexSeed
+        ? { pb: rexSeed.pb, kex: rexSeed.kex, pbRange: rexSeed.pbRange, kexRange: rexSeed.kexRange }
+        : { pb: defaultPb, kex: defaultKex, pbRange: [defaultPb / 2, Math.min(0.5, defaultPb * 2)], kexRange: [defaultKex / 2, defaultKex * 2] }),
+    [editedAssumptions, rexSeed, defaultPb, defaultKex]
   );
+  const setAssume = (change: (now: SeedAssumptions) => SeedAssumptions) => setEditedAssumptions(now => change(now ?? assume));
 
   const excludedSet = useMemo(() => new Set(parameterConfig?.excludedResidues || []), [parameterConfig?.excludedResidues]);
   const isExcluded = useCallback(
@@ -278,7 +281,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
     },
     {
       key: "dw",
-      header: `|Δω| seed (${unitLabel})`,
+      header: <span title={`Size of Δω in ${unitLabel}, estimated from Rex`}>|Δω| seed</span>,
       className: "text-right text-purple-600 dark:text-purple-400",
       render: id => {
         const s = seedOf(id);
@@ -348,7 +351,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
   const plotTraces: any[] = [];
   let hasResiduals = false;
   (currentProfile?.experiments || []).forEach((exp, idx) => {
-    const color = FIELD_PALETTE[idx % FIELD_PALETTE.length];
+    const color = fieldColorAt(idx);
     const name = formatFieldMHz(exp?.b0);
     const nu = exp?.nu_cpmg || [];
     const r2 = exp?.r2eff || [];
@@ -392,7 +395,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
     }
   });
   const anyDup = (currentProfile?.experiments || []).some(e => duplicateMask(e?.nu_cpmg || []).some(Boolean));
-  const axis = (title: string, extra: any = {}) => ({ title: { text: title, font: axisFont }, gridcolor: gridColor, zerolinecolor: isDark ? "#475569" : "#cbd5e1", tickfont: { color: isDark ? "#94a3b8" : "#64748b" }, ...extra });
+  const axis = (title: string, extra: any = {}) => ({ title, ...extra });
 
   // ── Rex bar chart ──
   const barIds = safeProfiles.map(p => p.residue).filter(id => rexOf(id).rex !== null);
@@ -432,34 +435,6 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
           Accept & Next
         </button>
       </ResidueNavBar>
-
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <button
-          onClick={() => setShowScreeningModal(!showScreeningModal)}
-          className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 dark:text-blue-500 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
-        >
-          <BarChart2 className="w-3.5 h-3.5" />
-          Screen on Rex Cutoff
-        </button>
-        {inheritable.length > 0 && (
-          <button
-            onClick={inheritFromCest}
-            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-500 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
-            title={`Set DW_AB = CS_B − CS_A (signed) from ${cestSourceLabel} for ${inheritable.length} residue(s)`}
-          >
-            <ArrowDownToLine className="w-3.5 h-3.5" />
-            Inherit Δω from {cestSourceLabel} ({inheritable.length})
-          </button>
-        )}
-        <button
-          onClick={() => setShowSeedDialog(true)}
-          className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:hover:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
-          title="Estimate |Δω| in the fast-exchange approximation"
-        >
-          <Sparkles className="w-3.5 h-3.5 text-purple-500" />
-          Seed All |Δω| from Rex
-        </button>
-      </div>
 
       {/* Rex screening: bar chart with draggable cutoff */}
       {showScreeningModal && (
@@ -562,8 +537,8 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
       )}
 
       {currentProfile ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className={`lg:col-span-2 ${sectionCls} space-y-3`}>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className={`lg:col-span-7 min-w-0 ${sectionCls} !p-4 space-y-3`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <span>{currentProfile.full_residue || currentProfile.residue}</span>
@@ -571,7 +546,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
               </h3>
               <div className="flex items-center gap-2 text-xs flex-wrap">
                 {(currentProfile.experiments || []).map((exp, idx) => {
-                  const color = FIELD_PALETTE[idx % FIELD_PALETTE.length];
+                  const color = fieldColorAt(idx);
                   const f = screening[currentProfile.residue]?.fields?.[idx];
                   const rex = f?.rex ?? exp?.rex;
                   const err = f ? f.rex_err : exp?.rex_err;
@@ -580,13 +555,14 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
                   const flagged = ratio !== null && ratio > dupFactor;
                   return (
                     <div key={idx} className="flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-mono font-semibold" style={{ borderColor: color + "40", backgroundColor: color + "15" }} data-testid="field-chip">
-                      <span style={{ color }}>{formatFieldMHz(exp?.b0)}:</span>
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+                      <span className="text-slate-900 dark:text-slate-200">{formatFieldMHz(exp?.b0)}:</span>
                       <span className="text-slate-900 dark:text-slate-200" title={REX_DEFINITION}>
                         Rex = {num(rex) ?? "—"}{num(err) ? ` ± ${num(err)}` : ""} s⁻¹
                       </span>
-                      <span className="text-slate-900 dark:text-slate-200" title="RMS of the reported R2,eff errors in use">σ in use {num(used, 2) ?? "—"}</span>
+                      <span className="text-slate-900 dark:text-slate-200" title="RMS of the reported R2,eff errors in use">σ {num(used, 2) ?? "—"}</span>
                       <span className={flagged ? "text-amber-800 dark:text-amber-400" : "text-slate-900 dark:text-slate-200"} title="Pooled SD of duplicate ν_CPMG points">
-                        pooled dup {num(f?.duplicates?.pooled_sd, 2) ?? "n/a"}{ratio !== null ? ` (${ratio.toFixed(1)}×)` : ""}
+                        dup {num(f?.duplicates?.pooled_sd, 2) ?? "n/a"}{ratio !== null ? ` (${ratio.toFixed(1)}×)` : ""}
                         {flagged && <AlertTriangle className="inline w-3 h-3 ml-0.5" />}
                       </span>
                     </div>
@@ -622,16 +598,46 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
                   paper_bgcolor: "transparent",
                   plot_bgcolor: "transparent",
                   margin: { l: 55, r: 25, t: 20, b: 50 },
-                  legend: { orientation: "h", x: 0.5, xanchor: "center", y: -0.22, font: axisFont },
+                  legend: { orientation: "h", x: 0.5, xanchor: "center", y: -0.17 },
                 }}
-                style={{ width: "100%", height: hasResiduals ? "440px" : "380px" }}
+                style={{ width: "100%", height: hasResiduals ? "430px" : "380px" }}
                 config={{ displayModeBar: false, responsive: true }}
               />
             </div>
             <ResidueNotePanel browser={browser} label={currentProfile.full_residue || currentProfile.residue} />
           </div>
 
-          <ResidueTable browser={browser} columns={columns} filters={filters} rowClassName={id => (dupFlagged(id) ? "border-l-2 border-amber-400" : "")} className="h-[560px]" />
+          <div className="lg:col-span-5 min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5 [&>button]:whitespace-nowrap [&>button]:flex-1 [&>button]:justify-center">
+              <button
+                onClick={() => setShowScreeningModal(!showScreeningModal)}
+                title="Screen the residues on their Rex"
+                className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 dark:text-blue-500 border border-blue-200 dark:border-blue-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
+              >
+                <BarChart2 className="w-3.5 h-3.5" />
+                Rex cutoff
+              </button>
+              {inheritable.length > 0 && (
+                <button
+                  onClick={inheritFromCest}
+                  className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-500 border border-emerald-200 dark:border-emerald-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
+                  title={`Set DW_AB = CS_B − CS_A (signed) from ${cestSourceLabel} for ${inheritable.length} residue(s)`}
+                >
+                  <ArrowDownToLine className="w-3.5 h-3.5" />
+                  Δω from CEST ({inheritable.length})
+                </button>
+              )}
+              <button
+                onClick={() => setShowSeedDialog(true)}
+                className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:hover:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800 rounded-lg text-xs font-bold flex items-center gap-1.5"
+                title="Seed |Δω| of all residues from Rex, estimated in the fast-exchange approximation"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-purple-500" />
+                Seed |Δω|
+              </button>
+            </div>
+            <ResidueTable browser={browser} columns={columns} filters={filters} rowClassName={id => (dupFlagged(id) ? "border-l-2 border-amber-400" : "")} className="h-[620px]" />
+          </div>
         </div>
       ) : (
         <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-slate-200">

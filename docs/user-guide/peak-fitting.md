@@ -2,7 +2,16 @@
 
 Peak fitting turns a pseudo-3D spectrum into per-residue intensities in every plane. Every relaxation and exchange analysis reads these intensities, so check the fits before you go further.
 
-Open a spectrum from the project's **Spectra** tab. Its pages are **General Information** (see [Describing a spectrum](projects-and-spectra.md#describing-a-spectrum)), **Spectra Viewer**, **Peak Fitting** and **Job Logs & Monitor**.
+Open a spectrum from the project's **Spectra** tab. The bar across the top shows its four steps, how far each one is and which comes next:
+
+| Step | What it is for |
+| --- | --- |
+| **General Information** | Files, experiment type and field. See [Describing a spectrum](projects-and-spectra.md#describing-a-spectrum). |
+| **Spectra Viewer** | Load the peaks, set the fitting options and start the fit |
+| **Logs** | Progress and output of the fit |
+| **Peak Fitting Results** | Quality, values and plots of every peak. A fitted spectrum opens here. |
+
+The row above it has the name of the spectrum, whether it is fitted, its file, and **Restore previous results** when an earlier fit was kept. Peaks you loaded or edited stay while you look at another step, but not when you leave the page: [save them](#loading-and-adjusting-peaks) first.
 
 ## Plot controls
 
@@ -15,7 +24,7 @@ Open a spectrum from the project's **Spectra** tab. Its pages are **General Info
 ## Loading and adjusting peaks
 
 1. Choose **Load Peaks**. resoFlow reads the peak list, or the JSON sidecar if you enabled **Use persistent peaktable**, and draws a marker on each peak.
-2. Click a marker to select it; shift-click to select several. Drag a marker to move it.
+2. Click a marker to select it, or use the box or lasso tool of the plot to select several. To move a peak, change its position in the **Loaded Peaks** table below the plot; a click on a row zooms to the peak.
 3. **X Radius** and **Y Radius** (ppm) set the fitting window around a peak: for the selected peaks, or for all peaks when none is selected. **Apply to All Peaks** copies the current radius to every peak.
 4. Choose **Save Peaks to JSON Sidecar** after editing. The sidecar sits next to the spectrum and keeps your positions and radii, independent of the original peak list.
 
@@ -62,9 +71,9 @@ The Voigt lineshape has one width per axis: its Gaussian σ and Lorentzian γ ar
 | **Re-cluster** | Recomputes clusters from the current peak positions without fitting |
 | **Fit All Clusters** (or **Rerun Fitting**) | Fits every cluster in every plane as a background job |
 | **Fit Cluster `<id>`** | Appears when one peak is selected; refits only that cluster, which is much faster when you are working on one region |
-| **Restore Backup Fitting** | Returns to the previous fit |
+| **Restore previous results** | In the row above the steps. Returns to the previous fit |
 
-Follow the job on **Job Logs & Monitor** or on the dashboard.
+The buttons are below the options on the left. Follow the job on **Logs** or on the dashboard.
 
 ## Correcting referencing
 
@@ -147,14 +156,16 @@ Next to the table, the selected cluster is drawn in the chosen plane.
 - **Contours** shows the data, the model and the residuals as separate plots.
 - **Same scale in all planes** keeps the height scale fixed, so that intensities can be compared between planes.
 
+Data are teal and the fit is magenta in every plot of the results.
+
 Below it, the height of the peak and the residual at its top are plotted over all planes. In a good fit the residuals scatter around zero. Click a point to go to that plane.
 
 ### Exporting
 
 Both buttons are at the top of the results.
 
-- **Export CSV** downloads the values of every peak in every plane, with the residual at the top of the peak. `q_all_planes` and `q_noise_only` are the quality factor of the peak and the one noise alone would give, as fractions. The `problem` column says why a peak counts as lost.
-- **Export PDF report** draws the data, the fit and the residuals of every cluster, in the plane where the cluster is strongest.
+- **Export Peaks (CSV)** downloads the values of every peak in every plane, with the residual at the top of the peak. `q_all_planes` and `q_noise_only` are the quality factor of the peak and the one noise alone would give, as fractions. The `problem` column says why a peak counts as lost.
+- **Report (PDF)** draws the data, the fit and the residuals of every cluster, in the plane where the cluster is strongest.
 
 !!! note "Fits made with an older version"
     Older versions saved the χ² of the last plane for every plane. For such a fit the χ² is not shown; run the fit again to get it. Heights and amplitudes are not affected.

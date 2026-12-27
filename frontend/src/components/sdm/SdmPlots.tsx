@@ -6,43 +6,63 @@ import {
   type CorrelationFit,
   type SdmResidue,
 } from '../../lib/spectralDensity';
+import { fieldColorAt } from '../../lib/fieldColors';
+import { selectionRing } from '../analysis/selectionRing';
 import Plot, { PLOT_COLORS } from '../Plot';
 import { NoResiduesNotice } from './SdmParts';
 
-export const ProfilePlots: React.FC<{ residues: SdmResidue[] }> = ({ residues }) => {
-  if (residues.length === 0) return <NoResiduesNotice />;
-  const x = residues.map((r) => r.res_num ?? 0);
-  const panels: Array<[string, number[], number[], string]> = [
-    ['J(0)', residues.map((r) => r.j0), residues.map((r) => r.j0_err), PLOT_COLORS.primary],
-    ['J(ω_N)', residues.map((r) => r.j_wn), residues.map((r) => r.j_wn_err), PLOT_COLORS.success],
-    ['J(0.87ω_H)', residues.map((r) => r.j_h), residues.map((r) => r.j_h_err), PLOT_COLORS.warning],
-  ];
+interface SelectionProps {
+  /** Assignment of the chosen residue, marked with a ring. */
+  selected?: string;
+  onSelect?: (assignment: string) => void;
+}
+
+const selectClicked = (onSelect: SelectionProps['onSelect']) => (event: any) => {
+  const assignment = event?.points?.find((p: any) => p.customdata)?.customdata;
+  if (assignment) onSelect?.(assignment);
+};
+
+/** The three densities above each other, on one residue axis. */
+export const ProfilePlots: React.FC<{ residues: SdmResidue[] } & SelectionProps> = ({ residues, selected, onSelect }) => {
+  const numbered = residues.filter(r => r.res_num != null);
+  if (numbered.length === 0) return <NoResiduesNotice />;
+  const chosen = numbered.find(r => r.assignment === selected);
+  const panels = [
+    { title: 'J(0)', value: 'j0', error: 'j0_err', yaxis: 'y', domain: [0.7, 1] },
+    { title: 'J(ω<sub>N</sub>)', value: 'j_wn', error: 'j_wn_err', yaxis: 'y2', domain: [0.35, 0.65] },
+    { title: 'J(0.87ω<sub>H</sub>)', value: 'j_h', error: 'j_h_err', yaxis: 'y3', domain: [0, 0.3] },
+  ] as const;
   return (
-    <div className="space-y-4">
-      {panels.map(([label, y, err, color]) => (
-        <div key={label} className="h-[220px]">
-          <Plot
-            data={[
-              {
-                x,
-                y,
-                error_y: { type: 'data', array: err, visible: true, thickness: 1, width: 2 },
-                type: 'scatter',
-                mode: 'markers+lines',
-                marker: { color, size: 6 },
-                line: { color, width: 1 },
-                name: label,
-              },
-            ]}
-            layout={{
-              margin: { l: 70, r: 20, b: 40, t: 24 },
-              xaxis: { title: { text: 'Residue number' } },
-              yaxis: { title: { text: `${label} (ns rad⁻¹)` } },
-              showlegend: false,
-            }}
-          />
-        </div>
-      ))}
+    <div className="w-full" style={{ height: '560px' }}>
+      <Plot
+        className="w-full h-full"
+        data={panels.flatMap(({ title, value, error, yaxis }, i) => {
+          const color = fieldColorAt(i);
+          return [
+            {
+              x: numbered.map(r => r.res_num),
+              y: numbered.map(r => r[value]),
+              customdata: numbered.map(r => r.assignment),
+              error_y: { type: 'data', array: numbered.map(r => r[error]), visible: true, color, thickness: 1.5, width: 3 },
+              yaxis,
+              type: 'scatter',
+              mode: 'markers',
+              marker: { color, size: 7, line: { width: 1.2, color: '#ffffff' } },
+              hovertemplate: `<b>%{customdata}</b><br>${title}: %{y:.4g} ± %{error_y.array:.2g} ns rad⁻¹<extra></extra>`,
+            },
+            ...(chosen ? [selectionRing(chosen.res_num!, chosen[value], { yaxis })] : []),
+          ];
+        })}
+        layout={{
+          xaxis: { title: 'Residue number', anchor: 'y3' },
+          ...Object.fromEntries(panels.map(({ title, yaxis, domain }) => [yaxis.replace('y', 'yaxis'), { title, domain }])),
+          margin: { l: 64, r: 20, t: 12, b: 42 },
+          showlegend: false,
+          hovermode: 'closest',
+        }}
+        config={{ responsive: true, displayModeBar: 'hover', displaylogo: false, showTips: false }}
+        onClick={selectClicked(onSelect)}
+      />
     </div>
   );
 };
@@ -56,7 +76,7 @@ export const CorrelationPlot: React.FC<{
       quantity in one app will disagree, and the server's is the one the
       report and the CSV carry. */
   tauCNs: number | null;
-}> = ({ residues, omegaN, fit, tauCNs }) => {
+} & SelectionProps> = ({ residues, omegaN, fit, tauCNs, selected, onSelect }) => {
   // Math.min of an empty list is Infinity, which would poison the axis
   // bounds and the rigid-rotor curve.
   if (residues.length === 0) return <NoResiduesNotice />;
@@ -68,9 +88,8 @@ export const CorrelationPlot: React.FC<{
   const sweep = rigidRotorSweep(omegaN, j0Max);
 
   const reference = correlationReference(fit, j0Max);
+  const chosen = residues.find((r) => r.assignment === selected);
 
-  // Covariance rows/columns are ordered [J(0), J(wN), J_h]; the plot puts
-  // J(wN) on x and J(0) on y, so the block is picked out accordingly.
   // Covariance is ordered [J(0), J(wN), J_h], which is already the (x, y)
   // order now that J(0) is on the abscissa.
   const ellipses = residues.map((r) => {
@@ -119,10 +138,11 @@ export const CorrelationPlot: React.FC<{
             type: 'scatter',
             mode: 'markers',
             marker: { color: PLOT_COLORS.primary, size: 7 },
-            text: residues.map((r) => r.assignment),
-            hovertemplate: '%{text}<br>J(0)=%{x:.3f}<br>J(ωN)=%{y:.4f}<extra></extra>',
+            customdata: residues.map((r) => r.assignment),
+            hovertemplate: '%{customdata}<br>J(0)=%{x:.3f}<br>J(ωN)=%{y:.4f}<extra></extra>',
             name: 'Residues',
           },
+          ...(chosen ? [selectionRing(chosen.j0, chosen.j_wn)] : []),
         ]}
         layout={{
           margin: { l: 70, r: 20, b: 50, t: 24 },
@@ -131,10 +151,13 @@ export const CorrelationPlot: React.FC<{
             text: `<b>τm = ${tauCNs.toFixed(2)} ns</b>`,
             showarrow: false, font: { size: 12 }, align: 'left',
           }] : [],
-          xaxis: { title: { text: 'J(0) (ns rad⁻¹)' }, rangemode: 'tozero' },
-          yaxis: { title: { text: 'J(ω_N) (ns rad⁻¹)' }, rangemode: 'tozero' },
+          xaxis: { title: 'J(0) (ns rad⁻¹)', rangemode: 'tozero' },
+          yaxis: { title: 'J(ω<sub>N</sub>) (ns rad⁻¹)', rangemode: 'tozero' },
           legend: { orientation: 'h', y: -0.2 },
+          hovermode: 'closest',
         }}
+        config={{ responsive: true, displayModeBar: 'hover', displaylogo: false, showTips: false }}
+        onClick={selectClicked(onSelect)}
       />
     </div>
   );

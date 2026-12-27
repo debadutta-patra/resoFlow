@@ -7,14 +7,16 @@ R1 and R2 analyses fit a mono-exponential decay to each residue's intensities ac
 - Fit the peaks of every spectrum the analysis will use. See [Peak fitting](peak-fitting.md).
 - Set each spectrum's experiment type and plane list: a VD list for `T1`, a VC list and delay for `T2`, the plane order for `hetNOE`. See [Describing a spectrum](projects-and-spectra.md#describing-a-spectrum).
 
-## Pages of a relaxation analysis
+## Steps of a relaxation analysis
 
-| Page | Contents |
+The bar across the top lists the steps from left to right, says how far each one is and marks the one to go on with. See [The step bar](running-fits.md#the-step-bar).
+
+| Step | Contents |
 | --- | --- |
-| **General Information** | Analysis metadata, source spectra, the plane filter |
-| **Fit Parameters** | Source spectra, delay values, noise model and uncertainty method |
-| **Results** | Fitted rates or ratios per residue, with fit and observed-intensity plots |
-| **Analysis Log** | The backend log of the run |
+| **Spectra** | The source spectra and the plane filter |
+| **Fit Parameters** | Peak height or volume, noise model, uncertainty method and number of workers |
+| **Logs** | The log of the run, and what to check when it failed |
+| **Results** | Summary, residue table, the decay of the chosen residue and the values over the sequence |
 
 ## Choosing the noise model
 
@@ -42,8 +44,21 @@ See [Uncertainty](../concepts/uncertainty.md) for when each is appropriate.
 ## Running and re-running
 
 - **Run Analysis** starts the fit.
-- **Rerun Analysis** replaces existing results after a completed or failed run.
-- **Restore Backup** brings back the previous run's results.
+- After a completed or failed run, **Run Analysis** asks first, because the new run replaces the results.
+- **Restore previous results** brings back the results of the run before.
+
+When **Run Analysis** is greyed out, point at it to see why.
+
+## Reading the results
+
+- **Summary.** The number of residues, the median and the 10–90 % range, and for R1 and R2 the median reduced χ². For hetNOE it counts the residues below 0.65, the default limit of [spectral density mapping](spectral-density-mapping.md#the-hetnoe-filter).
+- **Residue table.** Click a row to show that residue. Click a column header to sort, and type a number or name to filter.
+- **Decay.** Measured intensities against the relaxation delay in milliseconds, with the fitted curve and the residuals below it. A hetNOE is a ratio of two intensities, so it has no decay.
+- **Values over the sequence.** Click a point to open that residue.
+
+**Error bars** sets which errors the table, the plots and the summary use. **Colors** below the table changes the colours of the plots. Both are saved with the analysis.
+
+**Download Rates (CSV)** (**Download Ratios (CSV)** for hetNOE) saves the table. **Report (PDF)** creates a report with the decay of every residue; this can take half a minute.
 
 !!! example "Screenshot placeholder · `relaxation-results`"
     An R2 analysis **Results** page: rates against residue number, and the decay fit for one selected residue.
@@ -53,7 +68,7 @@ See [Uncertainty](../concepts/uncertainty.md) for when each is appropriate.
 
 A pseudo-3D relaxation spectrum holds one plane per delay, and the fit reads one intensity per plane from the peak fitting. A corrupted plane — a half-acquired point, a spectrum where the peak moved off the box — otherwise drags the whole decay.
 
-**General Information** lists each selected spectrum's planes with their delay times. Click a plane to exclude it; it leaves both the delay list and the intensity list, so the remaining points stay paired. Excluding every plane of a spectrum leaves that spectrum contributing nothing to the decay, and the log says so.
+**Spectra** lists each selected spectrum's planes with their delay times. Click a plane to exclude it; it leaves both the delay list and the intensity list, so the remaining points stay paired. Excluding every plane of a spectrum leaves that spectrum contributing nothing to the decay, and the log says so.
 
 The plane index here is the plane index of the peak fit and of the vd/vc list, so a plane means the same thing in all three places. Exclusions are saved with the analysis and copied into `results.json` as `excluded_planes`, alongside the assignments that were skipped.
 

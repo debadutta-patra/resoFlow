@@ -81,6 +81,10 @@ export interface ChemexResults {
     nvarys?: number;
     [key: string]: any;
   };
+  /** Values of the whole fit in runs that write them outside `global`. */
+  globals?: Record<string, any>;
+  statistics?: Record<string, any>;
+  uncertainty_statistics?: any;
   residues: Record<string, ResidueResult>;
   steps?: Record<string, StepResult>;
   step_order?: string[];
@@ -98,14 +102,22 @@ export interface ChemexResults {
   residue_mapping?: Record<string, string>;
 }
 
+/** Fit quality of the last step and the number of fitted residues; null while there is no fit. */
+export function resultsSummary(results: ChemexResults | null): { redchi?: number; residueCount: number } | null {
+  if (!results) return null;
+  const { residues, statistics } = selectStep(results, '');
+  const residueCount = Object.keys(residues).length;
+  return residueCount ? { redchi: statistics.redchi ?? statistics.chi2_red ?? undefined, residueCount } : null;
+}
+
 /** The chosen step (the last one when none is chosen), with the values of the whole fit as fallback. */
 export function selectStep(results: ChemexResults, selectedStep: string) {
   const stepData = (selectedStep && results.steps)
     ? results.steps[selectedStep]
     : (results.step_order && results.steps ? results.steps[results.step_order[results.step_order.length - 1]] : null);
 
-  const globals = stepData?.globals || results.global || {};
-  const statistics: any = stepData?.statistics || {
+  const globals = stepData?.globals || results.globals || results.global || {};
+  const statistics: any = stepData?.statistics || results.statistics || {
     chisqr: results.global?.chi2 ?? results.global?.chisqr,
     redchi: results.global?.chi2_red ?? results.global?.redchi,
     ndata: results.global?.ndata,
@@ -118,7 +130,7 @@ export function selectStep(results: ChemexResults, selectedStep: string) {
     isMissing: stepData?.status === 'missing',
     isPartial: stepData?.status === 'partial',
     /** Monte Carlo, bootstrap or MCMC results belong to the step. */
-    hasStatistics: !!(stepData?.has_statistics || stepData?.statistical_analyses),
+    hasStatistics: !!(stepData?.has_statistics || stepData?.statistical_analyses || results.uncertainty_statistics),
     globals,
     statistics,
     residues,
@@ -127,25 +139,37 @@ export function selectStep(results: ChemexResults, selectedStep: string) {
 
 export type SelectedStep = ReturnType<typeof selectStep>;
 
-/** Exchange kinetics of the chosen step, ready to show. */
-export function stepKinetics(results: ChemexResults, selectedStep: string) {
-  const { globals } = selectStep(results, selectedStep);
+export interface FittedValue {
+  value?: number;
+  stderr?: number;
+}
 
-  /** The step's own value, or the value of the whole fit for runs without steps. */
-  const globalParam = (key: string) => {
-    const own = globals[key] || globals[key.toUpperCase()] || globals[key.toLowerCase()];
-    if (own && typeof own === 'object' && 'value' in own) return { value: own.value, stderr: own.stderr };
-    return {
-      value: typeof own === 'number' ? own : results.global?.[key],
-      stderr: results.global?.[`${key}_err`],
-    };
-  };
+/** A parameter, whether the engine's files give it as a number or with its error. */
+function fittedValue(source: any, key: string): FittedValue | undefined {
+  for (const name of [key, key.toUpperCase()]) {
+    const own = source?.[name];
+    if (typeof own === 'number') return { value: own, stderr: source[`${name}_err`] ?? undefined };
+    if (typeof own?.value === 'number') return { value: own.value, stderr: own.stderr ?? own.error ?? undefined };
+  }
+  return undefined;
+}
 
-  const kex = globalParam('kex_ab');
-  const pb = globalParam('pb');
-  const kab = globalParam('kab');
-  const kba = globalParam('kba');
-  const tauB = globalParam('tau_b');
+/** A fitted value of one residue with its error. */
+export function residueValue(residue: ResidueResult | undefined, key: string): FittedValue {
+  return fittedValue(residue, key) ?? fittedValue(residue?.parameters, key) ?? {};
+}
+
+/** Exchange kinetics of the chosen step, ready to show. Residues fitted on their own have their own kinetics. */
+export function stepKinetics(results: ChemexResults, selectedStep: string, residue?: string) {
+  const { globals, residues } = selectStep(results, selectedStep);
+  const own = residue ? residues[residue] : undefined;
+  const valueOf = (key: string) => fittedValue(globals, key) ?? fittedValue(results.global, key) ?? residueValue(own, key);
+
+  const kex = valueOf('kex_ab');
+  const pb = valueOf('pb');
+  const kab = valueOf('kab');
+  const kba = valueOf('kba');
+  const tauB = valueOf('tau_b');
   return {
     kex: formatUncertainty(kex.value, kex.stderr, { unit: 's⁻¹' }),
     pb: formatUncertainty(pb.value, pb.stderr, { isPercent: true }),
@@ -155,12 +179,53 @@ export function stepKinetics(results: ChemexResults, selectedStep: string) {
   };
 }
 
-export type ResidueSortColumn = 'res' | 'dw' | 'redchi' | 'r2';
+/** R₂ of state A or B; one value stands for all fields, see `fieldRates`. */
+export function residueR2(residue: ResidueResult | undefined, state: 'a' | 'b' = 'a'): FittedValue {
+  for (const key of [`r2_${state}`, `r2a_${state}`, ...(state === 'a' ? ['r2'] : [])]) {
+    const found = residueValue(residue, key);
+    if (found.value != null) return found;
+  }
+  const perField = residue?.[`r2_${state}`];
+  return (perField && typeof perField === 'object' && fittedValue({ first: Object.values(perField)[0] }, 'first')) || {};
+}
+
+export interface FieldRate extends FittedValue {
+  /** Static field in whole MHz. */
+  field: number;
+}
+
+/** R₂ of state A at every static field, for fits in which each field has its own. */
+export function fieldRates(residue: ResidueResult | undefined): FieldRate[] {
+  const parameters = residue?.parameters ?? {};
+  const rates = new Map<number, FieldRate>();
+  for (const key of Object.keys(parameters)) {
+    const mhz = key.match(/^r2_a\s*,\s*b0->([\d.]+)\s*mhz$/i)?.[1];
+    const found = mhz && fittedValue(parameters, key);
+    if (found) rates.set(Math.round(Number(mhz)), { field: Math.round(Number(mhz)), ...found });
+  }
+  return Array.from(rates.values()).sort((a, b) => a.field - b.field);
+}
+
+/** The static fields with an R₂ of their own in any of the residues. */
+export function rateFields(residues: Record<string, ResidueResult>): number[] {
+  return Array.from(new Set(Object.values(residues).flatMap(r => fieldRates(r).map(rate => rate.field)))).sort((a, b) => a - b);
+}
+
+export type ResidueSortColumn = 'res' | 'csA' | 'csB' | 'dw' | 'redchi' | 'r2' | `r2:${number}`;
 
 export interface ResidueOrder {
   query: string;
   column: ResidueSortColumn;
   direction: 'asc' | 'desc';
+}
+
+function sortValue(residue: ResidueResult | undefined, column: ResidueSortColumn): number {
+  if (column === 'dw') return Math.abs(residueValue(residue, 'dw_ab').value ?? 0);
+  if (column === 'redchi') return residueValue(residue, 'chi2_red').value ?? 0;
+  if (column === 'r2') return residueR2(residue).value ?? 0;
+  if (column === 'csA') return residueShifts(residue, null, null).csA ?? 0;
+  if (column === 'csB') return residueShifts(residue, null, null).csB ?? 0;
+  return fieldRates(residue).find(r => `r2:${r.field}` === column)?.value ?? 0;
 }
 
 /** Residues of a step that match the search, in the order of the table. */
@@ -174,29 +239,10 @@ export function orderedResidues(
     const q = query.toLowerCase().trim();
     keys = keys.filter(k => labelOf(k).toLowerCase().includes(q) || k.toLowerCase().includes(q));
   }
-
-  keys.sort((a, b) => {
-    const objA = residues[a];
-    const objB = residues[b];
-    if (column === 'dw') {
-      const valA = Math.abs(objA?.dw_ab?.value ?? (objA?.parameters as any)?.dw_ab?.value ?? (objA?.parameters as any)?.DW_AB?.value ?? 0);
-      const valB = Math.abs(objB?.dw_ab?.value ?? (objB?.parameters as any)?.dw_ab?.value ?? (objB?.parameters as any)?.DW_AB?.value ?? 0);
-      return direction === 'asc' ? valA - valB : valB - valA;
-    } else if (column === 'redchi') {
-      const valA = objA?.chi2_red ?? (objA?.parameters as any)?.chi2_red ?? 0;
-      const valB = objB?.chi2_red ?? (objB?.parameters as any)?.chi2_red ?? 0;
-      return direction === 'asc' ? valA - valB : valB - valA;
-    } else if (column === 'r2') {
-      const valA = objA?.r2_a?.value ?? (objA?.parameters as any)?.r2_a?.value ?? 0;
-      const valB = objB?.r2_a?.value ?? (objB?.parameters as any)?.r2_a?.value ?? 0;
-      return direction === 'asc' ? valA - valB : valB - valA;
-    } else {
-      const numA = parseInt(a.replace(/\D/g, ''), 10) || 0;
-      const numB = parseInt(b.replace(/\D/g, ''), 10) || 0;
-      return direction === 'asc' ? numA - numB : numB - numA;
-    }
-  });
-  return keys;
+  const valueOf = (key: string) =>
+    column === 'res' ? parseInt(key.replace(/\D/g, ''), 10) || 0 : sortValue(residues[key], column);
+  const sign = direction === 'asc' ? 1 : -1;
+  return keys.sort((a, b) => sign * (valueOf(a) - valueOf(b)));
 }
 
 type PickedShifts = { cs_a?: number | null } | null | undefined;
@@ -204,11 +250,9 @@ type PickedShifts = { cs_a?: number | null } | null | undefined;
 /** Shifts of the states of one residue. Without a fitted CS_A, the pick and then the starting value stand in. */
 export function residueShifts(residue: ResidueResult | undefined, pick: PickedShifts, startCsA: number | null | undefined) {
   const params = residue?.parameters || {};
-  const valueOf = (upper: any, lower: any) => (typeof upper === 'object' ? upper?.value : upper) ?? lower;
-
-  const csA = residue?.cs_a?.value ?? valueOf(params.CS_A, params.cs_a) ?? pick?.cs_a ?? startCsA ?? null;
-  const dw = residue?.dw_ab?.value ?? valueOf(params.DW_AB, params.dw_ab);
-  let csB = residue?.cs_b?.value ?? valueOf(params.CS_B, params.cs_b);
+  const csA = residueValue(residue, 'cs_a').value ?? pick?.cs_a ?? startCsA ?? null;
+  const dw = residueValue(residue, 'dw_ab').value;
+  let csB = residueValue(residue, 'cs_b').value;
   if (csB == null && csA != null && dw != null) csB = csA + dw;
 
   const dwAC = params.dw_ac?.value ?? params.DW_AC?.value;
@@ -248,4 +292,19 @@ export function nearestResiduals(measured: Trace, fitted: Trace): Array<{ x: num
     out.push({ x, residual: (y - yFit) / err });
   });
   return out;
+}
+
+/** One range of a CEST offset axis for a profile and its residuals; ppm grow to the left. */
+export function offsetRange(traces: Trace[]): [number, number] | undefined {
+  const xs = traces.flatMap(t => t.x ?? []).filter(Number.isFinite);
+  if (xs.length === 0) return undefined;
+  const [min, max] = [Math.min(...xs), Math.max(...xs)];
+  const pad = (max - min || 1) * 0.02;
+  return [max + pad, min - pad];
+}
+
+/** A symmetric residual axis that keeps ±3.5 σ in view and loses no outlier. */
+export function residualRange(residuals: Array<{ residual: number }>): [number, number] {
+  const limit = Math.max(3.5, ...residuals.map(r => Math.abs(r.residual) * 1.1).filter(Number.isFinite));
+  return [-limit, limit];
 }

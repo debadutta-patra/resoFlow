@@ -7,6 +7,8 @@ export interface RelaxationSpectrum {
   vdlist_path?: string;
   vclist_path?: string;
   delay?: number | null;
+  /** Field as the ¹H frequency in MHz. */
+  b0?: number | null;
 }
 
 export interface PeakResult {
@@ -57,3 +59,10 @@ export interface RelaxationAnalysis {
 }
 
 export type RatePlotErrorType = 'resampled' | 'covariance' | 'interval_95' | 'interval_68' | 'none';
+
+/** Colours of the plots, under their names in `analysis.parameters`. */
+export interface PlotColors {
+  plotColor: string;
+  observedColor: string;
+  ratesColor: string;
+}

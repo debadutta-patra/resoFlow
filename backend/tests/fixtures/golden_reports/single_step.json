@@ -1,5 +1,5 @@
 {
-  "model_schema": 2,
+  "model_schema": 3,
   "analysis_dir": "single_step",
   "analysis_name": "single_step",
   "analysis_type": "CPMG",

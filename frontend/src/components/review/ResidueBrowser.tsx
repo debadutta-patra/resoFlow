@@ -363,7 +363,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({ browser, columns = [
     <div className={`bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden flex flex-col ${className ?? 'h-[480px]'}`}>
       <div className="p-2 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex gap-2">
         <div className="relative flex-1">
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-slate-900 dark:text-slate-200" />
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-900 dark:text-slate-200" />
           <input
             type="text"
             placeholder="Filter residues..."

@@ -48,6 +48,12 @@ export function profilePoints(exp: CestExpLike, xi: number): ProfilePoint[] {
   return out;
 }
 
+/** Saturation offsets measured in one experiment, reference planes left out; 0 when not known. */
+export function offsetCount(profiles: Array<{ experiments: CestExpLike[] }>, label: string | undefined): number {
+  const measured = profiles.flatMap(p => p.experiments.filter(e => e.b1 === label && !e.error));
+  return Math.max(0, ...measured.map(e => e.offsets.filter(o => o >= REFERENCE_OFFSET_HZ).length));
+}
+
 /** Hz value of a B1 field: measured value, else parsed from a label such as "600MHz_67hz". */
 export function b1Hz(exp: Pick<CestExpLike, 'b1' | 'b1_actual'>): number | null {
   if (typeof exp.b1_actual === 'number' && exp.b1_actual > 0) return exp.b1_actual;

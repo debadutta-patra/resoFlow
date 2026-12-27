@@ -261,15 +261,17 @@ export const ResidueSelector: React.FC<ResidueSelectorProps> = ({
       {/* Toolbar: Search, Range Quick-Select, Bulk Buttons */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
         {/* Search Input */}
-        <div className="md:col-span-4 relative">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-900 dark:text-slate-200" />
-          <input
-            type="text"
-            value={filterText}
-            onChange={e => setFilterText(e.target.value)}
-            placeholder={residueTypesKnown ? 'Search residues (e.g. 14, G14, Gly)...' : 'Search residues by number (e.g. 14)...'}
-            className="w-full text-xs pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200 outline-none focus:ring-1 focus:ring-blue-500"
-          />
+        <div className="md:col-span-4">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-900 dark:text-slate-200" />
+            <input
+              type="text"
+              value={filterText}
+              onChange={e => setFilterText(e.target.value)}
+              placeholder={residueTypesKnown ? 'Search residues (e.g. 14, G14, Gly)...' : 'Search residues by number (e.g. 14)...'}
+              className="w-full text-xs pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-200 outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
           {!residueTypesKnown && onImportSequence && !readOnly && (
             <button
               type="button"

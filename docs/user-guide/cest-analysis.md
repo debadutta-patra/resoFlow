@@ -6,6 +6,8 @@ For the science, see [CEST and D-CEST](../concepts/cest.md). For a guided first 
 
 ## The workspace
 
+The bar across the top lists the steps of the analysis in order. See [The step bar](running-fits.md#the-step-bar).
+
 | Page | Purpose |
 | --- | --- |
 | **Experiments** | Choose spectra and the ChemEx module, and generate experiment files |

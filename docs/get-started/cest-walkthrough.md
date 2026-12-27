@@ -27,7 +27,7 @@ Fit the peaks of every spectrum before you continue.
 ## 2. Create the CEST analysis
 
 1. In the project, open **Analysis**, choose **Add New Analysis**, name it and pick **CEST**.
-2. Open it. The sidebar lists **Experiments**, **Pick CEST**, **Parameters**, **Methods**, **Logs** and **Results**.
+2. Open it. The bar across the top lists the steps in order: **Experiments**, **Pick CEST**, **Parameters**, **Methods**, **Logs** and **Results**.
 
 ## 3. Set up the experiments
 

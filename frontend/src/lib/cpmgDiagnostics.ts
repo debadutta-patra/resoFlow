@@ -21,8 +21,8 @@ export function evaluateCpmgDiagnostics(
   const regimes: Record<string, string> = {};
   const fastExchangeResidues: string[] = [];
 
-  // 1. Static Field Warning
-  if (numFields < 2) {
+  // 1. Static Field Warning. No field at all means that the setup has not been read yet.
+  if (numFields === 1) {
     warnings.push({
       code: "SINGLE_FIELD",
       severity: "warning",

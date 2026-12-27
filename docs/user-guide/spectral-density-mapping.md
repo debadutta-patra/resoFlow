@@ -11,7 +11,7 @@ Three **completed** relaxation analyses in the same project, one each of R1, R2 
 ## Setting it up
 
 1. In the project, choose **Add New Analysis** and pick **SDM**.
-2. Open it and fill in the setup panel:
+2. Open it and fill in the **Setup** step:
 
 | Setting | Choices |
 | --- | --- |
@@ -21,13 +21,13 @@ Three **completed** relaxation analyses in the same project, one each of R1, R2 
 | **Variant** | The published convention that fixes the 0.87 factor. Currently `farrow1995`. |
 | **Error method** | Analytic (default) or Monte Carlo. The analytic propagation is exact for Gaussian input errors because the map from rates to spectral densities is linear. Monte Carlo is a cross-check. |
 
-3. Run the mapping.
+3. Press **Run Mapping**. The **Results** step opens when the mapping is done. When the button is greyed out, point at it to see what is missing.
 
 !!! danger "Fields must match"
     resoFlow refuses to map sources recorded at different fields, and refuses sources with no recorded B0. A 600 MHz R1 combined with an 800 MHz R2 gives J values that look reasonable and are wrong.
 
 !!! example "Screenshot placeholder · `sdm-setup`"
-    The SDM setup panel with three sources at the same field, R2 source type, constants and error method.
+    The SDM **Setup** step with three sources at the same field, R2 source type, constants and error method.
     Save as `assets/screens/sdm-setup-light.png` and `-dark.png`.
 
 ## Where R2 comes from
@@ -48,9 +48,14 @@ A multi-field CPMG fit stores one R2,0 per field. resoFlow uses the field that m
 
 ## Reading the results
 
+- **Summary.** τm, the number of residues mapped, flagged and excluded, the constants, the error method and the field.
+- **Residue table.** The three densities of every residue. Scroll sideways for R1, R2, hetNOE, τc and the flags. A flag next to the name marks a flagged residue; **Flagged only** shows just those.
+- **Spectral densities.** J(0), J(ωN) and J(0.87ωH) above each other on one residue axis. Click a point or a table row to choose a residue; it is ringed in every plot.
 - **Correlation plot.** J(ωN) against J(0), with J(0) on the horizontal axis. Residues scatter along the fixed-τc line; displacement to the right suggests chemical exchange, and points below the line suggest fast internal motion. Points carry error ellipses because J(0) and J(ωN) are correlated.
 - **Tumbling time.** τm is estimated from a straight-line fit through the residues, with every root of the resulting cubic and the reason for the chosen root shown.
-- **Summary card.** Trimmed means, τm, flag counts, and a separate band for the systematic error from the choice of `r_NH` and `Δσ`.
+- **Systematic band.** The error from the choice of `r_NH` and `Δσ`. It shifts all residues in the same direction, so it is not part of the error bars.
+
+**Download Densities (CSV)** saves the table with all inputs, flags and exclusions.
 
 !!! warning "Interpreting J(0)"
     Base RSDM assumes no chemical exchange. R1 and the NOE carry no exchange contribution, so any exchange lands entirely on J(0). A high J(0) fits microsecond–millisecond exchange as well as slow tumbling, and the mapping alone cannot tell them apart.
@@ -63,7 +68,7 @@ A multi-field CPMG fit stores one R2,0 per field. resoFlow uses the field that m
 
 Residues whose hetNOE is below a cutoff are excluded from summaries. **The default cutoff is 0.65.** Low hetNOE marks flexible tails and loops: their J(0.87ωH) carries a large error, and they should not set an overall tumbling time for the folded core.
 
-Set the cutoff in the **hetNOE ≥** box above the residue table, or leave it blank to switch the filter off. Changes apply immediately, without a re-run. Filtered residues stay in the table and the CSV with their J values and a reason naming the measured hetNOE and the cutoff.
+Set the cutoff in the **Keep hetNOE ≥** box above the summary, or leave it blank to switch the filter off. Changes apply immediately, without a re-run. Filtered residues stay in the table and the CSV with their J values and a reason naming the measured hetNOE and the cutoff.
 
 ## Excluding residues
 
@@ -86,7 +91,7 @@ A residue missing from any source is excluded automatically, with a specific rea
 
 ## The PDF report
 
-**Report** creates a PDF with, each on its own page: spectral densities against residue; measured R1, R2 and hetNOE; R2/R1 with its trimmed mean; R1·R2 with a trimmed mean and ±2σ band; the correlation plot; and the per-residue table with flags and exclusions.
+**Report (PDF)** creates a PDF with, each on its own page: spectral densities against residue; measured R1, R2 and hetNOE; R2/R1 with its trimmed mean; R1·R2 with a trimmed mean and ±2σ band; the correlation plot; and the per-residue table with flags and exclusions.
 
 R2/R1 is not free of exchange, since Rex raises R2. R1·R2 largely cancels the effect of diffusion anisotropy, so a residue above its trimmed mean points to exchange rather than orientation.
 

@@ -41,7 +41,7 @@ A bound does two things: it stops the fit from wandering into unphysical regions
 - **`DW_AB`**: ±15 ppm covers almost all 15N cases; resoFlow warns about |Δϖ| above a module-specific threshold (15 ppm for 15N CEST).
 - **Relaxation rates**: must stay positive.
 
-A parameter that finishes **at bound** (within 1% of it) is determined by the bound, not the data. Do not report it as a fitted value; widen the bound or simplify the model.
+A parameter that finishes **at bound** (its 95% interval reaches the bound) is determined by the bound, not the data. Do not report it as a fitted value; widen the bound or simplify the model.
 
 ## Use a search instead of guessing
 

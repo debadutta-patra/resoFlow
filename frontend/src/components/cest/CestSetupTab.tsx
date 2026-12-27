@@ -7,7 +7,8 @@ import { MeasuredRateSelect } from './MeasuredRateSelect';
 import { ModuleSelectorCard } from './ModuleSelectorCard';
 import { NestedConfigGroup } from './NestedConfigGroup';
 import { ProfileFilterControls } from './ProfileFilterControls';
-import type { CestSpectrum } from './types';
+import { offsetCount } from '../../lib/cestPicking';
+import type { CestProfile, CestSpectrum } from './types';
 
 interface CestSetupTabProps {
   measuredRates: Omit<React.ComponentProps<typeof MeasuredRateSelect>, 'rateKey' | 'cestSpectra'>;
@@ -15,6 +16,7 @@ interface CestSetupTabProps {
   model: string;
   setModel: React.Dispatch<React.SetStateAction<string>>;
   generatedExperiments: any[];
+  profiles: CestProfile[];
   isGenerating: boolean;
   setup: CestSetup;
   handleGenerate: () => Promise<void>;
@@ -23,7 +25,7 @@ interface CestSetupTabProps {
 
 /** Spectra, exchange model, profile filters and the generated experiment files. */
 export const CestSetupTab: React.FC<CestSetupTabProps> = ({
-  measuredRates, cestSpectra, model, setModel, generatedExperiments, isGenerating, setup,
+  measuredRates, cestSpectra, model, setModel, generatedExperiments, profiles, isGenerating, setup,
   handleGenerate, handlePreviewFile,
 }) => {
   const {
@@ -95,15 +97,18 @@ export const CestSetupTab: React.FC<CestSetupTabProps> = ({
             <div className={sectionCls}>
               <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-3">Generated Experiments</h4>
               <div className="space-y-2 max-h-48 overflow-y-auto">
-                {generatedExperiments.map((exp, i) => (
+                {generatedExperiments.map((exp, i) => {
+                  const offsets = offsetCount(profiles, exp.b1_label);
+                  return (
                   <div key={i} onClick={() => handlePreviewFile(exp.path)} className="flex items-center justify-between p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] cursor-pointer hover:border-blue-500 hover:shadow-sm transition-all group">
                     <span className="font-mono text-slate-900 dark:text-slate-200 group-hover:text-blue-600 truncate mr-2">{exp.path?.split('/').pop() || 'Experiment'}</span>
                     <div className="flex gap-2 text-blue-700 dark:text-blue-500 font-bold shrink-0">
                       <span>B1: {exp.b1} Hz</span>
-                      <span>Offsets: {exp.offsets?.length || 0}</span>
+                      {offsets > 0 && <span>Offsets: {offsets}</span>}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cpmgFitted, cpmgLabel, cpmgMeasured, cpmgResiduals, isCpmgExperiment } from './exchangeResults';
+import { cpmgFitted, cpmgMeasured, cpmgResiduals, experimentLabel, isCpmgExperiment } from './exchangeResults';
 
 describe('isCpmgExperiment', () => {
   it('trusts the type, then the name', () => {
@@ -22,9 +22,9 @@ describe('CPMG curves', () => {
   });
 
   it('names an experiment by its label, field, name or number', () => {
-    expect(cpmgLabel({ b1_label: 'a', b0: 600 }, 0)).toBe('a');
-    expect(cpmgLabel({ b0: 600 }, 0)).toBe('600MHz');
-    expect(cpmgLabel({}, 1)).toBe('Exp 2');
+    expect(experimentLabel({ b1_label: 'a', b0: 600 }, 0)).toBe('a');
+    expect(experimentLabel({ b0: 600 }, 0)).toBe('600MHz');
+    expect(experimentLabel({}, 1)).toBe('Exp 2');
   });
 
   it('orders the residuals by frequency', () => {

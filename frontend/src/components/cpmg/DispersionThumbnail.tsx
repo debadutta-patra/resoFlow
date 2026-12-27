@@ -1,7 +1,6 @@
 import React from 'react';
+import { fieldColorAt } from '../../lib/fieldColors';
 import type { CpmgProfileItem } from './CpmgDispersionTab';
-
-const FIELD_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6'];
 
 /** Compact R2,eff vs ν_CPMG sparkline (one line per field) for the residue parameter table. */
 export const DispersionThumbnail: React.FC<{
@@ -43,7 +42,7 @@ export const DispersionThumbnail: React.FC<{
           .map((x, j) => [x, c.r2eff[j]] as const)
           .filter(([, y]) => Number.isFinite(y))
           .sort((a, b) => a[0] - b[0]);
-        const color = FIELD_COLORS[i % FIELD_COLORS.length];
+        const color = fieldColorAt(i);
         return (
           <g key={`${c.b0}-${i}`}>
             <polyline

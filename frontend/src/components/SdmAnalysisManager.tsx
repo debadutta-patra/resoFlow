@@ -1,21 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, FlaskConical, Info, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Activity, SlidersHorizontal } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useSdmSetup } from '../hooks/useSdmSetup';
-import {
-  filterResidues,
-  includedResidues,
-  sortResidues,
-  type SortKey,
-  type SourceAnalysisOption,
-} from '../lib/spectralDensity';
+import { useStepInLink } from '../hooks/useStepInLink';
+import { useTableView } from '../hooks/useTableView';
+import { statusOfUnqueued } from '../lib/analysisSteps';
+import { type SdmProgress, sdmRunBlocked, type SdmStepId, sdmSteps } from '../lib/sdmSteps';
+import type { SourceAnalysisOption } from '../lib/spectralDensity';
 import api from '../services/api';
+import { AnalysisCard } from './analysis/AnalysisCard';
+import { AnalysisHeader } from './analysis/AnalysisHeader';
+import { RunButton } from './analysis/RunButtons';
+import { LoadingResults } from './analysis/ResultsNotices';
+import type { Step } from './analysis/StepBar';
 import { SdmMultiFieldResults } from './sdm/SdmMultiFieldResults';
-import { ExperimentalBadge } from './sdm/SdmParts';
-import { CorrelationPlot, ProfilePlots } from './sdm/SdmPlots';
-import { SdmResidueTable } from './sdm/SdmResidueTable';
+import { SdmResults, type SdmSortColumn } from './sdm/SdmResults';
 import { SdmSetupPanel } from './sdm/SdmSetupPanel';
-import { SdmSummaryCard } from './sdm/SdmSummaryCard';
-import { sectionCls } from './sdm/styles';
 import type { MultiFieldResultsShape, SdmAnalysis } from './sdm/types';
 
 interface SdmAnalysisManagerProps {
@@ -25,14 +25,21 @@ interface SdmAnalysisManagerProps {
   /** Every analysis in the project; sources are filtered out of this. */
   analyses: SourceAnalysisOption[];
   onUpdate?: () => void;
+  onClose: () => void;
 }
 
+/** A saved source may have been deleted or run again since. */
+const isOffered = (options: SourceAnalysisOption[], uuid: string) => options.some((a) => a.analysis_uuid === uuid);
+
+/** Page of a spectral density mapping. */
 export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
   analysis,
   projectUuid,
   analyses,
   onUpdate,
+  onClose,
 }) => {
+  const navigate = useNavigate();
   const [selected, setSelected] = useState<SdmAnalysis | null>(null);
   const [excludedResidues, setExcludedResidues] = useState<string[]>([]);
   // Applied server-side on read, so changing it needs no re-run.
@@ -45,10 +52,13 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
   const setup = useSdmSetup(analyses);
   const { restore } = setup;
 
-  const [query, setQuery] = useState('');
+  const [activeTab, setActiveTab] = useStepInLink<SdmStepId>(
+    analysis.status === 'COMPLETED' ? ['setup', 'results'] : ['setup'],
+    analysis.status === 'COMPLETED' ? 'results' : 'setup',
+  );
   const [flaggedOnly, setFlaggedOnly] = useState(false);
-  const [sortKey, setSortKey] = useState<SortKey>('res_num');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [selectedResidue, setSelectedResidue] = useState('');
+  const view = useTableView<SdmSortColumn>('res');
 
   useEffect(() => {
     // Absent keys mean "disabled", so an older server never enables a
@@ -83,7 +93,10 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
     api
       .get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/sdm/results`)
       .then((res) => setSelected(res.data))
-      .catch(() => undefined);
+      .catch(() => {
+        setError('Could not load the results');
+        setActiveTab('setup');
+      });
   }, [projectUuid, analysis.analysis_uuid, analysis.status]);
 
   useEffect(() => {
@@ -149,6 +162,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
         body,
       );
       setSelected(res.data);
+      if (res.data.results) setActiveTab('results');
       onUpdate?.();
     } catch (err: any) {
       const detail = err.response?.data?.detail;
@@ -159,132 +173,76 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
   };
 
   const results = selected?.results ?? null;
-  const isExperimental = Boolean(selected?.experimental);
-  const isMultiField =
-    (results as unknown as { mode?: string } | null)?.mode === 'multi_field';
+  const multiField =
+    (results as unknown as { mode?: string } | null)?.mode === 'multi_field' ? (results as unknown as MultiFieldResultsShape) : null;
 
-  const visibleResidues = useMemo(() => {
-    if (!results || isMultiField) return [];
-    return sortResidues(filterResidues(results.residues, query, flaggedOnly), sortKey, sortDir);
-  }, [results, isMultiField, query, flaggedOnly, sortKey, sortDir]);
-
-  // Plots draw only the included residues, so what is drawn matches the
-  // summary above it. The table keeps the excluded rows, greyed out.
-  const plottedResidues = useMemo(
-    () => (results && !isMultiField ? includedResidues(results.residues) : []),
-    [results, isMultiField],
-  );
-
-  const toggleSort = (key: SortKey) => {
-    if (sortKey === key) setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
-    else {
-      setSortKey(key);
-      setSortDir('asc');
-    }
+  const status = isRunning ? 'RUNNING' : statusOfUnqueued(selected?.status ?? analysis.status);
+  const progress: SdmProgress = {
+    sources: [
+      { role: 'R1', chosen: isOffered(setup.r1Options, setup.r1Uuid) },
+      { role: setup.r2Option.sourceType === 'CPMG' ? 'CPMG R₂,₀' : 'R2', chosen: isOffered(setup.r2Options, setup.r2Uuid) },
+      { role: 'hetNOE', chosen: isOffered(setup.noeOptions, setup.noeUuid) },
+    ],
+    b0: setup.fieldCheck.b0,
+    fieldMessage: setup.fieldCheck.message,
+    constantIssues: setup.constantIssues.map((issue) => issue.message),
+    isRunning,
+    status,
+    results: results && { residueCount: results.summary.n_residues, tauNs: multiField ? null : results.summary.tau_c_estimate_ns },
   };
+  const states = sdmSteps(progress);
+  const iconCls = 'w-7 h-7 min-w-[28px] shrink-0 text-blue-700 dark:text-indigo-500';
+  const steps: Step<SdmStepId>[] = [
+    { ...states.setup, id: 'setup', label: 'Setup', icon: <SlidersHorizontal className={iconCls} />, onClick: () => setActiveTab('setup') },
+    { ...states.results, id: 'results', label: 'Results', icon: <Activity className={iconCls} />, disabled: !results, onClick: () => setActiveTab('results') },
+  ];
 
   return (
-    <div className="space-y-8">
-      {error && (
-        <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start justify-between text-red-700 dark:text-red-500 text-sm">
-          <div className="flex items-start space-x-3 flex-1">
-            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-500" />
-            <div className="font-medium leading-relaxed">{error}</div>
-          </div>
-          <button onClick={() => setError('')} className="p-1 text-red-500 dark:text-red-500 hover:text-red-600">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
+    <div className="space-y-4">
+      <AnalysisHeader
+        title={analysis.name}
+        onBack={onClose}
+        status={status}
+        isBusy={isRunning}
+        onReport={status === 'COMPLETED' ? () => navigate(`/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/report`) : undefined}
+      >
+        <RunButton
+          label="Run Mapping"
+          isBusy={isRunning}
+          blocked={sdmRunBlocked(progress)}
+          title="Compute the spectral densities from the three sources"
+          onRun={handleRun}
+        />
+      </AnalysisHeader>
 
-      <SdmSetupPanel
-        setup={setup}
-        analyses={analyses}
-        rexEnabled={rexEnabled}
-        rexFlagName={rexFlagName}
-        isRunning={isRunning}
-        onRun={handleRun}
-      />
-
-      {/* ---------------- Results ---------------- */}
-      {results && (
-        <>
-          {isExperimental && (
-            <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 flex items-start gap-3">
-              <FlaskConical className="w-5 h-5 shrink-0 mt-0.5 text-amber-800 dark:text-amber-700" />
-              <div className="text-sm text-amber-900 dark:text-amber-400">
-                <strong>Experimental analysis.</strong> {results.experimental_notice}
-              </div>
-            </div>
-          )}
-
-          {isMultiField ? (
-            <SdmMultiFieldResults results={results as unknown as MultiFieldResultsShape} />
+      <AnalysisCard error={error} onDismissError={() => setError('')} message="" steps={steps} active={activeTab}>
+        {activeTab === 'setup' && (
+          <SdmSetupPanel setup={setup} analyses={analyses} rexEnabled={rexEnabled} rexFlagName={rexFlagName} />
+        )}
+        {activeTab === 'results' && results && (
+          multiField ? (
+            <SdmMultiFieldResults results={multiField} analysis={analysis} projectUuid={projectUuid} onError={setError} />
           ) : (
-            <>
-              <SdmSummaryCard results={results} experimental={isExperimental} />
-
-          <section className={sectionCls}>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-widest">
-                Spectral densities
-              </h3>
-              {isExperimental && <ExperimentalBadge />}
-            </div>
-            <ProfilePlots residues={plottedResidues} />
-          </section>
-
-          <section className={sectionCls}>
-            <div className="flex items-center justify-between mb-2">
-              <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-widest">
-                J(0) vs J(ω<sub>N</sub>)
-              </h3>
-              {isExperimental && <ExperimentalBadge />}
-            </div>
-            {/* The caveat sits next to the plot, not only in the docs: J(0) is
-                where exchange lands and what users over-interpret. */}
-            <div className="mb-4 p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-start gap-2.5">
-              <Info className="w-4 h-4 shrink-0 mt-0.5 text-slate-900 dark:text-slate-200" />
-              <p className="text-xs text-slate-900 dark:text-slate-200 leading-relaxed">
-                {results.j0_caveat}
-              </p>
-            </div>
-            <CorrelationPlot
-              residues={plottedResidues}
-              omegaN={Number(results.physics_snapshot?.omega_n_rad_s ?? 0)}
-              fit={results.summary.correlation_fit ?? null}
-              tauCNs={results.summary.tau_c_estimate_ns}
+            <SdmResults
+              analysis={analysis}
+              projectUuid={projectUuid}
+              results={results}
+              experimental={Boolean(selected?.experimental)}
+              view={view}
+              flaggedOnly={flaggedOnly}
+              onFlaggedOnly={setFlaggedOnly}
+              selected={selectedResidue}
+              onSelect={setSelectedResidue}
+              excludedResidues={excludedResidues}
+              onToggleExclusion={handleToggleResidueExclusion}
+              noeThreshold={noeThreshold}
+              onNoeThreshold={applyNoeThreshold}
+              onError={setError}
             />
-            <p className="mt-2 text-[11px] text-slate-900 dark:text-slate-200">
-              Ellipses are 1σ contours from the full covariance, not independent error
-              bars — J(0) and J(ω<sub>N</sub>) are correlated by construction.
-            </p>
-          </section>
-
-              <SdmResidueTable
-                residues={visibleResidues}
-                total={results.residues.length}
-                excluded={results.excluded_residues}
-                flagDescriptions={results.summary.flag_descriptions}
-                query={query}
-                onQuery={setQuery}
-                flaggedOnly={flaggedOnly}
-                onFlaggedOnly={setFlaggedOnly}
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onSort={toggleSort}
-                experimental={isExperimental}
-                projectUuid={projectUuid}
-                analysisUuid={analysis.analysis_uuid}
-                excludedResidues={excludedResidues}
-                onToggleExclusion={handleToggleResidueExclusion}
-                noeThreshold={noeThreshold}
-                onNoeThreshold={applyNoeThreshold}
-              />
-            </>
-          )}
-        </>
-      )}
+          )
+        )}
+        {activeTab === 'results' && !results && <LoadingResults />}
+      </AnalysisCard>
     </div>
   );
 };

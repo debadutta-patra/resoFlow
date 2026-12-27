@@ -115,6 +115,16 @@ const Plot: React.FC<PlotProps> = ({
     },
   };
 
+  // Second panels and axes ("yaxis2") look like the first
+  const extraAxes = Object.fromEntries(
+    Object.entries(layout ?? {})
+      .filter(([key]) => /^[xy]axis\d+$/.test(key))
+      .map(([key, axis]: [string, any]) => {
+        const { color, gridcolor, tickfont, zeroline } = themeLayout[key[0] === 'x' ? 'xaxis' : 'yaxis'];
+        return [key, { color, gridcolor, zeroline, ...axis, tickfont: { ...tickfont, ...axis?.tickfont } }];
+      }),
+  );
+
   // Merge default theme layout with the layout prop passed from parents
   const mergedLayout = {
     ...themeLayout,
@@ -155,6 +165,7 @@ const Plot: React.FC<PlotProps> = ({
         ...layout?.yaxis?.tickfont,
       }
     },
+    ...extraAxes,
     margin: {
       ...themeLayout.margin,
       ...layout?.margin,

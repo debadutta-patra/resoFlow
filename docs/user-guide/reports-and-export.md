@@ -53,7 +53,8 @@ The archive is deterministic: entries are sorted and carry a fixed timestamp, so
 | --- | --- |
 | Peak-fitting results (CSV, PDF) | The spectrum's peak-fitting results. See [Peak fitting](peak-fitting.md#reading-the-results) |
 | Statistics replicates (CSV, NPZ) and ChemEx report (PDF) | **Step Statistics** on the Results page. See [Results and statistics](results-and-statistics.md#step-statistics) |
-| SDM table (CSV) | The SDM analysis |
+| R1, R2 and hetNOE table (CSV) | **Results** of the relaxation analysis |
+| SDM table (CSV) | **Results** of the SDM analysis |
 | Residue picks, statuses, masks and notes (CSV, TOML) | Pick CEST and Inspect Dispersion |
 | Structure figures and scripts | [Structure viewer](structure-viewer.md#exporting) |
 | `method.toml` | The Methods tab, or **Logs** |

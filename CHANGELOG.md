@@ -26,6 +26,11 @@
 
 ### Changed
 
+- All analysis pages and the spectrum page with peak fitting share one layout: CEST, CPMG, combined exchange, R1, R2, hetNOE and spectral density mapping. The steps are in a bar across the top instead of a sidebar, which leaves more room for plots and tables. The bar shows how far each step is and which comes next, and the run button says why it is greyed out.
+- R1, R2 and hetNOE analyses: the results have a summary, a sortable table with rate and time constant, and a plot over the sequence where a click opens a residue. *Report (PDF)* now saves the server's report with the decay of every residue, instead of a separate PDF made in the browser.
+- Peak fitting: loaded and edited peaks, and the chosen plane and peak of the results, stay while you look at another step. The fit buttons stay in view below the options. *Restore previous results* is above the steps. The log can be copied and downloaded. Data are teal and the fit is magenta.
+- Spectral density mapping has a *Setup* and a *Results* step. The three densities are plotted above each other on one residue axis, and the chosen residue is marked in every plot.
+- Every field has one colour in all plots of an analysis. The default colours differ from the blue and red of states A and B.
 - Pick CEST: a click places the chemical shift exactly where you click, also between the points. Alt-click finds the nearest dip minimum and snaps to it; before, it was the other way round. The zoom stays while you pick, and a double-click only resets it.
 - Pages that follow a run stop asking the server while their browser tab is hidden, and catch up as soon as it is shown again.
 - The app follows the light or dark theme of the system, also when it changes, until you choose the other one. Choosing the system's theme again makes it follow once more.
@@ -33,6 +38,7 @@
 - Scrollbars are easier to see.
 - Animations stop when the system asks for reduced motion. Spinners fade instead of turning.
 - The app opens faster, above all on a slow connection. Signing in and the dashboard no longer wait for the plotting code, which is fetched with the first page that needs it, and the icons are a few kilobytes instead of several megabytes.
+- The link of a page names its open step or tab, in every analysis, on the spectrum page, in the structure viewer, in administration and in raw data processing. Reloading keeps your place, and a copied link opens it.
 - Browser tabs are named after the page: the project, spectrum, analysis or run.
 - Password managers recognise the fields for signing in and registering. A *Skip to main content* link comes first when moving with the Tab key.
 - Every dialog closes with Escape, except while something is being copied and when you must sign in again. The Tab key stays inside the dialog, and closing it returns you to the button that opened it. Dialogs that delete or replace results start on *Cancel*.
@@ -40,6 +46,19 @@
 
 ### Fixed
 
+- Reports: p<sub>B</sub> with errors from resampling, MCMC or a grid was printed with wrong errors, such as 0.4 +0.0/−0.4 % instead of 0.3562 +0.0026/−0.0023 %. Reports of earlier runs are corrected when the analysis is next opened.
+- Reports marked nearly every k<sub>ex</sub> and p<sub>B</sub> as at its bound, because ChemEx's default range is so wide, and then listed the fitted globals of a step as *None (Fixed)*. A parameter is now at its bound only when its 95% interval reaches the bound.
+- PDF reports had blank pages and pages with only a heading before the grids of plots. The plots now start below their heading.
+- Residuals beyond ±3.5σ were cut off in the PDF report and the exported plots. The axis now shows every point.
+- CEST: the generated experiment files said *Offsets: 0*. They now show the number of offsets measured.
+- CEST and CPMG: opening an analysis loaded its results file twice.
+- *Methods*: the icon of the residue search sat below its box.
+- CPMG results no longer warn about a single magnetic field while the setup is still loading.
+- The |Δω| seeds of *Inspect Dispersion* use the p<sub>B</sub> and k<sub>ex</sub> of the setup also when the step opens before the setup has loaded; until now they could keep the default values.
+- Spectral density mapping: the CSV and report links failed with an error about signing in.
+- R1 and R2 analyses: the delay axis of the decay plot said ms but showed seconds.
+- R1, R2 and hetNOE analyses: residues excluded, spectra ticked and colours chosen since the page was opened were lost from view when a run started or ended.
+- A finished analysis said *No fit results found* for a moment while its results were loading.
 - Most plots showed no axis titles, and the decay plots in the relaxation PDF had none either. CEST plots now name the measured nucleus instead of always ¹⁵N.
 - Pick CEST: the text of a switched-on button could not be read in the dark theme.
 - The engine could report a fit cancelled while it was starting as crashed, failed or complete.

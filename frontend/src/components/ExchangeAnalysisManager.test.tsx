@@ -16,6 +16,7 @@ vi.mock('../services/api', () => ({
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
+  useLocation: () => ({ key: 'default', pathname: '/' }),
 }));
 
 vi.mock('../context/RunsContext', () => ({
@@ -32,7 +33,7 @@ vi.mock('./Plot', () => ({
     <div
       data-testid="mock-plot"
       data-xaxis-title={layout?.xaxis?.title}
-      data-xaxis-autorange={String(layout?.xaxis?.autorange)}
+      data-xaxis-range={JSON.stringify(layout?.xaxis?.range)}
       onClick={() => onClick && onClick({ points: [{ x: 120.5 }] })}
     />
   ),
@@ -44,6 +45,9 @@ const mockExchangeConfig = (api: any, data: any) =>
   (api.get as any).mockImplementation((url: string) =>
     Promise.resolve({ data: url.endsWith('/exchange/config') ? data : {} })
   );
+
+/** A label whose Greek symbol has an element of its own. */
+const whole = (text: string) => (_: string, element: Element | null) => element?.textContent === text && element.firstElementChild?.children.length === 0;
 
 describe('ExchangeAnalysisManager', () => {
   beforeEach(() => {
@@ -184,7 +188,7 @@ describe('ExchangeAnalysisManager', () => {
     );
   });
 
-  it('navigates between all tabs: experiments, pick_cest, dispersion, parameters, methods, logs', () => {
+  it('navigates between all tabs: experiments, pick_cest, dispersion, parameters, methods, logs', async () => {
     render(
       <ExchangeAnalysisManager
         projectUuid="proj-123"
@@ -193,6 +197,7 @@ describe('ExchangeAnalysisManager', () => {
         onUpdate={vi.fn()}
       />
     );
+    await act(async () => {}); // the saved setup has answered
 
     // Click Pick CEST tab
     const pickCestBtn = screen.getByRole('button', { name: /Pick CEST/i });
@@ -222,7 +227,7 @@ describe('ExchangeAnalysisManager', () => {
     // Click Logs tab
     const logsBtn = screen.getByRole('button', { name: /^Logs/i });
     fireEvent.click(logsBtn);
-    expect(screen.getByText(/Waiting for ChemEx logs/i)).toBeDefined();
+    expect(screen.getByText(/No logs available yet/i)).toBeDefined();
   });
 
   it('calls exchange/run endpoint when Run ChemEx is clicked', async () => {
@@ -389,7 +394,8 @@ describe('ExchangeAnalysisManager', () => {
       const api = (await import('../services/api')).default;
       (api.get as any).mockImplementation(async (url: string) => ({
         data: url.endsWith('/exchange/logs') ? { logs: `log while ${onServer}`, status: onServer, progress: null }
-          : url.endsWith('/results') ? { results: { residues: {}, step_order: [], steps: {} } } : {},
+          : url.endsWith('/results') ? { results: { residues: {}, step_order: [], steps: {} } }
+          : url.endsWith('/exchange/config') ? { generatedExperiments: [{ filename: 'exp1.toml' }] } : {},
       }));
       render(<ExchangeAnalysisManager projectUuid="proj-123" analysis={{ ...baseAnalysis, status }} availableSpectra={[]}
         onStatusChange={onStatusChange} onUpdate={onUpdate} />);
@@ -566,6 +572,7 @@ describe('ExchangeAnalysisManager', () => {
         onUpdate={vi.fn()}
       />
     );
+    await act(async () => {}); // the saved setup has answered
 
     const paramsBtn = screen.getByRole('button', { name: /^Parameters/i });
     fireEvent.click(paramsBtn);
@@ -591,6 +598,7 @@ describe('ExchangeAnalysisManager', () => {
         onUpdate={vi.fn()}
       />
     );
+    await act(async () => {}); // the saved setup has answered
 
     const methodsBtn = screen.getByRole('button', { name: /^Methods/i });
     fireEvent.click(methodsBtn);
@@ -708,27 +716,27 @@ describe('ExchangeAnalysisManager', () => {
     expect(screen.getByText('p_b')).toBeDefined();
     expect(screen.getByText('k_ab (forward)')).toBeDefined();
     expect(screen.getByText('k_ba (backward)')).toBeDefined();
-    expect(screen.getByText('τ_B (Lifetime)')).toBeDefined();
-    expect(screen.getByText('Reduced χ²')).toBeDefined();
-    expect(screen.getByText('Overall χ²')).toBeDefined();
+    expect(screen.getByText(whole('τ_B (Lifetime)'))).toBeDefined();
+    expect(screen.getByText(whole('Reduced χ²'))).toBeDefined();
+    expect(screen.getByText(whole('Overall χ²'))).toBeDefined();
 
     // Verify PDF report and ZIP export buttons
     expect(screen.getByRole('button', { name: /Report \(PDF\)/i })).toBeDefined();
     expect(screen.getByRole('button', { name: /Download Output \(ZIP\)/i })).toBeDefined();
 
     // Verify both CEST and CPMG sections appear for residue 15N
-    expect(screen.getByText(/CEST Profiles \(I\/I₀ vs Offset\)/i)).toBeDefined();
-    expect(screen.getByText(/CPMG Relaxation Dispersion \(R₂,eff vs ν_CPMG\)/i)).toBeDefined();
+    const cest = screen.getByRole('region', { name: 'CEST profile' });
+    const cpmg = screen.getByRole('region', { name: 'CPMG dispersion' });
 
-    // Verify Plot calls: CPMG plot has autorange="true" (forward axis!)
-    // CEST plot has autorange="reversed"
-    const plots = screen.getAllByTestId('mock-plot');
-    const cpmgMainPlot = plots.find(p => p.getAttribute('data-xaxis-title') === 'ν_CPMG (Hz)');
-    expect(cpmgMainPlot).toBeDefined();
-    expect(cpmgMainPlot?.getAttribute('data-xaxis-autorange')).toBe('true');
-
-    const cestMainPlot = plots.find(p => p.getAttribute('data-xaxis-autorange') === 'reversed');
-    expect(cestMainPlot).toBeDefined();
+    // The offset axis runs from high to low, the ν_CPMG axis from zero up; residuals share the axis of their profile
+    const ranges = (panel: HTMLElement) => within(panel).getAllByTestId('mock-plot').map(p => JSON.parse(p.getAttribute('data-xaxis-range')!));
+    expect(ranges(cest)).toHaveLength(2);
+    for (const [left, right] of ranges(cest)) expect(left).toBeGreaterThan(right);
+    expect(ranges(cpmg)).toHaveLength(2);
+    for (const [left, right] of ranges(cpmg)) {
+      expect(left).toBe(0);
+      expect(right).toBeGreaterThan(800);
+    }
 
     // Test thumbnail grid toggle
     const thumbnailsBtn = screen.getByRole('button', { name: /Thumbnails/i });
@@ -738,7 +746,7 @@ describe('ExchangeAnalysisManager', () => {
     // Switch back to single view
     const singleBtn = screen.getByRole('button', { name: /Single/i });
     fireEvent.click(singleBtn);
-    expect(screen.getByText(/Combined Exchange Curves/i)).toBeDefined();
+    expect(screen.getByRole('region', { name: 'CEST profile' })).toBeDefined();
 
     // Test filtering residues
     const searchInput = screen.getByPlaceholderText(/Filter residues/i);
@@ -755,6 +763,7 @@ describe('ExchangeAnalysisManager', () => {
         onUpdate={vi.fn()}
       />
     );
+    await act(async () => {}); // the saved setup has answered
 
     // Switch to Methods tab
     const methodsTabBtn = screen.getByRole('button', { name: /Methods/i });
@@ -775,6 +784,19 @@ describe('ExchangeAnalysisManager', () => {
     expect(screen.getByText(/^2-state CEST \+ CPMG$/i)).toBeDefined();
     expect(screen.getByText(/GRID → TRF refine \(CEST \+ CPMG\)/i)).toBeDefined();
   });
+
+
+  it('loads what a link opens', async () => {
+    const api = (await import('../services/api')).default;
+    const asked = () => vi.mocked(api.get).mock.calls.map(([url]) => String(url).split('/').at(-1));
+    const show = () => render(<ExchangeAnalysisManager projectUuid="p" analysis={{ ...baseAnalysis, status: 'FAILED' }} availableSpectra={[]} onUpdate={vi.fn()} />);
+    window.history.replaceState(null, '', '/?tab=logs');
+    show();
+    await waitFor(() => expect(asked()).toContain('logs'));
+    expect(asked()).not.toContain('results');
+    cleanup();
+    window.history.replaceState(null, '', '/?tab=results');
+    show();
+    await waitFor(() => expect(asked()).toContain('results'));
+  });
 });
-
-

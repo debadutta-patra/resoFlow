@@ -30,32 +30,9 @@ import {
   toggleFlag as toggleFlagIn,
 } from '../lib/residueReview';
 import { isDialogOpen } from '../lib/openDialog';
+import { readLinkParam, writeLinkParam } from '../lib/pageLink';
 
 export const RESIDUE_URL_PARAM = 'res';
-
-function readUrlParam(name: string): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return new URLSearchParams(window.location.search).get(name);
-  } catch {
-    return null;
-  }
-}
-
-function writeUrlParam(name: string, value: string | null) {
-  if (typeof window === 'undefined') return;
-  try {
-    const url = new URL(window.location.href);
-    if (value) url.searchParams.set(name, value);
-    else url.searchParams.delete(name);
-    if (url.href !== window.location.href) {
-      // Keep the router's history state so back/forward still work.
-      window.history.replaceState(window.history.state, '', url.toString());
-    }
-  } catch {
-    /* non-browser environment */
-  }
-}
 
 export interface UseResidueBrowserOptions {
   rows: BrowserRow[];
@@ -83,7 +60,7 @@ export function useResidueBrowser(opts: UseResidueBrowserOptions) {
   const { rows, review, setReview, isExcluded, toggleExclude, active, onArm, onAccept, statusOverride } = opts;
   const presentIds = useMemo(() => rows.filter(r => r.present).map(r => r.id), [rows]);
 
-  const [selected, setSelected] = useState<string | null>(() => rowForParam(rows, readUrlParam(RESIDUE_URL_PARAM)) ?? null);
+  const [selected, setSelected] = useState<string | null>(() => rowForParam(rows, readLinkParam(RESIDUE_URL_PARAM)) ?? null);
   // The stack lives in a ref (undo has side effects, so it must not run inside a state updater);
   // the counter only triggers re-renders.
   const undoStack = useRef<UndoEntry[]>([]);
@@ -103,14 +80,14 @@ export function useResidueBrowser(opts: UseResidueBrowserOptions) {
   const lastActive = useRef(false);
   useEffect(() => {
     if (active && !lastActive.current) {
-      const fromUrl = rowForParam(rows, readUrlParam(RESIDUE_URL_PARAM));
+      const fromUrl = rowForParam(rows, readLinkParam(RESIDUE_URL_PARAM));
       if (fromUrl) setSelected(fromUrl);
     }
     lastActive.current = active;
   }, [active, rows]);
   useEffect(() => {
     if (!active || selected) return;
-    const fromUrl = rowForParam(rows, readUrlParam(RESIDUE_URL_PARAM));
+    const fromUrl = rowForParam(rows, readLinkParam(RESIDUE_URL_PARAM));
     if (fromUrl) setSelected(fromUrl);
   }, [rows, active, selected]);
 
@@ -118,7 +95,7 @@ export function useResidueBrowser(opts: UseResidueBrowserOptions) {
 
   // Selection → URL.
   useEffect(() => {
-    if (active && selectedId) writeUrlParam(RESIDUE_URL_PARAM, selectedId);
+    if (active && selectedId) writeLinkParam(RESIDUE_URL_PARAM, selectedId);
   }, [active, selectedId]);
 
   const status = useCallback(

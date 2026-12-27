@@ -6,7 +6,7 @@ For the science, see [CPMG relaxation dispersion](../concepts/cpmg.md). For a gu
 
 ## The workspace
 
-The left sidebar lists the pages of the analysis:
+The bar across the top lists the steps of the analysis in order. It shows how far each step is and marks the one to go on with. See [The step bar](running-fits.md#the-step-bar).
 
 | Page | Purpose |
 | --- | --- |
@@ -17,7 +17,7 @@ The left sidebar lists the pages of the analysis:
 | **Logs** | Live log of the running or most recent fit |
 | **Results** | Fitted values and diagnostics. See [Results and statistics](results-and-statistics.md) |
 
-The bar above the pages holds **Fit mode** (Global or Individual), **Save Config**, **Run ChemEx** and **Stop Run**. See [Running and monitoring fits](running-fits.md).
+The row above the steps holds **Fit mode** (Global or Individual), **Starting values**, **Save**, **Run ChemEx** and **Stop Run**. See [Running and monitoring fits](running-fits.md).
 
 ## Experiments
 

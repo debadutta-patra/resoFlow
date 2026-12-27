@@ -191,4 +191,11 @@ describe('admin page: groups and audit log', () => {
       expect(server.get).toHaveBeenLastCalledWith('/api/admin/audit/paths', { params: { decision: 'deny', limit: 150 } }),
     );
   });
+
+
+  it('opens from its link', async () => {
+    window.history.replaceState(null, '', '/admin?tab=audit');
+    render(<AdminDashboard />, { wrapper: MemoryRouter });
+    expect(await screen.findByText('/etc/shadow')).toBeTruthy();
+  });
 });

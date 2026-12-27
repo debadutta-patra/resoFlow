@@ -36,13 +36,13 @@ from ..fitting.statistics_engine import clean_param_name
 
 logger = logging.getLogger(__name__)
 
-#: Bump when the serialized shape of ReportModel changes in a way a cached
-#: ``results/report_model.json`` must not satisfy. The cache is a derived
+#: Bump when the serialized shape of ReportModel, or how its values are worked out,
+#: changes in a way a cached ``results/report_model.json`` must not satisfy. The cache is a derived
 #: artifact: a stale one silently renders a report from yesterday's fields
 #: (for example per-residue experiments written before they were serialized),
 #: and because ingest built the new bundle while the old model was still in
 #: place, the staleness could reproduce itself indefinitely.
-REPORT_MODEL_SCHEMA_VERSION = 2
+REPORT_MODEL_SCHEMA_VERSION = 3
 
 
 def natural_sort_key(s: str) -> list:

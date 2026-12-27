@@ -16,6 +16,7 @@ import jinja2
 import numpy as np
 import pypdf
 import pytest
+import weasyprint
 
 from app.services.reporting.formatting import format_with_error
 from app.services.reporting.model import (
@@ -217,6 +218,51 @@ def test_multi_page_index_header_repeats_and_cross_ref():
         assert "p. \n" not in t
         # Cross reference exists
         assert "p. " in t
+
+
+@pytest.mark.parametrize("kind", ["profile", "distribution", "grid-1d"])
+def test_a_grid_of_plots_starts_below_its_heading(kind):
+    """WeasyPrint moved flex containers on to the next page: one page was blank, one held the heading only."""
+    from app.services.reporting.render import STATIC_DIR
+
+    svg = '<svg viewBox="0 0 100 70"><rect width="100" height="70"/></svg>'
+    cards = "".join(f'<div class="{kind}-card"><span>plot-{i}.</span>{svg}</div>' for i in range(9))
+    document = f"""<style>{(STATIC_DIR / "print.css").read_text()}</style>
+        <p>before</p><div class="page-break"></div><h2>Heading</h2><div class="{kind}-grid">{cards}</div>"""
+    pages = [p.extract_text() for p in pypdf.PdfReader(io.BytesIO(weasyprint.HTML(string=document).write_pdf())).pages]
+
+    assert len(pages) == 3
+    assert "Heading" in pages[1]
+    assert [page.count("plot-") for page in pages] == [0, 6, 3]
+
+
+def test_step_table_names_the_fitted_globals():
+    """A global stopped by a bound was fitted too; only fixed ones may be left out."""
+    from types import SimpleNamespace
+
+    from app.services.reporting.uncertainty import ParameterStatus
+
+    def step(name, kex_status, pb_status):
+        return SimpleNamespace(
+            step_index=1, step_name=name, status="complete", residues=[], has_grid=False, has_statistics=False,
+            dof_info=None,
+            global_params=[
+                ("kex_ab", ResolvedParameter("kex_ab", "global", 340.0, status=kex_status)),
+                ("pb", ResolvedParameter("pb", "global", 0.36, status=pb_status)),
+            ],
+        )
+
+    model = SimpleNamespace(
+        analysis_type="CEST", global_params=[], derived_kinetics={}, is_multi_step=True,
+        provenance=SimpleNamespace(dof_accounting=SimpleNamespace(chi2_global=1.0, dof_global=1, chi2_red_global=1.0)),
+        steps=[
+            step("STEP1", ParameterStatus.FITTED, ParameterStatus.AT_BOUND),
+            step("STEP2", ParameterStatus.FIXED, ParameterStatus.FIXED),
+        ],
+    )
+    rows = build_summary_data(model)["multi_step_pipeline"]
+    assert rows[0]["fitted_globals"] == "k<sub>ex</sub>, p<sub>b</sub>"
+    assert rows[1]["fitted_globals"] == "None (Fixed)"
 
 
 def test_template_smoke_strict_undefined():
