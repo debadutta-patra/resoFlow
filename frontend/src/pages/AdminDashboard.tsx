@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { useStepInLink } from '../hooks/useStepInLink';
 import api from '../services/api';
 import { apiErrorText } from '../lib/processing';
 import {
@@ -70,14 +71,14 @@ interface PathAuditEvent {
   reason: string | null;
 }
 
-type AdminTab = 'users' | 'grants' | 'groups' | 'audit';
+const ADMIN_TABS = ['users', 'grants', 'groups', 'audit'] as const;
 
 const ROOT_KINDS = ['workspace', 'home', 'archive', 'shared', 'public', 'scratch'] as const;
 
 const AdminDashboard: React.FC = () => {
   usePageTitle('Administration');
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<AdminTab>('users');
+  const [activeTab, setActiveTab] = useStepInLink(ADMIN_TABS, 'users');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [grants, setGrants] = useState<PathGrant[]>([]);
   const [groups, setGroups] = useState<PathGroup[]>([]);

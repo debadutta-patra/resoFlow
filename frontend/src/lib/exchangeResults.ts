@@ -20,8 +20,8 @@ export function isCpmgExperiment(exp: any): boolean {
   return false;
 }
 
-/** Name of a CPMG experiment in legends and in the field colours. */
-export function cpmgLabel(exp: any, index: number): string {
+/** Name of an experiment in legends and in the field colours. */
+export function experimentLabel(exp: any, index: number): string {
   return exp.b1_label || (exp.b0 ? `${exp.b0}MHz` : exp.exp_name || `Exp ${index + 1}`);
 }
 

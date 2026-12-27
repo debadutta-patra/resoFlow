@@ -9,17 +9,20 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MinusCircle, AlertTriangle, Loader2, RefreshCw, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
-import Plot, { PLOT_COLORS } from '../Plot';
+import Plot from '../Plot';
 import api from '../../services/api';
+import { fieldColorAt, STATE_A_COLOR, STATE_B_COLOR } from '../../lib/fieldColors';
 import { useResidueBrowser } from '../../hooks/useResidueBrowser';
 import { ResidueNavBar, ResidueNotePanel, ResidueTable, type ResidueColumn, type ReviewExport } from '../review/ResidueBrowser';
 import {
   type GapContext,
   type ReviewState,
   type ReviewStatus,
+  type StoredStatus,
   buildBrowserRows,
   isFlagged,
   noteOf,
+  pickedStatus,
   storedStatusOf,
 } from '../../lib/residueReview';
 import {
@@ -64,8 +67,7 @@ export type CestPickSet = Partial<Record<PickKey, number | null>> & {
 export type CestMasks = Record<string, number[]>;
 
 export const PICK_KEYS: PickKey[] = ['cs_a', 'cs_b', 'cs_c', 'cs_d', 'cs_e', 'cs_f'];
-export const PICK_COLORS = [PLOT_COLORS.primary, '#ef4444', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
-const FIELD_COLORS = ['#2563eb', '#9333ea', '#0891b2', '#e11d48', '#059669', '#d97706'];
+export const PICK_COLORS = [STATE_A_COLOR, STATE_B_COLOR, '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
 
 export const numStatesOf = (model: string): number => {
   const m = (model || '').match(/^(\d)st/);
@@ -116,7 +118,6 @@ export interface PickCestPanelProps {
   review: ReviewState;
   setReview: (update: (prev: ReviewState) => ReviewState) => void;
   gapContext?: GapContext;
-  onSelectResidue?: (id: string) => void;
   exportName?: string;
   /** Fitted shifts from the last committed run, per residue. */
   fittedShifts?: Record<string, { cs_a?: number | null; cs_b?: number | null }>;
@@ -136,7 +137,7 @@ const signed = (v: number, d: number) => `${v >= 0 ? '+' : '−'}${Math.abs(v).t
 export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
   const {
     profiles, picks, onPick, pickMode, setPickMode, model, xiRatio, unitLabel, filterPlanes = [], masks, setMasks,
-    isExcluded, toggleExclude, review, setReview, gapContext, onSelectResidue, exportName = 'pick_cest',
+    isExcluded, toggleExclude, review, setReview, gapContext, exportName = 'pick_cest',
     fittedShifts = {}, projectUuid, analysisUuid, onChangeModel, onInitFromPeaks,
   } = props;
   /** Residues with a fitted peak position but no CS_A pick yet. */
@@ -184,10 +185,8 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
     [fittedShifts, profiles]
   );
 
-  // A picked residue counts as accepted unless a status was set explicitly (incl. a reset).
   const statusOverride = useCallback(
-    (id: string, s: ReviewStatus, stored: string | undefined): ReviewStatus =>
-      s === 'unreviewed' && stored === undefined && picks[id]?.cs_a != null && !picks[id]?.cs_a_auto ? 'accepted' : s,
+    (id: string, s: ReviewStatus, stored: StoredStatus | undefined): ReviewStatus => pickedStatus(s, stored, picks[id]),
     [picks]
   );
   const statusWarning = useCallback(
@@ -225,9 +224,6 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
   });
 
   const selectedId = browser.selectedId;
-  useEffect(() => {
-    if (selectedId) onSelectResidue?.(selectedId);
-  }, [selectedId, onSelectResidue]);
 
   const profile = profiles.find(p => p.residue === selectedId);
   const pick = selectedId ? picks[selectedId] : undefined;
@@ -404,7 +400,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
   const hasResidualPanel = !!fit && !fit.error;
   const traces: any[] = [];
   experiments.forEach((exp, idx) => {
-    const color = FIELD_COLORS[idx % FIELD_COLORS.length];
+    const color = fieldColorAt(idx);
     const pts = profilePoints(exp, xiRatio);
     const name = formatFieldLabel(exp);
     const hasErr = pts.some(p => p.err > 0);
@@ -619,7 +615,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
         <button
           type="button"
           onClick={() => browser.markNoExcited()}
-          className="px-3 py-2 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-sm font-medium rounded-lg"
+          className="px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs font-bold rounded-lg"
           title="No excited state visible for this residue (N)"
         >
           No excited state
@@ -627,7 +623,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
         <button
           type="button"
           onClick={browser.acceptAndNext}
-          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-all shadow-sm"
+          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-all shadow-sm"
           title={suggestion ? `Accept (commits suggested CS_A ${suggestion.value.toFixed(3)} from ${suggestion.source}) and go to the next residue (Enter)` : 'Accept and go to the next residue (Enter)'}
         >
           Accept & Next
@@ -635,8 +631,8 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
       </ResidueNavBar>
 
       {profile && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-7 min-w-0 space-y-2">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2">
               {excluded && (
                 <div className="mb-2 px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center justify-between">
@@ -654,7 +650,8 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
                   const d = i > 0 && pick?.cs_a != null ? deltaVarpi(pick.cs_a, v, b0, xiRatio) : null;
                   const state = k.slice(3).toUpperCase();
                   return (
-                    <span key={k} className={`${chip} inline-flex items-center gap-1`} style={{ borderColor: PICK_COLORS[i] + '66', color: PICK_COLORS[i] }} data-testid={`pick-chip-${k}`}>
+                    <span key={k} className={`${chip} inline-flex items-center gap-1 text-slate-900 dark:text-slate-200`} style={{ borderColor: PICK_COLORS[i] + '66' }} data-testid={`pick-chip-${k}`}>
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: PICK_COLORS[i] }} />
                       CS_{state} {v.toFixed(3)}
                       {k === 'cs_a' && pick?.cs_a_auto && (
                         <span className="text-slate-900 dark:text-slate-200 italic" title="Initialised from the fitted peak position. Drag it, click to re-pick, or Accept to confirm" data-testid="cs-a-auto">
@@ -740,7 +737,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
                   data={traces}
                   layout={layout}
                   config={{ responsive: true, displaylogo: false, edits: { shapePosition: true } }}
-                  style={{ width: '100%', height: hasResidualPanel ? '480px' : '400px' }}
+                  style={{ width: '100%', height: hasResidualPanel ? '500px' : '430px' }}
                   onClick={handlePlotClick}
                   onRelayout={handleRelayout}
                 />
@@ -778,7 +775,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
 
             <ResidueNotePanel browser={browser} label={profile.full_residue || profile.residue} />
           </div>
-          <ResidueTable browser={browser} columns={columns} statusLabels={STATUS_LABELS} statusWarning={statusWarning} className="lg:col-span-1 h-[560px]" />
+          <ResidueTable browser={browser} columns={columns} statusLabels={STATUS_LABELS} statusWarning={statusWarning} className="lg:col-span-5 min-w-0 h-[620px]" />
         </div>
       )}
 

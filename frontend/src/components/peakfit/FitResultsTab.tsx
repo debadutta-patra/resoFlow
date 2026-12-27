@@ -1,12 +1,17 @@
 /** Results of a peak fit: a plane, a peak, and how well its cluster was fitted there. */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, AlertCircle, Download, FileText, Loader2, Search } from 'lucide-react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { AlertCircle, AlertTriangle, Download, FileText, Loader2 } from 'lucide-react';
+import { ProfileHeading } from '../analysis/ProfileHeading';
+import { type ResidueColumn, ResidueTable } from '../analysis/ResidueTable';
+import { StatCard, StatRow } from '../analysis/StatCard';
+import { SummaryAction, SummaryBar } from '../analysis/SummaryBar';
 import ClusterFigure from './ClusterFigure';
-import PeakTable from './PeakTable';
 import PlaneBar from './PlaneBar';
 import PlaneProfile from './PlaneProfile';
 import LostPeaksNote from './LostPeaksNote';
 import { useClusterSurface, useFittedPlanes } from '../../hooks/useFittedPlanes';
+import type { FitResultsView, PeakColumn } from '../../hooks/useFitResultsView';
+import { saveBlob } from '../../lib/download';
 import {
   formatFixed,
   formatIntensity,
@@ -20,17 +25,13 @@ import {
   type FitPeak,
   type FitResultRow,
   type FittingSummary,
-  type PeakSortKey,
 } from '../../lib/peakFitResults';
 
-const CARD = 'rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900';
+const CARD = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm';
 const NOTE =
-  'p-3 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 text-xs text-amber-800 dark:text-amber-400';
-const BUTTON =
-  'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-60';
+  'p-3 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 text-xs text-amber-800 dark:text-amber-400';
 
-/** Larger values first the first time a column of values is chosen. */
-const TEXT_COLUMNS: PeakSortKey[] = ['assignment', 'cluster'];
+const ROW_NAMES = { many: 'Peaks', one: 'Peak', search: 'Filter peaks (e.g. 13SER)...', noMatch: 'No peak matches the search.' };
 
 const size = (value: number | null) => (value == null ? null : Math.abs(value));
 
@@ -46,28 +47,27 @@ interface Props {
   rows: FitResultRow[];
   summary: FittingSummary | null;
   log: string;
+  view: FitResultsView;
   isExportingPdf: boolean;
   onExportPdf: () => void;
 }
 
-const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log, isExportingPdf, onExportPdf }) => {
+const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log, view, isExportingPdf, onExportPdf }) => {
   const peaks = useMemo(() => peaksFromRows(rows), [rows]);
   const lost = useMemo(() => lostPeaks(peaks), [peaks]);
   const planeCount = useMemo(() => 1 + Math.max(0, ...rows.map(row => row.plane ?? 0)), [rows]);
   const { planes, error: planesError } = useFittedPlanes(base, rows);
 
-  const [chosenPlane, setPlane] = useState(0);
-  const plane = Math.min(chosenPlane, planeCount - 1);
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<{ key: PeakSortKey; ascending: boolean }>({ key: 'assignment', ascending: true });
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const { table, selectedId, setSelectedId, setPlane } = view;
+  const plane = Math.min(view.plane, planeCount - 1);
   const root = useRef<HTMLDivElement>(null);
 
   const listed = useMemo(() => {
-    const wanted = query.trim().toLowerCase();
+    const wanted = table.query.trim().toLowerCase();
     const matching = wanted ? peaks.filter(peak => peak.assignment.toLowerCase().includes(wanted)) : peaks;
-    return sortPeaks(matching, sort.key, sort.ascending, plane, planes);
-  }, [peaks, query, sort, plane, planes]);
+    const key = table.sortColumn === 'res' ? 'assignment' : table.sortColumn;
+    return sortPeaks(matching, key, table.sortDirection === 'asc', plane, planes);
+  }, [peaks, table.query, table.sortColumn, table.sortDirection, plane, planes]);
 
   const selected: FitPeak | null = peaks.find(peak => peak.id === selectedId) ?? listed[0] ?? null;
   const { surface, error: surfaceError, isLoading } = useClusterSurface(
@@ -80,17 +80,14 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
 
   const currentId = selected?.id;
   useEffect(() => {
-    root.current?.querySelector(`[data-peak="${currentId}"]`)?.scrollIntoView?.({ block: 'nearest' });
+    root.current?.querySelector(`[data-row="${currentId}"]`)?.scrollIntoView?.({ block: 'nearest' });
   }, [currentId]);
 
   if (rows.length === 0) {
     return (
-      <div className="py-16 text-center text-slate-900 dark:text-slate-200">
-        <Activity className="w-12 h-12 mx-auto mb-3" />
-        <h3 className="text-lg font-medium">No fitting results</h3>
-        <p className="text-sm mt-1">
-          Go to the <strong>Spectra Viewer</strong> tab, configure fitting parameters, and click <strong>Run Fitting</strong>.
-        </p>
+      <div className="p-12 text-center bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-2xl text-slate-900 dark:text-slate-200">
+        <p className="font-semibold text-sm">No fit results found.</p>
+        <p className="text-xs mt-1">Load the peaks in Spectra Viewer and press Fit All Clusters; Logs tells how the last fit went.</p>
       </div>
     );
   }
@@ -127,15 +124,53 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
     }
   };
 
-  const exportCsv = () => {
-    const url = URL.createObjectURL(new Blob([resultsCsv(rows, planes, hasStatistics)], { type: 'text/csv' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `fit_results_${spectrumName}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+  const showPeak = (peak: FitPeak, next: number) => {
+    setSelectedId(peak.id);
+    choosePlane(next);
   };
 
+  const columns: ResidueColumn<FitPeak, Exclude<PeakColumn, 'res'>>[] = [
+    { id: 'height', label: 'Height', title: 'In the chosen plane', value: peak => formatIntensity(peak.planes.get(plane)?.height), cellTitle: peak => `± ${formatIntensity(peak.planes.get(plane)?.height_err)}` },
+    {
+      id: 'q',
+      label: 'Q',
+      title: 'Quality factor over all planes: rms(data − fit) / rms(data). 0 % is perfect. Point at a value to see what noise alone would give.',
+      value: peak => formatPercent(residualsOf(planes, peak)?.q),
+      cellTitle: peak => `Noise alone would give ${formatPercent(residualsOf(planes, peak)?.q_noise)}`,
+    },
+    { id: 'residual', label: 'Residual', title: 'Data − fit at the top of the peak, in the chosen plane. Sorted by size, ignoring the sign.', value: peak => formatIntensity(residualsOf(planes, peak)?.at_top[plane]) },
+    {
+      id: 'largest',
+      label: 'Largest residual',
+      title: 'Largest data − fit anywhere in the window of the peak, over all planes, and its plane',
+      value: peak => {
+        const largest = residualsOf(planes, peak)?.largest;
+        return largest ? (
+          <button
+            type="button"
+            title={`Show plane ${largest.plane}`}
+            onClick={event => {
+              event.stopPropagation();
+              showPeak(peak, largest.plane);
+            }}
+            className="px-1 -mx-1 rounded underline decoration-dotted underline-offset-2 hover:bg-slate-200 dark:hover:bg-slate-700"
+          >
+            {formatIntensity(largest.residual)} (plane {largest.plane})
+          </button>
+        ) : '—';
+      },
+    },
+    { id: 'cluster', label: 'Cluster', title: 'Cluster, and how many peaks were fitted together', value: peak => `${peak.clusterId ?? '—'}${peak.clusterSize > 1 ? ` (${peak.clusterSize} peaks)` : ''}` },
+  ];
+  const moreColumns: typeof columns = [
+    { id: 'amp', label: 'Amplitude', title: 'Fitted volume in the chosen plane', value: peak => formatIntensity(peak.planes.get(plane)?.amp), cellTitle: peak => `± ${formatIntensity(peak.planes.get(plane)?.amp_err)}` },
+    { id: 'center_x_ppm', label: 'X (ppm)', headerClassName: 'normal-case', value: peak => formatFixed(peak.planes.get(plane)?.center_x_ppm, 4) },
+    { id: 'center_y_ppm', label: 'Y (ppm)', headerClassName: 'normal-case', value: peak => formatFixed(peak.planes.get(plane)?.center_y_ppm, 4) },
+    { id: 'fwhm_x_hz', label: 'FWHM X (Hz)', headerClassName: 'normal-case', value: peak => formatFixed(peak.planes.get(plane)?.fwhm_x_hz, 2) },
+    { id: 'fwhm_y_hz', label: 'FWHM Y (Hz)', headerClassName: 'normal-case', value: peak => formatFixed(peak.planes.get(plane)?.fwhm_y_hz, 2) },
+  ];
+
+  const valueOfPlane = planeValue(plane, planes?.axis);
   const row = selected?.planes.get(plane);
   const current = surface?.cluster_id === selected?.clusterId && surface?.plane === plane ? surface : null;
   const residuals = residualsOf(planes, selected);
@@ -150,24 +185,24 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
 
   return (
     <div ref={root} tabIndex={-1} onKeyDown={onKeyDown} className="space-y-4 focus:outline-none">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-slate-900 dark:text-slate-200">Results of the fit</h2>
-        <div role="group" aria-label="Export" className="flex flex-wrap gap-2">
-          <button type="button" className={BUTTON} onClick={exportCsv} title="Every peak in every plane">
-            <Download className="w-4 h-4" /> Export CSV
-          </button>
-          <button
-            type="button"
-            className={BUTTON}
-            onClick={onExportPdf}
-            disabled={isExportingPdf}
-            title="Data, fit and residuals of every cluster"
-          >
-            {isExportingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileText className="w-4 h-4" />}
-            Export PDF report
-          </button>
-        </div>
-      </div>
+      <SummaryBar
+        title="Peak Fitting Summary"
+        actions={
+          <>
+            <SummaryAction icon={FileText} busy={isExportingPdf} title="Data, fit and residuals of every cluster" onClick={onExportPdf}>
+              Report (PDF)
+            </SummaryAction>
+            <SummaryAction
+              icon={Download}
+              primary
+              title="Every peak in every plane"
+              onClick={() => saveBlob(new Blob([resultsCsv(rows, planes, hasStatistics)], { type: 'text/csv' }), `fit_results_${spectrumName}.csv`)}
+            >
+              Export Peaks (CSV)
+            </SummaryAction>
+          </>
+        }
+      />
       {log && <div className={NOTE}>{log}</div>}
       {summary && !hasStatistics && (
         <div className={NOTE}>
@@ -181,80 +216,68 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
         <LostPeaksNote
           className={NOTE}
           lost={lost}
-          onSelect={(peak, next) => {
-            setSelectedId(peak.id);
-            choosePlane(next);
-          }}
+          onSelect={showPeak}
         />
       )}
 
       {stats.length > 0 && (
-        <dl className="flex flex-wrap gap-3">
-          {stats.map(([label, value]) => (
-            <div
-              key={label}
-              className="flex-1 min-w-[7rem] px-3 py-2 text-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
-            >
-              <dt className="text-xs text-slate-900 dark:text-slate-200">{label}</dt>
-              <dd className="text-sm font-semibold text-slate-900 dark:text-slate-200">{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <StatRow>
+          {stats.map(([label, value]) => <StatCard key={label} label={label}>{value}</StatCard>)}
+        </StatRow>
       )}
 
       <PlaneBar plane={plane} count={planeCount} axis={planes?.axis} onChange={choosePlane} />
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-4 items-start">
-        <div className="space-y-3 min-w-0">
-          <label className="relative block">
-            <span className="sr-only">Search peaks</span>
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-900 dark:text-slate-200" />
-            <input
-              type="search"
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              placeholder="Search peaks"
-              className="w-full pl-8 pr-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-200 placeholder:text-slate-900 dark:placeholder:text-slate-200"
-            />
-          </label>
-          {(planesError || planes?.message) && <div className={NOTE}>No residuals: {planesError || planes?.message}</div>}
-          <PeakTable
-            peaks={listed}
-            selectedId={currentId ?? null}
-            plane={plane}
-            planes={planes}
-            sort={sort}
-            onSort={key =>
-              setSort(previous => ({
-                key,
-                ascending: previous.key === key ? !previous.ascending : TEXT_COLUMNS.includes(key),
-              }))
-            }
-            onSelect={peak => setSelectedId(peak.id)}
-            onSelectPlane={(peak, next) => {
-              setSelectedId(peak.id);
-              choosePlane(next);
-            }}
-          />
-        </div>
+      {(planesError || planes?.message) && <div className={NOTE}>No residuals: {planesError || planes?.message}</div>}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <ResidueTable
+          names={ROW_NAMES}
+          rows={listed}
+          total={peaks.length}
+          keyOf={peak => String(peak.id)}
+          labelOf={peak => (
+            <>
+              {peak.assignment}
+              {peak.planes.get(plane)?.problem && (
+                <AlertTriangle
+                  role="img"
+                  aria-label="Peak lost in this plane"
+                  className="inline w-3.5 h-3.5 ml-1.5 -mt-0.5 text-amber-800 dark:text-amber-400"
+                />
+              )}
+            </>
+          )}
+          columns={columns}
+          moreColumns={moreColumns}
+          sortColumn={table.sortColumn}
+          sortDirection={table.sortDirection}
+          onSort={table.toggleSort}
+          query={table.query}
+          onQuery={table.setQuery}
+          selected={String(currentId ?? '')}
+          onSelect={key => setSelectedId(Number(key))}
+          rowTitle={peak => peak.planes.get(plane)?.problem}
+          fillsColumn
+          note="Height, residual and amplitude are those of the chosen plane. ↑ and ↓ go through the peaks, ← and → through the planes."
+        />
 
         {selected && (
-          <div className="space-y-4 min-w-0">
+          <div className="lg:col-span-7 space-y-4 min-w-0">
             <section aria-label="Fitted cluster" className={CARD}>
-              <header className="px-4 pt-3">
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-200">
-                  {selected.assignment} · plane {plane}
-                  {planeValue(plane, planes?.axis) && ` (${planeValue(plane, planes?.axis)})`}
+              <header className="p-4 pb-1">
+                <ProfileHeading
+                  title={`${selected.assignment} · plane ${plane}${valueOfPlane && ` (${valueOfPlane})`}`}
+                  caption={quality.join(' · ')}
+                >
                   {isLoading && <Loader2 aria-label="Loading" className="w-3.5 h-3.5 animate-spin" />}
-                </h3>
-                <p className="text-xs text-slate-900 dark:text-slate-200">
-                  {quality.join(' · ')}
-                  {quality.length > 0 && neighbours.length > 0 && <br />}
-                  {neighbours.length > 0 &&
-                    `Fitted together with ${neighbours.slice(0, 8).map(peak => peak.assignment).join(', ')}${
-                      neighbours.length > 8 ? ` and ${neighbours.length - 8} more` : ''
-                    }`}
-                </p>
+                </ProfileHeading>
+                {neighbours.length > 0 && (
+                  <p className="mt-1 text-[10px] font-medium text-slate-900 dark:text-slate-200 italic">
+                    Fitted together with {neighbours.slice(0, 8).map(peak => peak.assignment).join(', ')}
+                    {neighbours.length > 8 && ` and ${neighbours.length - 8} more`}
+                  </p>
+                )}
                 {row?.problem && (
                   <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-400">
                     {row.problem} Do not use its height and amplitude.
@@ -272,7 +295,7 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
               ) : (
                 <div className="h-[506px]" />
               )}
-              <dl className="flex flex-wrap gap-x-6 gap-y-1 px-4 py-3 border-t border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-200 tabular-nums">
+              <dl className="flex flex-wrap gap-x-6 gap-y-1 px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-200 tabular-nums">
                 {[
                   ['Q (all planes)', `${formatPercent(residuals?.q)}, noise alone ${formatPercent(residuals?.q_noise)}`],
                   ['Height', `${formatIntensity(row?.height)} ± ${formatIntensity(row?.height_err)}`],
@@ -290,9 +313,9 @@ const FitResultsTab: React.FC<Props> = ({ base, spectrumName, rows, summary, log
 
             {planeCount > 1 && (
               <section aria-label="Height over the planes" className={CARD}>
-                <h3 className="px-4 pt-3 text-sm font-semibold text-slate-900 dark:text-slate-200">
+                <h4 className="px-4 pt-4 text-sm font-bold text-slate-900 dark:text-slate-200">
                   {selected.assignment} over the planes
-                </h3>
+                </h4>
                 <PlaneProfile peak={selected} plane={plane} planes={planes} onSelectPlane={choosePlane} />
               </section>
             )}

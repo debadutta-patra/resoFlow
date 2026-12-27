@@ -21,7 +21,7 @@ vi.mock('../services/api', () => ({
     put: vi.fn().mockResolvedValue({ data: {} }),
   },
 }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useLocation: () => ({ key: 'default', pathname: '/' }) }));
 vi.mock('../context/RunsContext', () => ({ useOptionalUserRuns: () => ({ refreshRuns: vi.fn() }) }));
 vi.mock('../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light', setTheme: vi.fn() }) }));
 vi.mock('./Plot', () => ({ default: () => null, PLOT_COLORS: { primary: '#2563eb', secondary: '#9333ea' } }));

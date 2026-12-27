@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { answers, refused } from '../testing/fakeServer';
@@ -11,7 +11,6 @@ vi.mock('../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light' })
 vi.mock('../components/FileBrowserModal', () => ({ default: () => null }));
 vi.mock('../components/Plot', () => ({ default: () => null, PLOT_COLORS: {} }));
 vi.mock('../components/peakfit/FitResultsTab', () => ({ default: ({ rows }: { rows: unknown[] }) => `${rows.length} fitted rows` }));
-vi.mock('../lib/peakFitResults', () => ({ flattenResults: (results: unknown[]) => results }));
 
 import SpectraAnalysis from './SpectraAnalysis';
 
@@ -115,6 +114,58 @@ describe('spectrum page: information', () => {
     routes['/api/projects/p1'] = refused('Not enough permissions', 403);
     await open();
     expect(screen.getByText('Not enough permissions')).toBeTruthy();
+  });
+});
+
+describe('spectrum page: layout', () => {
+  const note = (step: string) => document.getElementById(button(step).getAttribute('aria-describedby')!)!.textContent;
+
+  it('says how far each step is', async () => {
+    Object.assign(spectrum, { experiment_type: 'CEST', f3list_path: '/f3', b1: 28.2 });
+    await open();
+    expect(screen.getByText('NOT FITTED')).toBeTruthy();
+    expect(note('General Information')).toBe('CEST · 28.2 Hz');
+    expect(note('Spectra Viewer')).toBe('Load the peaks, next step');
+    type('b1', '30');
+    expect(note('General Information')).toBe('Not saved, next step');
+  });
+
+  it('opens a fitted spectrum with its results', async () => {
+    spectrum.is_fitted = true;
+    await open();
+    expect(screen.getByText('FITTED')).toBeTruthy();
+    expect(button('Peak Fitting Results').getAttribute('aria-current')).toBe('step');
+    expect(note('Peak Fitting Results')).toBe('2 peaks');
+    expect(button('Save Information').disabled).toBe(true);
+  });
+
+  it('opens the step of the link, also when there are results', async () => {
+    spectrum.is_fitted = true;
+    window.history.replaceState(null, '', '/?tab=general');
+    await open();
+    expect(button('General Information').getAttribute('aria-current')).toBe('step');
+    await click('Logs');
+    expect(window.location.search).toBe('?tab=logs');
+  });
+
+  it('keeps loaded peaks while another step is open', async () => {
+    await open('Spectra Viewer');
+    await click('Load Peaks');
+    fireEvent.change(screen.getByLabelText('X of G10N-H'), { target: { value: '8.5' } });
+    await click('Logs');
+    await click('Spectra Viewer');
+    expect((screen.getByLabelText('X of G10N-H') as HTMLInputElement).value).toBe('8.5000');
+  });
+
+  it('offers a way out when the results file cannot be read', async () => {
+    spectrum.is_fitted = true;
+    routes['/fitting/results'] = refused('Results JSON file not found on disk.', 404);
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await open();
+    const alert = within(screen.getByRole('alert'));
+    await act(async () => void fireEvent.click(alert.getByRole('button', { name: 'Unlink Fitting Data' })));
+    expect(server.put).toHaveBeenCalledWith(URL, expect.objectContaining({ is_fitted: false, results_json_path: null, b0: 600.13 }));
+    expect(screen.queryByText('Results JSON file not found on disk.')).toBeNull();
   });
 });
 

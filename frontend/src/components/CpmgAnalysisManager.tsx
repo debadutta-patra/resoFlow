@@ -1,21 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Workflow,
-  X,
-} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useOptionalUserRuns } from '../context/RunsContext';
-import { useAnalysisIcons } from '../hooks/useAnalysisIcons';
+import { useChemexSteps } from '../hooks/useChemexSteps';
 import { useCpmgSetup } from '../hooks/useCpmgSetup';
+import { useFieldColors } from '../hooks/useFieldColors';
 import { useMethodEditor } from '../hooks/useMethodEditor';
 import { useParameterEditor } from '../hooks/useParameterEditor';
 import { useProjectSettings } from '../hooks/useProjectSettings';
+import { useResultsView } from '../hooks/useResultsView';
+import { useReviewCount } from '../hooks/useReviewCount';
+import { useStepInLink } from '../hooks/useStepInLink';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import { type ChemexProgress, isCompleted, preparedCount, runBlockedReason } from '../lib/analysisSteps';
+import { type ChemexResults, resultsSummary } from '../lib/chemexResults';
 import {
   chemexConfigHash,
   experimentsFingerprint,
@@ -26,25 +23,29 @@ import {
 } from '../lib/chemexRun';
 import { committedGlobalsByStep, lastCommittedStep } from '../lib/committedResults';
 import { applyGridCoordinatesToCpmgConfig, peakFitPicks, seedCpmgResiduesFromProfiles } from '../lib/cpmgConfig';
-import { type CpmgDiagnosticsResult, evaluateCpmgDiagnostics } from '../lib/cpmgDiagnostics';
+import { evaluateCpmgDiagnostics } from '../lib/cpmgDiagnostics';
 import { fitCurvesFromResults } from '../lib/cpmgInspection';
 import { getNucleusInfoForModule } from '../lib/experimentPlugin';
+import { METHOD_STEP_PARAM, readLinkParam, writeLinkParam } from '../lib/pageLink';
 import { startingProvenance, withValue } from '../lib/parameterConfig';
 import { EMPTY_REVIEW, normalizeReviewBook, type ReviewBook } from '../lib/residueReview';
 import type { RunProgress } from '../lib/runProgress';
 import { cpmgPlugin } from '../plugins/cpmgPlugin';
 import api from '../services/api';
-import { RunLogPanel } from './chemex/RunLogPanel';
+import { AnalysisCard } from './analysis/AnalysisCard';
+import { ChemexRunBar } from './chemex/ChemexRunBar';
+import { LoadingSetup, NoResults } from './analysis/ResultsNotices';
+import { RunLogPanel } from './analysis/RunLogPanel';
 import { CpmgDispersionTab, type CpmgProfileItem, type RexSeedRecord } from './cpmg/CpmgDispersionTab';
 import { CpmgExperimentPreview } from './cpmg/CpmgExperimentPreview';
-import { type CpmgResultResidue, CpmgResultsTab } from './cpmg/CpmgResultsTab';
-import { CpmgRunBar } from './cpmg/CpmgRunBar';
+import { CpmgResultsTab } from './cpmg/CpmgResultsTab';
 import { CpmgSetupTab } from './cpmg/CpmgSetupTab';
 import type { CpmgAnalysis, CpmgSpectrum } from './cpmg/types';
 import { MethodsTab } from './methods/MethodsTab';
 import type { ResidueItem } from './methods/ResidueSelector';
 import { ParametersTab } from './parameters/ParametersTab';
 import { usePolling } from "../hooks/usePolling";
+import { useRunEnd } from "../hooks/useRunEnd";
 
 interface CpmgAnalysisManagerProps {
   projectUuid: string;
@@ -64,11 +65,11 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
 }) => {
   const userRuns = useOptionalUserRuns();
   const navigate = useNavigate();
-  const { nmrSpectraIcon, atomSpinIcon, peakFittingIcon, fitParametersIcon, terminalLogsIcon } = useAnalysisIcons();
 
-  type TabKey = "experiments" | "dispersion" | "parameters" | "methods" | "logs" | "results";
-  const [activeTab, setActiveTab] = useState<TabKey>("experiments");
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem("resoFlow_sidebar_collapsed") === "true");
+  const [activeTab, setActiveTab] = useStepInLink(
+    ["experiments", "dispersion", "parameters", "methods", "logs", "results"],
+    "experiments",
+  );
   const [status, setStatus] = useState(analysis.status || "NOT_STARTED");
   const [fitMode, setFitMode] = useState<"global" | "individual">("global");
   const [logs, setLogs] = useState("");
@@ -185,13 +186,25 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
   const [lastRunTimestamp, setLastRunTimestamp] = useState("");
 
   // ── Results Tab State ──
-  const [analysisResults, setAnalysisResults] = useState<any>(null);
+  const [analysisResults, setAnalysisResults] = useState<ChemexResults | null>(null);
+  const [resultsAnswered, setResultsAnswered] = useState(false);
+  const [setupAnswered, setSetupAnswered] = useState(false);
   const committedByStep = useMemo(() => committedGlobalsByStep(analysisResults), [analysisResults]);
   const lastCommitted = useMemo(() => lastCommittedStep(analysisResults), [analysisResults]);
-  const [resultsResidues, setResultsResidues] = useState<Record<string, CpmgResultResidue>>({});
-  const [resultsGlobals, setResultsGlobals] = useState<Record<string, { value: number; error?: number }>>({});
-  const [resultsStats, setResultsStats] = useState<any>({});
-  const [diagnostics, setDiagnostics] = useState<CpmgDiagnosticsResult | undefined>(undefined);
+  const [selectedStep, setSelectedStep] = useState(() => readLinkParam(METHOD_STEP_PARAM) ?? "");
+  const [selectedResidue, setSelectedResidue] = useState("");
+  const { fieldColors, setFieldColors } = useFieldColors(analysisResults?.residues);
+  const view = useResultsView();
+  const diagnostics = useMemo(
+    () => analysisResults
+      ? evaluateCpmgDiagnostics(
+          (analysisResults.globals || analysisResults.global || {}) as Parameters<typeof evaluateCpmgDiagnostics>[0],
+          (analysisResults.residues || {}) as unknown as Parameters<typeof evaluateCpmgDiagnostics>[1],
+          selectedSpectraFields.length,
+        )
+      : undefined,
+    [analysisResults, selectedSpectraFields],
+  );
   const [hasBackup, setHasBackup] = useState(false);
 
   const logRef = useRef<HTMLPreElement>(null);
@@ -232,8 +245,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
       if (incomingStatus && incomingStatus !== status) {
         setStatus(incomingStatus);
         if (incomingStatus === "COMPLETED" || incomingStatus === "COMPLETED_WITH_ERRORS") {
-          await fetchResults();
-          setActiveTab("results");
+          setActiveTab("results"); // useRunEnd loads them
           onUpdate?.();
         } else if (incomingStatus === "FAILED" || incomingStatus === "CANCELLED" || incomingStatus === "RUNNING") {
           onUpdate?.();
@@ -251,9 +263,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
   }, [analysis.analysis_uuid]);
 
   useEffect(() => {
-    if (activeTab === "results") {
-      fetchResults();
-    } else if (activeTab === "logs") {
+    if (activeTab === "logs") {
       fetchLogs();
     }
   }, [activeTab]);
@@ -301,6 +311,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
       setError(e.response?.data?.detail || "Failed to load the saved configuration");
     }
     markClean();
+    setSetupAnswered(true);
   };
 
   /** Only this: loading the whole configuration would drop unsaved changes. */
@@ -429,27 +440,24 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
   };
 
   const fetchResults = async () => {
+    setResultsAnswered(false);
     try {
       const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/results`);
       if (res.data) {
         if (res.data.status) setStatus(res.data.status);
-        const dataPayload = res.data.results || res.data;
-        setAnalysisResults(dataPayload);
-        if (dataPayload.residues) setResultsResidues(dataPayload.residues);
-        if (dataPayload.globals || dataPayload.global) setResultsGlobals(dataPayload.globals || dataPayload.global);
-        if (dataPayload.statistics) setResultsStats(dataPayload.statistics);
-
-        const diag = evaluateCpmgDiagnostics(
-          dataPayload.globals || dataPayload.global || {},
-          dataPayload.residues || {},
-          selectedSpectraFields.length || 1
-        );
-        setDiagnostics(diag);
+        const results: ChemexResults | null = res.data.results || (res.data.residues ? res.data : null);
+        setAnalysisResults(results);
+        const order = results?.step_order ?? [];
+        setSelectedStep((prev) => (order.includes(prev) ? prev : order[order.length - 1] ?? ""));
       }
     } catch {
       // ignore
+    } finally {
+      setResultsAnswered(true);
     }
   };
+
+  useRunEnd(status, fetchResults);
 
   const handleRestore = async () => {
     if (!window.confirm("This will restore the last version of your results. Current results will become the new backup. Proceed?")) return;
@@ -577,148 +585,62 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
     }
   };
 
-  const tabCls = (key: TabKey) =>
-    `flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap w-auto md:w-full ${
-      isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'
-    } ${
-      activeTab === key
-        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-sm border border-blue-200/60 dark:border-blue-800/60'
-        : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-white dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50 border border-transparent'
-    }`;
+  /** Take the best grid point as the new starting values. */
+  const handleApplyGrid = (coords: Record<string, number>) => {
+    const { nextConfig, updatedCount } = applyGridCoordinatesToCpmgConfig(parameterConfig, coords);
+    if (updatedCount === 0) return;
+    setParameterConfig(nextConfig);
+    notify(`Updated starting parameters with grid search minimum (${updatedCount} parameters updated).`, 5000);
+  };
 
+  const dispersionReview = useReviewCount(profiles, residueReview.dispersion ?? EMPTY_REVIEW, parameterEditor.isExcluded);
+  const progress: ChemexProgress<"dispersion"> = {
+    experiments: { count: preparedCount(generatedExperiments), nucleus: nucleusInfo.nucleus },
+    reviews: { dispersion: dispersionReview },
+    parameters: { ready: !!parameterEditor.effectiveParameterToml, staleCount: parameterEditor.staleResidues.length },
+    method: { stepCount: methodConfig.steps.length, errors: blockingErrors.map((e) => e.message) },
+    run: { status, isRunning: isFitting, progress: progressInfo },
+    results: resultsSummary(analysisResults),
+  };
+  const steps = useChemexSteps(progress, { dispersion: "Inspect Dispersion" }, (id) => {
+    setActiveTab(id);
+    if (id === "results" && resultsAnswered && !analysisResults) fetchResults();
+  });
 
   return (
     <div className="space-y-4">
-      {/* Top Header Action Bar */}
-      <CpmgRunBar
-        projectUuid={projectUuid}
+      <ChemexRunBar
         analysis={analysis}
-        setActiveTab={setActiveTab}
+        projectUuid={projectUuid}
         status={status}
-        fitMode={fitMode}
-        setFitMode={setFitMode}
-        isFitting={isFitting}
+        isRunning={isFitting}
         isCancelling={isCancelling}
-        progressInfo={progressInfo}
-        generatedExperiments={generatedExperiments}
-        notify={notify}
-        parameterEditor={parameterEditor}
-        parameterConfig={parameterConfig}
-        setParameterConfig={setParameterConfig}
-        blockingErrors={blockingErrors}
-        runOverview={runOverview}
+        progress={progressInfo}
         lastCommitted={lastCommitted}
-        hasBackup={hasBackup}
+        stale={{ count: parameterEditor.staleResidues.length, noun: "peak-fit shift", onClick: () => setActiveTab("parameters") }}
         isConfigChangedSinceRun={isConfigChangedSinceRun}
-        lineageInfo={lineageInfo}
-        sourceRunStillExists={sourceRunStillExists}
+        lineage={lineageInfo}
+        sourceRunExists={sourceRunStillExists}
+        fitMode={{ value: fitMode, onChange: setFitMode }}
+        overview={runOverview.overview}
+        parameterConfig={parameterConfig}
+        onApplyStartingValues={(next, message) => {
+          setParameterConfig(next);
+          notify(message, 5000);
+        }}
+        hasBackup={hasBackup}
         unsaved={unsaved}
-        saveConfig={saveConfig}
-        handleRestore={handleRestore}
-        handleRunFitting={handleRunFitting}
-        handleStop={handleStop}
-        handleContinueRun={handleContinueRun}
+        runBlocked={runBlockedReason(progress)}
+        onBack={() => navigate(`/projects/${projectUuid}`)}
+        onReport={() => navigate(`/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/report`)}
+        onSave={saveConfig}
+        onRun={handleRunFitting}
+        onStop={handleStop}
+        onContinueRun={handleContinueRun}
+        onRestore={handleRestore}
       />
 
-      {/* Messages */}
-      {error && (
-        <div className="p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-xl text-xs text-red-700 dark:text-red-500 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-          <button onClick={() => setError("")} className="hover:opacity-75">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-      {successMsg && (
-        <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-xs text-emerald-800 dark:text-emerald-500 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{successMsg}</span>
-        </div>
-      )}
-
-      {/* Main Layout: Left Tab Bar + Right Content */}
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm flex flex-col md:flex-row min-h-[600px]">
-        {/* Sidebar Tabs */}
-        <div
-          className={`${
-            isSidebarCollapsed ? "w-full md:w-20" : "w-full md:w-64"
-          } flex-shrink-0 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/10 p-4 flex flex-row md:flex-col gap-2 overflow-x-auto md:overflow-x-visible transition-all duration-300`}
-        >
-          <button onClick={() => setActiveTab("experiments")} className={tabCls("experiments")} title="Experiments">
-            <img
-              src={nmrSpectraIcon}
-              className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700"
-              alt=""
-            />
-            <span className={isSidebarCollapsed ? "md:hidden" : "md:inline"}>Experiments</span>
-          </button>
-
-          <button onClick={() => setActiveTab("dispersion")} className={tabCls("dispersion")} title="Inspect Dispersion">
-            <img
-              src={atomSpinIcon}
-              className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700"
-              alt=""
-            />
-            <span className={isSidebarCollapsed ? "md:hidden" : "md:inline"}>Inspect Dispersion</span>
-          </button>
-
-          <button onClick={() => setActiveTab("parameters")} className={tabCls("parameters")} title="Parameters">
-            <img
-              src={fitParametersIcon}
-              className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700"
-              alt=""
-            />
-            <span className={isSidebarCollapsed ? "md:hidden" : "md:inline"}>Parameters</span>
-          </button>
-
-          <button onClick={() => setActiveTab("methods")} className={tabCls("methods")} title="Methods">
-            <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-700 dark:text-indigo-500" />
-            <span className={isSidebarCollapsed ? "md:hidden" : "md:inline"}>Methods</span>
-          </button>
-
-          <button onClick={() => setActiveTab("logs")} className={tabCls("logs")} title="Logs">
-            <img
-              src={terminalLogsIcon}
-              className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700"
-              alt=""
-            />
-            <span className={isSidebarCollapsed ? "md:hidden" : "md:inline"}>Logs</span>
-          </button>
-
-          {(status === "COMPLETED" || status === "FAILED" || status === "CANCELLED") && (
-            <button onClick={() => setActiveTab("results")} className={tabCls("results")} title="Results">
-              <img
-                src={peakFittingIcon}
-                className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700"
-                alt=""
-              />
-              <span className={isSidebarCollapsed ? "md:hidden" : "md:inline"}>Results</span>
-            </button>
-          )}
-
-          <div className="hidden md:flex flex-grow flex-col justify-end mt-4">
-            <button
-              onClick={() => {
-                const newVal = !isSidebarCollapsed;
-                setIsSidebarCollapsed(newVal);
-                localStorage.setItem("resoFlow_sidebar_collapsed", String(newVal));
-              }}
-              className={`flex items-center px-4 py-3 text-sm font-medium text-slate-900 hover:text-slate-800 dark:text-slate-200 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850 rounded-xl transition-all gap-3 ${
-                isSidebarCollapsed ? "justify-center" : "justify-start"
-              }`}
-              title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-            >
-              {isSidebarCollapsed ? <ChevronRight className="w-4 h-4 flex-shrink-0" /> : <ChevronLeft className="w-4 h-4 flex-shrink-0" />}
-              <span className={isSidebarCollapsed ? "hidden" : "inline"}>Collapse Menu</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Tab Content Area */}
-        <div className="flex-1 p-6 overflow-x-hidden">
+      <AnalysisCard error={error} onDismissError={() => setError("")} message={successMsg} steps={steps} active={activeTab}>
           {activeTab === "experiments" && (
             <CpmgSetupTab
               spectra={spectra}
@@ -732,7 +654,9 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
             />
           )}
 
-          {activeTab === "dispersion" && (
+          {!setupAnswered && ["dispersion", "parameters", "methods"].includes(activeTab) && <LoadingSetup />}
+
+          {setupAnswered && activeTab === "dispersion" && (
             <CpmgDispersionTab
               profiles={profiles}
               currentIndex={currentProfileIdx}
@@ -759,7 +683,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
             />
           )}
 
-          {activeTab === "parameters" && (
+          {setupAnswered && activeTab === "parameters" && (
             <ParametersTab
               editor={parameterEditor}
               capabilities={cpmgPlugin.parameters}
@@ -792,7 +716,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
             />
           )}
 
-          {activeTab === "methods" && (
+          {setupAnswered && activeTab === "methods" && (
             <MethodsTab
               editor={methodEditor}
               analysisUuid={analysis.analysis_uuid}
@@ -818,47 +742,29 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
             />
           )}
 
-          {activeTab === "results" && (
-            <>
-              {status === "COMPLETED_WITH_ERRORS" && (
-                <div className="mb-6 p-4 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-semibold text-amber-900 dark:text-amber-400 text-sm">
-                      Fit completed with warnings / post-processing issues
-                    </div>
-                    <div className="text-xs text-amber-800 dark:text-amber-400 mt-1">
-                      {analysis.error_message || "Results bundle was partially generated. Raw ChemEx output files remain intact."}
-                    </div>
-                  </div>
-                </div>
-              )}
-              <CpmgResultsTab
+          {activeTab === "results" && (analysisResults ? (
+            <CpmgResultsTab
+              analysis={analysis}
               projectUuid={projectUuid}
-              analysisUuid={analysis.analysis_uuid}
-              analysisName={analysis.name}
-              analysisResults={analysisResults}
-              residues={resultsResidues}
-              globalParameters={resultsGlobals}
-              statistics={resultsStats}
-              residueMapping={residueMapping}
-              fitMode={fitMode}
-              diagnostics={diagnostics}
-              unitLabel={nucleusInfo.unitLabel}
-              onApplyStartingParameters={(coords) => {
-                const { nextConfig, updatedCount } = applyGridCoordinatesToCpmgConfig(parameterConfig, coords);
-                if (updatedCount > 0) {
-                  setParameterConfig(nextConfig);
-                  setSuccessMsg(`Updated starting parameters with grid search minimum (${updatedCount} parameters updated).`);
-                  setTimeout(() => setSuccessMsg(''), 5000);
-                }
+              status={status}
+              results={analysisResults}
+              selectedStep={selectedStep}
+              onSelectStep={(name) => {
+                setSelectedStep(name);
+                writeLinkParam(METHOD_STEP_PARAM, name);
               }}
+              selectedResidue={selectedResidue}
+              onSelectResidue={setSelectedResidue}
+              fieldColors={fieldColors}
+              setFieldColors={setFieldColors}
+              view={view}
               excludedResidues={parameterConfig.excludedResidues}
+              onApplyGrid={handleApplyGrid}
+              residueMapping={residueMapping}
+              diagnostics={diagnostics}
             />
-            </>
-          )}
-        </div>
-      </div>
+          ) : <NoResults runLabel="Run ChemEx" isLoading={isCompleted(status) && !resultsAnswered} />)}
+      </AnalysisCard>
 
       {/* Preview Modal for Generated Experiment Files */}
       {previewFile && (

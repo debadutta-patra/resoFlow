@@ -1,9 +1,9 @@
 /** Status-bar badges shared by every ChemEx analysis page. */
 
 import React from 'react';
-import { AlertTriangle, CheckCircle2, GitFork, HelpCircle } from 'lucide-react';
+import { AlertTriangle, GitFork, HelpCircle } from 'lucide-react';
 import type { LineageInfo } from '../../lib/chemexRun';
-import { FIT_MODE_HELP, lastCommittedText, liveRunText, type RunProgress } from '../../lib/runProgress';
+import { FIT_MODE_HELP, liveRunText, type RunProgress } from '../../lib/runProgress';
 
 export const StaleStartingValuesBadge: React.FC<{ count: number; noun: string; onClick?: () => void }> = ({
   count,
@@ -72,21 +72,6 @@ export const LiveRunBadge: React.FC<{ progress: RunProgress }> = ({ progress }) 
     <span className="font-mono">{liveRunText(progress)}</span>
   </span>
 );
-
-/** "Last committed: <STEP> · red-χ² Y · <time>" from the last completed run. */
-export const LastCommittedBadge: React.FC<{ stepName?: string; redchi?: number; at?: string | null }> = ({ stepName, redchi, at }) => {
-  const text = lastCommittedText({ stepName, redchi, at });
-  if (!text) return null;
-  return (
-    <span
-      className="flex items-center gap-1 text-xs text-slate-900 dark:text-slate-200 font-mono"
-      title="Result of the last completed run (not the run in progress)"
-    >
-      <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />
-      <span>{text}</span>
-    </span>
-  );
-};
 
 export const FitModeHelp: React.FC = () => (
   <span title={FIT_MODE_HELP} aria-label={FIT_MODE_HELP} className="text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 cursor-help">

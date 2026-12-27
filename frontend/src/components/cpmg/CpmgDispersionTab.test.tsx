@@ -67,7 +67,7 @@ function renderTab(extra: Record<string, unknown> = {}) {
   render(<CpmgDispersionTab {...props} />);
   return props;
 }
-const dispersionPlot = () => plots.filter(p => p.layout?.xaxis?.title?.text === 'ν_CPMG (Hz)').at(-1);
+const dispersionPlot = () => plots.filter(p => p.layout?.xaxis?.title === 'ν_CPMG (Hz)').at(-1);
 
 describe('CpmgDispersionTab', () => {
   beforeEach(() => {
@@ -108,8 +108,8 @@ describe('CpmgDispersionTab', () => {
     expect(post).toHaveBeenCalledWith('/api/projects/p/analysis/a/inspection/cpmg/screening', expect.objectContaining({ profiles: expect.any(Array) }));
     await waitFor(() => expect(screen.getAllByTestId('field-chip')[0].textContent).toContain('Rex = 10.5 ± 0.2'));
     const chip = screen.getAllByTestId('field-chip')[0].textContent!;
-    expect(chip).toContain('σ in use 0.20');
-    expect(chip).toContain('pooled dup 0.71 (3.5×)');
+    expect(chip).toContain('σ 0.20');
+    expect(chip).toContain('dup 0.71 (3.5×)');
     // Filter: duplicates above 3× → only 10N.
     fireEvent.change(screen.getByLabelText('Status filter'), { target: { value: 'dup' } });
     expect(document.querySelectorAll('tbody tr').length).toBe(1);
@@ -119,10 +119,25 @@ describe('CpmgDispersionTab', () => {
     expect(document.querySelectorAll('tbody tr').length).toBe(0);
   });
 
+  it('seeds with the pB and kex of the setup, also when it arrives later, until they are edited', () => {
+    const props = renderTab({ parameterConfig: { globals: {}, residues: {} } });
+    cleanup();
+    const globals = (pb: number, kex: number) => ({ globals: { pb: { value: pb, source: { kind: 'manual' as const } }, kex_ab: { value: kex, source: { kind: 'manual' as const } } }, residues: {} });
+    const view = render(<CpmgDispersionTab {...props} />);
+    const show = (pb: number, kex: number) => view.rerender(<CpmgDispersionTab {...props} parameterConfig={globals(pb, kex)} />);
+    const value = (label: string) => Number((screen.getByLabelText(label) as HTMLInputElement).value);
+    show(0.03, 900);
+    fireEvent.click(screen.getByRole('button', { name: /Seed \|Δω\|/ }));
+    expect([value('pB'), value('kex'), value('kex max')]).toEqual([0.03, 900, 1800]);
+    fireEvent.change(screen.getByLabelText('pB'), { target: { value: '0.1' } });
+    show(0.02, 500);
+    expect([value('pB'), value('kex')]).toEqual([0.1, 900]);
+  });
+
   it('Rex bar chart: draggable cutoff with live count, bar click selects, screening excludes below', async () => {
     const props = renderTab();
     await waitFor(() => expect(screen.getAllByTestId('field-chip')[0].textContent).toContain('10.5'));
-    fireEvent.click(screen.getByRole('button', { name: /Screen on Rex Cutoff/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rex cutoff' }));
     expect(screen.getByTestId('rex-above-count').textContent).toBe('2 / 3 above cutoff');
     const bars = plots.filter(p => p.data?.[0]?.type === 'bar').at(-1);
     expect(bars.data[0].x).toEqual([10, 11, 13]);
@@ -137,7 +152,7 @@ describe('CpmgDispersionTab', () => {
   it('seed dialog shows assumptions and a range, applies seeds and records the assumptions', async () => {
     const props = renderTab();
     await waitFor(() => expect(screen.getAllByTestId('field-chip')[0].textContent).toContain('10.5'));
-    fireEvent.click(screen.getByRole('button', { name: /Seed All/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Seed |Δω|' }));
     const dialog = screen.getByRole('dialog', { name: /Seed/ });
     expect(dialog.textContent).toContain('Rex ≈ pA·pB·Δω²/kex');
     fireEvent.change(screen.getByLabelText('pB'), { target: { value: '0.1' } });
@@ -153,7 +168,7 @@ describe('CpmgDispersionTab', () => {
   it('inherits signed Δω from CEST picks and shows consistency', async () => {
     const props = renderTab({ cestPicks: { G10N: { cs_a: 118, cs_b: 116 }, '13N': { cs_a: 120, cs_b: 120.05 } } });
     await waitFor(() => expect(screen.getAllByTestId('field-chip')[0].textContent).toContain('10.5'));
-    fireEvent.click(screen.getByRole('button', { name: /Inherit Δω from Pick CEST \(2\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Δω from CEST (2)' }));
     expect(props.onBulkSeedDeltaOmega).toHaveBeenCalledWith({ '10N': -2, '13N': 0.05 });
     const cells = Array.from(document.querySelectorAll('[data-consistency]')).map(e => e.getAttribute('data-consistency'));
     expect(cells).toHaveLength(2);

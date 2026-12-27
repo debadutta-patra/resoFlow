@@ -17,6 +17,8 @@ import RunBadge from '../components/processing/RunBadge';
 import { RunLog, RunScripts } from '../components/processing/RunLog';
 import { Notice, SECONDARY_BUTTON } from '../components/processing/fields';
 import { useProcessingRun } from '../hooks/useProcessingRun';
+import { useChoiceInLink } from '../hooks/useStepInLink';
+import { STEP_PARAM } from '../lib/pageLink';
 import {
   apiErrorText,
   hasFids,
@@ -32,8 +34,10 @@ import {
 
 const SpectrumPanel = lazy(() => import('../components/processing/SpectrumPanel'));
 
-type Step = 'convert' | 'process' | 'register';
-type View = 'spectrum' | 'fids' | 'log' | 'scripts';
+const STEPS = ['convert', 'process', 'register'] as const;
+type Step = (typeof STEPS)[number];
+const VIEWS = ['spectrum', 'fids', 'log', 'scripts'] as const;
+type View = (typeof VIEWS)[number];
 
 const TAB =
   'px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
@@ -109,8 +113,8 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
   const navigate = useNavigate();
   const { run, error, accept, refresh } = useProcessingRun(projectUuid, runUuid);
   usePageTitle(run?.name);
-  const [chosenStep, setStep] = useState<Step | null>(null);
-  const [chosenView, setView] = useState<View | null>(null);
+  const [chosenStep, setStep] = useChoiceInLink(STEP_PARAM, STEPS);
+  const [chosenView, setView] = useChoiceInLink('view', VIEWS);
   const [processing, setProcessing] = useState<ProcessingForm | null>(null);
   // While the same data is processed again, the viewer stays with its zoom and contours.
   const [keepViewer, setKeepViewer] = useState(false);

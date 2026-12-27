@@ -13,6 +13,7 @@ import { SavedViews } from './SavedViews';
 import { ResidueHoverCard } from './ResidueHoverCard';
 import { SequenceTrack } from './SequenceTrack';
 import { ExportMenu } from './ExportMenu';
+import { useStepInLink } from '../../hooks/useStepInLink';
 import { useStructureViewer } from '../../hooks/useStructureViewer';
 import type { MappedResidue } from '../../lib/structureViewer';
 import type { Structure3DHandle } from './Structure3D';
@@ -103,7 +104,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
   const [fetchSource, setFetchSource] = useState<'rcsb' | 'alphafold'>('rcsb');
   const [fetchId, setFetchId] = useState('');
   const [isFetching, setIsFetching] = useState(false);
-  const [activeTab, setActiveTab] = useState<'viewer' | 'table' | 'both'>('both');
+  const [activeTab, setActiveTab] = useStepInLink<'viewer' | 'table' | 'both'>(['viewer', 'table', 'both'], 'both');
 
   // Imperative handle from Structure3D, used for client-side PNG export.
   const viewerHandleRef = useRef<Structure3DHandle | null>(null);

@@ -8,6 +8,7 @@ import {
   normalizeReview,
   normalizeReviewBook,
   pushUndo,
+  pickedStatus,
   reviewProgress,
   reviewToCsv,
   reviewToToml,
@@ -20,6 +21,17 @@ import {
   stepRow,
   toggleFlag,
 } from './residueReview';
+
+describe('pickedStatus', () => {
+  it('accepts a residue with a confirmed CS_A until a status is set on it', () => {
+    expect(pickedStatus('unreviewed', undefined, { cs_a: 118.2 })).toBe('accepted');
+    expect(pickedStatus('unreviewed', undefined, { cs_a: 118.2, cs_a_auto: true })).toBe('unreviewed');
+    expect(pickedStatus('unreviewed', undefined, { cs_a: null })).toBe('unreviewed');
+    expect(pickedStatus('unreviewed', undefined, undefined)).toBe('unreviewed');
+    expect(pickedStatus('unreviewed', 'unreviewed', { cs_a: 118.2 })).toBe('unreviewed');
+    expect(pickedStatus('excluded', undefined, { cs_a: 118.2 })).toBe('excluded');
+  });
+});
 
 describe('review state', () => {
   it('exclusion wins over a stored status; unknown residues are unreviewed', () => {

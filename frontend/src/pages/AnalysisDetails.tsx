@@ -2,14 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
-import { ArrowLeft, FileText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import AnalysisManager from '../components/AnalysisManager';
 import CestAnalysisManager from '../components/CestAnalysisManager';
 import { CpmgAnalysisManager } from '../components/CpmgAnalysisManager';
 import SdmAnalysisManager from '../components/SdmAnalysisManager';
 import { ExchangeAnalysisManager } from '../components/ExchangeAnalysisManager';
-
 
 const AnalysisDetails: React.FC = () => {
   const { projectUuid, analysisUuid } = useParams<{ projectUuid: string, analysisUuid: string }>();
@@ -72,32 +70,6 @@ const AnalysisDetails: React.FC = () => {
 
   return (
     <div className="px-4 sm:px-6 py-4 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center space-x-3 min-w-0">
-                <button 
-                  onClick={handleClose}
-                  className="p-2 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-lg transition-all shrink-0"
-                  aria-label="Back to project"
-                >
-                  <ArrowLeft className="w-5 h-5" />
-                </button>
-                <div className="min-w-0">
-                  <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
-                    {selectedAnalysis.name}
-                  </h1>
-                </div>
-            </div>
-            {selectedAnalysis.status === 'COMPLETED' && ['15N-CEST', 'CEST', 'CPMG', 'R1', 'R2', 'HETNOE', 'SDM', 'EXCHANGE'].includes((selectedAnalysis.analysis_type || '').toUpperCase()) && (
-              <button
-                onClick={() => navigate(`/projects/${projectUuid}/analysis/${analysisUuid}/report`)}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-blue-700 dark:text-indigo-300 bg-blue-50 dark:bg-indigo-950/60 hover:bg-blue-100 dark:hover:bg-indigo-900/60 rounded-lg border border-blue-200 dark:border-indigo-800 transition-all shadow-sm whitespace-nowrap shrink-0"
-              >
-                <FileText className="w-4 h-4" />
-                View Interactive Report
-              </button>
-            )}
-        </div>
-
         {selectedAnalysis.analysis_type === '15N-CEST' || selectedAnalysis.analysis_type === 'CEST' ? (
           <CestAnalysisManager
             analysis={selectedAnalysis}
@@ -136,6 +108,7 @@ const AnalysisDetails: React.FC = () => {
               b0: (a.spectra || []).map((sp: any) => sp.b0).find((b: any) => b != null) ?? null,
             }))}
             onUpdate={() => fetchProjectDetails(false)}
+            onClose={handleClose}
           />
         ) : selectedAnalysis.analysis_type === 'CPMG' ? (
           <CpmgAnalysisManager

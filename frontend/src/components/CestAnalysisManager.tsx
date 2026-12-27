@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Check, ChevronLeft, ChevronRight, Workflow } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useOptionalUserRuns } from '../context/RunsContext';
-import { useAnalysisIcons } from '../hooks/useAnalysisIcons';
 import { useCestSetup } from '../hooks/useCestSetup';
+import { useChemexSteps } from '../hooks/useChemexSteps';
+import { useFieldColors } from '../hooks/useFieldColors';
 import { useMethodEditor } from '../hooks/useMethodEditor';
 import { useParameterEditor } from '../hooks/useParameterEditor';
 import { useProjectSettings } from '../hooks/useProjectSettings';
 import { useResultsView } from '../hooks/useResultsView';
+import { useReviewCount } from '../hooks/useReviewCount';
+import { useStepInLink } from '../hooks/useStepInLink';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import { type ChemexProgress, isCompleted, preparedCount, runBlockedReason } from '../lib/analysisSteps';
 import { fittedShiftsFromResults, initPicksFromPeaks } from '../lib/cestPicking';
-import type { ChemexResults } from '../lib/chemexResults';
+import { type ChemexResults, resultsSummary } from '../lib/chemexResults';
 import {
   chemexConfigHash,
   experimentsFingerprint,
@@ -28,21 +31,20 @@ import {
   type RateSourceAnalysis,
 } from '../lib/measuredRates';
 import {
+  applyGridCoordinatesToConfig,
   canonicalizeParameterConfig,
   isResidueExcluded,
   seedCsAFromPeakPositions,
   startingProvenance,
 } from '../lib/parameterConfig';
+import { METHOD_STEP_PARAM, readLinkParam, writeLinkParam } from '../lib/pageLink';
 import { applyExclusionsToExperimentToml } from '../lib/parameterToml';
 import { EMPTY_REVIEW, normalizeReviewBook, type ReviewBook } from '../lib/residueReview';
 import { minorPickFlag } from '../lib/residueSelection';
 import type { RunProgress } from '../lib/runProgress';
 import { cestPlugin } from '../plugins/cestPlugin';
 import api from '../services/api';
-import { type AnalysisSidebarTab, AnalysisSidebarTabs } from './AnalysisSidebarTabs';
-import { PLOT_COLORS } from './Plot';
 import { CestResultsTab } from './cest/CestResultsTab';
-import { CestRunBar } from './cest/CestRunBar';
 import { CestSetupTab } from './cest/CestSetupTab';
 import { ExperimentPreview } from './cest/ExperimentPreview';
 import { type CestMasks, PickCestPanel, type PickKey } from './cest/PickCestPanel';
@@ -53,11 +55,15 @@ import {
   type CestSpectrum,
   EMPTY_CEST_PICK,
 } from './cest/types';
-import { RunLogPanel } from './chemex/RunLogPanel';
+import { AnalysisCard } from './analysis/AnalysisCard';
+import { ChemexRunBar } from './chemex/ChemexRunBar';
+import { LoadingSetup, NoResults } from './analysis/ResultsNotices';
+import { RunLogPanel } from './analysis/RunLogPanel';
 import { MethodsTab } from './methods/MethodsTab';
 import type { ResidueItem } from './methods/ResidueSelector';
 import { ParametersTab } from './parameters/ParametersTab';
 import { usePolling } from '../hooks/usePolling';
+import { useRunEnd } from '../hooks/useRunEnd';
 
 interface CestAnalysisManagerProps {
   analysis: CestAnalysis;
@@ -75,25 +81,20 @@ interface CestAnalysisManagerProps {
 // ── Component ───────────────────────────────────────────────────────────
 const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   analysis, projectUuid, availableSpectra: _availableSpectra, allAnalyses,
-  onStatusChange, onUpdate, onDelete: _onDelete, onClose: _onClose,
+  onStatusChange, onUpdate, onDelete: _onDelete, onClose,
 }) => {
   const navigate = useNavigate();
   const userRuns = useOptionalUserRuns();
-  const { nmrSpectraIcon, atomSpinIcon, peakFittingIcon, fitParametersIcon, terminalLogsIcon } = useAnalysisIcons();
 
   const cestSpectra = useMemo(
     () => _availableSpectra.filter(s => (s.experiment_type || '').toUpperCase().includes('CEST') && s.is_fitted),
     [_availableSpectra]
   );
 
-  type TabKey = 'experiments' | 'pick_cest' | 'parameters' | 'methods' | 'logs' | 'results';
-  const [activeTab, setActiveTab] = useState<TabKey>(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('tab')) return params.get('tab') as TabKey;
-    if (analysis.status === 'COMPLETED' || analysis.status === 'COMPLETED_WITH_ERRORS' || params.get('step')) return 'results';
-    return 'experiments';
-  });
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem('resoFlow_sidebar_collapsed') === 'true');
+  const [activeTab, setActiveTab] = useStepInLink(
+    ['experiments', 'pick_cest', 'parameters', 'methods', 'logs', 'results'],
+    isCompleted(analysis.status) || readLinkParam(METHOD_STEP_PARAM) ? 'results' : 'experiments',
+  );
   const [status, setStatus] = useState(analysis.status);
   const [isRunning, setIsRunning] = useState(
     analysis.status === 'RUNNING' || analysis.status === 'PENDING'
@@ -124,7 +125,6 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
   // ── Pick CEST State ──
   const [profiles, setProfiles] = useState<CestProfile[]>([]);
-  const [currentProfileIdx, setCurrentProfileIdx] = useState(0);
   const [picks, setPicks] = useState<Record<string, CestPick>>({});
   const [pickMode, setPickMode] = useState<PickKey>('cs_a');
   const [residueReview, setResidueReview] = useState<ReviewBook>({});
@@ -180,11 +180,13 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
   // ── Results Tab State ──
   const [analysisResults, setAnalysisResults] = useState<ChemexResults | null>(null);
+  const [resultsAnswered, setResultsAnswered] = useState(false);
+  const [setupAnswered, setSetupAnswered] = useState(false);
   const committedByStep = useMemo(() => committedGlobalsByStep(analysisResults), [analysisResults]);
   const lastCommitted = useMemo(() => lastCommittedStep(analysisResults), [analysisResults]);
   const [selectedStep, setSelectedStep] = useState<string>('');
   const [currentResultResidue, setCurrentResultResidue] = useState<string>('');
-  const [fieldColors, setFieldColors] = useState<Record<string, string>>({});
+  const { fieldColors, setFieldColors } = useFieldColors(analysisResults?.residues);
   const view = useResultsView();
 
   // ── Logs State ──
@@ -272,17 +274,14 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
         setStatus(incomingStatus);
         onStatusChange?.(incomingStatus);
         onUpdate?.();
-        if (incomingStatus === 'COMPLETED' || incomingStatus === 'COMPLETED_WITH_ERRORS') {
-          loadResults();
-        }
       }
     } catch { /* ignore */ }
   };
 
   // ── Load saved config and logs on mount ──
   useEffect(() => {
-    loadSavedConfig();
-    loadProfilesQuietly();
+    // The profiles come second: they bring the residue names of the saved parameters in line.
+    loadSavedConfig().then(loadProfilesQuietly);
     loadResults();
     fetchLogs();
   }, [analysis.analysis_uuid]);
@@ -330,37 +329,18 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       setError(e.response?.data?.detail || 'Failed to load the saved configuration');
     }
     markClean();
+    setSetupAnswered(true);
   };
 
-  useEffect(() => {
-    if (analysisResults?.residues) {
-      const uniqueLabels = new Set<string>();
-      Object.values(analysisResults.residues).forEach(res => {
-        res.experiments?.forEach(exp => uniqueLabels.add(exp.b1_label));
-      });
-      
-      const newColors: Record<string, string> = { ...fieldColors };
-      const colorPalette = [PLOT_COLORS.primary, '#9333ea', '#0ea5e9', '#f43f5e', '#10b981', '#f59e0b', '#64748b'];
-      
-      let updated = false;
-      Array.from(uniqueLabels).forEach((label, idx) => {
-        if (!newColors[label]) {
-          newColors[label] = colorPalette[idx % colorPalette.length];
-          updated = true;
-        }
-      });
-      if (updated) setFieldColors(newColors);
-    }
-  }, [analysisResults]);
-
   const loadResults = async () => {
+    setResultsAnswered(false);
     try {
       const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/results`);
       const results = res.data.results as ChemexResults;
       setAnalysisResults(results);
 
       // Determine initial step (§3.13: default to last step)
-      const urlStep = new URLSearchParams(window.location.search).get('step');
+      const urlStep = readLinkParam(METHOD_STEP_PARAM);
       let initialStep = '';
       if (urlStep && results.step_order && results.step_order.includes(urlStep)) {
         initialStep = urlStep;
@@ -374,21 +354,14 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       if (effectiveRes && Object.keys(effectiveRes).length > 0) {
         setCurrentResultResidue(prev => prev && effectiveRes[prev] ? prev : Object.keys(effectiveRes)[0]);
       }
-      loadProfilesQuietly();
     } catch { /* likely no results yet */ } finally {
-      // Done
+      setResultsAnswered(true);
     }
   };
 
   const handleStepSelect = (stepName: string) => {
     setSelectedStep(stepName);
-    const url = new URL(window.location.href);
-    if (stepName) {
-      url.searchParams.set('step', stepName);
-    } else {
-      url.searchParams.delete('step');
-    }
-    window.history.replaceState(null, '', url.toString());
+    writeLinkParam(METHOD_STEP_PARAM, stepName);
 
     const targetStepObj = analysisResults?.steps?.[stepName];
     const effectiveRes = targetStepObj?.residues || analysisResults?.residues;
@@ -399,11 +372,10 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     }
   };
 
-  useEffect(() => {
-    if (status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED') {
-      loadResults();
-    }
-  }, [status]);
+  useRunEnd(status, () => {
+    loadResults();
+    loadProfilesQuietly();
+  });
 
   /** Parameters/Methods payload shared by save and run (same keys on every ChemEx page). */
   const chemexPayload = (overrides: { last_run_hash?: string; last_run_timestamp?: string } = {}) => ({
@@ -455,7 +427,6 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/profiles`);
       const nextProfiles = res.data.profiles || [];
       setProfiles(nextProfiles);
-      setCurrentProfileIdx(0);
       setParameterConfig(prev => canonicalizeParameterConfig(prev, nextProfiles));
     } catch (e: any) {
       setError(e.response?.data?.detail || 'Failed to load profiles');
@@ -627,7 +598,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       setSuccessMsg("Results restored successfully!");
       setStatus('COMPLETED');
       onStatusChange?.('COMPLETED');
-      loadSavedConfig();
+      loadSavedConfig().then(loadProfilesQuietly);
       loadResults();
       const res = await api.get(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cest/logs`);
       setLogs(res.data.logs || '');
@@ -712,14 +683,6 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
     }
   };
 
-  const selectProfileResidue = React.useCallback(
-    (id: string) => {
-      const i = profiles.findIndex(p => p.residue === id);
-      if (i >= 0) setCurrentProfileIdx(i);
-    },
-    [profiles]
-  );
-
   const EMPTY_PICK: CestPick = EMPTY_CEST_PICK;
   /** Set (or clear) one pick; returns its undo. Parameters re-sync from picks explicitly. */
   const applyPick = (residue: string, key: PickKey, x: number | null): (() => void) => {
@@ -738,90 +701,62 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
       });
   };
 
+  /** Take the best grid point as the new starting values. */
+  const handleApplyGrid = (coords: Record<string, number>) => {
+    const { nextConfig, updatedCount } = applyGridCoordinatesToConfig(parameterConfig, coords, currentResultResidue || undefined);
+    if (updatedCount === 0) return;
+    setParameterConfig(nextConfig);
+    notify(`Updated starting parameters with grid search minimum (${updatedCount} parameters updated).`, 5000);
+  };
 
-  const currentProfile = profiles[currentProfileIdx];
-
-  const sidebarTabs: AnalysisSidebarTab<TabKey>[] = [
-    { id: 'experiments', label: 'Experiments', icon: <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" /> },
-    {
-      id: 'pick_cest',
-      label: 'Pick CEST',
-      icon: <img src={atomSpinIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />,
-      onClick: () => {
-        setActiveTab('pick_cest');
-        if (profiles.length === 0) loadProfiles();
-      },
-    },
-    { id: 'parameters', label: 'Parameters', icon: <img src={fitParametersIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" /> },
-    { id: 'methods', label: 'Methods', icon: <Workflow className="w-7 h-7 min-w-[28px] aspect-square flex-shrink-0 text-blue-700 dark:text-indigo-500" /> },
-    { id: 'logs', label: 'Logs', icon: <img src={terminalLogsIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" /> },
-    ...((status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED' || analysisResults)
-      ? [{ id: 'results' as const, label: 'Results', icon: <img src={peakFittingIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" /> }]
-      : []),
-  ];
+  const pickReview = useReviewCount(profiles, residueReview.pick_cest ?? EMPTY_REVIEW, parameterEditor.isExcluded, picks);
+  const progress: ChemexProgress<'pick_cest'> = {
+    experiments: { count: preparedCount(generatedExperiments, profiles), nucleus: nucleusInfo.nucleus },
+    reviews: { pick_cest: pickReview },
+    parameters: { ready: !!effectiveParameterToml, staleCount: staleParamCount },
+    method: { stepCount: methodConfig.steps.length, errors: blockingErrors.map(e => e.message) },
+    run: { status, isRunning, progress: progressInfo },
+    results: resultsSummary(analysisResults),
+  };
+  const steps = useChemexSteps(progress, { pick_cest: 'Pick CEST' }, id => {
+    setActiveTab(id);
+    if (id === 'pick_cest' && profiles.length === 0) loadProfiles();
+  });
 
   return (
     <div className="space-y-4">
-      <CestRunBar
+      <ChemexRunBar
         analysis={analysis}
         projectUuid={projectUuid}
-        setActiveTab={setActiveTab}
         status={status}
         isRunning={isRunning}
         isCancelling={isCancelling}
-        hasBackup={hasBackup}
-        fitMode={fitMode}
-        setFitMode={setFitMode}
-        notify={notify}
-        parameterConfig={parameterConfig}
-        setParameterConfig={setParameterConfig}
-        blockingErrors={blockingErrors}
-        runOverview={runOverview}
+        progress={progressInfo}
         lastCommitted={lastCommitted}
-        progressInfo={progressInfo}
-        effectiveParameterToml={effectiveParameterToml}
-        staleParamCount={staleParamCount}
+        stale={{ count: staleParamCount, noun: 'pick', onClick: () => setActiveTab('parameters') }}
         isConfigChangedSinceRun={isConfigChangedSinceRun}
-        lineageInfo={lineageInfo}
-        sourceRunStillExists={sourceRunStillExists}
+        lineage={lineageInfo}
+        sourceRunExists={sourceRunStillExists}
+        fitMode={{ value: fitMode, onChange: setFitMode }}
+        overview={runOverview.overview}
+        parameterConfig={parameterConfig}
+        onApplyStartingValues={(next, message) => {
+          setParameterConfig(next);
+          notify(message, 5000);
+        }}
+        hasBackup={hasBackup}
         unsaved={unsaved}
-        saveConfig={saveConfig}
-        handleRun={handleRun}
-        handleContinueRun={handleContinueRun}
-        handleRestore={handleRestore}
-        handleStop={handleStop}
+        runBlocked={runBlockedReason(progress)}
+        onBack={() => (onClose ? onClose() : navigate(`/projects/${projectUuid}`))}
+        onReport={() => navigate(`/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/report`)}
+        onSave={saveConfig}
+        onRun={handleRun}
+        onStop={handleStop}
+        onContinueRun={handleContinueRun}
+        onRestore={handleRestore}
       />
 
-      {error && <div className="p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-500 text-sm flex items-start gap-2 whitespace-pre-line"><AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" /> <div>{error}</div></div>}
-      {successMsg && <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 dark:text-emerald-700 text-sm flex items-center gap-2"><Check className="w-4 h-4" /> {successMsg}</div>}
-
-      <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm flex flex-col md:flex-row min-h-[600px]">
-        {/* Sidebar */}
-        <div className={`${isSidebarCollapsed ? 'w-full md:w-20' : 'w-full md:w-64'} flex-shrink-0 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/10 p-4 flex flex-row md:flex-col gap-2 overflow-x-auto md:overflow-x-visible transition-all duration-300`}>
-          <AnalysisSidebarTabs
-            activeTab={activeTab}
-            collapsed={isSidebarCollapsed}
-            tabs={sidebarTabs}
-            onSelect={(tab) => setActiveTab(tab)}
-          />
-
-          <div className="hidden md:flex flex-grow flex-col justify-end mt-4">
-            <button
-              onClick={() => {
-                const newVal = !isSidebarCollapsed;
-                setIsSidebarCollapsed(newVal);
-                localStorage.setItem('resoFlow_sidebar_collapsed', String(newVal));
-              }}
-              className={`flex items-center px-4 py-3 text-sm font-medium text-slate-900 hover:text-slate-800 dark:text-slate-200 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850 rounded-xl transition-all gap-3 ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
-              title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-            >
-              {isSidebarCollapsed ? <ChevronRight className="w-4 h-4 flex-shrink-0" /> : <ChevronLeft className="w-4 h-4 flex-shrink-0" />}
-              <span className={isSidebarCollapsed ? 'hidden' : 'inline'}>Collapse Menu</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="flex-1 p-6 overflow-x-hidden">
+      <AnalysisCard error={error} onDismissError={() => setError('')} message={successMsg} steps={steps} active={activeTab}>
           {activeTab === 'experiments' && (
             <CestSetupTab
               measuredRates={{
@@ -832,6 +767,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
               model={model}
               setModel={setModel}
               generatedExperiments={generatedExperiments}
+              profiles={profiles}
               isGenerating={isGenerating}
               setup={setup}
               handleGenerate={handleGenerate}
@@ -839,7 +775,9 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
             />
           )}
 
-          {activeTab === 'pick_cest' && (
+          {!setupAnswered && ['pick_cest', 'parameters', 'methods'].includes(activeTab) && <LoadingSetup />}
+
+          {setupAnswered && activeTab === 'pick_cest' && (
             <PickCestPanel
               profiles={profiles}
               picks={picks}
@@ -856,7 +794,6 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
               review={residueReview.pick_cest ?? EMPTY_REVIEW}
               setReview={update => setResidueReview(prev => ({ ...prev, pick_cest: update(prev.pick_cest ?? EMPTY_REVIEW) }))}
               gapContext={gapContext}
-              onSelectResidue={selectProfileResidue}
               exportName={`${analysis.name}_pick_cest`}
               masks={cestMasks}
               onChangeModel={m => {
@@ -870,7 +807,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
             />
           )}
 
-          {activeTab === 'parameters' && (
+          {setupAnswered && activeTab === 'parameters' && (
             <ParametersTab
               editor={parameterEditor}
               capabilities={cestPlugin.parameters}
@@ -904,7 +841,7 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
             />
           )}
 
-          {activeTab === 'methods' && (
+          {setupAnswered && activeTab === 'methods' && (
             <MethodsTab
               editor={methodEditor}
               analysisUuid={analysis.analysis_uuid}
@@ -932,29 +869,27 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
             />
           )}
 
-          {activeTab === 'results' && analysisResults && (
+          {activeTab === 'results' && (analysisResults ? (
             <CestResultsTab
               analysis={analysis}
               projectUuid={projectUuid}
               status={status}
-              setSuccessMsg={setSuccessMsg}
-              picks={picks}
-              parameterConfig={parameterConfig}
-              setParameterConfig={setParameterConfig}
-              analysisResults={analysisResults}
+              results={analysisResults}
               selectedStep={selectedStep}
+              onSelectStep={handleStepSelect}
               selectedResidue={currentResultResidue}
               onSelectResidue={setCurrentResultResidue}
               fieldColors={fieldColors}
               setFieldColors={setFieldColors}
               view={view}
+              excludedResidues={parameterConfig.excludedResidues}
+              onApplyGrid={handleApplyGrid}
+              picks={picks}
+              parameterConfig={parameterConfig}
               nucleusInfo={nucleusInfo}
-              onSelectStep={handleStepSelect}
-              currentProfile={currentProfile}
             />
-          )}
-        </div>
-      </div>
+          ) : <NoResults runLabel="Run ChemEx" isLoading={isCompleted(status) && !resultsAnswered} />)}
+      </AnalysisCard>
 
       {/* ── File Preview Modal ── */}
       {previewFile && (

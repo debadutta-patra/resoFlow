@@ -2,13 +2,13 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import CestAnalysisManager from './CestAnalysisManager';
 import { BASELINE_SETTLE_MS } from '../hooks/useUnsavedChanges';
 import api from '../services/api';
 
 vi.mock('../services/api', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
-vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }));
+vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn(), useLocation: () => ({ key: 'default', pathname: '/' }) }));
 vi.mock('../context/RunsContext', () => ({ useOptionalUserRuns: () => ({ refreshRuns: vi.fn() }) }));
 vi.mock('../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light', setTheme: vi.fn() }) }));
 vi.mock('./Plot', () => {
@@ -89,6 +89,36 @@ describe('CEST results tab', () => {
     const label = screen.getAllByText('G12N-H').find(el => !table.contains(el))!;
     fireEvent.click(label);
     expect(screen.getByRole('heading', { name: 'G12N-H' })).toBeTruthy();
+  });
+});
+
+describe('loading the results', () => {
+  const requests = () => vi.mocked(api.get).mock.calls.filter(([url]) => String(url).endsWith('/results')).length;
+
+  it('asks for the results once when a finished analysis opens', async () => {
+    await openResults();
+    fireEvent.click(screen.getByRole('button', { name: /Experiments/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Results/ }));
+    await screen.findByRole('table');
+    expect(requests()).toBe(1);
+  });
+
+  it('asks again, once, when a run ends', async () => {
+    let status = 'RUNNING';
+    vi.mocked(api.get).mockImplementation(async (url: string) => {
+      if (url.endsWith('/results')) return { data: { results: RESULTS } };
+      return { data: url.endsWith('/logs') ? { status, logs: '' } : {} };
+    });
+    const running = { ...ANALYSIS, status: 'RUNNING' };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const page = <CestAnalysisManager projectUuid="p-1" analysis={running as any} availableSpectra={[]} allAnalyses={[]} onUpdate={vi.fn()} />;
+    render(page);
+    await waitFor(() => expect(requests()).toBe(1));
+    status = 'COMPLETED_WITH_ERRORS';
+    fireEvent.click(screen.getByRole('button', { name: /Logs/ }));
+    await waitFor(() => expect(requests()).toBe(2));
+    await act(async () => { await new Promise(done => setTimeout(done, 50)); });
+    expect(requests()).toBe(2);
   });
 });
 

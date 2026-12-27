@@ -392,4 +392,19 @@ describe('adding the spectrum', () => {
     expect(await screen.findByText(/set by hand for “First field”/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Use for other experiments' })).toBeNull();
   });
+
+
+  it('keeps the chosen step and view in the link, and follows the run without one', async () => {
+    run = processed();
+    open();
+    expect(await screen.findByTestId('viewer')).toBeTruthy();
+    expect(window.location.search).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Scripts' }));
+    fireEvent.click(screen.getByRole('button', { name: '1. Convert' }));
+    expect(window.location.search).toBe('?view=scripts&tab=convert');
+    cleanup();
+    open();
+    expect((await screen.findByRole('button', { name: 'Scripts' })).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: '1. Convert' }).getAttribute('aria-pressed')).toBe('true');
+  });
 });

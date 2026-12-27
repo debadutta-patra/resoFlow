@@ -1,3 +1,5 @@
+import { afterEach } from 'vitest';
+
 /**
  * jsdom knows `<dialog>` but not how to open it. This adds what the app relies on: opening
  * and closing, the focus, and Escape asking the topmost dialog to close.
@@ -28,3 +30,8 @@ if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.sho
     if (top.dispatchEvent(new Event('cancel', { cancelable: true }))) top.close();
   });
 }
+
+// Pages keep their open step in the address. It must not reach the next test.
+afterEach(() => {
+  if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
+});

@@ -16,8 +16,8 @@ interface Props {
 const PlaneBar: React.FC<Props> = ({ plane, count, axis, onChange }) => {
   const value = planeValue(plane, axis);
   return (
-    <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800">
-      <span className="text-sm font-semibold text-slate-900 dark:text-slate-200">Plane</span>
+    <div className="flex flex-wrap items-center gap-3 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/80">
+      <span className="text-xs font-bold text-slate-900 dark:text-slate-200">Plane</span>
       <button type="button" aria-label="Previous plane" className={STEP} disabled={plane <= 0} onClick={() => onChange(plane - 1)}>
         <ChevronLeft className="w-4 h-4" />
       </button>
@@ -34,7 +34,7 @@ const PlaneBar: React.FC<Props> = ({ plane, count, axis, onChange }) => {
       <button type="button" aria-label="Next plane" className={STEP} disabled={plane >= count - 1} onClick={() => onChange(plane + 1)}>
         <ChevronRight className="w-4 h-4" />
       </button>
-      <span className="min-w-[11rem] text-sm text-slate-900 dark:text-slate-200 tabular-nums">
+      <span className="min-w-[11rem] text-xs text-slate-900 dark:text-slate-200 tabular-nums">
         <strong className="font-semibold">{plane}</strong> of 0–{count - 1}
         {value && ` · ${value}`}
       </span>

@@ -16,6 +16,7 @@ vi.mock('../../services/api', () => ({ default: { get: (path: string) => get(pat
 vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ theme: 'light' }) }));
 
 import FitResultsTab from './FitResultsTab';
+import { useFitResultsView } from '../../hooks/useFitResultsView';
 import { flattenResults } from '../../lib/peakFitResults';
 
 const peak = (assignment: string, clustid: number, heights: number[]) => ({
@@ -58,11 +59,11 @@ function reply(path: string) {
   });
 }
 
-const show = (extra = {}) =>
-  render(
-    <FitResultsTab base="/fit" spectrumName="s" rows={rows} summary={summary} log="" isExportingPdf={false}
-      onExportPdf={() => undefined} {...extra} />,
-  );
+const Results = (extra: object) => (
+  <FitResultsTab base="/fit" spectrumName="s" rows={rows} summary={summary} log="" view={useFitResultsView()} isExportingPdf={false}
+    onExportPdf={() => undefined} {...extra} />
+);
+const show = (extra = {}) => render(<Results {...extra} />);
 const heading = () => within(screen.getByRole('region', { name: 'Fitted cluster' })).getByRole('heading').textContent;
 const peakRow = (name: string) => screen.getByRole('cell', { name }).closest('tr')!;
 
@@ -74,7 +75,7 @@ afterEach(cleanup);
 describe('FitResultsTab', () => {
   it('lists each peak once, with the values of the chosen plane', async () => {
     show();
-    expect(document.querySelectorAll('tr[data-peak]')).toHaveLength(2);
+    expect(document.querySelectorAll('tr[data-row]')).toHaveLength(2);
     expect(peakRow('10ALA').textContent).toContain('1.00e+2');
     fireEvent.change(screen.getByRole('slider'), { target: { value: '1' } });
     expect(peakRow('10ALA').textContent).toContain('2.00e+2');
@@ -96,9 +97,8 @@ describe('FitResultsTab', () => {
   it('offers both exports above the results', () => {
     const onExportPdf = vi.fn();
     show({ onExportPdf });
-    const exports = within(screen.getByRole('group', { name: 'Export' }));
-    expect(exports.getByRole('button', { name: 'Export CSV' })).toBeTruthy();
-    fireEvent.click(exports.getByRole('button', { name: 'Export PDF report' }));
+    expect(screen.getByRole('button', { name: 'Export Peaks (CSV)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Report (PDF)' }));
     expect(onExportPdf).toHaveBeenCalledOnce();
   });
 
@@ -109,7 +109,7 @@ describe('FitResultsTab', () => {
     expect(cell.title).toContain('2.0 %');
     expect(screen.getByText('12.5 %, noise alone 2.0 %')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Q' }));
-    expect(document.querySelector('tr[data-peak]')!.textContent).toContain('10ALA');
+    expect(document.querySelector('tr[data-row]')!.textContent).toContain('10ALA');
   });
 
   it('moves with the arrow keys', () => {
@@ -119,8 +119,17 @@ describe('FitResultsTab', () => {
     expect(heading()).toContain('plane 1');
     fireEvent.keyDown(row, { key: 'ArrowDown' });
     expect(heading()).toContain('17LEU');
-    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Filter peaks' }), { key: 'ArrowRight' });
     expect(heading()).toContain('plane 1');
+  });
+
+  it('finds peaks by name, and says when there is none', () => {
+    show();
+    const search = screen.getByRole('textbox', { name: 'Filter peaks' });
+    fireEvent.change(search, { target: { value: 'leu' } });
+    expect(screen.getByText('1 / 2')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'gly' } });
+    expect(screen.getByText('No peak matches the search.')).toBeTruthy();
   });
 
   it('keeps the chosen view when another cluster is opened', async () => {
@@ -193,6 +202,6 @@ describe('FitResultsTab', () => {
     );
     show();
     await waitFor(() => expect(screen.getAllByText(/Spectrum file not found on disk/)).toHaveLength(2));
-    expect(document.querySelectorAll('tr[data-peak]')).toHaveLength(2);
+    expect(document.querySelectorAll('tr[data-row]')).toHaveLength(2);
   });
 });

@@ -1,5 +1,7 @@
 /** Plotly traces for the data, model and residual of a fitted cluster. */
 
+import { fieldColorAt } from './fieldColors';
+
 type Grid = (number | null)[][];
 
 export interface ClusterSurface {
@@ -56,19 +58,20 @@ export interface FigureColors {
   residual: [string, string, string];
 }
 
-// Data and fit pass the colour-vision and contrast checks on the panel of each theme.
+// Data and fit have the first two series colours of the analysis pages, which pass the
+// colour-vision and contrast checks on the panel of each theme.
 export const FIGURE_COLORS: Record<'light' | 'dark', FigureColors> = {
   light: {
-    data: '#5e3c99',
-    fit: '#e66101',
+    data: fieldColorAt(0),
+    fit: fieldColorAt(1),
     text: '#4c4f69',
     grid: 'rgba(76, 79, 105, 0.15)',
     solidGrid: '#d5d8e0',
     residual: ['#257de0', '#efefef', '#ec4647'],
   },
   dark: {
-    data: '#8b74e8',
-    fit: '#d9772b',
+    data: fieldColorAt(0),
+    fit: fieldColorAt(1),
     text: '#cdd6f4',
     grid: 'rgba(205, 214, 244, 0.15)',
     solidGrid: '#45475a',

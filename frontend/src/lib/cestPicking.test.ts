@@ -13,6 +13,7 @@ import {
   trimNumber,
   fittedShiftsFromResults,
   normalizeRows,
+  offsetCount,
   rowBaseline,
   valueRange,
   initPicksFromPeaks,
@@ -249,5 +250,21 @@ describe('initPicksFromPeaks', () => {
     const again = initPicksFromPeaks(once, profiles, EMPTY);
     expect(again.filled).toEqual([]);
     expect(again.picks).toBe(once);
+  });
+});
+
+describe('offsetCount', () => {
+  const run = exp(25, () => 1);
+  const label = run.b1;
+
+  it('counts the offsets of the fullest profile, without the reference', () => {
+    const partial = { ...run, offsets: run.offsets.slice(0, 10) };
+    expect(offsetCount([{ experiments: [partial] }, { experiments: [run] }], label)).toBe(41);
+  });
+
+  it('is 0 for another experiment, an unreadable file and before the profiles have loaded', () => {
+    expect(offsetCount([{ experiments: [run] }], 'other')).toBe(0);
+    expect(offsetCount([{ experiments: [{ ...run, error: 'missing' }] }], label)).toBe(0);
+    expect(offsetCount([], label)).toBe(0);
   });
 });

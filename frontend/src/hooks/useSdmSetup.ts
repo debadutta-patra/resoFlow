@@ -60,8 +60,6 @@ export function useSdmSetup(analyses: SourceAnalysisOption[]) {
   );
   const constantIssues = useMemo(() => validateConstants(constants), [constants]);
   const r2Option = R2_PROVENANCE_OPTIONS.find((o) => o.value === r2Provenance)!;
-  const complete =
-    !!r1Uuid && !!r2Uuid && !!noeUuid && fieldCheck.ok && constantIssues.length === 0;
 
   /** Fill the form from the saved `analysis.parameters`. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -114,7 +112,7 @@ export function useSdmSetup(analyses: SourceAnalysisOption[]) {
     r1Uuid, setR1Uuid, r2Uuid, setR2Uuid, noeUuid, setNoeUuid, constants, setConstants,
     variant, setVariant, errorMethod, setErrorMethod, nReplicates, setNReplicates, rexSource,
     setRexSource, r2Provenance, setR2Provenance, extraFields, setExtraFields, r1Options,
-    r2Options, noeOptions, r2Option, fieldCheck, constantIssues, complete, restore,
+    r2Options, noeOptions, r2Option, fieldCheck, constantIssues, restore,
     requestBody,
   };
 }
