@@ -1,5 +1,5 @@
 {
-  "model_schema": 2,
+  "model_schema": 3,
   "analysis_name": "multi_step",
   "analysis_type": "CPMG",
   "analysis_dir": "multi_step",

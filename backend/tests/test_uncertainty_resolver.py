@@ -4,8 +4,12 @@ Tests precedence hierarchy (GRID > RESAMPLED > COVARIANCE > NONE), parameter sta
 determination, bound proximity check, and fixture parsing.
 """
 
+import json
 from pathlib import Path
+
+import numpy as np
 import pytest
+from app.services.reporting.formatting import format_with_error
 from app.services.reporting.uncertainty import (
     UncertaintyResolver,
     UncertaintySource,
@@ -88,7 +92,7 @@ class TestUncertaintyResolver:
         assert kex_res.n_samples is not None and kex_res.n_samples >= 2
 
     def test_bound_proximity_check(self, tmp_path: Path):
-        """Test that parameters within 1% of their bounds are flagged as AT_BOUND."""
+        """A value whose 95% interval reaches a bound close to it is flagged as AT_BOUND."""
         sim_dir = tmp_path / "bound_test"
         sim_dir.mkdir()
 
@@ -106,7 +110,7 @@ class TestUncertaintyResolver:
                 "14N": {
                     "parameters": {
                         "r2_b": 0.05,  # 0.05 / 10.0 = 0.5% from lower bound
-                        "r2_b_err": 0.01,
+                        "r2_b_err": 0.04,
                     }
                 }
             }
@@ -118,7 +122,7 @@ class TestUncertaintyResolver:
 
         assert r2b_res.is_near_bound is True
         assert r2b_res.status == ParameterStatus.AT_BOUND
-        assert "Within 1% of lower bound" in (r2b_res.flag_reason or "")
+        assert "lower bound" in (r2b_res.flag_reason or "")
 
 
 class TestFieldAwareResolution:
@@ -316,3 +320,78 @@ class TestScopedStartingBounds:
         res = resolver.resolve("pb", scope="global")
         assert res.is_near_bound is True
         assert "upper bound" in (res.flag_reason or "")
+
+
+class TestBoundReached:
+    """Close to a bound on the scale of the allowed range is not the same as stopped by it."""
+
+    @staticmethod
+    def _resolve(tmp_path: Path, name: str, value: float, err, low: float, high: float):
+        (tmp_path / "config.json").write_text(
+            json.dumps({"parameter_config": {"globals": {name: {"value": value, "lower": low, "upper": high}}}})
+        )
+        results = {"global": {name: value, f"{name}_err": err}, "residues": {}}
+        return UncertaintyResolver(tmp_path, results_data=results).resolve(name, "global")
+
+    @pytest.mark.parametrize(
+        "name, value, err, low, high",
+        [
+            ("kex_ab", 338.7, 5.1, 0.0, 1e6),  # ChemEx's default bounds
+            ("kex_ab", 359.4, None, 0.0, 1e6),  # a grid step has no errors
+            ("pb", 0.003562, 0.000025, 0.0, 1.0),
+            ("pb", 0.00409, None, 0.0, 1.0),
+        ],
+    )
+    def test_ordinary_results_in_a_wide_range_are_fitted(self, tmp_path, name, value, err, low, high):
+        res = self._resolve(tmp_path, name, value, err, low, high)
+        assert res.status == ParameterStatus.FITTED
+        assert res.is_near_bound is False
+        assert res.flag_reason is None
+
+    @pytest.mark.parametrize(
+        "name, value, err, low, high, side",
+        [
+            ("pb", 0.2, 1e-9, 0.0, 0.2, "upper"),  # on the bound, with an error that says nothing
+            ("pb", 0.1995, None, 0.0, 0.2, "upper"),
+            ("pb", 0.0004, 0.0003, 0.0, 0.2, "lower"),
+            ("kex_ab", 1e-7, None, 0.0, 1e6, "lower"),
+        ],
+    )
+    def test_results_stopped_by_a_bound_are_flagged(self, tmp_path, name, value, err, low, high, side):
+        res = self._resolve(tmp_path, name, value, err, low, high)
+        assert res.status == ParameterStatus.AT_BOUND
+        assert res.is_near_bound is True
+        assert f"{side} bound" in res.flag_reason
+
+
+class TestPopulationErrorsInPercent:
+    """p_B is shown in percent, while samples and grids hold fractions."""
+
+    def _resolver(self, tmp_path: Path) -> UncertaintyResolver:
+        return UncertaintyResolver(tmp_path, results_data={"global": {"pb": 0.0035617}, "residues": {}})
+
+    def test_samples(self, tmp_path):
+        resolver = self._resolver(tmp_path)
+        samples = np.random.default_rng(1).normal(0.0035617, 0.000025, size=(20000, 1))
+        resolver._resampled_cache["MCMC"] = {"parameter_names": ["PB"], "replicates": samples}
+        res = resolver.resolve("pb", "global")
+        assert res.source == UncertaintySource.RESAMPLED
+        assert res.value == pytest.approx(0.35617)
+        assert res.err_low == pytest.approx(0.0025, rel=0.05)
+        assert res.err_high == pytest.approx(0.0025, rel=0.05)
+        assert res.err_low_95 == pytest.approx(0.0049, rel=0.05)
+        assert format_with_error(res, style="ascii").startswith("0.3562")
+
+    def test_grid(self, tmp_path):
+        from app.services.fitting.param_canonicalizer import canonicalize
+
+        resolver = self._resolver(tmp_path)
+        x = np.linspace(0.0030, 0.0041, 111)
+        resolver._1d_grid_cache[canonicalize("PB")] = {
+            "x": x.tolist(),
+            "delta_chisqr": (((x - 0.0035617) / 0.000025) ** 2).tolist(),
+        }
+        res = resolver.resolve("pb", "global")
+        assert res.source == UncertaintySource.GRID
+        assert res.err_low == pytest.approx(0.0025, rel=0.15)
+        assert res.err_high == pytest.approx(0.0025, rel=0.15)

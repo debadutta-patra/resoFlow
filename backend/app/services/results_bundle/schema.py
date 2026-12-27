@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 BUNDLE_SCHEMA_VERSION = 1
-PARSER_VERSION = "2026.9.2-p4"  # p4: no raw resampling/MCMC samples in the JSON files; headline in manifest.json
+PARSER_VERSION = "2026.9.2-p5"  # p5: errors of populations and the at-bound flags in report_model.json
 
 SQLITE_INIT_DDL = """
 PRAGMA journal_mode = DELETE;

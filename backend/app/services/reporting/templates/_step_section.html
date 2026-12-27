@@ -179,9 +179,9 @@
 {% for m in step.statistics_data.methods %}
 <div class="stat-method-block">
   <h3>{{ m.name }} Parameter Distributions</h3>
-  <div class="dist-grid" style="display: flex; flex-wrap: wrap; gap: 8pt;">
+  <div class="distribution-grid">
     {% for dist in m.distributions %}
-    <div class="dist-card">
+    <div class="distribution-card">
       {{ dist.svg|safe }}
     </div>
     {% endfor %}
@@ -224,9 +224,9 @@
 {% if step.grid_1d_plots %}
 <div class="page-break"></div>
 <h2>1D Likelihood Profiles &amp; Confidence Thresholds ({{ step.name }})</h2>
-<div class="dist-grid" style="display: flex; flex-wrap: wrap; gap: 8pt;">
+<div class="grid-1d-grid">
   {% for plot in step.grid_1d_plots %}
-  <div class="dist-card">
+  <div class="grid-1d-card">
     {{ plot.svg|safe }}
   </div>
   {% endfor %}

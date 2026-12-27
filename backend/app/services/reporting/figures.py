@@ -361,6 +361,7 @@ def _draw_residuals_strip(
     experiments = _get_experiments(rec)
     active_palette = palette or get_current_palette()
     has_residuals = False
+    y_limit = 3.5  # sigma; grows so that no outlier is cut off
     is_cpmg = (analysis_type or "").upper() == "CPMG"
 
     for exp_i, exp in enumerate(experiments):
@@ -383,6 +384,9 @@ def _draw_residuals_strip(
 
                 ax.scatter(x_pts, norm_residuals, color=color, s=20, alpha=0.8, edgecolors="none")
                 has_residuals = True
+                finite = np.abs(norm_residuals[np.isfinite(norm_residuals)])
+                if finite.size:
+                    y_limit = max(y_limit, float(finite.max()) * 1.1)
 
     if has_residuals:
         ax.axhline(0.0, color="#666666", linestyle="-", linewidth=0.8)
@@ -391,7 +395,7 @@ def _draw_residuals_strip(
         ax.axhline(2.0, color="#E11D48", linestyle=":", linewidth=0.6)
         ax.axhline(-2.0, color="#E11D48", linestyle=":", linewidth=0.6)
         ax.set_ylabel(r"Residuals ($\sigma$)", fontsize=8.5)
-        ax.set_ylim(-3.5, 3.5)
+        ax.set_ylim(-y_limit, y_limit)
         if not is_cpmg:
             ax.set_xlabel("Offset / Chemical Shift (ppm)", fontsize=9.0)
             ax.xaxis.set_inverted(True)

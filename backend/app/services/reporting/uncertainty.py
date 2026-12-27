@@ -120,6 +120,35 @@ class ResolvedParameter:
         return (self.err_low + self.err_high) / 2.0
 
 
+def _bound_reached(p: ResolvedParameter) -> Optional[str]:
+    """Why a value counts as stopped by one of its bounds, or None.
+
+    Being close to a bound on the scale of the allowed range is not enough: ChemEx allows
+    k_ex up to 10^6 s^-1 and p_B up to 1, so every ordinary result lies within 1% of the
+    lower bound. The data must also fail to tell the value from the bound: its 95% interval
+    reaches the bound or, for a value without an error, it sits on the bound.
+    """
+    low, high, value = p.bound_low, p.bound_high, p.value
+    if value is None or low is None or high is None:
+        return None
+    if not all(math.isfinite(x) for x in (low, high, value)) or high <= low:
+        return None
+
+    span = high - low
+    for side, bound, distance, err, err_95 in (
+        ("lower", low, value - low, p.err_low, p.err_low_95),
+        ("upper", high, high - value, p.err_high, p.err_high_95),
+    ):
+        if distance > 0.01 * span:
+            continue
+        if err_95 is None and err is not None:
+            err_95 = 1.96 * err
+        reach = err_95 if err_95 is not None else 0.01 * abs(bound)
+        if distance <= max(reach, 1e-6 * span):
+            return f"At its {side} bound ({bound:g})"
+    return None
+
+
 class UncertaintyResolver:
     """
     Unified uncertainty resolver for an entire ChemEx analysis run directory.
@@ -635,7 +664,6 @@ class UncertaintyResolver:
         is_derived = False
         expression: Optional[str] = None
         status = ParameterStatus.FITTED
-        flag_reason: Optional[str] = None
 
         if is_global:
             if self.primary_step and self.primary_step.globals:
@@ -764,19 +792,24 @@ class UncertaintyResolver:
                 unit=unit,
             )
 
-        # 3. Check Bound Proximity (Phase 2 requirement)
+        # 3. Bounds the fit was given
         bound_low, bound_high = self._bounds_for(p_clean, scope_clean)
 
-        # Scale populations (pb, pa, pc) to percentages when unit is %
-        if p_clean in ("pb", "pa", "pc") and unit == "%":
-            if value is not None and abs(value) <= 1.0:
-                value = value * 100.0
-                if cov_stderr is not None:
-                    cov_stderr = cov_stderr * 100.0
-                if bound_low is not None and abs(bound_low) <= 1.0:
-                    bound_low = bound_low * 100.0
-                if bound_high is not None and abs(bound_high) <= 1.0:
-                    bound_high = bound_high * 100.0
+        # Populations are shown in percent. The grid axes and the samples hold fractions, so
+        # their errors are worked out on the fraction and scaled afterwards.
+        search_value, scale = value, 1.0
+        if p_clean in ("pb", "pa", "pc") and unit == "%" and abs(value) <= 1.0:
+            scale = 100.0
+            value = value * scale
+            if cov_stderr is not None:
+                cov_stderr = cov_stderr * scale
+            if bound_low is not None and abs(bound_low) <= 1.0:
+                bound_low = bound_low * scale
+            if bound_high is not None and abs(bound_high) <= 1.0:
+                bound_high = bound_high * scale
+
+        def scaled(errors: tuple[Optional[float], ...]) -> list[Optional[float]]:
+            return [e * scale if e is not None else None for e in errors]
 
         # 4. Parameter Status determination
         if is_fixed:
@@ -784,30 +817,13 @@ class UncertaintyResolver:
         elif is_derived:
             status = ParameterStatus.DERIVED
 
-        is_near_bound = False
-        if bound_low is not None and bound_high is not None and math.isfinite(bound_low) and math.isfinite(bound_high):
-            span = bound_high - bound_low
-            if span > 0 and value is not None and math.isfinite(value):
-                dist_low = (value - bound_low) / span
-                dist_high = (bound_high - value) / span
-                if dist_low <= 0.01:
-                    is_near_bound = True
-                    flag_reason = f"Within 1% of lower bound ({bound_low})"
-                    if status == ParameterStatus.FITTED:
-                        status = ParameterStatus.AT_BOUND
-                elif dist_high <= 0.01:
-                    is_near_bound = True
-                    flag_reason = f"Within 1% of upper bound ({bound_high})"
-                    if status == ParameterStatus.FITTED:
-                        status = ParameterStatus.AT_BOUND
-
         # 5. Apply Uncertainty Precedence Hierarchy
         res = None
 
         # Priority 1: GRID
-        grid_res = self._resolve_grid_uncertainty(param_name, scope_clean, value)
+        grid_res = self._resolve_grid_uncertainty(param_name, scope_clean, search_value)
         if grid_res is not None:
-            err_l, err_h, err_l_95, err_h_95 = grid_res
+            err_l, err_h, err_l_95, err_h_95 = scaled(grid_res)
             res = ResolvedParameter(
                 name=param_name,
                 scope=scope,
@@ -820,19 +836,18 @@ class UncertaintyResolver:
                 status=status,
                 unit=unit,
                 expression=expression,
-                is_near_bound=is_near_bound,
                 bound_low=bound_low,
                 bound_high=bound_high,
-                flag_reason=flag_reason,
                 is_asymmetric=bool(abs(err_l - err_h) > 1e-6),
                 method_name="Grid 1D",
             )
 
         # Priority 2: RESAMPLED (Monte Carlo / Bootstrap / MCMC)
         if res is None:
-            resample_res = self._resolve_resampled_uncertainty(param_name, scope_clean, value)
+            resample_res = self._resolve_resampled_uncertainty(param_name, scope_clean, search_value)
             if resample_res is not None:
-                err_l, err_h, err_l_95, err_h_95, n_s, m_name = resample_res
+                err_l, err_h, err_l_95, err_h_95 = scaled(resample_res[:4])
+                n_s, m_name = resample_res[4:]
                 res = ResolvedParameter(
                     name=param_name,
                     scope=scope,
@@ -846,10 +861,8 @@ class UncertaintyResolver:
                     unit=unit,
                     n_samples=n_s,
                     expression=expression,
-                    is_near_bound=is_near_bound,
                     bound_low=bound_low,
                     bound_high=bound_high,
-                    flag_reason=flag_reason,
                     is_asymmetric=bool(abs(err_l - err_h) > 1e-6),
                     method_name=m_name,
                 )
@@ -869,10 +882,8 @@ class UncertaintyResolver:
                     status=status,
                     unit=unit,
                     expression=expression,
-                    is_near_bound=is_near_bound,
                     bound_low=bound_low,
                     bound_high=bound_high,
-                    flag_reason=flag_reason,
                     is_asymmetric=False,
                     method_name="Covariance",
                 )
@@ -889,12 +900,15 @@ class UncertaintyResolver:
                 status=status,
                 unit=unit,
                 expression=expression,
-                is_near_bound=is_near_bound,
                 bound_low=bound_low,
                 bound_high=bound_high,
-                flag_reason=flag_reason,
                 is_asymmetric=False,
             )
+
+        res.flag_reason = _bound_reached(res)
+        res.is_near_bound = res.flag_reason is not None
+        if res.is_near_bound and res.status == ParameterStatus.FITTED:
+            res.status = ParameterStatus.AT_BOUND
 
         self.resolution_ledger[f"{param_name}_{scope}"] = res
         return res
