@@ -161,7 +161,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
         notes[name] = (
           <div className="mt-1 space-y-0.5" data-testid={`corr-${name}`}>
             {list.map((c, i) => (
-              <p key={i} className="text-xs text-blue-900 dark:text-blue-700">
+              <p key={i} className="text-xs text-blue-900 dark:text-blue-500">
                 ρ = {c.rho.toFixed(2)} with {c.other} ({c.method}){' '}
                 {sampled[c.method] && activeOverview && (
                   <button
@@ -287,13 +287,13 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in">
       <ChemexTabHeader
-        icon={<Workflow className="w-5 h-5 text-blue-700" />}
+        icon={<Workflow className="w-5 h-5 text-blue-700 dark:text-blue-500" />}
         title="ChemEx Method Configuration"
         description="ChemEx v2 method (FORMAT_VERSION = 2): ordered steps with parameter roles, role inheritance, optional GRID/DE search, profile selection and statistics."
         actions={
           <>
             <button type="button" disabled={readOnly} onClick={() => setShowTemplates(true)} className={`${actionBtnAccent} disabled:opacity-50 disabled:cursor-not-allowed`}>
-              <Sparkles className="w-3.5 h-3.5 text-blue-700" />
+              <Sparkles className="w-3.5 h-3.5 text-blue-700 dark:text-blue-500" />
               <span>Templates</span>
             </button>
             <button type="button" disabled={readOnly} onClick={() => setShowImport(true)} className={`${actionBtnNeutral} disabled:opacity-50 disabled:cursor-not-allowed`}>
@@ -492,7 +492,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
           <div id={sectionDomId('parameters')} className="scroll-mt-12 space-y-4">
             <div className="space-y-2">
               <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">
-                Parameters for Step: <span className="font-mono text-blue-700 dark:text-blue-700">{activeStep.name}</span>
+                Parameters for Step: <span className="font-mono text-blue-700 dark:text-blue-500">{activeStep.name}</span>
               </h4>
               <ParameterTable
                 step={activeStep}
@@ -746,7 +746,7 @@ export const MethodTemplatesModal: React.FC<{
               </div>
               <div className="flex items-center gap-2">
                 {onDeleteUserTemplate && (
-                  <button type="button" onClick={() => onDeleteUserTemplate(t)} className="px-2 py-1 text-xs text-red-700 dark:text-red-600 hover:underline">
+                  <button type="button" onClick={() => onDeleteUserTemplate(t)} className="px-2 py-1 text-xs text-red-700 dark:text-red-500 hover:underline">
                     Delete
                   </button>
                 )}

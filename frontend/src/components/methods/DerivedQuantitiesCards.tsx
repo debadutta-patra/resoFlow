@@ -142,7 +142,7 @@ export const DerivedQuantitiesCards: React.FC<DerivedQuantitiesCardsProps> = ({
               {formatUncertainty(kexVal, kexErr, { unit: 's⁻¹' }).formatted}
             </div>
             <div className="text-xs text-slate-900 dark:text-slate-200 flex items-center gap-1 mt-1 border-t border-slate-100 dark:border-slate-700/40 pt-1">
-              <Zap className="w-3 h-3 text-indigo-800 dark:text-indigo-700" />
+              <Zap className="w-3 h-3 text-indigo-800 dark:text-indigo-500" />
               <span>Fitted exchange rate (k_AB + k_BA)</span>
             </div>
           </div>
@@ -159,7 +159,7 @@ export const DerivedQuantitiesCards: React.FC<DerivedQuantitiesCardsProps> = ({
               {formatUncertainty(pbVal, pbErr, { isPercent: true }).formatted}
             </div>
             <div className="text-xs text-slate-900 dark:text-slate-200 flex items-center gap-1 mt-1 border-t border-slate-100 dark:border-slate-700/40 pt-1">
-              <Layers className="w-3 h-3 text-indigo-800 dark:text-indigo-700" />
+              <Layers className="w-3 h-3 text-indigo-800 dark:text-indigo-500" />
               <span>Minor state population</span>
             </div>
           </div>
@@ -296,7 +296,7 @@ export const DerivedQuantitiesCards: React.FC<DerivedQuantitiesCardsProps> = ({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider flex items-center gap-2">
-          <BarChart2 className="w-4 h-4 text-indigo-800 dark:text-indigo-700" />
+          <BarChart2 className="w-4 h-4 text-indigo-800 dark:text-indigo-500" />
           <span>{expTitle} Summary & Statistics</span>
           <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200">
             {methodName || 'Uncertainty'} Propagation
@@ -325,7 +325,7 @@ export const DerivedQuantitiesCards: React.FC<DerivedQuantitiesCardsProps> = ({
             <span className="text-xs text-slate-900 dark:text-slate-200 font-normal"> ± {sdRate.toFixed(3)}</span>
           </div>
           <div className="text-xs text-slate-900 dark:text-slate-200 flex items-center gap-1 mt-1 border-t border-slate-100 dark:border-slate-700/40 pt-1">
-            <Activity className="w-3 h-3 text-indigo-800 dark:text-indigo-700" />
+            <Activity className="w-3 h-3 text-indigo-800 dark:text-indigo-500" />
             <span>Sequence SD across {count} residues</span>
           </div>
         </div>
@@ -359,7 +359,7 @@ export const DerivedQuantitiesCards: React.FC<DerivedQuantitiesCardsProps> = ({
             ±{meanErr.toFixed(4)} {unit}
           </div>
           <div className="text-xs text-slate-900 dark:text-slate-200 flex items-center gap-1 mt-1 border-t border-slate-100 dark:border-slate-700/40 pt-1">
-            <ShieldCheck className="w-3 h-3 text-indigo-800 dark:text-indigo-700" />
+            <ShieldCheck className="w-3 h-3 text-indigo-800 dark:text-indigo-500" />
             <span>Avg {methodName || 'sampling'} error ({relErrPct.toFixed(1)}% rel)</span>
           </div>
         </div>

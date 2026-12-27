@@ -19,9 +19,11 @@ import { useUserRuns, type RunItem } from '../../context/RunsContext';
 interface RunsPanelProps {
   isFlyout?: boolean;
   onClose?: () => void;
+  /** 'full' shows everything (default/flyout); 'active-banner' renders only when running/queued/failed exist; 'compact-history' renders a compact completed feed for the right rail. */
+  mode?: 'full' | 'active-banner' | 'compact-history';
 }
 
-export const RunsPanel: React.FC<RunsPanelProps> = ({ isFlyout = false, onClose }) => {
+export const RunsPanel: React.FC<RunsPanelProps> = ({ isFlyout = false, onClose, mode = 'full' }) => {
   const { runs, cancelRun, refreshRuns } = useUserRuns();
   const [cancellingUuids, setCancellingUuids] = useState<Set<string>>(new Set());
   const [isQueuedExpanded, setIsQueuedExpanded] = useState(false);
@@ -42,19 +44,19 @@ export const RunsPanel: React.FC<RunsPanelProps> = ({ isFlyout = false, onClose 
   const completedRuns = runs.filter((r) => r.status === 'COMPLETED');
 
   const formatElapsed = (createdStr: string, completedStr?: string | null, elapsedSec?: number | null) => {
+    let totalSecs: number;
     if (elapsedSec !== null && elapsedSec !== undefined && completedStr) {
-      const mins = Math.floor(elapsedSec / 60);
-      const secs = Math.floor(elapsedSec % 60);
-      return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+      totalSecs = Math.max(0, Math.floor(elapsedSec));
+    } else {
+      const start = new Date(createdStr).getTime();
+      const end = completedStr ? new Date(completedStr).getTime() : Date.now();
+      totalSecs = Math.max(0, Math.floor((end - start) / 1000));
     }
-    const start = new Date(createdStr).getTime();
-    const end = completedStr ? new Date(completedStr).getTime() : Date.now();
-    const totalSecs = Math.max(0, Math.floor((end - start) / 1000));
-    const mins = Math.floor(totalSecs / 60);
+    const hours = Math.floor(totalSecs / 3600);
+    const mins = Math.floor((totalSecs % 3600) / 60);
     const secs = totalSecs % 60;
-    const hours = Math.floor(mins / 60);
     if (hours > 0) {
-      return `${hours}h ${mins % 60}m ${secs}s`;
+      return `${hours}h ${String(mins).padStart(2, '0')}m`;
     }
     return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
   };
@@ -79,6 +81,51 @@ export const RunsPanel: React.FC<RunsPanelProps> = ({ isFlyout = false, onClose 
   };
 
   const hasRuns = runs.length > 0;
+  const hasAttentionRuns = runningRuns.length > 0 || queuedRuns.length > 0 || failedRuns.length > 0;
+
+  if (mode === 'active-banner' && !hasAttentionRuns) {
+    return null;
+  }
+
+  if (mode === 'compact-history') {
+    if (completedRuns.length === 0) return null;
+    return (
+      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors">
+        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-700/70 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Activity className="w-4 h-4 text-blue-600 dark:text-indigo-400" />
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Activity</h3>
+          </div>
+          <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            {completedRuns.length} done
+          </span>
+        </div>
+        <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
+          {completedRuns.slice(0, 5).map((run) => (
+            <div key={run.uuid} className="px-5 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-slate-50 dark:hover:bg-slate-700/30 transition-colors">
+              <div className="flex items-center gap-2 min-w-0">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                <div className="min-w-0">
+                  <Link
+                    to={getRunLink(run)}
+                    className="font-medium text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-indigo-400 truncate block"
+                  >
+                    {run.name}
+                  </Link>
+                  <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate block">
+                    {run.project_name}
+                  </span>
+                </div>
+              </div>
+              <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 shrink-0">
+                {formatElapsed(run.created_at, run.completed_at, run.elapsed_seconds)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors ${isFlyout ? 'p-4' : 'p-6'}`}>
@@ -320,7 +367,7 @@ export const RunsPanel: React.FC<RunsPanelProps> = ({ isFlyout = false, onClose 
         )}
 
         {/* 4. RECENTLY COMPLETED RUNS */}
-        {completedRuns.length > 0 && (
+        {mode !== 'active-banner' && completedRuns.length > 0 && (
           <div className="space-y-2 pt-2">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-900 dark:text-slate-200">
               Recently Completed

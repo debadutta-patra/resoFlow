@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTheme } from '../../context/ThemeContext';
 import { nearestResiduals, type ResidueResult, residueShifts } from '../../lib/chemexResults';
 import type { NucleusInfo } from '../../lib/experimentPlugin';
 import type { ParameterConfig } from '../../lib/parameterConfig';
@@ -22,6 +23,8 @@ export const CestProfileView: React.FC<CestProfileViewProps> = ({
   picks, parameterConfig, selectedResidue, fieldColors, nucleusInfo, currentProfile, labelOf,
   resKeys, residues,
 }) => {
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
   const resToUse = selectedResidue || (resKeys.length > 0 ? resKeys[0] : '');
   const residue = residues[resToUse];
   const pick = picks[resToUse] || (currentProfile ? picks[currentProfile.residue] : null);
@@ -113,7 +116,7 @@ export const CestProfileView: React.FC<CestProfileViewProps> = ({
           layout={{
             xaxis: { title: `¹⁵N Offset (${nucleusInfo?.unitLabel || 'ppm'})`, autorange: 'reversed' },
             yaxis: { title: 'I / I₀', autorange: true },
-            margin: { l: 60, r: 30, t: 25, b: 45 },
+            margin: { l: 60, r: 30, t: 38, b: 45 },
             legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.2 },
             shapes: [
               ...(csA != null ? [{
@@ -123,7 +126,7 @@ export const CestProfileView: React.FC<CestProfileViewProps> = ({
                 y0: 0,
                 y1: 1,
                 yref: 'paper' as const,
-                line: { color: '#2563eb', width: 2 }
+                line: { color: '#3b82f6', width: 2 }
               }] : []),
               ...(csB != null ? [{
                 type: 'line' as const,
@@ -132,7 +135,7 @@ export const CestProfileView: React.FC<CestProfileViewProps> = ({
                 y0: 0,
                 y1: 1,
                 yref: 'paper' as const,
-                line: { color: '#dc2626', width: 2, dash: 'dash' as const }
+                line: { color: '#ef4444', width: 2, dash: 'dash' as const }
               }] : []),
               ...(csC != null ? [{
                 type: 'line' as const,
@@ -141,39 +144,39 @@ export const CestProfileView: React.FC<CestProfileViewProps> = ({
                 y0: 0,
                 y1: 1,
                 yref: 'paper' as const,
-                line: { color: '#059669', width: 2, dash: 'dot' as const }
+                line: { color: '#10b981', width: 2, dash: 'dot' as const }
               }] : []),
             ],
             annotations: [
               ...(csA != null ? [{
                 x: csA,
-                y: 1.02,
+                y: 1.04,
                 yref: 'paper' as const,
                 text: `CS_A: ${typeof csA === 'number' ? csA.toFixed(2) : csA}`,
                 showarrow: false,
-                font: { color: '#2563eb', size: 9, weight: 'bold' as const },
+                font: { color: isDark ? '#93b4ff' : '#1d4ed8', size: 10, weight: 'bold' as const },
                 yanchor: 'bottom' as const,
-                bgcolor: 'rgba(255, 255, 255, 0.9)',
-                bordercolor: '#2563eb',
+                bgcolor: isDark ? 'rgba(24, 28, 40, 0.92)' : 'rgba(255, 255, 255, 0.92)',
+                bordercolor: isDark ? '#3b82f6' : '#2563eb',
                 borderwidth: 1,
-                borderpad: 2,
+                borderpad: 3,
               }] : []),
               ...(csB != null ? [{
                 x: csB,
-                y: 1.02,
+                y: 1.04,
                 yref: 'paper' as const,
                 text: `CS_B: ${typeof csB === 'number' ? csB.toFixed(2) : csB}`,
                 showarrow: false,
-                font: { color: '#dc2626', size: 9, weight: 'bold' as const },
+                font: { color: isDark ? '#fca5a5' : '#b91c1c', size: 10, weight: 'bold' as const },
                 yanchor: 'bottom' as const,
-                bgcolor: 'rgba(255, 255, 255, 0.9)',
-                bordercolor: '#dc2626',
+                bgcolor: isDark ? 'rgba(24, 28, 40, 0.92)' : 'rgba(255, 255, 255, 0.92)',
+                bordercolor: isDark ? '#f87171' : '#dc2626',
                 borderwidth: 1,
-                borderpad: 2,
+                borderpad: 3,
               }] : []),
             ]
           }}
-          config={{ responsive: true, displayModeBar: true, showTips: false }}
+          config={{ responsive: true, displayModeBar: 'hover', displaylogo: false, showTips: false }}
         />
       </div>
 

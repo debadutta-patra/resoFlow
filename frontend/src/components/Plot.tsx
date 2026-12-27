@@ -45,7 +45,7 @@ export const DEFAULT_LAYOUT = {
   plot_bgcolor: 'rgba(0,0,0,0)',
   margin: { l: 60, r: 20, b: 60, t: 20 },
   font: {
-    family: 'Inter, sans-serif',
+    family: 'Inter, Cantarell, Ubuntu, "DejaVu Sans", "Liberation Sans", -apple-system, BlinkMacSystemFont, sans-serif',
     size: 12,
   },
   xaxis: {
@@ -75,9 +75,9 @@ const Plot: React.FC<PlotProps> = ({
   const { theme } = useTheme();
   const isDark = theme === 'dark';
 
-  // Contrast-adjusted colors based on dark/light theme
-  const textColor = isDark ? '#cdd6f4' : '#4c4f69';
-  const gridColor = isDark ? 'rgba(205, 214, 244, 0.15)' : 'rgba(76, 79, 105, 0.15)';
+  // Contrast-adjusted colors based on dark/light Obsidian-Cobalt / Lab Paper theme
+  const textColor = isDark ? '#e2e8f4' : '#161c2d';
+  const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(22, 28, 45, 0.10)';
 
   // Merge theme-aware properties with default layout
   const themeLayout = {

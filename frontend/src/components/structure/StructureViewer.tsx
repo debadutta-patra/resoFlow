@@ -404,22 +404,22 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
           </div>
           
           {/* View Controls */}
-          <div className="flex items-center gap-2">
+          <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
             <button
               onClick={() => setActiveTab('viewer')}
-              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'viewer' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${activeTab === 'viewer' ? 'bg-blue-600 dark:bg-indigo-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
             >
               3D Viewer
             </button>
             <button
               onClick={() => setActiveTab('table')}
-              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'table' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${activeTab === 'table' ? 'bg-blue-600 dark:bg-indigo-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
             >
               Table
             </button>
             <button
               onClick={() => setActiveTab('both')}
-              className={`px-3 py-1.5 text-sm rounded-lg ${activeTab === 'both' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap transition-colors ${activeTab === 'both' ? 'bg-blue-600 dark:bg-indigo-600 text-white shadow-sm' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
             >
               Both
             </button>
@@ -427,7 +427,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
         </div>
         
         {error && (
-          <div className="p-3 text-sm text-red-600 bg-red-50 dark:bg-red-900/30 rounded-lg">
+          <div className="p-3 text-sm text-red-600 dark:text-red-500 bg-red-50 dark:bg-red-900/30 rounded-lg">
             {error}
           </div>
         )}
@@ -621,13 +621,35 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
                   </div>
                 </Suspense>
               ) : (
-                <div className="flex items-center justify-center h-full text-slate-900 dark:text-slate-200">
-                  <div className="text-center">
-                    <svg className="w-16 h-16 mx-auto mb-4 text-slate-900 dark:text-slate-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 20l4-16m4 16l4-16M6 16l-4-8 4-8" />
-                    </svg>
-                    <p className="text-lg font-medium">Select a structure file</p>
-                    <p className="text-sm mt-1">Upload a PDB/mmCIF file and select an analysis to view</p>
+                <div className="flex items-center justify-center h-full p-6 text-slate-900 dark:text-slate-200">
+                  <div className="text-center max-w-sm space-y-4">
+                    <div className="w-16 h-16 mx-auto rounded-2xl bg-blue-50 dark:bg-indigo-950/60 border border-blue-200/80 dark:border-indigo-800/60 flex items-center justify-center text-blue-600 dark:text-indigo-400">
+                      <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zm0 0v9m8-4.5L12 12m-8-4.5L12 12" />
+                      </svg>
+                    </div>
+                    <div>
+                      <p className="text-base font-semibold text-slate-900 dark:text-white">Select a structure file</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                        Upload a PDB/mmCIF file or fetch a structure from RCSB PDB / AlphaFold DB to map NMR relaxation metrics in 3D.
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowFileUpload(true)}
+                        className="px-3.5 py-2 rounded-lg text-xs font-semibold bg-blue-600 dark:bg-indigo-600 hover:bg-blue-700 dark:hover:bg-indigo-700 text-white shadow-sm transition-colors"
+                      >
+                        Upload PDB / mmCIF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowFetch(true)}
+                        className="px-3.5 py-2 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors"
+                      >
+                        Fetch PDB / AF
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

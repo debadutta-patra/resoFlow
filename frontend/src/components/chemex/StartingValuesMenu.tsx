@@ -150,7 +150,7 @@ export const StartingValuesMenu: React.FC<StartingValuesMenuProps> = ({ overview
                   {pending.preview.changes.map(c => (
                     <tr key={`${c.section}-${c.residue}-${c.key}`} className="border-b border-slate-100 dark:border-slate-800">
                       <td className="py-1 pr-2 text-slate-900 dark:text-slate-200">{c.label}</td>
-                      <td className="py-1 pr-2 text-right text-red-700 dark:text-red-600">{c.oldValue === null ? 'unset' : fmtValue(c.oldValue)}</td>
+                      <td className="py-1 pr-2 text-right text-red-700 dark:text-red-500">{c.oldValue === null ? 'unset' : fmtValue(c.oldValue)}</td>
                       <td className="py-1 text-right text-emerald-800 dark:text-emerald-700">{fmtValue(c.newValue)}</td>
                     </tr>
                   ))}

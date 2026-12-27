@@ -51,7 +51,7 @@ const PeakTable: React.FC<Props> = ({ peaks, selectedId, plane, planes, sort, on
                 type="button"
                 title={title}
                 onClick={() => onSort(key)}
-                className="flex items-center gap-1 w-full px-3 py-2.5 text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
+                className="flex items-center gap-1 w-full px-2.5 py-2 text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
               >
                 {label}
                 {sort.key === key && (sort.ascending ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />)}
@@ -73,10 +73,10 @@ const PeakTable: React.FC<Props> = ({ peaks, selectedId, plane, planes, sort, on
               aria-selected={isSelected}
               onClick={() => onSelect(peak)}
               className={`cursor-pointer whitespace-nowrap text-slate-900 dark:text-slate-200 ${
-                isSelected ? 'bg-blue-100 dark:bg-blue-900/40' : 'hover:bg-blue-50 dark:hover:bg-blue-900/20'
+                isSelected ? 'bg-blue-50 dark:bg-indigo-900/50 font-semibold border-l-2 border-l-blue-600 dark:border-l-indigo-400' : 'hover:bg-blue-50/60 dark:hover:bg-indigo-900/20'
               }`}
             >
-              <td className="px-3 py-2 font-medium" title={row?.problem}>
+              <td className="px-2.5 py-1.5 font-medium" title={row?.problem}>
                 {peak.assignment}
                 {row?.problem && (
                   <AlertTriangle

@@ -78,7 +78,7 @@ export const McmcDiagnosticsTab: React.FC<McmcDiagnosticsTabProps> = ({ mcmcData
       {/* Diagnostics Warning if Withheld */}
       {isWithheld && (
         <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-400 text-xs flex items-start gap-2.5">
-          <AlertCircle className="w-4 h-4 shrink-0 text-amber-800 mt-0.5" />
+          <AlertCircle className="w-4 h-4 shrink-0 text-amber-800 dark:text-amber-700 mt-0.5" />
           <div>
             <span className="font-bold">Chain Length Recommendation:</span>{' '}
             The MCMC chain length is shorter than 50 times the estimated integrated autocorrelation time (N &lt; 50τ). For authoritative publication intervals, consider increasing total steps.
@@ -128,7 +128,7 @@ export const McmcDiagnosticsTab: React.FC<McmcDiagnosticsTabProps> = ({ mcmcData
                         {pData.effective_sample_size !== undefined && pData.effective_sample_size !== null
                           ? Math.round(pData.effective_sample_size).toLocaleString()
                           : isWithheld
-                          ? <span className="text-amber-800 italic">Withheld (N &lt; 50τ)</span>
+                          ? <span className="text-amber-800 dark:text-amber-700 italic">Withheld (N &lt; 50τ)</span>
                           : '—'}
                       </td>
                     </tr>

@@ -16,9 +16,9 @@ import { chemexLocation } from '../../lib/resolvedRoles';
 export const SEVERITY_STYLE: Record<IssueSeverity, { box: string; text: string; icon: string; chip: string }> = {
   error: {
     box: 'bg-red-50 border-red-200 dark:border-red-300',
-    text: 'text-red-800 dark:text-red-600',
+    text: 'text-red-800 dark:text-red-500',
     icon: 'text-red-600 dark:text-red-500',
-    chip: 'bg-red-100 text-red-800 dark:bg-red-200 dark:text-red-600',
+    chip: 'bg-red-100 text-red-800 dark:bg-red-200 dark:text-red-500',
   },
   warning: {
     box: 'bg-amber-50 border-amber-200 dark:border-amber-300',
@@ -28,9 +28,9 @@ export const SEVERITY_STYLE: Record<IssueSeverity, { box: string; text: string; 
   },
   info: {
     box: 'bg-blue-50 border-blue-200 dark:border-blue-300',
-    text: 'text-blue-900 dark:text-blue-700',
+    text: 'text-blue-900 dark:text-blue-500',
     icon: 'text-blue-700 dark:text-blue-500',
-    chip: 'bg-blue-100 text-blue-900 dark:bg-blue-200 dark:text-blue-700',
+    chip: 'bg-blue-100 text-blue-900 dark:bg-blue-200 dark:text-blue-500',
   },
 };
 
@@ -181,7 +181,7 @@ export const MethodIssueBanner: React.FC<MethodIssueBannerProps> = ({ issues, di
                       type="button"
                       disabled={readOnly}
                       onClick={() => onRestore(d.stepId, d.dismissKey)}
-                      className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-700 hover:underline disabled:opacity-50"
+                      className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-500 hover:underline disabled:opacity-50"
                     >
                       <RotateCcw className="w-3 h-3" /> Restore
                     </button>

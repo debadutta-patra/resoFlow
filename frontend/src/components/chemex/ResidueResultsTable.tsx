@@ -93,7 +93,7 @@ export const ResidueResultsTable: React.FC<ResidueResultsTableProps> = ({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono tabular-nums">
             {resKeys.map(res => {
               const isSelected = (selectedResidue || resKeys[0]) === res;
               const resObj = residues[res];
@@ -122,18 +122,22 @@ export const ResidueResultsTable: React.FC<ResidueResultsTableProps> = ({
                   key={res}
                   onClick={() => onSelectResidue(res)}
                   title={rChi2Raw != null ? `resoFlow-derived raw χ²*: ${rChi2Raw.toFixed(1)} (DOF = Ndata - Nvarys)` : undefined}
-                  className={`cursor-pointer transition-colors ${isSelected ? 'bg-blue-600 text-white font-bold' : 'hover:bg-blue-50 dark:hover:bg-slate-800 text-slate-900 dark:text-slate-200'}`}
+                  className={`cursor-pointer transition-colors ${
+                    isSelected
+                      ? 'bg-blue-50 dark:bg-indigo-900/50 text-slate-900 dark:text-white font-semibold border-l-2 border-l-blue-600 dark:border-l-indigo-400'
+                      : 'hover:bg-blue-50/60 dark:hover:bg-slate-800/80 text-slate-900 dark:text-slate-200'
+                  }`}
                 >
-                  <td className="px-3 py-2 font-sans font-medium">
+                  <td className="px-3 py-2 font-sans font-semibold">
                     {labelOf(res)}
                   </td>
                   <td className="px-2 py-2">
                     {formattedDw.formatted}
                   </td>
-                  <td className={`px-2 py-2 ${isSelected ? 'text-white' : redChiBadgeCls}`}>
+                  <td className={`px-2 py-2 ${redChiBadgeCls}`}>
                     {rChi2Red != null ? rChi2Red.toFixed(2) : '—'}
                   </td>
-                  <td className="px-2 py-2 text-slate-900 dark:text-slate-200">
+                  <td className="px-2 py-2">
                     {formattedR2.formatted}
                   </td>
                 </tr>

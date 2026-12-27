@@ -24,10 +24,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
-    // Apply theme class to document element
+    // Apply theme class and native color-scheme to document element
     const root = window.document.documentElement;
     root.classList.remove('light', 'dark');
     root.classList.add(theme);
+    root.style.colorScheme = theme;
     
     // Save to local storage
     localStorage.setItem('theme', theme);

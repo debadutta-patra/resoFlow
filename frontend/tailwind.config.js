@@ -7,6 +7,35 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: [
+          'Inter',
+          'Cantarell',
+          'Ubuntu',
+          '"Noto Sans"',
+          '"DejaVu Sans"',
+          '"Liberation Sans"',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          'Roboto',
+          '"Helvetica Neue"',
+          'Arial',
+          'sans-serif',
+        ],
+        mono: [
+          '"JetBrains Mono"',
+          '"Fira Code"',
+          '"DejaVu Sans Mono"',
+          '"Liberation Mono"',
+          'ui-monospace',
+          'SFMono-Regular',
+          'Menlo',
+          'Monaco',
+          'Consolas',
+          'monospace',
+        ],
+      },
       colors: {
         slate: {
           50: 'rgb(var(--slate-50) / <alpha-value>)',
@@ -32,6 +61,7 @@ export default {
           700: 'rgb(var(--blue-700) / <alpha-value>)',
           800: 'rgb(var(--blue-800) / <alpha-value>)',
           900: 'rgb(var(--blue-900) / <alpha-value>)',
+          950: 'rgb(var(--blue-950) / <alpha-value>)',
         },
         indigo: {
           50: 'rgb(var(--indigo-50) / <alpha-value>)',
@@ -44,6 +74,7 @@ export default {
           700: 'rgb(var(--indigo-700) / <alpha-value>)',
           800: 'rgb(var(--indigo-800) / <alpha-value>)',
           900: 'rgb(var(--indigo-900) / <alpha-value>)',
+          950: 'rgb(var(--indigo-950) / <alpha-value>)',
         },
         emerald: {
           50: 'rgb(var(--emerald-50) / <alpha-value>)',
@@ -56,6 +87,7 @@ export default {
           700: 'rgb(var(--emerald-700) / <alpha-value>)',
           800: 'rgb(var(--emerald-800) / <alpha-value>)',
           900: 'rgb(var(--emerald-900) / <alpha-value>)',
+          950: 'rgb(var(--emerald-950) / <alpha-value>)',
         },
         green: {
           50: 'rgb(var(--green-50) / <alpha-value>)',
@@ -68,6 +100,7 @@ export default {
           700: 'rgb(var(--green-700) / <alpha-value>)',
           800: 'rgb(var(--green-800) / <alpha-value>)',
           900: 'rgb(var(--green-900) / <alpha-value>)',
+          950: 'rgb(var(--green-950) / <alpha-value>)',
         },
         red: {
           50: 'rgb(var(--red-50) / <alpha-value>)',
@@ -80,6 +113,7 @@ export default {
           700: 'rgb(var(--red-700) / <alpha-value>)',
           800: 'rgb(var(--red-800) / <alpha-value>)',
           900: 'rgb(var(--red-900) / <alpha-value>)',
+          950: 'rgb(var(--red-950) / <alpha-value>)',
         },
         amber: {
           50: 'rgb(var(--amber-50) / <alpha-value>)',
@@ -92,6 +126,7 @@ export default {
           700: 'rgb(var(--amber-700) / <alpha-value>)',
           800: 'rgb(var(--amber-800) / <alpha-value>)',
           900: 'rgb(var(--amber-900) / <alpha-value>)',
+          950: 'rgb(var(--amber-950) / <alpha-value>)',
         },
         yellow: {
           50: 'rgb(var(--yellow-50) / <alpha-value>)',
@@ -104,11 +139,12 @@ export default {
           700: 'rgb(var(--yellow-700) / <alpha-value>)',
           800: 'rgb(var(--yellow-800) / <alpha-value>)',
           900: 'rgb(var(--yellow-900) / <alpha-value>)',
-        }
+          950: 'rgb(var(--yellow-950) / <alpha-value>)',
+        },
       },
       animation: {
-        'fade-in': 'fadeIn 0.5s ease-out',
-        'slide-up': 'slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1)',
+        'fade-in': 'fadeIn 0.4s ease-out',
+        'slide-up': 'slideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
         'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
       },
       keyframes: {
@@ -117,10 +153,10 @@ export default {
           '100%': { opacity: '1' },
         },
         slideUp: {
-          '0%': { transform: 'translateY(20px)', opacity: '0' },
+          '0%': { transform: 'translateY(16px)', opacity: '0' },
           '100%': { transform: 'translateY(0)', opacity: '1' },
-        }
-      }
+        },
+      },
     },
   },
   plugins: [],

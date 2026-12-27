@@ -18,27 +18,25 @@ const StructureViewerPage: React.FC = () => {
   };
 
   return (
-    // Layout above this page renders two sticky navbars (Navbar h-16 +
-    // ProjectNavbar h-12 = 7rem). Using h-screen here overflowed the viewport by
-    // exactly that much, and the overflow-hidden chain below then hid the chart
-    // and the whole control column with no way to scroll to them.
+    // Layout above this page renders a single h-14 (3.5rem) top bar.
     <div
       className="flex flex-col bg-slate-50 dark:bg-slate-900"
-      style={{ height: 'calc(100dvh - 7rem)' }}
+      style={{ height: 'calc(100dvh - 3.5rem)' }}
     >
       {/* Top Bar */}
       <div className="flex-none bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-        <div className="mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center h-14">
+        <div className="mx-auto px-4 sm:px-6">
+          <div className="flex items-center h-12">
             <button
               onClick={handleBack}
-              className="p-2 text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors mr-4"
+              className="p-1.5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors mr-3"
+              aria-label="Back to project"
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ArrowLeft className="w-4 h-4" />
             </button>
-            <div className="flex-1">
-              <h1 className="text-lg font-bold text-slate-900 dark:text-white">Structure Viewer</h1>
-              <p className="text-xs text-slate-900 dark:text-slate-200">Map NMR metrics onto protein structures</p>
+            <div className="flex items-baseline gap-3 min-w-0">
+              <h1 className="text-base font-bold text-slate-900 dark:text-white">Structure Viewer</h1>
+              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">Map NMR metrics onto protein structures</p>
             </div>
           </div>
         </div>

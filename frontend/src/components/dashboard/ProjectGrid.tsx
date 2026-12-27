@@ -264,24 +264,29 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {filteredAndSortedProjects.map((project) => {
             const hasRunning = project.status_counts.running > 0;
             const hasFailed = project.status_counts.failed > 0;
             const isArchivedUpdating = isUpdatingArchive === project.project_uuid;
+            const spectraLabel = project.spectra_count === 1 ? 'Spectrum' : 'Spectra';
+            const analysesLabel = project.analysis_count === 1 ? 'Analysis' : 'Analyses';
 
             return (
               <div
                 key={project.project_uuid}
-                className="group relative rounded-xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900/60 hover:border-blue-400 dark:hover:border-indigo-500 hover:shadow-md transition-all flex flex-col justify-between overflow-hidden"
+                className="group relative rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 hover:border-blue-400 dark:hover:border-indigo-500 hover:shadow-md transition-all flex flex-col justify-between overflow-hidden"
               >
                 <Link
                   to={`/projects/${project.project_uuid}`}
                   className="p-5 block flex-1 space-y-3.5 cursor-pointer"
                 >
-                  {/* Top Line: Name & Last Run */}
+                  {/* Top Line: Full Unclipped Project Name */}
                   <div className="flex items-start justify-between gap-2 pr-14">
-                    <h4 className="font-semibold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-indigo-400 transition-colors line-clamp-1">
+                    <h4
+                      className="font-semibold font-mono text-sm text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-indigo-400 transition-colors break-words"
+                      title={project.name}
+                    >
                       {project.name}
                     </h4>
                   </div>
@@ -289,45 +294,45 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
                   {/* Status Chips Row */}
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {hasRunning && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-500 border border-blue-200 dark:border-blue-800">
-                        <Loader2 className="w-2.5 h-2.5 mr-1 animate-spin text-blue-700" />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                        <Loader2 className="w-2.5 h-2.5 mr-1 animate-spin" />
                         {project.status_counts.running} Running
                       </span>
                     )}
                     {hasFailed && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-500 border border-red-200 dark:border-red-800">
-                        <XCircle className="w-2.5 h-2.5 mr-1 text-red-600" />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800">
+                        <XCircle className="w-2.5 h-2.5 mr-1" />
                         {project.status_counts.failed} Failed
                       </span>
                     )}
                     {project.status_counts.completed > 0 && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-500 border border-emerald-200 dark:border-emerald-800">
-                        <CheckCircle2 className="w-2.5 h-2.5 mr-1 text-emerald-800 dark:text-emerald-700" />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                        <CheckCircle2 className="w-2.5 h-2.5 mr-1" />
                         {project.status_counts.completed} Complete
                       </span>
                     )}
                     {project.analysis_count === 0 && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                         New
                       </span>
                     )}
                   </div>
 
                   {/* Metrics Bar */}
-                  <div className="flex items-center justify-between text-xs text-slate-900 dark:text-slate-200 pt-1 border-t border-slate-100 dark:border-slate-800">
-                    <span className="flex items-center">
-                      <Layers className="w-3.5 h-3.5 mr-1 text-slate-900 dark:text-slate-200" />
-                      {project.spectra_count} Spectra &bull; {project.analysis_count} Analyses
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 pt-2.5 border-t border-slate-100 dark:border-slate-800 tabular-nums">
+                    <span className="flex items-center whitespace-nowrap">
+                      <Layers className="w-3.5 h-3.5 mr-1.5 text-slate-500 dark:text-slate-400 shrink-0" />
+                      {project.spectra_count} {spectraLabel} &bull; {project.analysis_count} {analysesLabel}
                     </span>
-                    <span className="flex items-center text-[11px] text-slate-900 dark:text-slate-200" title="Last run / activity time">
-                      <Clock className="w-3 h-3 mr-1" />
+                    <span className="flex items-center text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap" title="Last run / activity time">
+                      <Clock className="w-3 h-3 mr-1 shrink-0" />
                       {formatDate(project.last_run_at || project.created_at)}
                     </span>
                   </div>
                 </Link>
 
-                {/* Footer: Elided Path */}
-                <div className="px-5 py-2.5 bg-slate-50 dark:bg-slate-850 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-900 dark:text-slate-200 font-mono">
+                {/* Footer: Properly Dark-Themed Elided Path */}
+                <div className="px-5 py-2 bg-slate-50 dark:bg-slate-950/70 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 font-mono">
                   <span className="truncate" title={project.local_directory_path}>
                     {elidePath(project.local_directory_path)}
                   </span>

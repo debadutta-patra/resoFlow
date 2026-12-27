@@ -88,7 +88,7 @@ export const StatusMenu: React.FC<{
         <StatusBadge status={s} label={statusLabels?.[s]} />
       </button>
       {warning && (
-        <span className="text-amber-800" title={warning} data-testid="status-warning">
+        <span className="text-amber-800 dark:text-amber-700" title={warning} data-testid="status-warning">
           <AlertTriangle className="w-3 h-3" />
         </span>
       )}
@@ -349,11 +349,11 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({ browser, columns = [
 
   const toggleSort = (key: string) => setSort(s => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: 1 }));
   const sortHeader = (key: string, label: React.ReactNode, sortable: boolean, cls = '') => (
-    <th className={`px-3 py-2 ${cls}`}>
+    <th className={`px-2 py-2 whitespace-nowrap ${cls}`}>
       {sortable ? (
         <button type="button" onClick={() => toggleSort(key)} className="inline-flex items-center gap-1 uppercase font-bold">
           {label}
-          <ArrowUpDown className={`w-3 h-3 ${sort.key === key ? 'text-blue-700' : 'opacity-40'}`} />
+          <ArrowUpDown className={`w-3 h-3 ${sort.key === key ? 'text-blue-600 dark:text-indigo-400' : 'opacity-40'}`} />
         </button>
       ) : label}
     </th>
@@ -383,22 +383,22 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({ browser, columns = [
         </select>
       </div>
       <div className="overflow-auto flex-1">
-        <table className="w-full text-xs text-left">
-          <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200 font-bold uppercase tracking-wider z-10">
+        <table className="w-full text-xs text-left tabular-nums">
+          <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider z-10">
             <tr>
-              {sortHeader('res', 'Residue', true)}
-              <th className="px-3 py-2">Status</th>
+              {sortHeader('res', 'Res', true)}
+              <th className="px-2 py-2 whitespace-nowrap">Status</th>
               {columns.map(c => sortHeader(c.key, c.header, !!c.sortValue, c.className))}
-              <th className="px-2 py-2 text-right" />
+              <th className="px-1.5 py-2 text-right" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
+          <tbody className="divide-y divide-slate-200 dark:divide-slate-700/80">
             {visible.map(r => {
               if (!r.present) {
                 return (
-                  <tr key={r.id} className="text-slate-900 dark:text-slate-200 bg-slate-100/60 dark:bg-slate-900/60" data-gap="true">
-                    <td className="px-3 py-1.5 font-semibold">{r.label}</td>
-                    <td className="px-3 py-1.5 italic" colSpan={columns.length + 2}>{r.gapReason ?? 'no data'}</td>
+                  <tr key={r.id} className="text-slate-600 dark:text-slate-400 bg-slate-100/60 dark:bg-slate-900/60" data-gap="true">
+                    <td className="px-2 py-1.5 font-semibold">{r.label}</td>
+                    <td className="px-2 py-1.5 italic" colSpan={columns.length + 2}>{r.gapReason ?? 'no data'}</td>
                   </tr>
                 );
               }
@@ -409,19 +409,19 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({ browser, columns = [
                   key={r.id}
                   onClick={() => browser.select(r.id)}
                   aria-selected={isCurrent}
-                  className={`cursor-pointer hover:bg-blue-50/50 dark:hover:bg-blue-900/10 ${
-                    isCurrent ? 'bg-blue-50 dark:bg-blue-900/30' : s === 'excluded' ? 'opacity-60' : ''
+                  className={`cursor-pointer hover:bg-blue-50/50 dark:hover:bg-indigo-900/20 ${
+                    isCurrent ? 'bg-blue-50 dark:bg-indigo-900/50 border-l-2 border-l-blue-600 dark:border-l-indigo-400' : s === 'excluded' ? 'opacity-60' : ''
                   } ${rowClassName?.(r.id) ?? ''}`}
                 >
-                  <td className="px-3 py-1.5 font-bold text-slate-900 dark:text-slate-200">
-                    <span className={s === 'excluded' ? 'line-through text-slate-900 dark:text-slate-200' : ''}>{r.label}</span>
-                    {browser.noteFor(r.id) && <span className="ml-1 text-slate-900 dark:text-slate-200" title={browser.noteFor(r.id)}>✎</span>}
+                  <td className="px-2 py-1.5 font-bold whitespace-nowrap text-slate-900 dark:text-white">
+                    <span className={s === 'excluded' ? 'line-through text-slate-600 dark:text-slate-400' : ''}>{r.label}</span>
+                    {browser.noteFor(r.id) && <span className="ml-1 text-slate-600 dark:text-slate-300" title={browser.noteFor(r.id)}>✎</span>}
                   </td>
-                  <td className="px-3 py-1.5"><StatusMenu browser={browser} id={r.id} statusLabels={statusLabels} warning={statusWarning?.(r.id)} /></td>
+                  <td className="px-2 py-1.5 whitespace-nowrap"><StatusMenu browser={browser} id={r.id} statusLabels={statusLabels} warning={statusWarning?.(r.id)} /></td>
                   {columns.map(c => (
-                    <td key={c.key} className={`px-3 py-1.5 font-mono ${c.className ?? ''}`}>{c.render(r.id)}</td>
+                    <td key={c.key} className={`px-2 py-1.5 font-mono whitespace-nowrap ${c.className ?? ''}`}>{c.render(r.id)}</td>
                   ))}
-                  <td className="px-2 py-1.5 text-right">
+                  <td className="px-1.5 py-1.5 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
                       <button
                         type="button"

@@ -85,18 +85,18 @@ const ProcessingRuns: React.FC = () => {
         </div>
       )}
       {!!runs?.length && (
-        <ul className="divide-y divide-slate-200 dark:divide-slate-700 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl">
+        <ul className="divide-y divide-slate-200 dark:divide-slate-700/80 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm">
           {runs.map((run) => (
-            <li key={run.run_uuid} className="flex items-center gap-4 px-5 py-4">
+            <li key={run.run_uuid} className="flex items-center gap-4 px-5 py-4 hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
               <div className="flex-1 min-w-0">
                 <Link
                   to={`/projects/${projectUuid}/processing/${run.run_uuid}`}
-                  className="font-medium text-blue-700 dark:text-indigo-500 hover:underline break-words"
+                  className="font-semibold font-mono text-sm text-blue-700 dark:text-indigo-400 hover:underline break-words"
                 >
                   {run.name}
                 </Link>
                 <p
-                  className="text-xs text-slate-900 dark:text-slate-200 truncate"
+                  className="text-xs font-mono text-slate-600 dark:text-slate-400 truncate mt-0.5"
                   title={run.source_path}
                 >
                   {run.source_path}
@@ -105,7 +105,7 @@ const ProcessingRuns: React.FC = () => {
               {run.created_at && (
                 <time
                   dateTime={run.created_at}
-                  className="hidden sm:block text-xs text-slate-900 dark:text-slate-200"
+                  className="hidden sm:block text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400"
                 >
                   {new Date(run.created_at).toLocaleDateString()}
                 </time>

@@ -71,7 +71,7 @@ export const SequenceImportModal: React.FC<{
           />
           <span className="text-slate-900 dark:text-slate-200">first letter = residue {1 + offset}</span>
         </label>
-        {parsed?.error && <p className="text-red-700 dark:text-red-600">{parsed.error}</p>}
+        {parsed?.error && <p className="text-red-700 dark:text-red-500">{parsed.error}</p>}
         {range && (
           <p className="text-slate-900 dark:text-slate-200" data-testid="sequence-preview">
             {parsed?.sequence.length} residues, numbered {range[0]}–{range[1]}

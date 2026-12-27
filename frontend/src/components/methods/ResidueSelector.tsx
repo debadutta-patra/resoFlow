@@ -274,7 +274,7 @@ export const ResidueSelector: React.FC<ResidueSelectorProps> = ({
             <button
               type="button"
               onClick={onImportSequence}
-              className="mt-1 block text-xs text-blue-700 dark:text-blue-700 hover:underline"
+              className="mt-1 block text-xs text-blue-700 dark:text-blue-500 hover:underline"
               title="Residue names in the data carry no residue type. Import the protein sequence to label chips G14 and search by type."
             >
               Import sequence…
