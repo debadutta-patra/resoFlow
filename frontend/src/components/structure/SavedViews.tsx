@@ -9,6 +9,7 @@
 import React, { useState } from 'react';
 import type { SavedView } from '../../lib/viewSpec';
 import { describeView } from '../../lib/viewSpec';
+import { isComposing } from '../../lib/composing';
 
 interface SavedViewsProps {
   savedViews: SavedView[];
@@ -53,7 +54,7 @@ export const SavedViews: React.FC<SavedViewsProps> = ({
           value={name}
           onChange={e => setName(e.target.value)}
           onKeyDown={e => {
-            if (e.key === 'Enter') handleSave();
+            if (e.key === 'Enter' && !isComposing(e)) handleSave();
           }}
           placeholder="Name this view"
           className="flex-1 px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"

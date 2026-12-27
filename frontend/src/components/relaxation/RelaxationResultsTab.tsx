@@ -42,9 +42,9 @@ export const RelaxationResultsTab: React.FC<RelaxationResultsTabProps> = ({
   handleRunAnalysis,
 }) => {
   return (
-    <div className="space-y-10 animate-in slide-in-from-bottom-2 duration-500">
+    <div className="space-y-10">
         {error && (
-            <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start justify-between text-red-700 dark:text-red-500 text-sm animate-in shake shadow-sm">
+            <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start justify-between text-red-700 dark:text-red-500 text-sm shadow-sm">
                 <div className="flex items-start space-x-3 flex-1">
                     <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-500" />
                     <div className="font-medium leading-relaxed">{error}</div>
@@ -122,7 +122,7 @@ export const RelaxationResultsTab: React.FC<RelaxationResultsTabProps> = ({
                </div>
 
                 {results.uncertainty_statistics && (
-                    <div className="lg:col-span-12 mt-4 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="lg:col-span-12 mt-4">
                         <StatisticsResultsSection
                             projectUuid={projectUuid!}
                             analysisUuid={currentAnalysis.analysis_uuid}

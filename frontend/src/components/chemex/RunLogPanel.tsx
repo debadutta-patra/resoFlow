@@ -17,9 +17,9 @@ export const RunLogPanel: React.FC<RunLogPanelProps> = ({
   analysis, status, isRunning, logs, progressInfo, logRef,
 }) => {
   return (
-    <div className="space-y-3 animate-in fade-in">
+    <div className="space-y-3">
       {(status === 'RUNNING' || isRunning) && progressInfo && (
-        <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 rounded-xl p-3.5 space-y-2 shadow-2xs">
+        <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 rounded-xl p-3.5 space-y-2">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700 dark:text-blue-500" />

@@ -49,7 +49,7 @@ export const ExchangeResultsTab: React.FC<ExchangeResultsTabProps> = ({
   );
 
   return (
-    <div className="space-y-6 animate-in fade-in">
+    <div className="space-y-6">
       <ResultsHeader
         analysis={analysis}
         projectUuid={projectUuid}
@@ -65,7 +65,7 @@ export const ExchangeResultsTab: React.FC<ExchangeResultsTabProps> = ({
 
       {/* Step Statistics Drawer */}
       {view.showStepStats && (
-        <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+        <div>
           <StatisticsResultsSection
             projectUuid={projectUuid!}
             analysisUuid={analysis.analysis_uuid}

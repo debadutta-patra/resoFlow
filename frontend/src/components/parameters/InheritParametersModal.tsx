@@ -809,7 +809,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                       </span>
                     </div>
                   </div>
-                  <label className="flex items-center gap-1.5 cursor-pointer select-none font-bold text-rose-700 dark:text-rose-300 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-rose-300 dark:border-rose-800 shrink-0 shadow-2xs">
+                  <label className="flex items-center gap-1.5 cursor-pointer select-none font-bold text-rose-700 dark:text-rose-300 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-rose-300 dark:border-rose-800 shrink-0">
                     <input
                       type="checkbox"
                       checked={inheritExclusions}
@@ -883,7 +883,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                 </div>
               </div>
 
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-xs">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                 <div className="max-h-72 overflow-y-auto">
                   <table className="w-full text-xs text-left">
                     <thead className="bg-slate-50 dark:bg-slate-800/90 text-slate-900 dark:text-slate-200 sticky top-0 border-b border-slate-200 dark:border-slate-700 z-10">

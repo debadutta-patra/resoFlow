@@ -21,10 +21,14 @@
 - The login limit counted everyone behind an HTTPS proxy as one address. The proxy's client address is now used when the port is on loopback only.
 - All containers drop their capabilities and cannot gain privileges. Postgres and Redis are pinned by digest everywhere.
 - `--public-url` turns on multi-user mode. Re-running the installer adds security settings that older installs lack.
+- Forms of the app cannot be sent to another site (`form-action` in the content security policy).
 - Dependencies with known vulnerabilities are updated, and CI checks for new ones.
 
 ### Changed
 
+- Pick CEST: a click places the chemical shift exactly where you click, also between the points. Alt-click finds the nearest dip minimum and snaps to it; before, it was the other way round. The zoom stays while you pick, and a double-click only resets it.
+- Pages that follow a run stop asking the server while their browser tab is hidden, and catch up as soon as it is shown again.
+- Animations stop when the system asks for reduced motion. Spinners fade instead of turning.
 - The app opens faster, above all on a slow connection. Signing in and the dashboard no longer wait for the plotting code, which is fetched with the first page that needs it, and the icons are a few kilobytes instead of several megabytes.
 - Browser tabs are named after the page: the project, spectrum, analysis or run.
 - Password managers recognise the fields for signing in and registering. A *Skip to main content* link comes first when moving with the Tab key.
@@ -33,6 +37,11 @@
 
 ### Fixed
 
+- Most plots showed no axis titles, and the decay plots in the relaxation PDF had none either. CEST plots now name the measured nucleus instead of always ¹⁵N.
+- Pick CEST: the text of a switched-on button could not be read in the dark theme.
+- The residue table of the structure viewer could be sorted only with the mouse.
+- *Cancel*, *Select* and the file list of the file browser, and the qualifiers of a parameter in the methods editor, did not show that they had the keyboard focus.
+- Enter, pressed to accept a word while typing Chinese, Japanese or Korean, also submitted the field.
 - The analysis types in *Create New Analysis* could not be read in the dark theme.
 - Shortcuts for residues and for undoing a method change no longer act on the page behind an open dialog.
 - Copying a log, a TOML file, the report's JSON or a PyMOL script did nothing on installations opened over plain HTTP (`--lan`), and for `method.toml` the page said it had worked. It now works there too, and says so when it fails.

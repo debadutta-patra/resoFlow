@@ -474,7 +474,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
   };
 
   const sectionCls =
-    'bg-slate-50 dark:bg-slate-800/50 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs';
+    'bg-slate-50 dark:bg-slate-800/50 p-5 rounded-2xl border border-slate-200 dark:border-slate-800';
 
   if (!sortedResidueKeys || sortedResidueKeys.length === 0) {
     return (
@@ -545,7 +545,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
   });
 
   return (
-    <div className="space-y-6 animate-in fade-in">
+    <div className="space-y-6">
       {/* ── Header: Title, Multi-Step Selector, View Mode & PDF Download ── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-3 flex-wrap">
@@ -558,7 +558,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
           {/* Multi-Step Dropdown Selector */}
           {analysisResults?.step_order && analysisResults.step_order.length > 1 && (
-            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs">
+            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
               <span className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">Step:</span>
               <select
                 value={selectedStep}
@@ -586,7 +586,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
             <button
               type="button"
               onClick={() => setShowStepStats(prev => !prev)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shadow-2xs ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${
                 showStepStats
                   ? 'bg-purple-600 text-white border-purple-700 shadow-purple-500/20'
                   : 'bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
@@ -606,7 +606,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               onClick={() => setResultsViewMode('single')}
               className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
                 resultsViewMode === 'single'
-                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500'
                   : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
               }`}
               title="Single residue detailed profile"
@@ -619,7 +619,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               onClick={() => setResultsViewMode('grid')}
               className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
                 resultsViewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500'
                   : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
               }`}
               title="Small-multiples thumbnail layout of all residues"
@@ -650,7 +650,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           <button
             onClick={handleDownloadReport}
             disabled={isDownloadingReport || !projectUuid || !analysisUuid}
-            className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 shadow-xs disabled:opacity-50"
+            className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 disabled:opacity-50"
           >
             {isDownloadingReport ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -663,7 +663,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           <button
             onClick={handleDownloadZip}
             disabled={!projectUuid || !analysisUuid}
-            className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-800 dark:text-indigo-500 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 shadow-xs disabled:opacity-50"
+            className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-800 dark:text-indigo-500 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
             Download Output (ZIP)
@@ -673,7 +673,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
       {/* ── Step Statistics Drawer ── */}
       {showStepStats && (
-        <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+        <div>
           <StatisticsResultsSection
             projectUuid={projectUuid!}
             analysisUuid={analysisUuid!}
@@ -686,7 +686,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
       {/* ── Lineage / Seeded Notice ── */}
       {lineageInfo && (
-        <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-900 dark:text-indigo-500 shadow-2xs">
+        <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-900 dark:text-indigo-500">
           <div className="flex items-center gap-2">
             <GitFork className="w-4 h-4 text-indigo-800 dark:text-indigo-500 shrink-0" />
             <span>
@@ -755,7 +755,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           {/* ── Summary Stat Cards Grid (5 Kinetics + Quality) ── */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5">
             {/* Card 1: k_ex (ab) */}
-            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
               <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 k_ex (ab)
               </div>
@@ -765,7 +765,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
             </div>
 
             {/* Card 2: p_b */}
-            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
               <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 p_b
               </div>
@@ -775,7 +775,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
             </div>
 
             {/* Card 3: k_ab */}
-            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
               <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 k_ab (forward)
               </div>
@@ -785,7 +785,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
             </div>
 
             {/* Card 4: k_ba */}
-            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
               <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 k_ba (backward)
               </div>
@@ -795,7 +795,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
             </div>
 
             {/* Card 5: τ_B (Excited state lifetime, resoFlow-derived) */}
-            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 shadow-xs relative">
+            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-indigo-200 dark:border-indigo-900/60 relative">
               <div className="flex items-center justify-between gap-1 mb-1">
                 <div className="text-[10px] font-bold text-indigo-800 dark:text-indigo-500 uppercase tracking-widest">
                   τ_B (Lifetime)
@@ -813,7 +813,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
             </div>
 
             {/* Card 6: Reduced χ² */}
-            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
               <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 Reduced χ²
               </div>
@@ -823,7 +823,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
             </div>
 
             {/* Card 7: Overall χ² */}
-            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
               <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                 Overall χ²
               </div>
@@ -839,7 +839,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
             {/* Card 8: AIC (if available) */}
             {aicVal != null && (
-              <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+              <div className="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
                 <div className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-1">
                   AIC (Akaike)
                 </div>
@@ -1003,7 +1003,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                 </h5>
                 <div className="flex flex-wrap gap-2">
                   {Object.keys(fieldColors).map(label => (
-                    <div key={label} className="flex items-center gap-1.5 px-2 py-1 bg-white dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700 shadow-2xs">
+                    <div key={label} className="flex items-center gap-1.5 px-2 py-1 bg-white dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700">
                       <input
                         type="color"
                         value={fieldColors[label]}
@@ -1475,7 +1475,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
 
           {/* ── Run Provenance Accordion ── */}
           {analysisResults?.provenance && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs mt-6">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden mt-6">
               <button
                 type="button"
                 onClick={() => setShowProvenance(prev => !prev)}

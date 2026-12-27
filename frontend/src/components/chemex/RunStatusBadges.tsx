@@ -44,7 +44,7 @@ export const LineageBadge: React.FC<{
   sourceExists: boolean;
 }> = ({ lineage, projectUuid, sourceExists }) =>
   lineage ? (
-    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-500 dark:border-indigo-800 flex items-center gap-1.5 shadow-2xs">
+    <span className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-500 dark:border-indigo-800 flex items-center gap-1.5">
       <GitFork className="w-3 h-3 text-indigo-800 dark:text-indigo-500" />
       <span>Seeded from </span>
       {sourceExists ? (
@@ -65,7 +65,7 @@ export const LineageBadge: React.FC<{
 
 export const LiveRunBadge: React.FC<{ progress: RunProgress }> = ({ progress }) => (
   <span
-    className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-500 dark:border-blue-800 flex items-center gap-1.5 shadow-2xs"
+    className="px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-500 dark:border-blue-800 flex items-center gap-1.5"
     title={progress.message || undefined}
   >
     <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />

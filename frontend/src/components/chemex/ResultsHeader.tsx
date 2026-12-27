@@ -42,7 +42,7 @@ export const ResultsHeader: React.FC<ResultsHeaderProps> = ({
 
         {/* Step Selector Dropdown */}
         {analysisResults.is_multi_step && analysisResults.step_order && analysisResults.step_order.length > 1 && (
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs">
+          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
             <span className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider">Step:</span>
             <select
               value={selectedStep}
@@ -70,7 +70,7 @@ export const ResultsHeader: React.FC<ResultsHeaderProps> = ({
           <button
             type="button"
             onClick={() => view.setShowStepStats(prev => !prev)}
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border shadow-2xs ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${
               view.showStepStats
                 ? 'bg-purple-600 text-white border-purple-700 shadow-purple-500/20'
                 : 'bg-purple-50 hover:bg-purple-100 dark:bg-purple-950/40 dark:hover:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800'
@@ -90,7 +90,7 @@ export const ResultsHeader: React.FC<ResultsHeaderProps> = ({
             onClick={() => view.setViewMode('single')}
             className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
               view.viewMode === 'single'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500'
                 : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
             }`}
             title="Single residue detailed profile"
@@ -103,7 +103,7 @@ export const ResultsHeader: React.FC<ResultsHeaderProps> = ({
             onClick={() => view.setViewMode('grid')}
             className={`px-2 py-1 rounded text-[11px] font-semibold flex items-center gap-1 transition-all ${
               view.viewMode === 'grid'
-                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500'
                 : 'text-slate-900 hover:text-slate-800 dark:text-slate-200'
             }`}
             title="Small-multiples thumbnail layout of all residues"
@@ -147,7 +147,7 @@ export const ResultsHeader: React.FC<ResultsHeaderProps> = ({
               alert('Failed to download report. Please check if the analysis results exist.');
             }
           }}
-          className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700 shadow-xs"
+          className="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-slate-200 dark:border-slate-700"
         >
           <FileText className="w-3.5 h-3.5" />
           Report (PDF)
@@ -171,7 +171,7 @@ export const ResultsHeader: React.FC<ResultsHeaderProps> = ({
           }}
           disabled={analysis.status !== 'COMPLETED'}
           title={analysis.status !== 'COMPLETED' ? 'Analysis must be completed to export archive' : 'Download reproducible archive (ZIP)'}
-          className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-800 dark:text-indigo-500 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-3.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/50 text-indigo-800 dark:text-indigo-500 rounded-lg text-[10px] font-bold flex items-center gap-1.5 transition-all border border-indigo-200 dark:border-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <Download className="w-3.5 h-3.5" />
           Download Output (ZIP)

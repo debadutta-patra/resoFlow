@@ -132,7 +132,7 @@ export const ProfileThumbnail: React.FC<ProfileThumbnailProps> = ({
 
   return (
     <div
-      className={`relative inline-block overflow-hidden rounded bg-slate-900 border border-slate-700/80 shadow-2xs group cursor-pointer ${className}`}
+      className={`relative inline-block overflow-hidden rounded bg-slate-900 border border-slate-700/80 group cursor-pointer ${className}`}
       style={{ width, height }}
       title={`CEST Profile for ${profile.full_residue || profile.residue} (B1: ${exp.b1 || 'ref'})`}
     >

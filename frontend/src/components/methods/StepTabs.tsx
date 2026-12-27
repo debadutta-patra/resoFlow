@@ -12,6 +12,7 @@ import { Activity, AlertCircle, Check, ChevronLeft, ChevronRight, Copy, Edit2, G
 import type { Step } from '../../lib/methodConfig';
 import { rolesFromTarget, stepDisplayName, stepNameError } from '../../lib/methodSteps';
 import { stepBadgeText, type StepBadge } from '../../lib/resolvedRoles';
+import { isComposing } from '../../lib/composing';
 
 interface StepTabsProps {
   steps: Step[];
@@ -184,6 +185,7 @@ export const StepTabs: React.FC<StepTabsProps> = ({
                       value={tempName}
                       onChange={e => setTempName(e.target.value)}
                       onKeyDown={e => {
+                        if (isComposing(e)) return;
                         if (e.key === 'Enter') commitRename();
                         else if (e.key === 'Escape') cancelRename();
                       }}

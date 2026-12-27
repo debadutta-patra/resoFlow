@@ -342,14 +342,14 @@ const ProjectDetails: React.FC = () => {
 
         {/* Alerts */}
         {error && (
-            <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-center text-red-700 dark:text-red-500 text-sm animate-in fade-in">
+            <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-center text-red-700 dark:text-red-500 text-sm">
                 <div className="w-2 h-2 bg-red-500 rounded-full mr-3"></div>
                 {error}
             </div>
         )}
         
         {successMsg && (
-            <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-center text-emerald-800 dark:text-emerald-500 text-sm animate-in fade-in">
+            <div className="p-4 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-center text-emerald-800 dark:text-emerald-500 text-sm">
                 <div className="w-2 h-2 bg-emerald-500 rounded-full mr-3"></div>
                 {successMsg}
             </div>
@@ -392,7 +392,7 @@ const ProjectDetails: React.FC = () => {
             {/* Tab Content */}
             <div className="p-6 sm:p-8">
                 {activeTab === 'general' && (
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start animate-in fade-in duration-300">
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                         <div className="lg:col-span-7 space-y-5">
                             <div>
                                 <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-1.5">
@@ -486,7 +486,7 @@ const ProjectDetails: React.FC = () => {
                 )}
 
                 {activeTab === 'spectra' && (
-                    <div className="space-y-6 animate-in fade-in duration-300">
+                    <div className="space-y-6">
                       <div className="bg-blue-50 dark:bg-indigo-900/20 border border-blue-100 dark:border-indigo-800/50 rounded-lg p-4 mb-6">
                         <h4 className="flex items-center text-blue-800 dark:text-indigo-500 text-sm font-medium mb-1">
                           <Info className="w-4 h-4 mr-2" />
@@ -589,7 +589,7 @@ const ProjectDetails: React.FC = () => {
                 )}
 
                 {activeTab === 'analysis' && (
-                    <div className="space-y-6 max-w-5xl animate-in fade-in duration-300">
+                    <div className="space-y-6 max-w-5xl">
                         <div className="flex justify-between items-center mb-6">
                             <h3 className="text-lg font-medium text-slate-900 dark:text-white">Relaxation Analyses</h3>
                             <button

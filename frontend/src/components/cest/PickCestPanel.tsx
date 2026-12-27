@@ -7,7 +7,7 @@
  * curves (one-state fit). Picks are draggable vertical lines.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MinusCircle, AlertTriangle, Loader2, RefreshCw, ChevronDown, ChevronRight, Sparkles } from 'lucide-react';
 import Plot, { PLOT_COLORS } from '../Plot';
 import api from '../../services/api';
@@ -33,6 +33,7 @@ import {
   snapAcrossExperiments,
 } from '../../lib/cestPicking';
 import { activeCestSeeder, candidatesAbove, type SeedCandidate } from '../../lib/cestSeeder';
+import { offsetTitle } from '../../lib/plotTitles';
 
 export interface CestExperimentData {
   b1: string;
@@ -300,8 +301,8 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
   };
 
   const chemicalShiftAtPointer = (event: any): number | null => {
-    const point = event.points?.[0];
-    const axis = point?.xaxis;
+    // Between the points Plotly reports no point, only the axes under the pointer.
+    const axis = event.points?.[0]?.xaxis ?? event.xaxes?.[0];
     const ev = event.event;
     if (!axis || typeof axis.p2c !== 'function') return null;
 
@@ -323,30 +324,54 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
     return Number.isFinite(x) ? x : null;
   };
 
+  const lastClickPick = useRef(-Infinity);
+  /** The pick lands where the click was, or at the dip minimum near it. */
+  const placePick = (residue: string, clicked: number, snap: boolean) => {
+    const minimum = snap
+      ? snapAcrossExperiments(experiments, clicked, xiRatio, (e, plane) => isMasked(e.b1, plane), 0.5)
+      : null;
+    const key = pickMode;
+    const undoPick = onPick(residue, key, minimum ?? clicked);
+    browser.recordUndo(`Pick ${key.toUpperCase()} ${residue}`, () => {
+      undoPick();
+      setPickMode(key);
+    });
+    setPickMode(nextMode(key));
+    lastClickPick.current = performance.now();
+  };
+
   const handlePlotClick = (event: any) => {
-    if (!profile) return;
-    const pt = event.points?.[0];
     const ev: MouseEvent | undefined = event.event;
+    if (!profile || ev?.detail === 2) return;
+    const pt = event.points?.[0];
     // Shift-click a data point: mask / unmask that offset.
     if (ev?.shiftKey) {
       const meta = pt?.data?.meta;
       if (meta?.kind === 'data' && typeof pt.customdata === 'number') toggleMask(meta.label, pt.customdata);
       return;
     }
-    let x: number | undefined = chemicalShiftAtPointer(event) ?? pt?.x;
-    if (x === undefined || !Number.isFinite(x)) return;
-    // Snap to the local minimum unless Alt is held.
-    if (!ev?.altKey) {
-      const snapped = snapAcrossExperiments(experiments, x, xiRatio, (e, plane) => isMasked(e.b1, plane), 0.5);
-      if (snapped !== null) x = snapped;
+    const x: number | undefined = chemicalShiftAtPointer(event) ?? pt?.x;
+    if (x !== undefined && Number.isFinite(x)) placePick(profile.residue, x, !!ev?.altKey);
+  };
+
+  // `plotly_click` says nothing about clicks on a pick line, where the second click of a double click
+  // lands as well. The click event that Plotly sends from the pressed element does.
+  const [zoomResets, setZoomResets] = useState(0);
+  const handleAreaClick = (e: React.MouseEvent) => {
+    const target = e.target as Element;
+    const onLine = !!target.closest('.shapelayer');
+    if (!profile || (!onLine && !target.closest('.nsewdrag'))) return;
+    if (e.detail === 2) {
+      // A double click only resets the zoom: take back the pick of its first click.
+      if (performance.now() - lastClickPick.current < 1000) browser.undo();
+      lastClickPick.current = -Infinity;
+      setZoomResets(n => n + 1);
+    } else if (onLine && e.altKey) {
+      // Lines are for dragging, but Alt-click on one just placed still snaps.
+      const graph = target.closest('.js-plotly-plot') as any;
+      const x = chemicalShiftAtPointer({ xaxes: [graph?._fullLayout?.xaxis], event: e.nativeEvent });
+      if (x !== null) placePick(profile.residue, x, true);
     }
-    const key = pickMode;
-    const undoPick = onPick(profile.residue, key, x);
-    browser.recordUndo(`Pick ${key.toUpperCase()} ${profile.residue}`, () => {
-      undoPick();
-      setPickMode(key);
-    });
-    setPickMode(nextMode(key));
   };
 
   // ── Plot ──
@@ -457,15 +482,17 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
     });
   }
 
+  const uirevision = `${selectedId}-${zoomResets}`; // the zoom outlives a pick, but not the residue
   const layout: any = {
-    xaxis: { title: `15N offset (${unitLabel})`, autorange: 'reversed', anchor: hasResidualPanel ? 'y2' : 'y' },
-    yaxis: { title: 'I/I0', domain: hasResidualPanel ? [0.3, 1] : [0, 1], autorange: true },
+    xaxis: { title: offsetTitle(unitLabel), uirevision, autorange: 'reversed', anchor: hasResidualPanel ? 'y2' : 'y' },
+    yaxis: { title: 'I/I0', uirevision, domain: hasResidualPanel ? [0.3, 1] : [0, 1], autorange: true },
     margin: { l: 60, r: diff ? 60 : 30, t: 30, b: 60 },
     legend: { orientation: 'h', y: -0.18 },
+    clickanywhere: true, // not only on a data point
     shapes,
   };
-  if (hasResidualPanel) layout.yaxis2 = { title: 'Resid.', domain: [0, 0.22], zeroline: true };
-  if (diff) layout.yaxis3 = { title: 'ΔI/I0 (low − high B1)', overlaying: 'y', side: 'right', showgrid: false, zeroline: true };
+  if (hasResidualPanel) layout.yaxis2 = { title: 'Resid.', uirevision, domain: [0, 0.22], zeroline: true };
+  if (diff) layout.yaxis3 = { title: 'ΔI/I0 (low − high B1)', uirevision, overlaying: 'y', side: 'right', showgrid: false, zeroline: true };
 
   // ── Table and export ──
   const fittedOf = (id: string, k: PickKey): number | null => {
@@ -562,7 +589,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
       : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-500 dark:border-emerald-800';
   const chip = 'px-2 py-0.5 rounded-md border text-[11px] font-mono';
   const toggleCls = (on: boolean) =>
-    `px-2.5 py-1 rounded-lg border text-xs font-semibold ${on ? 'bg-slate-700 text-white border-slate-700 dark:bg-slate-200 dark:text-slate-200' : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 border-slate-300 dark:border-slate-600'}`;
+    `px-2.5 py-1 rounded-lg border text-xs font-semibold ${on ? 'bg-slate-700 text-white border-slate-700 dark:bg-slate-200 dark:text-slate-900' : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 border-slate-300 dark:border-slate-600'}`;
   const nMasked = Object.values(masks).reduce((n, p) => n + p.length, 0);
 
   const acceptCandidate = (residue: string, c: SeedCandidate) => {
@@ -579,7 +606,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
   };
 
   return (
-    <div className="space-y-4 animate-in fade-in">
+    <div className="space-y-4">
       <ResidueNavBar browser={browser} statusLabels={STATUS_LABELS} buildExport={buildExport} statusWarning={statusWarning}>
         <button
           type="button"
@@ -708,16 +735,18 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
                 </div>
               </div>
               {oneStateError && <div className="px-2 pb-1 text-[11px] text-rose-600">{oneStateError}</div>}
-              <Plot
-                data={traces}
-                layout={layout}
-                config={{ responsive: true, displaylogo: false, edits: { shapePosition: true } }}
-                style={{ width: '100%', height: hasResidualPanel ? '480px' : '400px' }}
-                onClick={handlePlotClick}
-                onRelayout={handleRelayout}
-              />
+              <div data-testid="pick-plot" onClickCapture={handleAreaClick}>
+                <Plot
+                  data={traces}
+                  layout={layout}
+                  config={{ responsive: true, displaylogo: false, edits: { shapePosition: true } }}
+                  style={{ width: '100%', height: hasResidualPanel ? '480px' : '400px' }}
+                  onClick={handlePlotClick}
+                  onRelayout={handleRelayout}
+                />
+              </div>
               <p className="px-2 pt-1 text-[10px] text-slate-900 dark:text-slate-200">
-                Click near a dip to pick (snaps to the local minimum; hold Alt for no snap). Drag a pick line to move it.
+                Click to place the pick where you click; Alt-click snaps it to the nearest dip minimum. Drag a pick line to move it.
                 Shift-click a point to mask/unmask that offset{nMasked ? ` (${nMasked} masked)` : ''}. ChemEx filters per experiment, so a mask drops that offset for every residue of that B1 field via filter_planes in the experiment TOML.
               </p>
             </div>
@@ -797,7 +826,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
                 }]}
                 layout={{
                   title: { text: h.title, font: { size: 12 } },
-                  xaxis: { title: `15N offset (${unitLabel})`, autorange: 'reversed' },
+                  xaxis: { title: offsetTitle(unitLabel), autorange: 'reversed' },
                   // Lowest residue number at the top, like the residue table.
                   yaxis: { automargin: true, type: 'category', autorange: 'reversed' },
                   margin: { l: 70, r: 20, t: 30, b: 45 },

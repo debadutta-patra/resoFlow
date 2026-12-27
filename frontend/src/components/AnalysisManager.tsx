@@ -16,6 +16,7 @@ import type {
   RelaxationResults,
   RelaxationSpectrum,
 } from './relaxation/types';
+import { usePolling } from '../hooks/usePolling';
 
 interface AnalysisManagerProps {
   analysis: RelaxationAnalysis;
@@ -344,13 +345,7 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
     }
   };
 
-  useEffect(() => {
-    let interval: any;
-    if (currentAnalysis.status === 'RUNNING') {
-        interval = setInterval(pollStatus, 3000);
-    }
-    return () => clearInterval(interval);
-  }, [currentAnalysis.status]);
+  usePolling(pollStatus, 3000, currentAnalysis.status === 'RUNNING');
 
   useEffect(() => {
     if ((currentAnalysis.status === 'COMPLETED' || currentAnalysis.status === 'COMPLETED_WITH_ERRORS') && activeTab === 'results') {
@@ -364,19 +359,13 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
     }
   }, [activeTab, currentAnalysis.status]);
 
-  useEffect(() => {
-    let logInterval: any;
-    if (currentAnalysis.status === 'RUNNING') {
-      logInterval = setInterval(fetchLogs, 2000);
-    }
-    return () => clearInterval(logInterval);
-  }, [currentAnalysis.status]);
+  usePolling(fetchLogs, 2000, currentAnalysis.status === 'RUNNING');
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300 pb-12">
+    <div className="space-y-6 pb-12">
       {/* Alert Error */}
       {error && (
-        <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start justify-between text-red-700 dark:text-red-500 text-sm animate-in shake shadow-sm">
+        <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start justify-between text-red-700 dark:text-red-500 text-sm shadow-sm">
           <div className="flex items-start space-x-3 flex-1">
             <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
             <div className="font-medium leading-relaxed">{error}</div>

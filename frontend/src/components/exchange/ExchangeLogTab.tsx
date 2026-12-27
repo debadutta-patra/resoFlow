@@ -14,7 +14,7 @@ export const ExchangeLogTab: React.FC<ExchangeLogTabProps> = ({
   analysis, logs, logContainerRef, fetchLogs,
 }) => {
   return (
-    <div className="space-y-4 animate-in fade-in">
+    <div className="space-y-4">
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 font-mono text-xs overflow-hidden flex flex-col h-[600px]">
         <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-4 shrink-0">
           <div className="flex items-center gap-3">

@@ -38,6 +38,8 @@ Pick CEST shows each residue's profile, I/I0 against offset, for every B1 field.
 
 - The major-state (**A**) position starts at the fitted peak position, drawn as a dotted line. Drag it, or click to re-pick, then press **Accept** to confirm.
 - To pick a minor state, arm it and click the dip. Click the pick-mode control to cycle states, or press ++a++ to ++f++ to arm a state directly. Most analyses use **A** and **B**.
+- A click places the pick exactly where you click. ++alt++ and click snaps it to the nearest dip minimum instead.
+- Drag over the profile to zoom in for a precise pick. The zoom stays while you pick; double-click to see the whole profile again.
 - Press ++n++ when no excited state is visible.
 - Use **Include Residue** to exclude or include a residue.
 

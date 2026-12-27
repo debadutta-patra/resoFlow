@@ -31,6 +31,7 @@ import {
   type RootInfo,
 } from '../lib/fileBrowser';
 import ModalDialog from './ModalDialog';
+import { isComposing } from '../lib/composing';
 
 interface BrowseResponse {
   path: string;
@@ -311,6 +312,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
    * results without first having to click the list.
    */
   const handleFilterKeyDown = (e: React.KeyboardEvent) => {
+    if (isComposing(e)) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       moveFocus(e.key === 'ArrowDown' ? 1 : -1);
@@ -384,6 +386,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
             value={pathInput}
             onChange={e => setPathInput(e.target.value)}
             onKeyDown={e => {
+              if (isComposing(e)) return;
               if (e.key === 'Enter') fetchDirectory(pathInput);
               if (e.key === 'Escape') {
                 e.preventDefault();
@@ -527,7 +530,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
           <div
             ref={listRef}
             tabIndex={0}
-            className="flex-1 overflow-y-auto p-2 bg-slate-50 dark:bg-slate-900/50 min-h-[300px] focus:outline-none"
+            className="flex-1 overflow-y-auto p-2 bg-slate-50 dark:bg-slate-900/50 min-h-[300px] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
           >
             {error ? (
               <div className="flex justify-center items-center h-full text-red-500 dark:text-red-500 text-sm p-4 text-center">
@@ -541,7 +544,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
               // Keep the previous listing on screen while the next one loads.
               <div className={`space-y-1 transition-opacity ${isLoading ? 'opacity-50' : ''}`}>
                 {isCreatingFolder && (
-                  <div className="flex items-center px-3 py-2 bg-blue-50/50 dark:bg-indigo-900/20 rounded-md border border-blue-200 dark:border-indigo-800/50 mb-2 animate-in slide-in-from-top-2 duration-200">
+                  <div className="flex items-center px-3 py-2 bg-blue-50/50 dark:bg-indigo-900/20 rounded-md border border-blue-200 dark:border-indigo-800/50 mb-2">
                     <div className="mr-3">
                       <FolderPlus className="w-5 h-5 text-blue-700 dark:text-indigo-500" />
                     </div>
@@ -551,6 +554,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
                       value={newFolderName}
                       onChange={e => setNewFolderName(e.target.value)}
                       onKeyDown={e => {
+                        if (isComposing(e)) return;
                         if (e.key === 'Enter') handleCreateFolder();
                         if (e.key === 'Escape') {
                           e.preventDefault();
@@ -717,7 +721,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
         <div className="flex space-x-3 shrink-0">
           <button
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none transition-colors"
+            className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors"
           >
             Cancel
           </button>
@@ -727,7 +731,7 @@ const FileBrowserModal: React.FC<FileBrowserModalProps> = ({
               !canConfirmHere ||
               (!selectedItemPath && (selectType === 'file' || !currentPath))
             }
-            className="px-4 py-2 flex items-center text-sm font-medium text-white bg-blue-600 dark:bg-indigo-600 border border-transparent rounded-lg hover:bg-blue-700 dark:hover:bg-indigo-700 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+            className="px-4 py-2 flex items-center text-sm font-medium text-white bg-blue-600 dark:bg-indigo-600 border border-transparent rounded-lg hover:bg-blue-700 dark:hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
           >
             <Check className="w-4 h-4 mr-2" />
             Select

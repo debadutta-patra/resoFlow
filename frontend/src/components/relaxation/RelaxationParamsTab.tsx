@@ -23,7 +23,7 @@ export const RelaxationParamsTab: React.FC<RelaxationParamsTabProps> = ({
   setUncertaintyMethod, nSamples, setNSamples, seed, setSeed, handleUpdateUseHeight,
 }) => {
   return (
-    <div className="space-y-12 max-w-2xl animate-in slide-in-from-bottom-2 duration-500">
+    <div className="space-y-12 max-w-2xl">
         <section>
              <div className="flex items-center space-x-2 mb-8">
                 <Settings className="w-5 h-5 text-indigo-800 dark:text-indigo-700" />

@@ -46,7 +46,7 @@ On **Experiments**:
 **Pick CEST** shows each residue's profile, I/I0 against offset, for all B1 fields.
 
 1. The major-state (A) position starts at the fitted peak position. Drag it or click to re-pick, then **Accept**.
-2. If a minor dip is visible, arm state B and click it. The keys `A` to `F` arm a state directly.
+2. If a minor dip is visible, arm state B and click it. The keys `A` to `F` arm a state directly. The pick lands where you click; hold `Alt` to snap it to the dip minimum.
 3. If no minor dip is visible, press `N` (no excited state). Exclude residues with unusable profiles.
 4. Use the **difference trace** (lowest B1 minus highest B1) to find weak minor dips.
 5. Optionally run the **one-state fit**. It fits each profile without exchange. Residues whose fitted R2 is unusually high are flagged, because a hidden minor dip often shows up as a broadened main dip.

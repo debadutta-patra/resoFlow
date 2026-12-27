@@ -13,6 +13,7 @@ import {
   type Problems,
 } from '../../lib/processing';
 import { CheckField, Group, More, Notice, NumberField, SelectField, TextField } from './fields';
+import { isComposing } from '../../lib/composing';
 
 interface Props {
   form: ConversionForm;
@@ -231,7 +232,7 @@ function TemperatureField({
     <div
       onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') commit();
+        if (e.key === 'Enter' && !isComposing(e)) commit();
       }}
     >
       <NumberField

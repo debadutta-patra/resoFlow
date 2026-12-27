@@ -5,6 +5,7 @@ import type { NucleusInfo } from '../../lib/experimentPlugin';
 import type { ParameterConfig } from '../../lib/parameterConfig';
 import Plot, { PLOT_COLORS } from '../Plot';
 import type { CestPick, CestProfile } from './types';
+import { offsetTitle } from '../../lib/plotTitles';
 
 interface CestProfileViewProps {
   picks: Record<string, CestPick>;
@@ -114,7 +115,7 @@ export const CestProfileView: React.FC<CestProfileViewProps> = ({
             ];
           })}
           layout={{
-            xaxis: { title: `¹⁵N Offset (${nucleusInfo?.unitLabel || 'ppm'})`, autorange: 'reversed' },
+            xaxis: { title: offsetTitle(nucleusInfo?.unitLabel), autorange: 'reversed' },
             yaxis: { title: 'I / I₀', autorange: true },
             margin: { l: 60, r: 30, t: 38, b: 45 },
             legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.2 },
@@ -199,7 +200,7 @@ export const CestProfileView: React.FC<CestProfileViewProps> = ({
             };
           })}
           layout={{
-            xaxis: { title: `¹⁵N Offset (${nucleusInfo?.unitLabel || 'ppm'})`, autorange: 'reversed' },
+            xaxis: { title: offsetTitle(nucleusInfo?.unitLabel), autorange: 'reversed' },
             yaxis: { title: 'Residual (σ)', range: [-3.5, 3.5], zeroline: true, zerolinecolor: '#94a3b8' },
             margin: { l: 60, r: 30, t: 10, b: 40 },
             shapes: [

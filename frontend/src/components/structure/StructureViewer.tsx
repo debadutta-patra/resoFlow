@@ -18,6 +18,7 @@ import type { MappedResidue } from '../../lib/structureViewer';
 import type { Structure3DHandle } from './Structure3D';
 import type { CameraSpec } from '../../lib/viewSpec';
 import ModalDialog from '../ModalDialog';
+import { isComposing } from '../../lib/composing';
 
 const LazyStructure3DComponent = React.lazy(() => 
   import('./Structure3D').then(mod => ({ default: mod.Structure3D }))
@@ -520,7 +521,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
               value={fetchId}
               onChange={e => setFetchId(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Enter') handleFetch();
+                if (e.key === 'Enter' && !isComposing(e)) handleFetch();
               }}
               placeholder={fetchSource === 'rcsb' ? '9jmt' : 'P12345'}
               className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"

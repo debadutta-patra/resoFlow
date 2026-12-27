@@ -256,7 +256,7 @@ export const CpmgModuleSelector: React.FC<CpmgModuleSelectorProps> = ({
   const selectedDef = CPMG_MODULES.find((m) => m.id === selectedParentId) || CPMG_MODULES[0];
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-4">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">

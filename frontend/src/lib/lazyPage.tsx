@@ -2,7 +2,7 @@ import React, { Suspense, lazy, type ComponentType } from 'react';
 
 const Loading: React.FC = () => (
   <div role="status" aria-label="Loading page" className="flex justify-center items-center min-h-[400px]">
-    <div className="animate-spin motion-reduce:animate-none rounded-full h-8 w-8 border-b-2 border-indigo-600" />
+    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" />
   </div>
 );
 

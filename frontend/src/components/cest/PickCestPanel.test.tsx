@@ -96,7 +96,7 @@ describe('PickCestPanel', () => {
   it('labels axes and fields correctly and draws raw data as markers only', () => {
     render(<Harness />);
     const p = mainPlot();
-    expect(p.layout.xaxis.title).toBe('15N offset (ppm)');
+    expect(p.layout.xaxis.title).toBe('¹⁵N offset (ppm)');
     expect(p.layout.yaxis.title).toBe('I/I0');
     expect(dataTraces().map((t: any) => t.name)).toEqual(['600 MHz, B1 = 67 Hz', '600 MHz, B1 = 25 Hz']);
     for (const t of dataTraces()) expect(t.mode).toBe('markers');
@@ -105,13 +105,56 @@ describe('PickCestPanel', () => {
     expect(dataTraces()[1].error_y).toBeUndefined();
   });
 
-  it('click snaps to the dip minimum; Alt-click does not', () => {
+  it('click places the pick in place; Alt-click snaps to the dip minimum', () => {
     render(<Harness />);
     click({ points: [{ x: 117.5 }] });
-    expect(state().picks['10N'].cs_a).toBeCloseTo(117.73, 1);
+    expect(state().picks['10N'].cs_a).toBe(117.5);
     expect(state().mode).toBe('cs_b');
-    click({ points: [{ x: 119.31 }], event: { altKey: true } });
-    expect(state().picks['10N'].cs_b).toBe(119.31);
+    click({ points: [{ x: 117.5 }], event: { altKey: true } });
+    expect(state().picks['10N'].cs_b).toBeCloseTo(117.73, 1);
+  });
+
+  it('picks between the data points', () => {
+    render(<Harness />);
+    expect(mainPlot().layout.clickanywhere).toBe(true);
+    click({ points: [], xaxes: [{ p2c: () => 118.234, _offset: 0 }], event: { pointerX: 10 } });
+    expect(state().picks['10N'].cs_a).toBe(118.234);
+  });
+
+  /** The click event Plotly sends from the element that was pressed: the plot area or a pick line. */
+  const pressed = (layer: 'nsewdrag' | 'shapelayer', init: MouseEventInit) => {
+    const graph = document.createElement('div');
+    graph.className = 'js-plotly-plot';
+    Object.assign(graph, { _fullLayout: { xaxis: { p2c: () => 117.5, _offset: 0 } } });
+    const el = document.createElement('div');
+    el.className = layer;
+    graph.appendChild(el);
+    screen.getByTestId('pick-plot').appendChild(graph);
+    fireEvent.click(el, init);
+    graph.remove();
+  };
+
+  it('a double click only resets the zoom, and leaves no pick behind', () => {
+    render(<Harness initialPicks={{ '10N': { cs_a: 118 } }} />);
+    const zoom = () => mainPlot().layout.xaxis.uirevision;
+    const before = zoom();
+    click({ points: [{ x: 117.5 }], event: { altKey: false, detail: 1 } });
+    pressed('nsewdrag', { detail: 1 });
+    expect(state().picks['10N'].cs_a).toBe(117.5);
+    expect(zoom()).toBe(before); // a pick keeps the zoom
+    click({ points: [{ x: 117.5 }], event: { altKey: false, detail: 2 } });
+    pressed('nsewdrag', { detail: 2 });
+    expect(state().picks['10N']).toEqual({ cs_a: 118 });
+    expect(state().mode).toBe('cs_a');
+    expect(zoom()).not.toBe(before);
+  });
+
+  it('Alt-click on a pick line snaps too; a plain click there does nothing', () => {
+    render(<Harness />);
+    pressed('shapelayer', { detail: 1 });
+    expect(state().picks).toEqual({});
+    pressed('shapelayer', { detail: 1, altKey: true });
+    expect(state().picks['10N'].cs_a).toBeCloseTo(117.73, 1);
   });
 
   it('uses the click clientX and graph scale instead of a stale Plotly pointerX', () => {
@@ -124,7 +167,7 @@ describe('PickCestPanel', () => {
     const target = { closest: vi.fn(() => graph) };
     click({
       points: [{ x: 124, xaxis: { p2c, _offset: 50 } }],
-      event: { clientX: 225, pointerX: 150, target, altKey: true },
+      event: { clientX: 225, pointerX: 150, target, altKey: false },
     });
     expect(p2c).toHaveBeenCalledWith(200);
     expect(state().picks['10N'].cs_a).toBe(117.31);
@@ -240,7 +283,7 @@ describe('PickCestPanel', () => {
     render(<Harness initialPicks={{ '10N': { cs_a: 118, cs_b: 117 } }} onChangeModel={onChangeModel} />);
     fireEvent.click(screen.getByRole('button', { name: /\+ Add state C/ }));
     expect(state().mode).toBe('cs_c');
-    click({ points: [{ x: 120.5 }], event: { altKey: true } });
+    click({ points: [{ x: 120.5 }] });
     expect(state().picks['10N'].cs_c).toBe(120.5);
     expect(screen.getByTestId('delta-varpi-cs_c').textContent).toContain('Δϖ_AC +2.500 ppm');
     // Cycling now covers A → B → C.

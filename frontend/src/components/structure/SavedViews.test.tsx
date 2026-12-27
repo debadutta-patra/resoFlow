@@ -42,6 +42,20 @@ describe('SavedViews', () => {
     expect(input.value).toBe('');
   });
 
+  it('leaves the Enter that accepts composed text to the input method', () => {
+    const onSave = vi.fn();
+    render(
+      <SavedViews savedViews={[]} onSave={onSave} onApply={vi.fn()} onDelete={vi.fn()} onReset={vi.fn()} />
+    );
+    const input = screen.getByPlaceholderText('Name this view');
+    fireEvent.change(input, { target: { value: '図' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 }); // Safari
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    expect(onSave).toHaveBeenCalledWith('図');
+  });
+
   it('saves on Enter', () => {
     const onSave = vi.fn();
     render(

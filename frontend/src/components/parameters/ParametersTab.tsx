@@ -169,7 +169,7 @@ export const ParametersTab: React.FC<ParametersTabProps> = ({
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in">
+    <div className="space-y-6">
       <ChemexTabHeader
         icon={<Sliders className="w-5 h-5 text-blue-700" />}
         title="ChemEx Parameters Configuration"
@@ -299,7 +299,7 @@ export const ParametersTab: React.FC<ParametersTabProps> = ({
           <button
             type="button"
             onClick={() => setShowResync(true)}
-            className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs shadow-xs flex items-center gap-1"
+            className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg text-xs flex items-center gap-1"
           >
             <RefreshCw className="w-3 h-3" />
             <span>Review Diff & Re-sync</span>

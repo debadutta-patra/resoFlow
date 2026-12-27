@@ -18,7 +18,7 @@ export default function RunBadge({ run }: { run: ProcessingRun }) {
       {tone === 'busy' && (
         <span
           aria-hidden
-          className="animate-spin rounded-full h-3 w-3 border-b-2 border-current motion-reduce:animate-none"
+          className="animate-spin rounded-full h-3 w-3 border-b-2 border-current"
         />
       )}
       {text}

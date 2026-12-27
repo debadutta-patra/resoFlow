@@ -16,7 +16,7 @@ export const KineticsCards: React.FC<KineticsCardsProps> = ({ results, selectedS
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 tabular-nums">
       {/* Card 1: k_ex (ab) */}
-      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80">
         <div className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
           k_ex (ab)
         </div>
@@ -26,7 +26,7 @@ export const KineticsCards: React.FC<KineticsCardsProps> = ({ results, selectedS
       </div>
 
       {/* Card 2: p_b */}
-      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80">
         <div className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
           p_b
         </div>
@@ -36,7 +36,7 @@ export const KineticsCards: React.FC<KineticsCardsProps> = ({ results, selectedS
       </div>
 
       {/* Card 3: k_ab */}
-      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80">
         <div className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
           k_ab (forward)
         </div>
@@ -46,7 +46,7 @@ export const KineticsCards: React.FC<KineticsCardsProps> = ({ results, selectedS
       </div>
 
       {/* Card 4: k_ba */}
-      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80">
         <div className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
           k_ba (backward)
         </div>
@@ -56,7 +56,7 @@ export const KineticsCards: React.FC<KineticsCardsProps> = ({ results, selectedS
       </div>
 
       {/* Card 5: τ_B (Excited state lifetime, resoFlow-derived) */}
-      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-indigo-200 dark:border-indigo-800/70 shadow-xs relative">
+      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-indigo-200 dark:border-indigo-800/70 relative">
         <div className="flex items-center justify-between gap-1 mb-1">
           <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase tracking-wider">
             τ_B (Lifetime)
@@ -74,7 +74,7 @@ export const KineticsCards: React.FC<KineticsCardsProps> = ({ results, selectedS
       </div>
 
       {/* Card 6: Reduced χ² */}
-      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80">
         <div className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
           Reduced χ²
         </div>
@@ -84,7 +84,7 @@ export const KineticsCards: React.FC<KineticsCardsProps> = ({ results, selectedS
       </div>
 
       {/* Card 7: Overall χ² */}
-      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+      <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80">
         <div className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
           Overall χ²
         </div>
@@ -100,7 +100,7 @@ export const KineticsCards: React.FC<KineticsCardsProps> = ({ results, selectedS
 
       {/* Card 8: AIC (if available) */}
       {statistics.aic != null && (
-        <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-xs">
+        <div className="bg-white dark:bg-slate-900/80 px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-700/80">
           <div className="text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1">
             AIC (Akaike)
           </div>

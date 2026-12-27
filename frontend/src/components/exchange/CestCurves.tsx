@@ -3,6 +3,7 @@ import { nearestResiduals } from '../../lib/chemexResults';
 import type { ExchangeExperiment } from '../../lib/exchangeResults';
 import type { NucleusInfo } from '../../lib/experimentPlugin';
 import Plot, { PLOT_COLORS } from '../Plot';
+import { offsetTitle } from '../../lib/plotTitles';
 
 interface CestCurvesProps {
   fieldColors: Record<string, string>;
@@ -68,7 +69,7 @@ export const CestCurves: React.FC<CestCurvesProps> = ({ fieldColors, nucleusInfo
             ];
           })}
           layout={{
-            xaxis: { title: `¹⁵N Offset (${nucleusInfo?.unitLabel || 'ppm'})`, autorange: 'reversed' },
+            xaxis: { title: offsetTitle(nucleusInfo?.unitLabel), autorange: 'reversed' },
             yaxis: { title: 'I / I₀', autorange: true },
             margin: { l: 60, r: 30, t: 25, b: 45 },
             legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.25 },
@@ -147,7 +148,7 @@ export const CestCurves: React.FC<CestCurvesProps> = ({ fieldColors, nucleusInfo
             };
           })}
           layout={{
-            xaxis: { title: `¹⁵N Offset (${nucleusInfo?.unitLabel || 'ppm'})`, autorange: 'reversed' },
+            xaxis: { title: offsetTitle(nucleusInfo?.unitLabel), autorange: 'reversed' },
             yaxis: { title: 'Res. (σ)', autorange: true, range: [-3.5, 3.5], zeroline: true, zerolinecolor: '#94a3b8' },
             margin: { l: 60, r: 30, t: 10, b: 35 },
             paper_bgcolor: 'transparent',

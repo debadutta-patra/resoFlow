@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { numericDraftOf as show, parseNumericDraft } from '../../lib/numericDraft';
+import { isComposing } from '../../lib/composing';
 
 export interface NumericFieldProps {
   value: number | undefined | null;
@@ -75,6 +76,7 @@ export const NumericField: React.FC<NumericFieldProps> = ({
         commit();
       }}
       onKeyDown={e => {
+        if (isComposing(e)) return;
         if (e.key === 'Enter') {
           commit();
           skipCommit.current = true; // the blur below must not commit a second time

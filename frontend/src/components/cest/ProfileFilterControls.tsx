@@ -108,7 +108,7 @@ export const ProfileFilterControls: React.FC<ProfileFilterControlsProps> = ({
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs space-y-5">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Filter className="w-4 h-4 text-emerald-800 dark:text-emerald-500" />
@@ -177,7 +177,7 @@ export const ProfileFilterControls: React.FC<ProfileFilterControlsProps> = ({
                       onClick={() => setActiveSpectrumId(s.id)}
                       className={`px-2 py-1 text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
                         isActive
-                          ? "bg-blue-600 text-white font-semibold shadow-xs"
+                          ? "bg-blue-600 text-white font-semibold"
                           : "bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
                       }`}
                     >
