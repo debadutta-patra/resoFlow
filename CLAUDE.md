@@ -47,6 +47,7 @@ Deployed stack: `./containers/build.sh && resoflow restart` (Podman; `restart` r
 - Frontend state = React Context only (Auth/Runs/Theme); HTTP via `services/api.ts`.
 - `PascalCase.tsx`, `camelCase.ts`, colocated `*.test.ts(x)`; `snake_case.py`, `tests/test_*.py`.
 - New experiments register an `ExperimentPlugin`, never branches in shared components.
+- Pages load through `lib/lazyPage.tsx` (only sign-in, registration and dashboard are eager); copy with `CopyButton`/`copyText`, never `navigator.clipboard` (absent over plain HTTP); every page calls `usePageTitle` and adds no second `<main>`.
 
 ## Structure viewer invariants
 - **ViewSpec is canonical.** It is persisted per project (`projects.settings.structure_viewer.view_spec` + `saved_views`); the flat `ViewerSettings` the components read is *derived* via `settingsFromViewSpec`. Never persist both shapes; legacy flat keys are migrated on read only.

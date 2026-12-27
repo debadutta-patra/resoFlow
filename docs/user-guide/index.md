@@ -2,6 +2,12 @@
 
 One page per screen or task in the resoFlow web app. Each page says what the screen is for, how to use it, and where to read the science behind it.
 
+## Getting around
+
+- The sidebar leads to the dashboard, the runs and the sections of the open project. On a phone it is behind the menu button.
+- Each browser tab is named after its page: the project, spectrum, analysis or run. This tells several open analyses apart.
+- With the keyboard, the first press of ++tab++ on a page offers **Skip to main content**, which passes over the sidebar.
+
 ## Working with data
 
 | Page | Use it to |
