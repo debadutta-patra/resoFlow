@@ -5,7 +5,8 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, ChevronUp, Copy, Download, FileCode, GitCompare, Loader2, XCircle } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, Download, FileCode, GitCompare, Loader2, XCircle } from 'lucide-react';
+import { CopyButton } from '../CopyButton';
 import { downloadText } from '../chemex/TomlEditorParts';
 import { diffStats, lineDiff } from '../../lib/textDiff';
 
@@ -74,18 +75,13 @@ export const MethodTomlPanel: React.FC<MethodTomlPanelProps> = ({
             <GitCompare className="w-3.5 h-3.5" />
             <span>Diff vs last run</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard?.writeText(toml);
-              onCopied?.('Copied method.toml to clipboard');
-            }}
+          <CopyButton
+            text={toml}
+            onCopied={() => onCopied?.('Copied method.toml to clipboard')}
             className={btn}
             title="Copy TOML"
-            aria-label="Copy method.toml"
-          >
-            <Copy className="w-3.5 h-3.5" />
-          </button>
+            ariaLabel="Copy method.toml"
+          />
           <button type="button" onClick={() => downloadText(toml, downloadName)} className={btn} title="Download method.toml" aria-label="Download method.toml">
             <Download className="w-3.5 h-3.5" />
           </button>

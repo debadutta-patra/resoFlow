@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
 import NewRunDialog from '../components/processing/NewRunDialog';
@@ -13,6 +14,7 @@ const POLL_MS = 3000;
 
 const ProcessingRuns: React.FC = () => {
   const { projectUuid = '' } = useParams<{ projectUuid: string }>();
+  usePageTitle('Raw data processing');
   const navigate = useNavigate();
   const [runs, setRuns] = useState<ProcessingRun[] | null>(null);
   const [error, setError] = useState('');

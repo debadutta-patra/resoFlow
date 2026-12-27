@@ -1,20 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
 import {
   ArrowLeft,
   Download,
   FileText,
+  Check,
   Printer,
   Code,
   AlertCircle,
   Loader2,
-  Copy,
-  Check,
   Palette,
   FolderArchive,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { CopyButton } from '../components/CopyButton';
 
 interface PaletteOption {
   id: string;
@@ -82,6 +83,7 @@ const AnalysisReport: React.FC = () => {
   useAuth();
 
   const [analysis, setAnalysis] = useState<any>(null);
+  usePageTitle(analysis ? `Report: ${analysis.name}` : null);
   const [htmlContent, setHtmlContent] = useState<string>('');
   const [jsonContent, setJsonContent] = useState<any>(null);
   const [activeView, setActiveView] = useState<'html' | 'json'>('html');
@@ -98,7 +100,6 @@ const AnalysisReport: React.FC = () => {
   // Async PDF generation states
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportMessage, setExportMessage] = useState<string>('');
-  const [copiedJson, setCopiedJson] = useState(false);
 
   // Async Plots export states
   const [isExportingPlots, setIsExportingPlots] = useState(false);
@@ -427,14 +428,6 @@ const AnalysisReport: React.FC = () => {
     }
   };
 
-  const handleCopyJson = () => {
-    if (jsonContent) {
-      navigator.clipboard.writeText(JSON.stringify(jsonContent, null, 2));
-      setCopiedJson(true);
-      setTimeout(() => setCopiedJson(false), 2000);
-    }
-  };
-
   if (isLoading) {
     return (
       <div className="flex flex-col justify-center items-center min-h-[600px] gap-3 text-slate-700 dark:text-slate-200">
@@ -718,22 +711,12 @@ const AnalysisReport: React.FC = () => {
                 <span className="text-slate-900 dark:text-slate-200 font-sans text-xs">
                   Canonical ReportModel serialized via <code className="text-indigo-800 dark:text-indigo-500">to_dict()</code> (WeasyPrint Spec §9)
                 </span>
-                <button
-                  onClick={handleCopyJson}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded text-xs transition-colors"
-                >
-                  {copiedJson ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-500" />
-                      <span className="text-emerald-800 dark:text-emerald-500">Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy JSON</span>
-                    </>
-                  )}
-                </button>
+                <CopyButton
+                  text={() => JSON.stringify(jsonContent, null, 2)}
+                  label="Copy JSON"
+                  disabled={!jsonContent}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded text-xs transition-colors disabled:opacity-50"
+                />
               </div>
               <pre className="p-4 bg-slate-950 rounded-xl overflow-x-auto border border-slate-800 leading-relaxed">
                 {jsonContent ? JSON.stringify(jsonContent, null, 2) : 'No JSON data available'}

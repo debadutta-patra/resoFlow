@@ -4,8 +4,10 @@ import api from '../services/api';
 import { apiErrorText } from '../lib/processing';
 import { Atom, CheckCircle2 } from 'lucide-react';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const Register: React.FC = () => {
+  usePageTitle('Create an account');
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
@@ -40,7 +42,7 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors duration-200 relative">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors duration-200 relative">
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
@@ -50,9 +52,9 @@ const Register: React.FC = () => {
             <Atom className="text-white w-8 h-8" />
           </div>
         </div>
-        <h2 className="mt-2 text-center text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+        <h1 className="mt-2 text-center text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           Create an Account
-        </h2>
+        </h1>
         <p className="mt-2 text-center text-sm text-slate-900 dark:text-slate-200">
           Join the platform for NMR relaxation analysis
         </p>
@@ -65,7 +67,7 @@ const Register: React.FC = () => {
               <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-500 mb-4">
                 <CheckCircle2 className="w-8 h-8" />
               </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white">Registration Successful!</h3>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">Registration Successful!</h2>
               <p className="text-sm text-slate-900 dark:text-slate-200">
                 Your account has been created and is currently <strong>pending administrative approval</strong>.
               </p>
@@ -99,6 +101,7 @@ const Register: React.FC = () => {
                     id="fullName"
                     name="fullName"
                     type="text"
+                    autoComplete="name"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
@@ -116,6 +119,8 @@ const Register: React.FC = () => {
                     id="email"
                     name="email"
                     type="email"
+                    autoComplete="username"
+                    spellCheck={false}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -133,6 +138,7 @@ const Register: React.FC = () => {
                     id="password"
                     name="password"
                     type="password"
+                    autoComplete="new-password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -150,6 +156,7 @@ const Register: React.FC = () => {
                     id="confirmPassword"
                     name="confirmPassword"
                     type="password"
+                    autoComplete="new-password"
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
@@ -182,7 +189,7 @@ const Register: React.FC = () => {
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

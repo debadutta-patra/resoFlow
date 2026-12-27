@@ -72,6 +72,8 @@ journalctl --user -u resoflow-api -n 50
 
 Check the API logs specifically: if a migration fails, uvicorn never starts and the unit will restart in a loop. That log is where the reason appears.
 
+Browser tabs that were open during the update still run the old version. Ask users to reload them: a page they had not opened before may otherwise say `This page could not be loaded`, with a **Reload** button.
+
 ## 6. Disk reclaimed automatically
 
 `build.sh` tags every image with a git-describe version as well as `:latest`, and the multi-stage builds orphan their intermediate layers, so an update used to leave several gigabytes of superseded images behind. That cleanup now runs by itself, at each of the three points where images are replaced:

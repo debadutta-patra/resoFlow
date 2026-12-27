@@ -1,17 +1,15 @@
 import React from 'react';
-import { Check, Copy } from 'lucide-react';
+import { CopyButton } from '../CopyButton';
 import type { RelaxationAnalysis } from './types';
 
 interface RelaxationLogTabProps {
   currentAnalysis: RelaxationAnalysis;
   logs: string;
-  copiedLogs: boolean;
-  handleCopyLogs: () => void;
 }
 
 /** Output of the fitting run. */
 export const RelaxationLogTab: React.FC<RelaxationLogTabProps> = ({
-  currentAnalysis, logs, copiedLogs, handleCopyLogs,
+  currentAnalysis, logs,
 }) => {
   return (
     <div className="animate-in slide-in-from-bottom-2 duration-500">
@@ -28,13 +26,11 @@ export const RelaxationLogTab: React.FC<RelaxationLogTabProps> = ({
                 </div>
                 <div className="flex items-center space-x-3">
                     {logs && (
-                        <button
-                            onClick={handleCopyLogs}
+                        <CopyButton
+                            text={logs}
+                            label="Copy Log"
                             className="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-900 dark:text-slate-200 rounded-lg text-xs flex items-center gap-1.5 transition-colors"
-                        >
-                            {copiedLogs ? <Check className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                            <span>{copiedLogs ? 'Copied' : 'Copy Log'}</span>
-                        </button>
+                        />
                     )}
                     <span className="text-emerald-500/40 text-[10px] font-black tracking-[0.2em] flex items-center">
                         <div className="w-1 h-1 bg-emerald-500 rounded-full mr-3 animate-ping"></div>

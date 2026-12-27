@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useUserRuns } from '../context/RunsContext';
+import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
 import CreateProjectModal from '../components/CreateProjectModal';
 import ImportProjectModal from '../components/ImportProjectModal';
@@ -33,6 +34,7 @@ interface DashboardData {
 }
 
 const Dashboard: React.FC = () => {
+  usePageTitle('Dashboard');
   const { user } = useAuth();
   const { setRunsFromDashboard } = useUserRuns();
   const [data, setData] = useState<DashboardData | null>(null);
@@ -123,7 +125,7 @@ const Dashboard: React.FC = () => {
 
   return (
     <div className="bg-slate-50 dark:bg-slate-900 transition-colors duration-200">
-      <main className="mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-7xl">
+      <div className="mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 max-w-7xl">
         
         {/* Header Section */}
         <div className="flex sm:flex-row flex-col sm:items-center justify-between gap-4">
@@ -181,7 +183,7 @@ const Dashboard: React.FC = () => {
           </div>
 
         </div>
-      </main>
+      </div>
 
       {/* Modals */}
       <CreateProjectModal 

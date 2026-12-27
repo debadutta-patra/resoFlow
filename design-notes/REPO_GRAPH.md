@@ -215,7 +215,8 @@ graph TD
     mainx --> plugins --> reg
     app --> auth --> api
     app --> runs --> api
-    app --> dash & proj & spec & det & rep & adm
+    app --> dash
+    app -.->|lib/lazyPage| proj & spec & det & rep & adm
     det --> am & cest & cpmg & exch
     cest & cpmg & exch --> editors
     cest & cpmg & exch --> plugins
@@ -232,10 +233,10 @@ graph TD
     cest & cpmg & exch --> chemexui["components/chemex/*<br/>results header · cards · residue table · log"]
     am --> amsub["components/relaxation/*"]
     det --> sdm["components/SdmAnalysisManager"] --> sdmsub["components/sdm/*"]
-    app --> sview --> sui
+    app -.-> sview --> sui
     sui --> vspec & scol & sside & api
     sui -.-> molstar["molstar 5.x<br/>(lazy chunk)"]
-    app --> proc --> procui["components/processing/*<br/>forms · log · SpectrumPanel"] --> api
+    app -.-> proc --> procui["components/processing/*<br/>forms · log · SpectrumPanel"] --> api
     procui --> proclib["lib/processing · spexProvider"]
     procui -.-> spexv["@spex/viewer (vendored)<br/>(lazy chunk)"]
 ```
@@ -253,7 +254,7 @@ graph TD
 | `backend/app/database.py` | `engine`, `SessionLocal`, `Base`, `get_db`, `init_db` | env `DATABASE_URL` | models, routers, tasks |
 | `backend/app/security.py` | `get_current_user`, `create_access_token`, `verify_password`, `get_password_hash`, `dummy_password_hash`, `SECRET_KEY` (validates `User.token_version`) | env `SECRET_KEY`, `models` | every router, `zip_export` |
 | `frontend/src/main.tsx` | — | `ThemeProvider`, plugin side-effect imports | Vite |
-| `frontend/src/App.tsx` | `App` | `AuthProvider`, `RunsProvider`, pages | `main.tsx` |
+| `frontend/src/App.tsx` | `App` | `AuthProvider`, `RunsProvider`, `Login`/`Register`/`Dashboard`; the other pages through `lib/lazyPage` (one chunk each) | `main.tsx` |
 
 ### 2.2 Routers (all under `backend/app/routers/`)
 
@@ -407,6 +408,9 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `components/chemex/{ResultsHeader,KineticsCards,ResidueResultsTable,StepNotReached,RunLogPanel}.tsx` | Results and log parts shared by the ChemEx pages; `styles.ts` holds their class strings and run status colours | `lib/chemexResults`, `hooks/useResultsView` | CEST and exchange results tabs; `RunLogPanel` CEST and CPMG |
 | `lib/chemexResults.ts` / `exchangeResults.ts` | `selectStep`, `stepKinetics`, `orderedResidues`, `residueShifts`, `nearestResiduals`; telling CEST from CPMG experiments and reading CPMG curves | `spinSystem`, `uncertaintyFormatter` | `chemex/*`, `cest/*`, `exchange/*` |
 | `hooks/useAnalysisIcons.ts` | Tab icons for the current theme | `useTheme` | analysis managers |
+| `lib/lazyPage.tsx` | `lazyPage`: a page fetched when first opened, with a spinner and a *Reload* message when its files are gone | React `lazy` | `App.tsx` |
+| `components/CopyButton.tsx` / `lib/clipboard.ts` | `CopyButton` (shows and announces the outcome), `copyText` (Clipboard API, else `execCommand` for plain HTTP) | — | log and TOML panels, report page, `structure/ExportMenu` |
+| `hooks/usePageTitle.ts` | `usePageTitle`: names the browser tab | — | every page |
 | `components/Plot.tsx` | themed `Plot` wrapper, `PLOT_COLORS` | react-plotly, `useTheme` | every chart |
 | `pages/StructureViewer.tsx` | Structure page (`/projects/:p/structure`), sized to the space below the two navbars | `components/structure/StructureViewer` | `App.tsx` |
 | `components/structure/StructureViewer.tsx` | Orchestrator: file/analysis/step/metric pickers, comparison pane, two-way selection, hover card, sequence track, chart, table, control stack | all `components/structure/*`, `hooks/useStructureViewer` | page |

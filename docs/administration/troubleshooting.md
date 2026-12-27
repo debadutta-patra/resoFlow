@@ -35,4 +35,6 @@ Start with `resoflow status`, which reports the services, the containers and whe
 | The **Structure** tab is missing | `RESOFLOW_ENABLE_STRUCTURE_VIEWER` is not `true`. Set it in `~/.config/resoflow/resoflow.env` and run `resoflow restart`. |
 | Spectral density R_ex controls are missing | Expected: `RESOFLOW_ENABLE_EXPERIMENTAL_SDM_REX` is off by default. See [Configuration](configuration.md#feature-flags). |
 | A user cannot sign in after registering | New accounts are inactive until an administrator activates them. See [Users and approvals](users-and-approvals.md). |
+| `This page could not be loaded` | resoFlow was updated while the tab was open, or the server cannot be reached. Choose **Reload**. If the message comes back, check `resoflow status`. |
+| A copy button says **Copy failed** | The browser refused access to the clipboard. Allow it for this site in the browser's settings, or download the file instead where the page offers it. |
 | ChemEx fits never start | Check the worker: `resoflow logs worker`. On macOS, ChemEx containers are a known rough edge because the Podman socket path does not exist inside the VM. See [Execution backends](execution-backends.md). |

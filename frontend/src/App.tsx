@@ -7,16 +7,18 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import { AdminRoute } from './components/AdminRoute';
-import AdminDashboard from './pages/AdminDashboard';
-import ProjectDetails from './pages/ProjectDetails';
-import SpectraAnalysis from './pages/SpectraAnalysis';
-import AnalysisDetails from './pages/AnalysisDetails';
-import AnalysisReport from './pages/AnalysisReport';
-import StructureViewerPage from './pages/StructureViewer';
-import ProcessingRuns from './pages/ProcessingRuns';
-import ProcessingRunPage from './pages/ProcessingRun';
 import Layout from './components/Layout';
 import { SignInAgain } from './components/SignInAgain';
+import { lazyPage } from './lib/lazyPage';
+
+const AdminDashboard = lazyPage(() => import('./pages/AdminDashboard'));
+const ProjectDetails = lazyPage(() => import('./pages/ProjectDetails'));
+const SpectraAnalysis = lazyPage(() => import('./pages/SpectraAnalysis'));
+const AnalysisDetails = lazyPage(() => import('./pages/AnalysisDetails'));
+const AnalysisReport = lazyPage(() => import('./pages/AnalysisReport'));
+const StructureViewerPage = lazyPage(() => import('./pages/StructureViewer'));
+const ProcessingRuns = lazyPage(() => import('./pages/ProcessingRuns'));
+const ProcessingRunPage = lazyPage(() => import('./pages/ProcessingRun'));
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isLoading } = useAuth();

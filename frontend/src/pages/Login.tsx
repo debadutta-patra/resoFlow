@@ -4,8 +4,10 @@ import { useAuth } from '../context/AuthContext';
 import { signIn } from '../services/signIn';
 import { Atom } from 'lucide-react';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { usePageTitle } from '../hooks/usePageTitle';
 
 const Login: React.FC = () => {
+  usePageTitle('Sign in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -30,7 +32,7 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors duration-200 relative">
+    <main className="min-h-screen bg-slate-50 dark:bg-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 transition-colors duration-200 relative">
       <div className="absolute top-4 right-4">
         <ThemeToggle />
       </div>
@@ -40,9 +42,9 @@ const Login: React.FC = () => {
             <Atom className="text-white w-8 h-8" />
           </div>
         </div>
-        <h2 className="mt-2 text-center text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+        <h1 className="mt-2 text-center text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
           resoFlow Platform
-        </h2>
+        </h1>
         <p className="mt-2 text-center text-sm text-slate-900 dark:text-slate-200">
           Sign in to your Structural Biology workspace
         </p>
@@ -70,6 +72,8 @@ const Login: React.FC = () => {
                   id="email"
                   name="email"
                   type="email"
+                  autoComplete="username"
+                  spellCheck={false}
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -87,6 +91,7 @@ const Login: React.FC = () => {
                   id="password"
                   name="password"
                   type="password"
+                  autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -124,7 +129,7 @@ const Login: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

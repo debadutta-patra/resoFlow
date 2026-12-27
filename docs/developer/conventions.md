@@ -30,6 +30,9 @@ These rules come from `CLAUDE.md` at the repository root. Each one exists becaus
 | State is React Context only (Auth, Runs, Theme); HTTP goes through `services/api.ts` | One place for auth headers, errors and base URLs |
 | A hook effect must not depend on a callback whose identity changes with loaded data | Otherwise the fetch re-runs forever. Split mount effects from data-dependent ones |
 | Bare Tailwind text colours must pass WCAG AA in both themes | Run `python3 dev/contrast_audit.py --fix` and keep it at zero failures |
+| Pages other than sign-in, registration and the dashboard are imported through `lib/lazyPage.tsx` in `App.tsx` | An ordinary import puts Plotly back into the file that everyone downloads before signing in |
+| Copy with `components/CopyButton.tsx`, or `copyText` in `lib/clipboard.ts` | `navigator.clipboard` does not exist over plain HTTP (`--lan`), so calling it directly fails there |
+| A page names its tab with `usePageTitle`, has one `<h1>`, and adds no `<main>` inside `Layout` | Screen readers and people with many tabs rely on them; `Layout` already has the `<main>` |
 
 ## Structure viewer
 

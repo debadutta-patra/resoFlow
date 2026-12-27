@@ -5,8 +5,9 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ChevronDown, ChevronUp, Code, Copy, Download, FileCode, GitCompare, Info } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, Code, Download, FileCode, GitCompare, Info } from 'lucide-react';
 import { diffStats, lineDiff } from '../../lib/textDiff';
+import { CopyButton } from '../CopyButton';
 
 export const chemexInputCls =
   'w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 dark:text-slate-200';
@@ -224,18 +225,13 @@ export const TomlPreviewStrip: React.FC<{
               <span>Diff vs last committed run</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard.writeText(toml);
-              onCopied?.(`Copied ${fileName} to clipboard`);
-            }}
-            className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700 shadow-2xs"
+          <CopyButton
+            text={toml}
+            label="Copy"
+            onCopied={() => onCopied?.(`Copied ${fileName} to clipboard`)}
             title="Copy TOML to clipboard"
-          >
-            <Copy className="w-3.5 h-3.5" />
-            <span>Copy</span>
-          </button>
+            className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700 shadow-2xs"
+          />
           <button
             type="button"
             onClick={() => downloadText(toml, downloadName)}
