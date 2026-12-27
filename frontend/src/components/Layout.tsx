@@ -25,6 +25,7 @@ import { ThemeToggle } from './ThemeToggle';
 import HelpLink from './HelpLink';
 import ChangePasswordModal from './ChangePasswordModal';
 import { RunsPanel } from './dashboard/RunsPanel';
+import ModalDialog from './ModalDialog';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -67,6 +68,15 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
     setManualCollapsed(null);
     setMobileMenuOpen(false);
   }, [workbench]);
+
+  // Wider than the menu is for (`md`), for instance after turning a tablet: the sidebar takes over.
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const wide = window.matchMedia('(min-width: 768px)');
+    const close = () => setMobileMenuOpen(false);
+    wide.addEventListener('change', close);
+    return () => wide.removeEventListener('change', close);
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     if (!projectUuid) {
@@ -440,15 +450,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
-          <div
-            className="fixed inset-0 bg-slate-950/60"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <aside className="relative w-64 max-w-[80vw] bg-slate-100 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 p-4 h-full z-10 shadow-2xl">
-            {renderSidebarContent(true)}
-          </aside>
-        </div>
+        <ModalDialog
+          aria-label="Navigation menu"
+          onClose={() => setMobileMenuOpen(false)}
+          closeOnBackdrop
+          className="!m-0 w-64 max-w-[80vw] h-dvh max-h-none bg-slate-100 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 p-4 shadow-2xl"
+        >
+          {renderSidebarContent(true)}
+        </ModalDialog>
       )}
 
       {/* Main Content Area (Full Viewport Height on Desktop!) */}
