@@ -39,6 +39,7 @@ from .schema import (
     BUNDLE_SCHEMA_VERSION,
     PARSER_VERSION,
     SQLITE_INIT_DDL,
+    HeadlineModel,
     ManifestModel,
 )
 
@@ -266,9 +267,12 @@ def _ingest_results_locked(
             "output_files": output_files,
         }
 
+        full_results = to_json_serializable(full_results)
+        results_text = json.dumps(full_results, indent=2)
+
         # 3. Write summary.json
         summary_path = tmp_dir / "summary.json"
-        summary_path.write_text(json.dumps(to_json_serializable(full_results), indent=2), encoding="utf-8")
+        summary_path.write_text(results_text, encoding="utf-8")
 
         # 3b. Methods-page run overview + GRID surfaces (cached so page visits never re-parse)
         try:
@@ -456,10 +460,12 @@ def _ingest_results_locked(
                 analysis_type=analysis_type,
                 # The bundle being replaced is still on disk during ingest. Reading
                 # its report_model.json would copy a stale model into the new bundle,
-                # so build from results.json and the output tree instead.
+                # so build from the output tree instead. results.json is the one of the
+                # last ingest until step 8.
                 use_cache=False,
+                results_data=full_results,
             )
-            report_model_dict = report_model.to_dict()
+            report_model_dict = report_model.to_dict(include_samples=False)
             (tmp_dir / "report_model.json").write_text(
                 json.dumps(to_json_serializable(report_model_dict), indent=2),
                 encoding="utf-8",
@@ -471,7 +477,7 @@ def _ingest_results_locked(
                 "analysis_name": analysis_name or r_dir.name,
                 "analysis_type": analysis_type,
                 "analysis_dir": r_dir.name,
-                "results": to_json_serializable(full_results),
+                "results": full_results,
                 "provenance": {},
                 "derived_kinetics": {},
                 "residues": [],
@@ -498,6 +504,11 @@ def _ingest_results_locked(
             created_at=datetime.now(timezone.utc).isoformat(),
             status="complete",
             artifacts={},
+            headline=HeadlineModel(
+                chi2_red=global_dict.get("chi2_red"),
+                n_residues=len(residues_dict),
+                fit_mode=full_results["fit_mode"],
+            ),
         )
         (tmp_dir / "manifest.json").write_text(
             json.dumps(manifest.model_dump(), indent=2),
@@ -522,10 +533,7 @@ def _ingest_results_locked(
         # 8. Write compatibility results.json into run_dir
         compat_results_path = r_dir / "results.json"
         tmp_compat = r_dir / "results.json.tmp"
-        tmp_compat.write_text(
-            json.dumps(to_json_serializable(full_results), indent=2),
-            encoding="utf-8",
-        )
+        tmp_compat.write_text(results_text, encoding="utf-8")
         os.replace(str(tmp_compat), str(compat_results_path))
 
         logger.info("Successfully ingested results bundle for %s", r_dir)

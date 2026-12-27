@@ -401,7 +401,7 @@ def test_protocol_1_9_resampling_and_mcmc_statistics(fixtures_root: Path):
     mc_kex = stats.monte_carlo.summary["KEX_AB"]
     assert mc_kex.sample_count == 4
     assert mc_kex.interval == "95% percentile"
-    assert len(stats.monte_carlo.samples) == 4
+    assert stats.monte_carlo.sample_count == 4
 
     # MCMC
     assert stats.mcmc is not None
