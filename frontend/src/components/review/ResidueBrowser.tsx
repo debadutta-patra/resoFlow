@@ -349,7 +349,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({ browser, columns = [
 
   const toggleSort = (key: string) => setSort(s => (s.key === key ? { key, dir: (s.dir * -1) as 1 | -1 } : { key, dir: 1 }));
   const sortHeader = (key: string, label: React.ReactNode, sortable: boolean, cls = '') => (
-    <th className={`px-2 py-2 whitespace-nowrap ${cls}`}>
+    <th scope="col" key={key} aria-sort={sortable && sort.key === key ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined} className={`px-2 py-2 whitespace-nowrap ${cls}`}>
       {sortable ? (
         <button type="button" onClick={() => toggleSort(key)} className="inline-flex items-center gap-1 uppercase font-bold">
           {label}
@@ -387,9 +387,9 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({ browser, columns = [
           <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold uppercase tracking-wider z-10">
             <tr>
               {sortHeader('res', 'Res', true)}
-              <th className="px-2 py-2 whitespace-nowrap">Status</th>
+              <th scope="col" className="px-2 py-2 whitespace-nowrap">Status</th>
               {columns.map(c => sortHeader(c.key, c.header, !!c.sortValue, c.className))}
-              <th className="px-1.5 py-2 text-right" />
+              <th scope="col" className="px-1.5 py-2 text-right"><span className="sr-only">Flag and exclude</span></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-slate-700/80">
@@ -426,7 +426,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({ browser, columns = [
                       <button
                         type="button"
                         onClick={() => browser.toggleFlag(r.id)}
-                        className={`p-1 rounded ${browser.flaggedFor(r.id) ? 'text-amber-800' : 'text-slate-900 dark:text-slate-200 hover:text-amber-500'}`}
+                        className={`p-1 rounded ${browser.flaggedFor(r.id) ? 'text-amber-800 dark:text-amber-700' : 'text-slate-900 dark:text-slate-200 hover:text-amber-500'}`}
                         title={browser.flaggedFor(r.id) ? 'Unflag' : 'Flag'}
                         aria-label={`Flag ${r.label}`}
                       >

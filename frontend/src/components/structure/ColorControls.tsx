@@ -108,7 +108,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
           type="checkbox"
           checked={settings.reverse}
           onChange={e => onReverseChange(e.target.checked)}
-          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
         />
         Reverse palette direction
       </label>
@@ -190,7 +190,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
           type="checkbox"
           checked={settings.no_data_style !== 'hidden'}
           onChange={e => onNoDataStyleChange(e.target.checked ? 'thin_grey' : 'hidden')}
-          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
         />
         Show residues without data
       </label>

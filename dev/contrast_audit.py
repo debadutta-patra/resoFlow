@@ -1,4 +1,4 @@
-"""WCAG contrast audit for text colours used on the Methods page, in both themes.
+"""WCAG contrast audit for the text colours of the app, in both themes.
 
 resoFlow remaps Tailwind's slate/blue/indigo/emerald/green/red/amber/yellow palettes to CSS
 variables (frontend/src/index.css), with a different mapping in dark mode, so Tailwind's
@@ -20,9 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CSS = ROOT / "frontend" / "src" / "index.css"
-DEFAULT_FILES = sorted((ROOT / "frontend" / "src" / "components" / "methods").glob("*.tsx")) + [
-    ROOT / "frontend" / "src" / "components" / "chemex" / n for n in ("TomlEditorParts.tsx", "StartingValuesMenu.tsx", "SaveButton.tsx")
-]
+DEFAULT_FILES = sorted(f for f in (ROOT / "frontend" / "src").rglob("*.tsx") if not f.name.endswith(".test.tsx"))
 REMAPPED = ("slate", "blue", "indigo", "emerald", "green", "red", "amber", "yellow")
 SHADES = ("50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950")
 # Stock Tailwind v3 shades for hues the theme does not remap (only those used on the page).
@@ -99,7 +97,8 @@ def worst(token: str, pal: dict, theme: str) -> float | None:
 
 # Text drawn on the always-dark code panels (TOML viewer, diffs) is checked against those panels
 # by eye, not against the card backgrounds: skip lines that set such a panel or its line styles.
-SKIP_LINE = re.compile(r"((?<!dark:)bg-slate-9(00|50)|^\s*'[ +-]': '|font-mono text-emerald-400)")
+# The same goes for controls that are pale in the dark theme (`dark:bg-slate-200`).
+SKIP_LINE = re.compile(r"((?<!dark:)bg-slate-9(00|50)|dark:bg-slate-[12]00\b|^\s*'[ +-]': '|font-mono text-emerald-400)")
 
 TOKEN = re.compile(r"(?<![\w:-])(dark:)?text-([a-z]+)-(\d{2,3})(?![\w/-])")
 
@@ -128,10 +127,13 @@ def main() -> int:
             # A token with no `dark:` sibling is applied in *both* themes, so it
             # has to pass in both. Appending a dark variant is only safe when the
             # element does not already define one (a second one would conflict).
-            line_has_dark = bool(re.search(r"dark:text-", line))
 
             def repl(m: re.Match[str]) -> str:
                 dark, hue, shade = m.group(1), m.group(2), m.group(3)
+                # Its own string only: another element on the line may have one.
+                start = max(line.rfind(q, 0, m.start()) for q in "\"'`") + 1
+                end = min((i for q in "\"'`" if (i := line.find(q, m.end())) >= 0), default=len(line))
+                has_dark = bool(re.search(r"dark:text-(white|[a-z]+-\d)", line[start:end]))
                 token = f"{hue}-{shade}"
                 if dark:
                     theme = "dark"
@@ -149,7 +151,7 @@ def main() -> int:
                 dark_r = worst(token, pals["dark"], "dark")
                 if light_r is not None and light_r < AA:
                     failures.setdefault(("light", f"text-{token}"), set()).add(f.name)
-                needs_dark = dark_r is not None and dark_r < AA and not line_has_dark
+                needs_dark = dark_r is not None and dark_r < AA and not has_dark
                 if needs_dark:
                     failures.setdefault(("dark", f"text-{token}"), set()).add(f.name)
                 if not fix or ((light_r is None or light_r >= AA) and not needs_dark):

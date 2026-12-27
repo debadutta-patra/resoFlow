@@ -42,7 +42,7 @@ const PeakTable: React.FC<Props> = ({ peaks, selectedId, plane, planes, sort, on
       <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
         <tr>
           {COLUMNS.map(({ key, label, title }) => (
-            <th
+            <th scope="col"
               key={key}
               aria-sort={sort.key === key ? (sort.ascending ? 'ascending' : 'descending') : undefined}
               className="text-left font-semibold whitespace-nowrap"

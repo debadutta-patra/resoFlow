@@ -171,7 +171,7 @@ export const ParametersTab: React.FC<ParametersTabProps> = ({
   return (
     <div className="space-y-6">
       <ChemexTabHeader
-        icon={<Sliders className="w-5 h-5 text-blue-700" />}
+        icon={<Sliders className="w-5 h-5 text-blue-700 dark:text-blue-500" />}
         title="ChemEx Parameters Configuration"
         description={capabilities.description}
         actions={
@@ -194,7 +194,7 @@ export const ParametersTab: React.FC<ParametersTabProps> = ({
               <RefreshCw className="w-3.5 h-3.5" />
               <span>{capabilities.resync.buttonLabel}</span>
               {staleCount > 0 && (
-                <span className="ml-1 px-1.5 py-0.2 rounded-full bg-white text-amber-800 text-[10px] font-extrabold">
+                <span className="ml-1 px-1.5 py-0.2 rounded-full bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-700 text-[10px] font-extrabold">
                   {staleCount}
                 </span>
               )}

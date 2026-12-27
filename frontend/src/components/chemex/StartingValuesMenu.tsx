@@ -141,9 +141,9 @@ export const StartingValuesMenu: React.FC<StartingValuesMenuProps> = ({ overview
               <table className="w-full text-xs" aria-label="Starting value changes">
                 <thead>
                   <tr className="text-left text-slate-900 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
-                    <th className="py-1 pr-2 font-semibold">Parameter</th>
-                    <th className="py-1 pr-2 font-semibold text-right">Now</th>
-                    <th className="py-1 font-semibold text-right">New</th>
+                    <th scope="col" className="py-1 pr-2 font-semibold">Parameter</th>
+                    <th scope="col" className="py-1 pr-2 font-semibold text-right">Now</th>
+                    <th scope="col" className="py-1 font-semibold text-right">New</th>
                   </tr>
                 </thead>
                 <tbody className="font-mono">

@@ -24,6 +24,7 @@ import StatisticsResultsSection from '../methods/StatisticsResultsSection';
 import { GridSearchSection } from '../grid/GridSearchSection';
 import { formatUncertainty } from '../../lib/uncertaintyFormatter';
 import api from '../../services/api';
+import SortableHeader from '../SortableHeader';
 
 export interface CpmgFitExpCurve {
   b0?: number;
@@ -632,7 +633,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           {/* Provisional State Badge */}
           {analysisResults?.is_provisional && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-              <AlertTriangle className="w-3 h-3 text-amber-800" />
+              <AlertTriangle className="w-3 h-3 text-amber-800 dark:text-amber-700" />
               Provisional
             </span>
           )}
@@ -640,7 +641,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
           {/* Partial Step Badge */}
           {isStepPartial && !analysisResults?.is_provisional && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-              <AlertTriangle className="w-3 h-3 text-amber-800" />
+              <AlertTriangle className="w-3 h-3 text-amber-800 dark:text-amber-700" />
               Partial Step
             </span>
           )}
@@ -722,11 +723,11 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
               }`}
             >
               {w.severity === 'error' ? (
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-500 shrink-0 mt-0.5" />
               ) : w.severity === 'warning' ? (
-                <AlertTriangle className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-4 h-4 text-amber-800 dark:text-amber-700 shrink-0 mt-0.5" />
               ) : (
-                <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+                <Info className="w-4 h-4 text-blue-700 dark:text-blue-500 shrink-0 mt-0.5" />
               )}
               <div>
                 {w.title && <span className="font-bold block">{w.title}</span>}
@@ -740,7 +741,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
       {/* ── Missing Step Empty State ── */}
       {isStepMissing ? (
         <div className="p-12 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-3">
-          <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-800">
+          <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 dark:bg-amber-950/50 flex items-center justify-center text-amber-800 dark:text-amber-700">
             <AlertTriangle className="w-6 h-6" />
           </div>
           <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">
@@ -895,45 +896,41 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 z-10">
                     <tr>
-                      <th
-                        onClick={() => handleToggleSort('res')}
-                        className="px-3 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
+                      <SortableHeader
+                        sorted={resultsSortColumn === 'res' && resultsSortDirection}
+                        onSort={() => handleToggleSort('res')}
+                        className="gap-1 px-3 py-2 hover:bg-slate-200 dark:hover:bg-slate-700"
                       >
-                        <div className="flex items-center gap-1">
-                          <span>Res</span>
-                          {resultsSortColumn === 'res' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleToggleSort('dw')}
-                        className="px-2 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
+                        <span>Res</span>
+                        {resultsSortColumn === 'res' && <ArrowUpDown className="w-2.5 h-2.5" />}
+                      </SortableHeader>
+                      <SortableHeader
+                        sorted={resultsSortColumn === 'dw' && resultsSortDirection}
+                        onSort={() => handleToggleSort('dw')}
                         title="Chemical shift difference (Δω in ppm) with uncertainty"
+                        className="gap-1 px-2 py-2 hover:bg-slate-200 dark:hover:bg-slate-700"
                       >
-                        <div className="flex items-center gap-1">
-                          <span>Δω (ppm)</span>
-                          {resultsSortColumn === 'dw' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleToggleSort('redchi')}
-                        className="px-2 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
+                        <span>Δω (ppm)</span>
+                        {resultsSortColumn === 'dw' && <ArrowUpDown className="w-2.5 h-2.5" />}
+                      </SortableHeader>
+                      <SortableHeader
+                        sorted={resultsSortColumn === 'redchi' && resultsSortDirection}
+                        onSort={() => handleToggleSort('redchi')}
                         title="Reduced χ² fit quality"
+                        className="gap-1 px-2 py-2 hover:bg-slate-200 dark:hover:bg-slate-700"
                       >
-                        <div className="flex items-center gap-1">
-                          <span>Red. χ²</span>
-                          {resultsSortColumn === 'redchi' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                        </div>
-                      </th>
-                      <th
-                        onClick={() => handleToggleSort('r2')}
-                        className="px-2 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
+                        <span>Red. χ²</span>
+                        {resultsSortColumn === 'redchi' && <ArrowUpDown className="w-2.5 h-2.5" />}
+                      </SortableHeader>
+                      <SortableHeader
+                        sorted={resultsSortColumn === 'r2' && resultsSortDirection}
+                        onSort={() => handleToggleSort('r2')}
                         title="Transverse relaxation rate R₂ (s⁻¹)"
+                        className="gap-1 px-2 py-2 hover:bg-slate-200 dark:hover:bg-slate-700"
                       >
-                        <div className="flex items-center gap-1">
-                          <span>R₂ (s⁻¹)</span>
-                          {resultsSortColumn === 'r2' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                        </div>
-                      </th>
+                        <span>R₂ (s⁻¹)</span>
+                        {resultsSortColumn === 'r2' && <ArrowUpDown className="w-2.5 h-2.5" />}
+                      </SortableHeader>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
@@ -1056,7 +1053,7 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({
                                 </span>
                               )}
                               {itemChi2 != null && (
-                                <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${itemChi2 > 2.0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-800 dark:text-emerald-700'}`}>
+                                <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${itemChi2 > 2.0 ? 'bg-red-50 text-red-600 dark:text-red-500' : 'bg-emerald-50 text-emerald-800 dark:text-emerald-700'}`}>
                                   χ²: {itemChi2.toFixed(2)}
                                 </span>
                               )}

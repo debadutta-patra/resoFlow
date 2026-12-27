@@ -152,7 +152,7 @@ export const GlobalParametersCard: React.FC<GlobalParametersCardProps> = ({
     <div className="bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <Layers className="w-4 h-4 text-blue-700" />
+          <Layers className="w-4 h-4 text-blue-700 dark:text-blue-500" />
           <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">Global starting values [GLOBAL]</h4>
         </div>
         <span className="text-[11px] text-slate-900 dark:text-slate-200 flex items-center gap-1" title={GLOBAL_PRECEDENCE_HELP}>

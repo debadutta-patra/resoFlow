@@ -382,11 +382,11 @@ const AdminDashboard: React.FC = () => {
               <table className="w-full text-left text-sm whitespace-nowrap">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-200 font-medium transition-colors">
                   <tr>
-                    <th className="px-6 py-4">User</th>
-                    <th className="px-6 py-4">Principal</th>
-                    <th className="px-6 py-4">Status</th>
-                    <th className="px-6 py-4">Role</th>
-                    <th className="px-6 py-4 text-right">Actions</th>
+                    <th scope="col" className="px-6 py-4">User</th>
+                    <th scope="col" className="px-6 py-4">Principal</th>
+                    <th scope="col" className="px-6 py-4">Status</th>
+                    <th scope="col" className="px-6 py-4">Role</th>
+                    <th scope="col" className="px-6 py-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
@@ -675,12 +675,12 @@ const AdminDashboard: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 font-semibold uppercase tracking-wider">
                   <tr>
-                    <th className="px-4 py-3 whitespace-nowrap">Subject</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Root Path</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Kind</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Capabilities</th>
-                    <th className="px-4 py-3 whitespace-nowrap">State</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Action</th>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">Subject</th>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">Root Path</th>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">Kind</th>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">Capabilities</th>
+                    <th scope="col" className="px-4 py-3 whitespace-nowrap">State</th>
+                    <th scope="col" className="px-4 py-3 text-right whitespace-nowrap">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
@@ -890,12 +890,12 @@ const AdminDashboard: React.FC = () => {
               <table className="w-full text-left text-xs whitespace-nowrap">
                 <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-200 font-medium">
                   <tr>
-                    <th className="px-4 py-3">Timestamp</th>
-                    <th className="px-4 py-3">Event</th>
-                    <th className="px-4 py-3">Decision</th>
-                    <th className="px-4 py-3">Actor / Subject</th>
-                    <th className="px-4 py-3">Path</th>
-                    <th className="px-4 py-3">Reason</th>
+                    <th scope="col" className="px-4 py-3">Timestamp</th>
+                    <th scope="col" className="px-4 py-3">Event</th>
+                    <th scope="col" className="px-4 py-3">Decision</th>
+                    <th scope="col" className="px-4 py-3">Actor / Subject</th>
+                    <th scope="col" className="px-4 py-3">Path</th>
+                    <th scope="col" className="px-4 py-3">Reason</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50 text-slate-900 dark:text-slate-200">

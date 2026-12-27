@@ -705,7 +705,7 @@ const AnalysisReport: React.FC = () => {
             sandbox="allow-same-origin allow-modals allow-popups"
           />
         ) : (
-          <div className="w-full h-full overflow-auto p-6 bg-slate-900 text-slate-100 font-mono text-xs">
+          <div className="dark w-full h-full overflow-auto p-6 bg-slate-900 text-slate-100 font-mono text-xs">
             <div className="max-w-5xl mx-auto space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-slate-800">
                 <span className="text-slate-900 dark:text-slate-200 font-sans text-xs">

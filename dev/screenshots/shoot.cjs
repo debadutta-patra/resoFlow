@@ -35,7 +35,7 @@ async function main() {
       const context = await browser.newContext({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1, colorScheme: theme });
       await context.addInitScript(([t, th]) => {
         localStorage.setItem('token', t);
-        localStorage.setItem('theme', th);
+        localStorage.setItem('theme-choice', th);
       }, [token, theme]);
       const page = await context.newPage();
       for (const shot of cfg.shots) {

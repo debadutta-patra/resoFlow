@@ -72,12 +72,12 @@ export const SdmMultiFieldResults: React.FC<{ results: MultiFieldResultsShape }>
             <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10">
               <tr>
                 {['Residue', 'J(0)', 'χ²', 'p', 'α'].map((h) => (
-                  <th key={h} className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">
+                  <th scope="col" key={h} className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">
                     {h}
                   </th>
                 ))}
                 {results.fields_mhz.map((f) => (
-                  <th key={f} className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">
+                  <th scope="col" key={f} className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">
                     R₂ resid. @{f.toFixed(0)}
                   </th>
                 ))}

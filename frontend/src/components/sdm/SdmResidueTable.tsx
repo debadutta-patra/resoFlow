@@ -99,9 +99,9 @@ export const SdmResidueTable: React.FC<ResidueTableProps> = ({
       <table className="w-full text-left text-sm border-collapse">
         <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 z-10">
           <tr>
-            <th className="px-4 py-3 w-12" />
+            <th scope="col" className="px-4 py-3 w-12"><span className="sr-only">Included</span></th>
             {COLUMNS.map(([key, label]) => (
-              <th key={key} className="px-4 py-3">
+              <th scope="col" key={key} aria-sort={sortKey === key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined} className="px-4 py-3">
                 <button
                   onClick={() => onSort(key)}
                   className="font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-200"
@@ -110,7 +110,7 @@ export const SdmResidueTable: React.FC<ResidueTableProps> = ({
                 </button>
               </th>
             ))}
-            <th className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">
+            <th scope="col" className="px-4 py-3 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">
               Flags
             </th>
           </tr>

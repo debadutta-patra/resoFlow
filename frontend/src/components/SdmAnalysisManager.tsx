@@ -211,7 +211,7 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
         <>
           {isExperimental && (
             <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 flex items-start gap-3">
-              <FlaskConical className="w-5 h-5 shrink-0 mt-0.5 text-amber-800" />
+              <FlaskConical className="w-5 h-5 shrink-0 mt-0.5 text-amber-800 dark:text-amber-700" />
               <div className="text-sm text-amber-900 dark:text-amber-400">
                 <strong>Experimental analysis.</strong> {results.experimental_notice}
               </div>

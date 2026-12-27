@@ -585,7 +585,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
                         Rex = {num(rex) ?? "—"}{num(err) ? ` ± ${num(err)}` : ""} s⁻¹
                       </span>
                       <span className="text-slate-900 dark:text-slate-200" title="RMS of the reported R2,eff errors in use">σ in use {num(used, 2) ?? "—"}</span>
-                      <span className={flagged ? "text-amber-800 dark:text-amber-400" : "text-slate-900"} title="Pooled SD of duplicate ν_CPMG points">
+                      <span className={flagged ? "text-amber-800 dark:text-amber-400" : "text-slate-900 dark:text-slate-200"} title="Pooled SD of duplicate ν_CPMG points">
                         pooled dup {num(f?.duplicates?.pooled_sd, 2) ?? "n/a"}{ratio !== null ? ` (${ratio.toFixed(1)}×)` : ""}
                         {flagged && <AlertTriangle className="inline w-3 h-3 ml-0.5" />}
                       </span>

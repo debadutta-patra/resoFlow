@@ -96,11 +96,11 @@ export const McmcDiagnosticsTab: React.FC<McmcDiagnosticsTabProps> = ({ mcmcData
             <table className="w-full text-left text-xs border-collapse font-mono">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-800">
-                  <th className="py-2 px-3">Parameter</th>
-                  <th className="py-2 px-3">Prior</th>
-                  <th className="py-2 px-3">Prior Bounds</th>
-                  <th className="py-2 px-3">MCSE (Mean)</th>
-                  <th className="py-2 px-3">Effective Sample Size (ESS)</th>
+                  <th scope="col" className="py-2 px-3">Parameter</th>
+                  <th scope="col" className="py-2 px-3">Prior</th>
+                  <th scope="col" className="py-2 px-3">Prior Bounds</th>
+                  <th scope="col" className="py-2 px-3">MCSE (Mean)</th>
+                  <th scope="col" className="py-2 px-3">Effective Sample Size (ESS)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">

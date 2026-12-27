@@ -52,7 +52,7 @@ export const RelaxationRunState: React.FC<RelaxationRunStateProps> = ({
     ) : currentAnalysis.status === 'RUNNING' ? (
         <div className="text-center py-24 bg-slate-50 dark:bg-slate-900/50 rounded-[4rem] border-4 border-dashed border-slate-200 dark:border-slate-800">
             <div className="w-24 h-24 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-8 shadow-xl">
-                <Clock className="w-12 h-12 text-blue-700 animate-pulse" />
+                <Clock className="w-12 h-12 text-blue-700 dark:text-blue-500 animate-pulse" />
             </div>
             <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-4">Fitting Engine Active</h3>
             <p className="text-slate-900 dark:text-slate-200 text-sm max-w-sm mx-auto leading-relaxed">
@@ -67,7 +67,7 @@ export const RelaxationRunState: React.FC<RelaxationRunStateProps> = ({
         </div>
     ) : (
         <div className="text-center py-24 bg-slate-50 dark:bg-slate-900/50 rounded-[4rem] border-4 border-dashed border-slate-200 dark:border-slate-800">
-            <div className="w-24 h-24 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-8 shadow-xl text-indigo-800 dark:text-indigo-700">
+            <div className="w-24 h-24 bg-white dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-8 shadow-xl text-indigo-800 dark:text-indigo-500">
                 <ActivityIcon className="w-12 h-12" />
             </div>
             <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-3">Analysis Ready</h3>

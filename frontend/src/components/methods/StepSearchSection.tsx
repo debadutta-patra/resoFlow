@@ -344,11 +344,11 @@ export const StepSearchSection: React.FC<StepSearchSectionProps> = ({
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-200">
                     <tr>
-                      <th className="py-2 px-2 font-semibold w-6">#</th>
-                      <th className="py-2 px-2 font-semibold">Target (FIT coordinate selector)</th>
-                      <th className="py-2 px-2 font-semibold">Scale</th>
-                      <th className="py-2 px-2 font-semibold">{search.mode === 'grid' ? 'Low · High · Points / Values' : 'Low · High'}</th>
-                      <th className="py-2 px-2" />
+                      <th scope="col" className="py-2 px-2 font-semibold w-6">#</th>
+                      <th scope="col" className="py-2 px-2 font-semibold">Target (FIT coordinate selector)</th>
+                      <th scope="col" className="py-2 px-2 font-semibold">Scale</th>
+                      <th scope="col" className="py-2 px-2 font-semibold">{search.mode === 'grid' ? 'Low · High · Points / Values' : 'Low · High'}</th>
+                      <th scope="col" className="py-2 px-2"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">

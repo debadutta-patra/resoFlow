@@ -378,13 +378,13 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
           <table className="w-full text-xs text-left">
             <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200 font-bold uppercase tracking-wider z-10">
               <tr>
-                <th className="px-3 py-2 w-10 text-center">Sync</th>
-                <th className="px-3 py-2">Residue</th>
-                <th className="px-3 py-2">Parameter</th>
-                <th className="px-3 py-2">Current Value</th>
-                <th className="px-3 py-2">Current Source</th>
-                <th className="px-3 py-2">New Pick Value</th>
-                <th className="px-3 py-2">Status</th>
+                <th scope="col" className="px-3 py-2 w-10 text-center">Sync</th>
+                <th scope="col" className="px-3 py-2">Residue</th>
+                <th scope="col" className="px-3 py-2">Parameter</th>
+                <th scope="col" className="px-3 py-2">Current Value</th>
+                <th scope="col" className="px-3 py-2">Current Source</th>
+                <th scope="col" className="px-3 py-2">New Pick Value</th>
+                <th scope="col" className="px-3 py-2">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -442,7 +442,7 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
                         </span>
                       )}
                       {item.status === 'changed' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 font-bold">
+                        <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 dark:text-amber-700 font-bold">
                           <RefreshCw className="w-3 h-3" /> Changed
                         </span>
                       )}

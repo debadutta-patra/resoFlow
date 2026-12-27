@@ -100,7 +100,7 @@ export const RatePlot: React.FC<RatePlotProps> = ({
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 p-8 shadow-sm relative overflow-hidden">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
               <div className="flex items-center space-x-2">
-                  <BarChart2 className="w-5 h-5 text-indigo-800 dark:text-indigo-700" />
+                  <BarChart2 className="w-5 h-5 text-indigo-800 dark:text-indigo-500" />
                   <h4 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-widest">
                       {isHetNOE ? 'hetNOE Ratio' : currentAnalysis.analysis_type + ' Rates'} vs. Residue sequence
                   </h4>

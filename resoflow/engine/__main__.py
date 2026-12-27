@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import signal
@@ -19,8 +20,21 @@ from resoflow.chemex_api.session import validate_inputs
 from resoflow.chemex_api.spec import FitJobSpec
 
 
+class FitCancelled(KeyboardInterrupt):
+    """Raised by SIGTERM; ChemEx treats it as an interruption.
+
+    Not a plain KeyboardInterrupt: once one has passed through code run by `exec` (dataclasses, for
+    example), `python -m` exits with -2 instead of our exit code, even though it was caught.
+    """
+
+
+_cancelled = False
+
+
 def _handle_sigterm(signum: int, frame: Any) -> None:
-    raise KeyboardInterrupt("Received SIGTERM signal")
+    global _cancelled
+    _cancelled = True
+    raise FitCancelled("Received SIGTERM signal")
 
 
 signal.signal(signal.SIGTERM, _handle_sigterm)
@@ -75,6 +89,31 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
 def cmd_run(args: argparse.Namespace) -> int:
     """Execute a fit from a self-contained job.json specification."""
+    try:
+        return _run_job(args)
+    except KeyboardInterrupt as exc:
+        # run_fit reports a cancellation itself; this one came before it had started to.
+        job_path = Path(args.job_json).resolve()
+        output_dir, engine_version = "output", "1.0.0"
+        with contextlib.suppress(Exception):
+            spec = FitJobSpec.from_file(job_path)
+            output_dir, engine_version = spec.output_dir, spec.engine_version
+        chemex_version = "unknown"
+        with contextlib.suppress(Exception):
+            chemex_version = check_version()
+        res = EngineResult(
+            status="cancelled",
+            exit_code=130,
+            chemex_version=chemex_version,
+            resoflow_engine_version=engine_version,
+            error=EngineErrorInfo(type=type(exc).__name__, message=str(exc), stage="input"),
+        )
+        with contextlib.suppress(Exception):
+            write_engine_result(res, job_path.parent / output_dir)
+        return res.exit_code
+
+
+def _run_job(args: argparse.Namespace) -> int:
     job_path = Path(args.job_json).resolve()
     if not job_path.exists():
         sys.stderr.write(f"Error: job file not found: {job_path}\n")
@@ -86,7 +125,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     os.environ["TERM"] = "dumb"
     os.environ.setdefault("MPLBACKEND", "Agg")
 
-    # Set up SIGTERM handler to gracefully trigger KeyboardInterrupt in main thread
+    # Set up SIGTERM handler to gracefully trigger FitCancelled in main thread
     signal.signal(signal.SIGTERM, _handle_sigterm)
 
     # Redirect stdout and stderr to engine.log
@@ -151,10 +190,24 @@ def cmd_run(args: argparse.Namespace) -> int:
     progress_logger = ProgressFileLogger(job_dir)
     stop_heartbeat = start_heartbeat(job_dir)
 
+    def observe(event: dict[str, Any]) -> None:
+        # A library may have swallowed the exception, for instance in a `__del__`: raise it again.
+        if _cancelled:
+            raise FitCancelled("Received SIGTERM signal")
+        progress_logger(event)
+
+    result = None
     try:
-        result = run_fit(spec, observer=progress_logger, job_dir=job_dir)
+        result = run_fit(spec, observer=observe, job_dir=job_dir)
+        if _cancelled and result.status == "failed":
+            # A library turned the exception into one of its own (pydantic does while building a model).
+            result.status, result.exit_code = "cancelled", 130
+            write_engine_result(result, job_dir / spec.output_dir)
         return result.exit_code
     finally:
+        # The fit's result is already written: a cancellation from here on must not replace it.
+        if result is not None:
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
         stop_heartbeat()
         progress_logger.close()
         log_fd.flush()

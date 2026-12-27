@@ -175,7 +175,7 @@ export const MappingControls: React.FC<MappingControlsProps> = ({
             type="checkbox"
             checked={settings.all_chains}
             onChange={e => onAllChainsChange(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
           />
           <span className="text-sm text-slate-900 dark:text-slate-200">
             Map to all chains (homo-oligomers)

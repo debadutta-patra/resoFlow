@@ -36,7 +36,7 @@ export const ExchangeProfileView: React.FC<ExchangeProfileViewProps> = ({
       <div className="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
         <div>
           <h4 className="text-lg font-bold text-slate-900 dark:text-white leading-none mb-1 flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-blue-700" />
+            <Sparkles className="w-4 h-4 text-blue-700 dark:text-blue-500" />
             <span>{labelOf(resToUse) || 'Select a Residue'}</span>
           </h4>
           <p className="text-[10px] font-medium text-slate-900 dark:text-slate-200 italic">

@@ -56,12 +56,12 @@ export const MethodComparisonTab: React.FC<MethodComparisonTabProps> = ({
         <table className="w-full text-left text-xs border-collapse font-mono">
           <thead>
             <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-800">
-              <th className="py-2.5 px-3.5 sticky left-0 bg-slate-50 dark:bg-slate-800/80 z-10">
+              <th scope="col" className="py-2.5 px-3.5 sticky left-0 bg-slate-50 dark:bg-slate-800/80 z-10">
                 Parameter
               </th>
-              <th className="py-2.5 px-3">Residue</th>
+              <th scope="col" className="py-2.5 px-3">Residue</th>
               {methodKeys.map(k => (
-                <th key={k} className="py-2.5 px-3 text-center border-l border-slate-200 dark:border-slate-800">
+                <th scope="col" key={k} className="py-2.5 px-3 text-center border-l border-slate-200 dark:border-slate-800">
                   <div className="font-bold text-slate-900 dark:text-slate-200">
                     {methods[k].method_name}
                   </div>

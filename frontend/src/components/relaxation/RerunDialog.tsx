@@ -21,7 +21,7 @@ export const RerunDialog: React.FC<RerunDialogProps> = ({
     >
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center space-x-4">
-          <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-amber-800">
+          <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-amber-800 dark:text-amber-700">
             <AlertCircle className="w-8 h-8" />
           </div>
           <h3 id="rerun-title" className="text-xl font-bold text-slate-900 dark:text-white">Rerun Analysis?</h3>

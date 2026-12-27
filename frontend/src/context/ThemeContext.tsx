@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
 type Theme = 'light' | 'dark';
 
@@ -9,33 +9,45 @@ interface ThemeContextType {
 
 export const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    // Check local storage first
-    const saved = localStorage.getItem('theme');
-    if (saved === 'light' || saved === 'dark') {
-      return saved;
-    }
-    // Fall back to system preference
-    if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      return 'dark';
-    }
-    return 'light';
-  });
+/** Holds a theme only while it differs from the system's. `public/theme.js` reads it before the page is drawn. */
+const CHOICE = 'theme-choice';
 
-  useEffect(() => {
-    // Apply theme class and native color-scheme to document element
-    const root = window.document.documentElement;
+const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)');
+const systemTheme = (): Theme => (systemDark().matches ? 'dark' : 'light');
+const followSystem = (onChange: () => void) => {
+  const query = systemDark();
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+};
+
+const storedChoice = (): Theme | null => {
+  const saved = localStorage.getItem(CHOICE);
+  return saved === 'light' || saved === 'dark' ? saved : null;
+};
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const system = useSyncExternalStore(followSystem, systemTheme);
+  const [choice, setChoice] = useState(storedChoice);
+  const theme = choice ?? system;
+
+  // Before the browser draws, so that no frame shows the old colours with the new state.
+  useLayoutEffect(() => {
+    const root = document.documentElement;
     root.classList.remove('light', 'dark');
     root.classList.add(theme);
     root.style.colorScheme = theme;
-    
-    // Save to local storage
-    localStorage.setItem('theme', theme);
   }, [theme]);
 
+  // Switching back to what the system uses means following it again.
   const toggleTheme = () => {
-    setTheme(prev => prev === 'light' ? 'dark' : 'light');
+    const next = theme === 'light' ? 'dark' : 'light';
+    if (next === system) {
+      localStorage.removeItem(CHOICE);
+      setChoice(null);
+    } else {
+      localStorage.setItem(CHOICE, next);
+      setChoice(next);
+    }
   };
 
   return (

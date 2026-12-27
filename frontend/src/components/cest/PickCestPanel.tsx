@@ -532,7 +532,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
       render: (id: string) => {
         const v = fmt(fittedOf(id, k));
         const fromOneState = k === 'cs_a' && fittedShifts[id]?.cs_a == null && v !== null;
-        return v ? <span className="text-slate-900" title={fromOneState ? 'One-state fit' : 'Last committed run'}>{v}{fromOneState ? '¹' : ''}</span> : <span className="text-slate-900 dark:text-slate-200">·</span>;
+        return v ? <span className="text-slate-900 dark:text-slate-200" title={fromOneState ? 'One-state fit' : 'Last committed run'}>{v}{fromOneState ? '¹' : ''}</span> : <span className="text-slate-900 dark:text-slate-200">·</span>;
       },
       sortValue: (id: string) => fittedOf(id, k),
     },
@@ -760,7 +760,7 @@ export const PickCestPanel: React.FC<PickCestPanelProps> = props => {
                       <li key={i} className="flex items-center gap-2">
                         <span className="font-mono">{c.cs_ppm.toFixed(3)} {unitLabel}</span>
                         <span className="text-slate-900 dark:text-slate-200">confidence {c.confidence.toFixed(2)}</span>
-                        <button type="button" className="ml-auto underline text-blue-700" onClick={() => acceptCandidate(profile.residue, c)}>accept</button>
+                        <button type="button" className="ml-auto underline text-blue-700 dark:text-blue-500" onClick={() => acceptCandidate(profile.residue, c)}>accept</button>
                       </li>
                     ))}
                   </ul>

@@ -3,6 +3,7 @@ import { ArrowUpDown, RotateCcw, Search } from 'lucide-react';
 import type { ResultsView } from '../../hooks/useResultsView';
 import type { ResidueResult } from '../../lib/chemexResults';
 import { formatUncertainty } from '../../lib/uncertaintyFormatter';
+import SortableHeader from '../SortableHeader';
 
 interface ResidueResultsTableProps {
   selectedResidue: string;
@@ -52,45 +53,41 @@ export const ResidueResultsTable: React.FC<ResidueResultsTableProps> = ({
         <table className="w-full text-left text-xs border-collapse">
           <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 z-10">
             <tr>
-              <th
-                onClick={() => view.toggleSort('res')}
-                className="px-3 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
+              <SortableHeader
+                sorted={view.sortColumn === 'res' && view.sortDirection}
+                onSort={() => view.toggleSort('res')}
+                className="gap-1 px-3 py-2 hover:bg-slate-200 dark:hover:bg-slate-700"
               >
-                <div className="flex items-center gap-1">
-                  <span>Res</span>
-                  {view.sortColumn === 'res' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                </div>
-              </th>
-              <th
-                onClick={() => view.toggleSort('dw')}
-                className="px-2 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
+                <span>Res</span>
+                {view.sortColumn === 'res' && <ArrowUpDown className="w-2.5 h-2.5" />}
+              </SortableHeader>
+              <SortableHeader
+                sorted={view.sortColumn === 'dw' && view.sortDirection}
+                onSort={() => view.toggleSort('dw')}
                 title="Chemical shift difference (DW_AB in ppm) with uncertainty"
+                className="gap-1 px-2 py-2 hover:bg-slate-200 dark:hover:bg-slate-700"
               >
-                <div className="flex items-center gap-1">
-                  <span>Δω (ppm)</span>
-                  {view.sortColumn === 'dw' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                </div>
-              </th>
-              <th
-                onClick={() => view.toggleSort('redchi')}
-                className="px-2 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
+                <span>Δω (ppm)</span>
+                {view.sortColumn === 'dw' && <ArrowUpDown className="w-2.5 h-2.5" />}
+              </SortableHeader>
+              <SortableHeader
+                sorted={view.sortColumn === 'redchi' && view.sortDirection}
+                onSort={() => view.toggleSort('redchi')}
                 title="Reduced χ² fit quality"
+                className="gap-1 px-2 py-2 hover:bg-slate-200 dark:hover:bg-slate-700"
               >
-                <div className="flex items-center gap-1">
-                  <span>Red. χ²</span>
-                  {view.sortColumn === 'redchi' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                </div>
-              </th>
-              <th
-                onClick={() => view.toggleSort('r2')}
-                className="px-2 py-2 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 select-none"
+                <span>Red. χ²</span>
+                {view.sortColumn === 'redchi' && <ArrowUpDown className="w-2.5 h-2.5" />}
+              </SortableHeader>
+              <SortableHeader
+                sorted={view.sortColumn === 'r2' && view.sortDirection}
+                onSort={() => view.toggleSort('r2')}
                 title="Transverse relaxation rate R₂ (s⁻¹)"
+                className="gap-1 px-2 py-2 hover:bg-slate-200 dark:hover:bg-slate-700"
               >
-                <div className="flex items-center gap-1">
-                  <span>R₂ (s⁻¹)</span>
-                  {view.sortColumn === 'r2' && <ArrowUpDown className="w-2.5 h-2.5" />}
-                </div>
-              </th>
+                <span>R₂ (s⁻¹)</span>
+                {view.sortColumn === 'r2' && <ArrowUpDown className="w-2.5 h-2.5" />}
+              </SortableHeader>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono tabular-nums">

@@ -106,8 +106,8 @@
   --yellow-900: var(--amber-900);
   --yellow-950: var(--amber-950);
 
-  --scrollbar-thumb: 196 206 223;
-  --scrollbar-thumb-hover: 162 176 200;
+  --scrollbar-thumb: 124 137 163;
+  --scrollbar-thumb-hover: 100 112 138;
 }
 
 .dark {
@@ -214,8 +214,8 @@
   --yellow-900: var(--amber-900);
   --yellow-950: var(--amber-950);
 
-  --scrollbar-thumb: 54 64 92;
-  --scrollbar-thumb-hover: 82 96 132;
+  --scrollbar-thumb: 104 117 148;
+  --scrollbar-thumb-hover: 136 148 178;
 }
 
 @layer base {
@@ -247,7 +247,7 @@
   }
 
   *::-webkit-scrollbar-thumb {
-    background-color: rgb(var(--scrollbar-thumb) / 0.85);
+    background-color: rgb(var(--scrollbar-thumb));
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: content-box;

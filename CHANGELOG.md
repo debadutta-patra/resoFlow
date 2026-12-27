@@ -28,6 +28,9 @@
 
 - Pick CEST: a click places the chemical shift exactly where you click, also between the points. Alt-click finds the nearest dip minimum and snaps to it; before, it was the other way round. The zoom stays while you pick, and a double-click only resets it.
 - Pages that follow a run stop asking the server while their browser tab is hidden, and catch up as soon as it is shown again.
+- The app follows the light or dark theme of the system, also when it changes, until you choose the other one. Choosing the system's theme again makes it follow once more.
+- On narrow screens, the menu closes with Escape, and the Tab key stays inside it.
+- Scrollbars are easier to see.
 - Animations stop when the system asks for reduced motion. Spinners fade instead of turning.
 - The app opens faster, above all on a slow connection. Signing in and the dashboard no longer wait for the plotting code, which is fetched with the first page that needs it, and the icons are a few kilobytes instead of several megabytes.
 - Browser tabs are named after the page: the project, spectrum, analysis or run.
@@ -39,7 +42,11 @@
 
 - Most plots showed no axis titles, and the decay plots in the relaxation PDF had none either. CEST plots now name the measured nucleus instead of always ¹⁵N.
 - Pick CEST: the text of a switched-on button could not be read in the dark theme.
-- The residue table of the structure viewer could be sorted only with the mouse.
+- The engine could report a fit cancelled while it was starting as crashed, failed or complete.
+- In the light theme, the logs of peak fitting, relaxation and combined exchange and the JSON view of a report were dark text on a dark panel.
+- In the dark theme, icons, warnings and links in about 30 parts of the app were too dark to read well.
+- Opening the app in the dark theme showed a white page for a moment.
+- The parameter table and the residue tables of CEST, CPMG and the structure viewer could be sorted only with the mouse. Screen readers now get the column names of every table.
 - *Cancel*, *Select* and the file list of the file browser, and the qualifiers of a parameter in the methods editor, did not show that they had the keyboard focus.
 - Enter, pressed to accept a word while typing Chinese, Japanese or Korean, also submitted the field.
 - The analysis types in *Create New Analysis* could not be read in the dark theme.

@@ -55,7 +55,7 @@ export const ExchangeThumbnails: React.FC<ExchangeThumbnailsProps> = ({
                     </span>
                   )}
                   {rChi2Red != null && (
-                    <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${rChi2Red > 2.0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-800 dark:text-emerald-700'}`}>
+                    <span className={`text-[9px] font-mono px-1.5 py-0.2 rounded ${rChi2Red > 2.0 ? 'bg-red-50 text-red-600 dark:text-red-500' : 'bg-emerald-50 text-emerald-800 dark:text-emerald-700'}`}>
                       χ²: {rChi2Red.toFixed(2)}
                     </span>
                   )}

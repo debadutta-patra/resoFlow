@@ -162,7 +162,7 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
             type="checkbox"
             checked={Boolean(flags.antitrosy)}
             onChange={(e) => onToggleFlag?.("antitrosy", e.target.checked)}
-            className="w-4 h-4 rounded text-blue-700 focus:ring-blue-500"
+            className="w-4 h-4 rounded text-blue-700 dark:text-blue-500 focus:ring-blue-500"
           />
         </div>
       )}
@@ -200,7 +200,7 @@ export const ModuleSelectorCard: React.FC<ModuleSelectorCardProps> = ({
                   type="checkbox"
                   checked={Boolean(flags.eta_block)}
                   onChange={(e) => onToggleFlag?.("eta_block", e.target.checked)}
-                  className="w-4 h-4 rounded text-blue-700 focus:ring-blue-500"
+                  className="w-4 h-4 rounded text-blue-700 dark:text-blue-500 focus:ring-blue-500"
                 />
                 <span>eta_block</span>
               </label>

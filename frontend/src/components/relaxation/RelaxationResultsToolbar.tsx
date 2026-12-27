@@ -25,7 +25,7 @@ export const RelaxationResultsToolbar: React.FC<RelaxationResultsToolbarProps> =
   return (
     <div className="flex items-center justify-between mb-6">
         <div className="flex items-center space-x-2">
-            <ArrowRight className="w-5 h-5 text-blue-700" />
+            <ArrowRight className="w-5 h-5 text-blue-700 dark:text-blue-500" />
             <h4 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-widest">
                 {currentAnalysis.analysis_type === 'hetNOE' ? 'Analysis Results' : `${selectedPeak?.assignment || 'Peak'} ${currentAnalysis.analysis_type} Profile`}
             </h4>

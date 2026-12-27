@@ -462,7 +462,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
               className="flex items-center gap-1 px-2.5 py-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 transition-all"
               title="Download raw ChemEx 1D grid PDF"
             >
-              <Download className="w-3 h-3 text-blue-700" />
+              <Download className="w-3 h-3 text-blue-700 dark:text-blue-500" />
               <span>1D PDF</span>
             </a>
           )}
@@ -474,7 +474,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
               className="flex items-center gap-1 px-2.5 py-1.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 transition-all"
               title="Download raw ChemEx 2D grid PDF"
             >
-              <Download className="w-3 h-3 text-blue-700" />
+              <Download className="w-3 h-3 text-blue-700 dark:text-blue-500" />
               <span>2D PDF</span>
             </a>
           )}
@@ -617,7 +617,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
 
           {/* Embedded PDF Viewer Panel (if opened) */}
           {activePdfTab !== 'none' && (
-            <div className="p-3 bg-slate-900 rounded-xl border border-slate-700 space-y-2">
+            <div className="dark p-3 bg-slate-900 rounded-xl border border-slate-700 space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-900 dark:text-slate-200">
                 <span className="font-bold">
                   PDF Preview: {activePdfTab === '1d' ? 'grid_1d.pdf' : 'grid_2d.pdf'}
@@ -631,7 +631,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                 </button>
               </div>
               {pdfError ? (
-                <div className="p-4 text-xs text-red-400">{pdfError}</div>
+                <div className="p-4 text-xs text-red-500">{pdfError}</div>
               ) : pdfBlobUrl ? (
                 <iframe
                   src={pdfBlobUrl}
@@ -639,7 +639,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                   title="Grid PDF Preview"
                 />
               ) : (
-                <div className="h-96 flex items-center justify-center text-xs text-slate-300">
+                <div className="h-96 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
                   Loading PDF preview...
                 </div>
               )}
@@ -649,7 +649,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
           {/* Main Interactive Plots Layout */}
           {loadingPlots ? (
             <div className="h-64 flex items-center justify-center text-xs text-slate-900 dark:text-slate-200">
-              <Activity className="w-4 h-4 mr-2 animate-spin text-blue-700" />
+              <Activity className="w-4 h-4 mr-2 animate-spin text-blue-700 dark:text-blue-500" />
               Computing profile likelihood surfaces and 1D projections...
             </div>
           ) : (
@@ -757,7 +757,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                 <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
                   <div className="flex items-center justify-between">
                     <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200 flex items-center gap-1.5">
-                      <Activity className="w-3.5 h-3.5 text-blue-700" />
+                      <Activity className="w-3.5 h-3.5 text-blue-700 dark:text-blue-500" />
                       <span>1D Profile Likelihood (Minimized Over Other Parameters)</span>
                     </h5>
                     <span className="text-[10px] text-slate-900 dark:text-slate-200 font-mono">

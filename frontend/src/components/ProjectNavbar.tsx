@@ -141,8 +141,8 @@ const ProjectNavbar: React.FC = () => {
                         <span className="truncate pr-2">{a.name}</span>
                          <span className={`text-[9px] font-bold px-1 rounded uppercase shrink-0 ${
                             a.status === 'COMPLETED' ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-700' :
-                            a.status === 'FAILED' ? 'bg-red-100 dark:bg-red-900/40 text-red-600' :
-                            'bg-blue-100 dark:bg-blue-900/40 text-blue-700'
+                            a.status === 'FAILED' ? 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-500' :
+                            'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-500'
                         }`}>
                             {a.status}
                         </span>
