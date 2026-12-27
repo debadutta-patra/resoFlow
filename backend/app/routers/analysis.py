@@ -88,7 +88,7 @@ def create_analysis(
         name=analysis_data.name,
         analysis_type=analysis_data.analysis_type,
         project_id=project.id,
-        status="PENDING"
+        status="NOT_STARTED"
     )
     db.add(new_analysis)
     db.commit()
@@ -164,7 +164,7 @@ def continue_from_run(
         name=new_name,
         analysis_type=analysis.analysis_type,
         project_id=analysis.project_id,
-        status="PENDING",
+        status="NOT_STARTED",
         parameters=analysis.parameters,
         use_height=analysis.use_height,
     )

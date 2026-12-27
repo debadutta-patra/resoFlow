@@ -52,7 +52,7 @@ export const RelaxationLogTab: React.FC<RelaxationLogTabProps> = ({
 
             <div className="max-h-[500px] overflow-y-auto custom-scrollbar-terminal pr-6">
                 <pre className="text-emerald-500/80 leading-loose whitespace-pre-wrap">
-                    {logs || (currentAnalysis.status === 'PENDING' ? "> Machine ready.\n> Waiting for user analysis execution... " : `> Job: ${currentAnalysis.analysis_uuid}\n> Waiting for log output...`)}
+                    {logs || (currentAnalysis.status === 'PENDING' || currentAnalysis.status === 'NOT_STARTED' ? "> Machine ready.\n> Waiting for user analysis execution... " : `> Job: ${currentAnalysis.analysis_uuid}\n> Waiting for log output...`)}
                 </pre>
                 {currentAnalysis.status === 'RUNNING' && (
                     <div className="mt-6 flex items-center text-slate-900 dark:text-slate-200 font-bold italic">

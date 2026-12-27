@@ -429,6 +429,8 @@ def get_dashboard(
     )
 
     for a in user_analyses:
+        if (a.status or "").upper() == "NOT_STARTED":
+            continue
         all_runs.append(_build_run_item_from_analysis(a, auth_ctx))
 
     user_jobs = (

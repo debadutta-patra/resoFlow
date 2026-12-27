@@ -8,7 +8,7 @@ export interface RunItem {
   name: string;
   kind: 'analysis' | 'peak_fitting';
   analysis_type: string | null;
-  status: 'RUNNING' | 'PENDING' | 'COMPLETED' | 'COMPLETED_WITH_ERRORS' | 'FAILED' | 'CANCELLED';
+  status: 'NOT_STARTED' | 'RUNNING' | 'PENDING' | 'COMPLETED' | 'COMPLETED_WITH_ERRORS' | 'FAILED' | 'CANCELLED';
   project_id: number;
   project_uuid: string;
   project_name: string;

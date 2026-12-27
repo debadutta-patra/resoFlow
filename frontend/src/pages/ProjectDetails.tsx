@@ -15,6 +15,7 @@ import {
   Settings,
   Clock,
   CheckCircle,
+  CircleDashed,
   AlertCircle,
   Trash2,
   Box
@@ -69,7 +70,7 @@ interface Project {
 
 const ProjectDetails: React.FC = () => {
   const { projectUuid } = useParams<{ projectUuid: string }>();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   useAuth();
   const { theme } = useTheme();
@@ -84,10 +85,23 @@ const ProjectDetails: React.FC = () => {
   const [isFileBrowserOpen, setIsFileBrowserOpen] = useState(false);
   const [deleteModal, setDeleteModal] = useState({ isOpen: false, spectrum: null as Spectrum | null });
   
-  const initialTabParam = searchParams.get('tab');
+  const tabParam = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState<'general' | 'spectra' | 'analysis' | 'structure'>(
-    initialTabParam === 'spectra' || initialTabParam === 'analysis' ? initialTabParam : 'general'
+    tabParam === 'spectra' || tabParam === 'analysis' ? tabParam : 'general'
   );
+
+  useEffect(() => {
+    setActiveTab(tabParam === 'spectra' || tabParam === 'analysis' ? tabParam : 'general');
+  }, [tabParam]);
+
+  const selectTab = (tab: 'general' | 'spectra' | 'analysis') => {
+    setActiveTab(tab);
+    if (tab === 'general') {
+      setSearchParams({}, { replace: true });
+    } else {
+      setSearchParams({ tab }, { replace: true });
+    }
+  };
   const [isNewAnalysisModalOpen, setIsNewAnalysisModalOpen] = useState(false);
   const [newAnalysisData, setNewAnalysisData] = useState({ name: '', type: 'R1' });
   
@@ -217,12 +231,38 @@ const ProjectDetails: React.FC = () => {
   };
 
   const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'PENDING': return <Clock className="w-4 h-4 text-slate-900 dark:text-slate-200" />;
-      case 'RUNNING': return <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600 mr-2"></div>;
-      case 'COMPLETED': return <CheckCircle className="w-4 h-4 text-emerald-800 dark:text-emerald-700" />;
-      case 'FAILED': return <AlertCircle className="w-4 h-4 text-red-500" />;
-      default: return null;
+    switch ((status || '').toUpperCase()) {
+      case 'NOT_STARTED': return <CircleDashed className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
+      case 'PENDING': return <Clock className="w-4 h-4 text-amber-700 dark:text-amber-400" />;
+      case 'RUNNING': return <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600 dark:border-blue-400"></div>;
+      case 'COMPLETED': return <CheckCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />;
+      case 'FAILED': return <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400" />;
+      default: return <CircleDashed className="w-4 h-4 text-slate-500 dark:text-slate-400" />;
+    }
+  };
+
+  const getStatusBadgeClasses = (status: string) => {
+    switch ((status || '').toUpperCase()) {
+      case 'COMPLETED':
+        return 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400';
+      case 'RUNNING':
+        return 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-400';
+      case 'PENDING':
+        return 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-400';
+      case 'FAILED':
+        return 'bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-800 text-red-700 dark:text-red-400';
+      case 'NOT_STARTED':
+      default:
+        return 'bg-slate-100 dark:bg-slate-900/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300';
+    }
+  };
+
+  const formatAnalysisStatus = (status: string) => {
+    switch ((status || '').toUpperCase()) {
+      case 'NOT_STARTED': return 'Not Started';
+      case 'PENDING': return 'Queued';
+      case 'COMPLETED_WITH_ERRORS': return 'Completed (Warnings)';
+      default: return status;
     }
   };
 
@@ -314,24 +354,24 @@ const ProjectDetails: React.FC = () => {
 
         {/* Main Card with Tabs */}
         <div className="bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden transition-colors duration-200">
-            {/* Tabs Header */}
-            <div className="flex border-b border-slate-200 dark:border-slate-700 overflow-x-auto custom-scrollbar">
+            {/* Tabs Header (Mobile-only; desktop uses the left sidebar) */}
+            <div className="flex md:hidden border-b border-slate-200 dark:border-slate-700 overflow-x-auto custom-scrollbar">
                 <button 
-                  onClick={() => setActiveTab('general')}
+                  onClick={() => selectTab('general')}
                   className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'general' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
                     <Info className="w-4 h-4 mr-2" />
                     General Information
                 </button>
                 <button 
-                  onClick={() => setActiveTab('spectra')}
+                  onClick={() => selectTab('spectra')}
                   className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'spectra' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
                     <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 mr-2" alt="" />
                     Spectra
                 </button>
                 <button 
-                  onClick={() => setActiveTab('analysis')}
+                  onClick={() => selectTab('analysis')}
                   className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'analysis' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
                     <Activity className="w-4 h-4 mr-2" />
@@ -425,14 +465,14 @@ const ProjectDetails: React.FC = () => {
                             <div className="pt-2 border-t border-slate-200 dark:border-slate-700/80 flex flex-wrap gap-2">
                                 <button
                                     type="button"
-                                    onClick={() => setActiveTab('spectra')}
+                                    onClick={() => selectTab('spectra')}
                                     className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 hover:border-blue-400 dark:hover:border-indigo-500 transition-colors"
                                 >
                                     Manage Spectra →
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => setActiveTab('analysis')}
+                                    onClick={() => selectTab('analysis')}
                                     className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-800 dark:text-slate-200 hover:border-blue-400 dark:hover:border-indigo-500 transition-colors"
                                 >
                                     View Analyses →
@@ -587,11 +627,9 @@ const ProjectDetails: React.FC = () => {
                                         </div>
                                         
                                         <div className="flex items-center space-x-4">
-                                            <div className="flex items-center px-3 py-1 rounded-full bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700">
+                                            <div className={`flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-semibold uppercase tracking-tight ${getStatusBadgeClasses(analysis.status)}`}>
                                                 {getStatusIcon(analysis.status)}
-                                                <span className="ml-2 text-xs font-semibold text-slate-900 dark:text-slate-200 uppercase tracking-tight">
-                                                    {analysis.status}
-                                                </span>
+                                                <span>{formatAnalysisStatus(analysis.status)}</span>
                                             </div>
                                         <div className="flex items-center space-x-2">
                                             <button 

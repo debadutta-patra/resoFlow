@@ -8,6 +8,7 @@ export const btnSecondary = 'px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-s
 export const btnOutlined = 'px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 transition-all';
 
 export const RUN_STATUS_COLORS: Record<string, string> = {
+  NOT_STARTED: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600',
   PENDING: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
   RUNNING: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-500 dark:border-blue-800',
   CANCELLING: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/40 dark:text-amber-400 dark:border-amber-700',
@@ -16,3 +17,16 @@ export const RUN_STATUS_COLORS: Record<string, string> = {
   COMPLETED_WITH_ERRORS: 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-800',
   FAILED: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-500 dark:border-red-800',
 };
+
+export function formatRunStatus(status?: string | null): string {
+  switch ((status || '').toUpperCase()) {
+    case 'NOT_STARTED':
+      return 'NOT STARTED';
+    case 'PENDING':
+      return 'QUEUED';
+    case 'COMPLETED_WITH_ERRORS':
+      return 'COMPLETED (WARNINGS)';
+    default:
+      return (status || 'NOT STARTED').toUpperCase();
+  }
+}

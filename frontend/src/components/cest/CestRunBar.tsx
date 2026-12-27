@@ -16,7 +16,7 @@ import {
 } from '../chemex/RunStatusBadges';
 import SaveButton from '../chemex/SaveButton';
 import StartingValuesMenu from '../chemex/StartingValuesMenu';
-import { btnPrimary, btnSecondary, RUN_STATUS_COLORS } from '../chemex/styles';
+import { btnPrimary, btnSecondary, formatRunStatus, RUN_STATUS_COLORS } from '../chemex/styles';
 import type { CestAnalysis } from './types';
 
 interface CestRunBarProps {
@@ -60,10 +60,10 @@ export const CestRunBar: React.FC<CestRunBarProps> = ({
   return (
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
       <div className="flex flex-wrap items-center gap-2.5">
-        <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${RUN_STATUS_COLORS[status] || ''}`}>
+        <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${RUN_STATUS_COLORS[status] || RUN_STATUS_COLORS.NOT_STARTED}`}>
           {(status === 'RUNNING' || status === 'PENDING' || status === 'CANCELLING' || isRunning) && <Loader2 className="w-3 h-3 animate-spin" />}
           {status === 'COMPLETED' && <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />}
-          <span>{status}</span>
+          <span>{formatRunStatus(status)}</span>
         </span>
 
         {(status === 'RUNNING' || status === 'CANCELLING' || isRunning) && progressInfo && <LiveRunBadge progress={progressInfo} />}

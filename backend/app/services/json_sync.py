@@ -471,7 +471,7 @@ def load_project_from_json(
                 "analysis_uuid": a_uuid,
                 "name": f"{folder_name.split('_')[0]}_{a_uuid[:8]}",
                 "analysis_type": analysis_type,
-                "status": "COMPLETED" if has_results else "PENDING",
+                "status": "COMPLETED" if has_results else "NOT_STARTED",
                 "parameters": config_params,
                 "use_height": False,
                 "results_path": results_json if has_results else None,

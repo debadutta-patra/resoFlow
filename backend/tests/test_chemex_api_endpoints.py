@@ -273,7 +273,7 @@ def test_continue_from_run(db_session, test_project, auth_headers):
     assert res.status_code == 200
     new_data = res.json()
     assert new_data["name"] == "SourceCESTRun (continued)"
-    assert new_data["status"] == "PENDING"
+    assert new_data["status"] == "NOT_STARTED"
     assert new_data["analysis_uuid"] != source_uuid
 
     # Verify that the new analysis directory has Parameters/parameters.toml copied from restart.toml

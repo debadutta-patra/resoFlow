@@ -18,7 +18,7 @@ import {
 } from '../chemex/RunStatusBadges';
 import SaveButton from '../chemex/SaveButton';
 import StartingValuesMenu from '../chemex/StartingValuesMenu';
-import { btnOutlined, btnPrimary, RUN_STATUS_COLORS } from '../chemex/styles';
+import { btnOutlined, btnPrimary, formatRunStatus, RUN_STATUS_COLORS } from '../chemex/styles';
 import type { AvailableParamMeta } from '../methods/ParameterTable';
 import type { CpmgAnalysis } from './types';
 
@@ -63,10 +63,10 @@ export const CpmgRunBar: React.FC<CpmgRunBarProps> = ({
   return (
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
       <div className="flex flex-wrap items-center gap-2.5">
-        <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${RUN_STATUS_COLORS[status] || RUN_STATUS_COLORS.PENDING}`}>
+        <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${RUN_STATUS_COLORS[status] || RUN_STATUS_COLORS.NOT_STARTED}`}>
           {(status === "RUNNING" || status === "CANCELLING" || isFitting) && <Loader2 className="w-3 h-3 animate-spin" />}
           {status === "COMPLETED" && <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />}
-          <span>{status}</span>
+          <span>{formatRunStatus(status)}</span>
         </span>
 
         {(status === "RUNNING" || status === "CANCELLING" || isFitting) && progressInfo && <LiveRunBadge progress={progressInfo} />}
@@ -94,7 +94,7 @@ export const CpmgRunBar: React.FC<CpmgRunBarProps> = ({
           <button
             onClick={handleStop}
             disabled={isCancelling || status === "CANCELLING"}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-600 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-500 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
           >
             <Square size={13} fill="currentColor" />
             <span>{isCancelling || status === "CANCELLING" ? "Cancelling..." : "Stop Run"}</span>

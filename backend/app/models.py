@@ -316,7 +316,7 @@ class Analysis(Base):
     analysis_uuid = Column(String, unique=True, index=True, default=lambda: uuid.uuid4().hex)
     name = Column(String, index=True)
     analysis_type = Column(String)  # R1, R2, 15N-CEST, CPMG, hetNOE
-    status = Column(String, default="PENDING")  # PENDING, RUNNING, COMPLETED, FAILED
+    status = Column(String, default="NOT_STARTED")  # NOT_STARTED, PENDING, RUNNING, COMPLETED, FAILED, CANCELLED
     
     # Store parameters like workers, lineshape, reference spectrum id, etc.
     parameters = Column(String, nullable=True) # JSON string

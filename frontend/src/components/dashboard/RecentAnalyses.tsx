@@ -6,6 +6,7 @@ import {
   Clock, 
   Layers, 
   CheckCircle2, 
+  CircleDashed,
   XCircle, 
   Loader2,
   TrendingDown
@@ -74,11 +75,19 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
             Failed
           </span>
         );
+      case 'PENDING':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+            <Clock className="w-3 h-3 mr-1" />
+            Queued
+          </span>
+        );
+      case 'NOT_STARTED':
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-            <Clock className="w-3 h-3 mr-1 text-slate-900 dark:text-slate-200" />
-            Queued
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <CircleDashed className="w-3 h-3 mr-1" />
+            Not Started
           </span>
         );
     }
