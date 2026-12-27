@@ -36,6 +36,9 @@ These rules come from `CLAUDE.md` at the repository root. Each one exists becaus
 | Anything that opens over the page and blocks it is a `components/ModalDialog.tsx`, never a `fixed inset-0` element | It is a native `<dialog>`: the browser holds the focus, handles Escape and puts it above everything else. A hand-made overlay stays behind an open dialog and cannot be used, and *Sign in again* must be able to cover every dialog |
 | In a dialog, mark the first field, or *Cancel* where something is lost, with `data-autofocus` | React's `autoFocus` acts before the dialog opens and has no effect there |
 | A shortcut that listens on `window` first checks `isDialogOpen()` in `lib/openDialog.ts` | Otherwise it changes the page behind an open dialog |
+| Repeated requests use `usePolling` (or `afterDelayWhenVisible` in `lib/polling.ts`), never a bare `setInterval` | They pause in a hidden tab and catch up when it is shown |
+| A text field that acts on Enter or Escape first checks `isComposing(e)` in `lib/composing.ts` | Input methods for Chinese, Japanese and Korean use these keys themselves |
+| `scrollIntoView` takes its `behavior` from `scrollBehavior()` in `lib/motion.ts` | The reduced-motion rules in `index.css` cannot change it |
 
 ## Structure viewer
 

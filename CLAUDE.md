@@ -48,6 +48,7 @@ Deployed stack: `./containers/build.sh && resoflow restart` (Podman; `restart` r
 - `PascalCase.tsx`, `camelCase.ts`, colocated `*.test.ts(x)`; `snake_case.py`, `tests/test_*.py`.
 - New experiments register an `ExperimentPlugin`, never branches in shared components.
 - Pages load through `lib/lazyPage.tsx` (only sign-in, registration and dashboard are eager); copy with `CopyButton`/`copyText`, never `navigator.clipboard` (absent over plain HTTP); every page calls `usePageTitle` and adds no second `<main>`.
+- Repeated requests go through `usePolling` (pauses in hidden tabs); Enter/Escape in text fields first check `isComposing(e)`.
 - Dialogs are `components/ModalDialog.tsx` (native `<dialog>`), never `fixed inset-0` overlays, which would sit behind an open one, unusable; first focus is `data-autofocus`, not `autoFocus`.
 
 ## Structure viewer invariants

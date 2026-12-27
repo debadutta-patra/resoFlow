@@ -300,7 +300,7 @@ The Results tab shows the fitted global/per-residue parameter table (with sparkl
 
 CEST analyses follow the same shape as CPMG (ChemEx-driven, same container execution model), with a sidebar of **Experiments**, **Pick CEST**, **Parameters**, **Methods**, **Logs**, and **Results**.
 
-- **Pick CEST** is where you select and inspect the CEST saturation profile for each residue before fitting.
+- **Pick CEST** is where you select and inspect the CEST saturation profile for each residue before fitting. A click places the pick where you click; Alt-click snaps it to the nearest dip minimum.
 - **Parameters** additionally supports **inheriting parameters from another completed run** (via the source-run picker) — useful for chaining a refit off a prior analysis's fitted values. A run started this way is marked "Seeded from `<source run>`" in its header, with a link back to that run.
 - If you edit peak picks after parameters were last synced, a **"N Pick(s) moved"** badge appears — click it to review and resync the affected parameters. Similarly, a **"Config changed since last run"** badge warns when the on-screen configuration no longer matches what produced the currently-displayed results.
 - The same **Global/Individual** fit-mode toggle, **Run ChemEx** / **Stop Run**, **Use fitted as starting**, **Use grid minimum as starting**, and **Restore Last fit** controls apply as in CPMG.
