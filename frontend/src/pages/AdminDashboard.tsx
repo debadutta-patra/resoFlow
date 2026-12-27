@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
 import { apiErrorText } from '../lib/processing';
 import {
@@ -74,6 +75,7 @@ type AdminTab = 'users' | 'grants' | 'groups' | 'audit';
 const ROOT_KINDS = ['workspace', 'home', 'archive', 'shared', 'public', 'scratch'] as const;
 
 const AdminDashboard: React.FC = () => {
+  usePageTitle('Administration');
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('users');
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -306,7 +308,7 @@ const AdminDashboard: React.FC = () => {
   return (
     <div className="bg-slate-50 dark:bg-slate-900 transition-colors duration-200">
       {/* Main Content (unified single shell header lives in Layout.tsx) */}
-      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         <div className="flex lg:flex-row flex-col lg:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Platform Administration</h1>
@@ -936,7 +938,7 @@ const AdminDashboard: React.FC = () => {
             </div>
           </div>
         )}
-      </main>
+      </div>
     </div>
   );
 };

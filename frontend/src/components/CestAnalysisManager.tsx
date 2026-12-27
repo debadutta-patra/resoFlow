@@ -188,7 +188,6 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
 
   // ── Logs State ──
   const [logs, setLogs] = useState('');
-  const [copyFeedback, setCopyFeedback] = useState(false);
   const [progressInfo, setProgressInfo] = useState<RunProgress | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
 
@@ -928,8 +927,6 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
               status={status}
               isRunning={isRunning}
               logs={logs}
-              copyFeedback={copyFeedback}
-              setCopyFeedback={setCopyFeedback}
               progressInfo={progressInfo}
               logRef={logRef}
             />

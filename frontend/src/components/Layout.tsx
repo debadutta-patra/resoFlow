@@ -58,6 +58,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [project, setProject] = useState<ProjectNavContext | null>(null);
 
   const flyoutRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
 
   const projectMatch = location.pathname.match(/\/projects\/([a-zA-Z0-9-]+)/);
   const projectUuid = projectMatch ? projectMatch[1] : null;
@@ -165,7 +166,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
           </div>
 
           {/* Primary Navigation */}
-          <nav className="space-y-1" aria-label="Primary navigation">
+          <nav className="space-y-1" aria-label="Primary">
             <Link
               to="/dashboard"
               onClick={() => setMobileMenuOpen(false)}
@@ -384,6 +385,18 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-50 flex flex-col md:flex-row transition-colors duration-200">
+      {/* First stop of the Tab key. Focus moves by hand, so the router sees no change of address. */}
+      <a
+        href="#main-content"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-white dark:focus:bg-slate-800 focus:text-sm focus:font-semibold focus:text-slate-900 dark:focus:text-white focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
       {/* Mobile-only Compact Header (< 768px) */}
       <header className="md:hidden h-14 shrink-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -439,7 +452,9 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       )}
 
       {/* Main Content Area (Full Viewport Height on Desktop!) */}
-      <main className="flex-1 min-w-0">{children}</main>
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 min-w-0 focus:outline-none">
+        {children}
+      </main>
 
       {isPasswordOpen && <ChangePasswordModal onClose={() => setIsPasswordOpen(false)} />}
     </div>

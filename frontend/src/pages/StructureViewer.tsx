@@ -4,12 +4,14 @@
 
 import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { usePageTitle } from '../hooks/usePageTitle';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import StructureViewer from '../components/structure/StructureViewer';
 
 const StructureViewerPage: React.FC = () => {
   const { projectUuid } = useParams<{ projectUuid: string }>();
+  usePageTitle('Structure Viewer');
   const navigate = useNavigate();
   useAuth();
 

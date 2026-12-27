@@ -6,6 +6,7 @@
  */
 
 import React, { useState } from 'react';
+import { copyText } from '../../lib/clipboard';
 import type { ViewSpec } from '../../lib/viewSpec';
 import {
   downloadBlob,
@@ -114,7 +115,7 @@ export const ExportMenu: React.FC<ExportMenuProps> = ({
     setError(null);
     try {
       const script = await fetchPyMOLScript(projectUuid, viewSpec);
-      await navigator.clipboard.writeText(script);
+      if (!(await copyText(script))) throw new Error('The browser did not allow copying the script');
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch (err: any) {

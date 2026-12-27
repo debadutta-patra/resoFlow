@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
 import { useTheme } from '../context/ThemeContext';
-import nmrSpectraDark from '../assets/nmr_spectra_dark.jpg';
-import nmrSpectraLight from '../assets/nmr_spectra_light.jpg';
+import nmrSpectraDark from '../assets/nmr_spectra_dark.webp';
+import nmrSpectraLight from '../assets/nmr_spectra_light.webp';
 import { 
   ArrowLeft, 
   Save, 
@@ -78,6 +79,7 @@ const ProjectDetails: React.FC = () => {
   const nmrSpectraIcon = isDarkTheme ? nmrSpectraDark : nmrSpectraLight;
 
   const [project, setProject] = useState<Project | null>(null);
+  usePageTitle(project?.name);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');

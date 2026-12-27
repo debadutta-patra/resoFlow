@@ -25,10 +25,14 @@
 
 ### Changed
 
+- The app opens faster, above all on a slow connection. Signing in and the dashboard no longer wait for the plotting code, which is fetched with the first page that needs it, and the icons are a few kilobytes instead of several megabytes.
+- Browser tabs are named after the page: the project, spectrum, analysis or run.
+- Password managers recognise the fields for signing in and registering. A *Skip to main content* link comes first when moving with the Tab key.
 - Exporting an analysis as a ZIP takes seconds instead of most of a minute. It uses the PDF report that is prepared after each fit, and leaves out the same residues as the report. PDF reports of fits with several steps are also made faster.
 
 ### Fixed
 
+- Copying a log, a TOML file, the report's JSON or a PyMOL script did nothing on installations opened over plain HTTP (`--lan`), and for `method.toml` the page said it had worked. It now works there too, and says so when it fails.
 - After a long MCMC run, the whole app became slow, signing in and the dashboard included. All samples of the run were copied into its result files, which grew to gigabytes, and the dashboard read them on every visit. The samples now stay in their own files, and the dashboard reads only the few numbers it shows. The result files of existing runs are made again, much smaller, when the analysis is opened. `report.json` names the folder of the samples instead of containing them.
 - *Stop Run*, and *Cancel* on the dashboard, did not end the fit. The page said *Cancelled*, but ChemEx went on in the background until it was done, in installations with Podman and in development setups. The worker, which started ChemEx, now ends it, and the page says *Cancelled* only once it has ended.
 - When a stop failed, CEST and CPMG showed the run as failed although it went on. They now go on following it.

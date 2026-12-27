@@ -56,17 +56,17 @@ describe('who can open which page', () => {
     expect(screen.getByText('Sign-in page')).toBeTruthy();
   });
 
-  it.each(PRIVATE_PAGES)('%s opens for a member', (path, page) => {
+  it.each(PRIVATE_PAGES)('%s opens for a member', async (path, page) => {
     open(path, member);
-    expect(screen.getByText(page)).toBeTruthy();
+    expect(await screen.findByText(page)).toBeTruthy();
   });
 
-  it('the admin page opens for an administrator only', () => {
+  it('the admin page opens for an administrator only', async () => {
     open('/admin', member);
     expect(screen.getByText('Dashboard page')).toBeTruthy();
     cleanup();
     open('/admin', admin);
-    expect(screen.getByText('Admin page')).toBeTruthy();
+    expect(await screen.findByText('Admin page')).toBeTruthy();
   });
 
   it.each(['/', '/login', '/register'])('%s leads a signed-in member to the dashboard', (path) => {

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Check, Copy, Download, Loader2 } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
+import { CopyButton } from '../CopyButton';
 import type { RunProgress } from '../../lib/runProgress';
 
 interface RunLogPanelProps {
@@ -7,15 +8,13 @@ interface RunLogPanelProps {
   status: string;
   isRunning: boolean;
   logs: string;
-  copyFeedback: boolean;
-  setCopyFeedback: React.Dispatch<React.SetStateAction<boolean>>;
   progressInfo: RunProgress | null;
   logRef: React.RefObject<HTMLPreElement | null>;
 }
 
 /** Live output of a ChemEx run, with its progress and buttons to copy or download it. */
 export const RunLogPanel: React.FC<RunLogPanelProps> = ({
-  analysis, status, isRunning, logs, copyFeedback, setCopyFeedback, progressInfo, logRef,
+  analysis, status, isRunning, logs, progressInfo, logRef,
 }) => {
   return (
     <div className="space-y-3 animate-in fade-in">
@@ -53,19 +52,13 @@ export const RunLogPanel: React.FC<RunLogPanelProps> = ({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(logs);
-              setCopyFeedback(true);
-              setTimeout(() => setCopyFeedback(false), 2000);
-            }}
+          <CopyButton
+            text={logs}
+            label="Copy"
+            title="Copy logs to clipboard"
             disabled={!logs}
             className="flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-slate-700 hover:bg-slate-50 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 font-medium rounded-md border border-slate-200 dark:border-slate-600 transition-colors disabled:opacity-50"
-            title="Copy logs to clipboard"
-          >
-            {copyFeedback ? <Check className="w-3.5 h-3.5 text-emerald-800 dark:text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copyFeedback ? 'Copied!' : 'Copy'}</span>
-          </button>
+          />
           <button
             onClick={() => {
               const blob = new Blob([logs], { type: 'text/plain' });

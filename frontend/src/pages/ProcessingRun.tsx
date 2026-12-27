@@ -6,6 +6,7 @@
  */
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { usePageTitle } from '../hooks/usePageTitle';
 import { ArrowLeft } from 'lucide-react';
 import api from '../services/api';
 import BatchDialog from '../components/processing/BatchDialog';
@@ -107,6 +108,7 @@ const ProcessingRunPage: React.FC = () => {
 function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: string }) {
   const navigate = useNavigate();
   const { run, error, accept, refresh } = useProcessingRun(projectUuid, runUuid);
+  usePageTitle(run?.name);
   const [chosenStep, setStep] = useState<Step | null>(null);
   const [chosenView, setView] = useState<View | null>(null);
   const [processing, setProcessing] = useState<ProcessingForm | null>(null);

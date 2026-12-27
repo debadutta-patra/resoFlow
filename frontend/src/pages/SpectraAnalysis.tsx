@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
+import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
 import FileBrowserModal from '../components/FileBrowserModal';
 import { isResidueExcluded } from '../lib/residueExclusion';
@@ -9,14 +10,14 @@ import FitResultsTab from '../components/peakfit/FitResultsTab';
 import { surfaceFromClusterFit } from '../lib/clusterFigure';
 import { flattenResults, type FitResultRow, type FittingSummary } from '../lib/peakFitResults';
 import { useTheme } from '../context/ThemeContext';
-import nmrSpectraDark from '../assets/nmr_spectra_dark.jpg';
-import nmrSpectraLight from '../assets/nmr_spectra_light.jpg';
-import atomSpinDark from '../assets/atom_spin_dark.jpg';
-import atomSpinLight from '../assets/atom_spin_light.jpg';
-import peakFittingDark from '../assets/peak_fitting_dark.jpg';
-import peakFittingLight from '../assets/peak_fitting_light.jpg';
-import terminalLogsDark from '../assets/terminal_logs_dark.jpg';
-import terminalLogsLight from '../assets/terminal_logs_light.jpg';
+import nmrSpectraDark from '../assets/nmr_spectra_dark.webp';
+import nmrSpectraLight from '../assets/nmr_spectra_light.webp';
+import atomSpinDark from '../assets/atom_spin_dark.webp';
+import atomSpinLight from '../assets/atom_spin_light.webp';
+import peakFittingDark from '../assets/peak_fitting_dark.webp';
+import peakFittingLight from '../assets/peak_fitting_light.webp';
+import terminalLogsDark from '../assets/terminal_logs_dark.webp';
+import terminalLogsLight from '../assets/terminal_logs_light.webp';
 import { 
   ArrowLeft, 
   Save, 
@@ -54,6 +55,7 @@ const SpectraAnalysis: React.FC = () => {
   const terminalLogsIcon = isDarkTheme ? terminalLogsDark : terminalLogsLight;
   
   const [spectrum, setSpectrum] = useState<any>(null);
+  usePageTitle(spectrum?.name);
   const [excludedResidues, setExcludedResidues] = useState<string[]>([]);
   // Raw text, not numbers: a controlled <input type="number"> reports an empty
   // value while the user is still typing "-", which would wipe the minus sign.

@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
 import { useTheme } from '../context/ThemeContext';
-import nmrSpectraDark from '../assets/nmr_spectra_dark.jpg';
-import nmrSpectraLight from '../assets/nmr_spectra_light.jpg';
+import nmrSpectraDark from '../assets/nmr_spectra_dark.webp';
+import nmrSpectraLight from '../assets/nmr_spectra_light.webp';
 import { ChevronDown, Activity, Folder } from 'lucide-react';
 import HelpLink from './HelpLink';
 

@@ -57,7 +57,6 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
   const [ratePlotErrorType, setRatePlotErrorType] = useState<RatePlotErrorType>('resampled');
   const [excludedResidues, setExcludedResidues] = useState<string[]>([]);
   const [logs, setLogs] = useState<string>('');
-  const [copiedLogs, setCopiedLogs] = useState(false);
   const [showRerunWarning, setShowRerunWarning] = useState(false);
 
   const fetchLogs = async () => {
@@ -74,13 +73,6 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
     } catch (err) {
       console.error("Failed to fetch logs", err);
     }
-  };
-
-  const handleCopyLogs = () => {
-    if (!logs) return;
-    navigator.clipboard.writeText(logs);
-    setCopiedLogs(true);
-    setTimeout(() => setCopiedLogs(false), 2000);
   };
 
   useEffect(() => {
@@ -519,8 +511,6 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
                 <RelaxationLogTab
                   currentAnalysis={currentAnalysis}
                   logs={logs}
-                  copiedLogs={copiedLogs}
-                  handleCopyLogs={handleCopyLogs}
                 />
             )}
         </div>

@@ -193,7 +193,6 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
   const [diagnostics, setDiagnostics] = useState<CpmgDiagnosticsResult | undefined>(undefined);
   const [hasBackup, setHasBackup] = useState(false);
 
-  const [copyFeedback, setCopyFeedback] = useState(false);
   const logRef = useRef<HTMLPreElement>(null);
 
   const nucleusInfo = useMemo(() => getNucleusInfoForModule(resolvedModuleName), [resolvedModuleName]);
@@ -814,8 +813,6 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
               status={status}
               isRunning={isFitting}
               logs={logs}
-              copyFeedback={copyFeedback}
-              setCopyFeedback={setCopyFeedback}
               progressInfo={progressInfo}
               logRef={logRef}
             />

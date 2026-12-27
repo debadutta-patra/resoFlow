@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
 import { ArrowLeft, FileText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -17,6 +18,7 @@ const AnalysisDetails: React.FC = () => {
 
   const [project, setProject] = useState<any>(null);
   const [selectedAnalysis, setSelectedAnalysis] = useState<any>(null);
+  usePageTitle(selectedAnalysis?.name);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
