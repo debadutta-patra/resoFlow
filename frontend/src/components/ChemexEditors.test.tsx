@@ -215,9 +215,32 @@ describe.each(EDITORS)('$family editor', ({ family, type, Editor, savedIds }) =>
     await open('RUNNING');
     await click('Stop Run');
     expect(sent(`/${family}/stop`)).toEqual([]);
+    posts[`/${family}/stop`] = () => ({ status: 'CANCELLED' });
     await click('Stop Run');
     expect(sent(`/${family}/stop`)).toHaveLength(1);
     expect(screen.getByText('CANCELLED')).toBeTruthy();
+  });
+
+  it('does not call a run cancelled before it has ended', async () => {
+    posts[`/${family}/stop`] = () => ({ message: 'The fit is still being stopped', status: 'RUNNING' });
+    await open('RUNNING');
+    await click('Stop Run');
+    expect(screen.getByText('The fit is still being stopped')).toBeTruthy();
+    expect(screen.queryByText('CANCELLED')).toBeNull();
+    log = { ...log, status: 'CANCELLED' };
+    await pass(3100);
+    expect(screen.getByText('CANCELLED')).toBeTruthy();
+  });
+
+  it('goes on following a run that could not be stopped', async () => {
+    posts[`/${family}/stop`] = refused('No connection');
+    await open('RUNNING');
+    await click('Stop Run');
+    expect(screen.getByText('No connection')).toBeTruthy();
+    expect(screen.queryByText('FAILED')).toBeNull();
+    log = { ...log, status: 'COMPLETED' };
+    await pass(3100);
+    expect(screen.getAllByText('COMPLETED').length).toBeGreaterThan(0);
   });
 
   it('brings back the previous results', async () => {

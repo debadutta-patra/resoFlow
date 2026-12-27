@@ -20,7 +20,7 @@ Each fit is described by a `job.json` file in its job directory. The launcher su
 
 - runs ChemEx 2026.9.2 as a library in its own process, so a crash cannot take down the worker;
 - writes into the analysis's run directory, which resoFlow reads once into a results bundle;
-- can be cancelled from the analysis or the dashboard.
+- can be cancelled from the analysis or the dashboard. The API records the request, and the worker that started the fit ends it, so only the worker needs access to Podman.
 
 ## Podman launcher
 

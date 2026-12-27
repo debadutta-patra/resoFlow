@@ -535,10 +535,17 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
   const handleStop = async () => {
     if (isCancelling || status === "CANCELLING") return;
     if (!window.confirm("Are you sure you want to stop the current fitting run?")) return;
+    const before = status;
     setIsCancelling(true);
     setStatus("CANCELLING");
     try {
-      await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cpmg/stop`);
+      const res = await api.post(`/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}/cpmg/stop`);
+      if (res.data?.status !== "CANCELLED") {
+        setStatus(before); // go on following the run, which shows how it ends
+        setSuccessMsg(res.data?.message || "");
+        setTimeout(() => setSuccessMsg(""), 3000);
+        return;
+      }
       setSuccessMsg("Analysis cancelled successfully.");
       setStatus("CANCELLED");
       setIsFitting(false);
@@ -548,8 +555,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
       setTimeout(() => setSuccessMsg(""), 3000);
     } catch (err: any) {
       setError(err.response?.data?.detail || "Failed to stop analysis");
-      setStatus("FAILED");
-      setIsFitting(false);
+      setStatus(before);
     } finally {
       setIsCancelling(false);
     }

@@ -1,10 +1,16 @@
-"""Stopping the ChemEx run of an analysis, whichever page or menu asks for it."""
+"""Stopping the ChemEx run of an analysis, whichever page or menu asks for it.
+
+Only the worker can end a run: it started ChemEx, and in an installation only it can reach Podman.
+So a stop is a request, which the worker sees within a second (``wait_for_job``). The API waits
+for the outcome, and closes a run itself only when no worker has it.
+"""
 
 from __future__ import annotations
 
 import json
 import logging
 import os
+import time
 from datetime import datetime, timezone
 
 from ..path_auth import open_project_file
@@ -14,40 +20,57 @@ logger = logging.getLogger(__name__)
 
 STOPPABLE = ("PENDING", "RUNNING", "CANCELLING")
 
+# Usually it takes a second or two; the start of a run, which looks up the ChemEx image, some ten.
+_WAIT_SECONDS = 15.0
+
 
 def stop_run(db, analysis) -> bool:
-    """End the run of an analysis, queued or running. False if there is none.
+    """End the run of an analysis, queued or running. True if this cancelled it.
 
-    When this returns, ChemEx no longer writes to the run folder: a new run can start there.
+    The status is CANCELLED only once ChemEx has ended and a new run can use the folder. A run that
+    takes longer to end keeps its status, and the worker changes it later.
     """
     if analysis.status not in STOPPABLE:
         return False
 
-    # First, and saved: the task looks at it before it calls a run failed or starts a queued one.
     analysis.cancel_requested = True
     db.commit()
 
-    task_id = analysis.celery_task_id
-    if not task_id and analysis.parameters:
-        try:
-            task_id = json.loads(analysis.parameters).get("task_id")
-        except (ValueError, AttributeError):
-            pass
+    task_id = _task_id(analysis)
     if task_id:
-        from ...celery_app import celery_app
+        _discard_if_queued(task_id)
 
-        try:
-            celery_app.control.revoke(task_id, terminate=True, signal="SIGTERM")
-        except Exception as exc:
-            logger.warning("Could not revoke task %s of analysis %s: %s", task_id, analysis.analysis_uuid, exc)
+    end = time.monotonic() + _WAIT_SECONDS
+    while True:
+        held = _worker_has(task_id)
+        db.refresh(analysis)
+        if analysis.status not in STOPPABLE:
+            return analysis.status == "CANCELLED"
+        if not held:
+            break
+        if time.monotonic() > end:
+            logger.warning("Analysis %s is still being stopped", analysis.analysis_uuid)
+            return False
 
-    cancel_chemex_job(analysis.analysis_uuid)
-
+    # It never started, or its worker is gone and may have left ChemEx behind.
+    if analysis.launcher_handle:
+        cancel_chemex_job(analysis.analysis_uuid)
     analysis.status = "CANCELLED"
     analysis.error_message = "Cancelled by user"
     analysis.completed_at = datetime.now(timezone.utc)
     db.commit()
     return True
+
+
+def stop_reply(analysis) -> dict:
+    """What a stop route answers: the status as it is, not as it was asked for."""
+    if analysis.status == "CANCELLED":
+        message = "Analysis cancelled successfully"
+    elif analysis.status in STOPPABLE:
+        message = "The fit is still being stopped"
+    else:
+        message = f"Analysis is already in {analysis.status} state"
+    return {"message": message, "status": analysis.status}
 
 
 def note_stop_in_log(analysis) -> None:
@@ -59,3 +82,38 @@ def note_stop_in_log(analysis) -> None:
             f.write(f"\n\n{line}\nANALYSIS CANCELLED BY USER AT: {datetime.now().isoformat()}\n{line}\n")
     except Exception as exc:
         logger.warning("Could not note the stop in %s: %s", analysis.log_path, exc)
+
+
+def _task_id(analysis) -> str | None:
+    if analysis.celery_task_id or not analysis.parameters:
+        return analysis.celery_task_id
+    try:
+        return json.loads(analysis.parameters).get("task_id")
+    except (ValueError, AttributeError):
+        return None
+
+
+def _discard_if_queued(task_id: str) -> None:
+    """Never with ``terminate``: that kills the task that has to end ChemEx, and ChemEx goes on."""
+    from ...celery_app import celery_app
+
+    try:
+        celery_app.control.revoke(task_id)
+    except Exception as exc:
+        logger.warning("Could not revoke task %s: %s", task_id, exc)
+
+
+def _worker_has(task_id: str | None) -> bool:
+    """Whether a worker is at work on the task. Takes a second, in which the workers answer."""
+    if not task_id:
+        return False
+    from ...celery_app import celery_app
+
+    try:
+        # A busy worker can miss the first question.
+        replies = celery_app.control.inspect(timeout=1.0).active() or celery_app.control.inspect(timeout=2.0).active()
+    except Exception as exc:  # without the broker nobody knows, but the worker still sees the request
+        logger.warning("Could not ask the workers about task %s: %s", task_id, exc)
+        time.sleep(1)
+        return True
+    return any(task.get("id") == task_id for tasks in (replies or {}).values() for task in tasks or [])

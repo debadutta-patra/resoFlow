@@ -13,7 +13,7 @@ from ..celery_app import celery_app
 from ..services.log_parser import extract_failure_reason, extract_current_step
 from ..services.fitting.chemex_runner import is_chemex_container_running
 from ..services.fitting.job_liveness import PeakFitTaskProbe, is_quiet
-from ..services.fitting.stop_run import note_stop_in_log, stop_run
+from ..services.fitting.stop_run import note_stop_in_log, stop_reply, stop_run
 from ..services.path_auth import (
     open_project_file,
     PathAuthContext,
@@ -585,13 +585,11 @@ def cancel_user_run(
     )
 
     if analysis:
-        if not stop_run(db, analysis):
-            return {"message": f"Analysis is already in {analysis.status} state"}
-
-        auth_ctx = build_path_auth_context(db, current_user)
-        if analysis.log_path and check_authorized_exists(auth_ctx, analysis.log_path, PathCapability.WRITE):
-            note_stop_in_log(analysis)
-        return {"message": "Analysis cancelled successfully", "status": "CANCELLED"}
+        if stop_run(db, analysis):
+            auth_ctx = build_path_auth_context(db, current_user)
+            if analysis.log_path and check_authorized_exists(auth_ctx, analysis.log_path, PathCapability.WRITE):
+                note_stop_in_log(analysis)
+        return stop_reply(analysis)
 
     # 2. Check if it's a Job
     job = (

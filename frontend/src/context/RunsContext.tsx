@@ -66,7 +66,9 @@ export const RunsProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const cancelRun = useCallback(async (uuid: string): Promise<boolean> => {
     try {
-      await api.post(`/api/users/me/runs/${uuid}/cancel`);
+      const res = await api.post(`/api/users/me/runs/${uuid}/cancel`);
+      // Still being stopped, or it had just ended by itself: the next look at the runs shows it
+      if (res.data?.status && res.data.status !== 'CANCELLED') return true;
       // Optimistic update
       setRuns((prev) =>
         prev.map((r) =>

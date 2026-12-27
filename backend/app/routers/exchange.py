@@ -26,7 +26,7 @@ from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config, requested_exclusions
 from ..services.fitting.config_paths import confine_config_paths
 from ..services.fitting.run_backup import NoPreviousRunError, backup_run, restore_run
-from ..services.fitting.stop_run import note_stop_in_log, stop_run
+from ..services.fitting.stop_run import note_stop_in_log, stop_reply, stop_run
 from ..services.fitting.run_dirs import read_config_file, write_config_file
 
 router = APIRouter(
@@ -563,10 +563,9 @@ def stop_exchange_analysis(
     current_user: models.User = Depends(security.get_current_user),
 ):
     """Cancel an active ChemEx combined fit."""
-    if not stop_run(db, analysis):
-        return {"message": f"Analysis is already in {analysis.status} state"}
-    note_stop_in_log(analysis)
-    return {"message": "Analysis cancelled successfully", "status": "CANCELLED"}
+    if stop_run(db, analysis):
+        note_stop_in_log(analysis)
+    return stop_reply(analysis)
 
 
 @router.get("/logs")
