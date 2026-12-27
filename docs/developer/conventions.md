@@ -33,6 +33,9 @@ These rules come from `CLAUDE.md` at the repository root. Each one exists becaus
 | Pages other than sign-in, registration and the dashboard are imported through `lib/lazyPage.tsx` in `App.tsx` | An ordinary import puts Plotly back into the file that everyone downloads before signing in |
 | Copy with `components/CopyButton.tsx`, or `copyText` in `lib/clipboard.ts` | `navigator.clipboard` does not exist over plain HTTP (`--lan`), so calling it directly fails there |
 | A page names its tab with `usePageTitle`, has one `<h1>`, and adds no `<main>` inside `Layout` | Screen readers and people with many tabs rely on them; `Layout` already has the `<main>` |
+| Anything that opens over the page and blocks it is a `components/ModalDialog.tsx`, never a `fixed inset-0` element | It is a native `<dialog>`: the browser holds the focus, handles Escape and puts it above everything else. A hand-made overlay stays behind an open dialog and cannot be used, and *Sign in again* must be able to cover every dialog |
+| In a dialog, mark the first field, or *Cancel* where something is lost, with `data-autofocus` | React's `autoFocus` acts before the dialog opens and has no effect there |
+| A shortcut that listens on `window` first checks `isDialogOpen()` in `lib/openDialog.ts` | Otherwise it changes the page behind an open dialog |
 
 ## Structure viewer
 

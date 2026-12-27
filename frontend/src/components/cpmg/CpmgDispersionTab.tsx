@@ -24,6 +24,7 @@ import {
   type SeedRange,
 } from "../../lib/cpmgInspection";
 import type { CpmgParameterConfig } from "../../lib/cpmgConfig";
+import ModalDialog from '../ModalDialog';
 
 export interface CpmgExpCurve {
   b0: number;
@@ -511,51 +512,53 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
 
       {/* Seed dialog */}
       {showSeedDialog && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" role="dialog" aria-label="Seed |Δω| from Rex">
-          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl max-w-lg w-full p-5 space-y-3 text-xs">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Seed |Δω| from Rex</h4>
-              <button onClick={() => setShowSeedDialog(false)} aria-label="Close"><X className="w-4 h-4" /></button>
-            </div>
-            <p className="text-slate-900 dark:text-slate-200">
-              Fast-exchange relation <span className="font-mono">Rex ≈ pA·pB·Δω²/kex</span>, so |Δω| = √(Rex·kex / (pA·pB)). Only the product
-              pA·pB·Δω² is determined by Rex: the seed is shown as a range over the pB and kex spans below. Rex uses the field with the largest Rex.
-              The sign is unknown; use Pick CEST to set it.
-            </p>
-            <div className="grid grid-cols-3 gap-2 items-center">
-              <span />
-              <span className="font-semibold">value</span>
-              <span className="font-semibold">span (min – max)</span>
-              <span>pB</span>
-              <input aria-label="pB" type="number" step={0.01} className={inputCls} value={assume.pb} onChange={e => setAssume(a => ({ ...a, pb: parseFloat(e.target.value) }))} />
-              <span className="flex gap-1">
-                <input aria-label="pB min" type="number" step={0.01} className={inputCls} value={assume.pbRange[0]} onChange={e => setAssume(a => ({ ...a, pbRange: [parseFloat(e.target.value), a.pbRange[1]] }))} />
-                <input aria-label="pB max" type="number" step={0.01} className={inputCls} value={assume.pbRange[1]} onChange={e => setAssume(a => ({ ...a, pbRange: [a.pbRange[0], parseFloat(e.target.value)] }))} />
-              </span>
-              <span>kex (s⁻¹)</span>
-              <input aria-label="kex" type="number" step={50} className={inputCls} value={assume.kex} onChange={e => setAssume(a => ({ ...a, kex: parseFloat(e.target.value) }))} />
-              <span className="flex gap-1">
-                <input aria-label="kex min" type="number" step={50} className={inputCls} value={assume.kexRange[0]} onChange={e => setAssume(a => ({ ...a, kexRange: [parseFloat(e.target.value), a.kexRange[1]] }))} />
-                <input aria-label="kex max" type="number" step={50} className={inputCls} value={assume.kexRange[1]} onChange={e => setAssume(a => ({ ...a, kexRange: [a.kexRange[0], parseFloat(e.target.value)] }))} />
-              </span>
-            </div>
-            {currentProfile && (() => {
-              const s = seedOf(currentProfile.residue);
-              return (
-                <div className="p-2 rounded-lg bg-purple-50 dark:bg-purple-950/30 text-purple-800 dark:text-purple-200" data-testid="seed-preview">
-                  {currentProfile.full_residue || currentProfile.residue}: {s ? `|Δω| ≈ ${s.value.toFixed(2)} ${unitLabel} (range ${s.min.toFixed(2)} – ${s.max.toFixed(2)})` : "no positive Rex, no seed"}
-                </div>
-              );
-            })()}
-            {rexSeed && <p className="text-slate-900 dark:text-slate-200">Last applied {new Date(rexSeed.appliedAt).toLocaleString()}: pB {rexSeed.pb}, kex {rexSeed.kex} ({rexSeed.residues} residues).</p>}
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setShowSeedDialog(false)} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600">Cancel</button>
-              <button onClick={applySeeds} className="px-3 py-1.5 rounded-lg bg-purple-600 text-white font-bold">
-                Apply central seeds to DW_AB
-              </button>
-            </div>
+        <ModalDialog
+          aria-label="Seed |Δω| from Rex"
+          onClose={() => setShowSeedDialog(false)}
+          className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xl max-w-lg p-5 space-y-3 text-xs"
+        >
+          <div className="flex items-center justify-between">
+            <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Seed |Δω| from Rex</h4>
+            <button onClick={() => setShowSeedDialog(false)} aria-label="Close"><X className="w-4 h-4" /></button>
           </div>
-        </div>
+          <p className="text-slate-900 dark:text-slate-200">
+            Fast-exchange relation <span className="font-mono">Rex ≈ pA·pB·Δω²/kex</span>, so |Δω| = √(Rex·kex / (pA·pB)). Only the product
+            pA·pB·Δω² is determined by Rex: the seed is shown as a range over the pB and kex spans below. Rex uses the field with the largest Rex.
+            The sign is unknown; use Pick CEST to set it.
+          </p>
+          <div className="grid grid-cols-3 gap-2 items-center">
+            <span />
+            <span className="font-semibold">value</span>
+            <span className="font-semibold">span (min – max)</span>
+            <span>pB</span>
+            <input aria-label="pB" type="number" step={0.01} className={inputCls} value={assume.pb} onChange={e => setAssume(a => ({ ...a, pb: parseFloat(e.target.value) }))} />
+            <span className="flex gap-1">
+              <input aria-label="pB min" type="number" step={0.01} className={inputCls} value={assume.pbRange[0]} onChange={e => setAssume(a => ({ ...a, pbRange: [parseFloat(e.target.value), a.pbRange[1]] }))} />
+              <input aria-label="pB max" type="number" step={0.01} className={inputCls} value={assume.pbRange[1]} onChange={e => setAssume(a => ({ ...a, pbRange: [a.pbRange[0], parseFloat(e.target.value)] }))} />
+            </span>
+            <span>kex (s⁻¹)</span>
+            <input aria-label="kex" type="number" step={50} className={inputCls} value={assume.kex} onChange={e => setAssume(a => ({ ...a, kex: parseFloat(e.target.value) }))} />
+            <span className="flex gap-1">
+              <input aria-label="kex min" type="number" step={50} className={inputCls} value={assume.kexRange[0]} onChange={e => setAssume(a => ({ ...a, kexRange: [parseFloat(e.target.value), a.kexRange[1]] }))} />
+              <input aria-label="kex max" type="number" step={50} className={inputCls} value={assume.kexRange[1]} onChange={e => setAssume(a => ({ ...a, kexRange: [a.kexRange[0], parseFloat(e.target.value)] }))} />
+            </span>
+          </div>
+          {currentProfile && (() => {
+            const s = seedOf(currentProfile.residue);
+            return (
+              <div className="p-2 rounded-lg bg-purple-50 dark:bg-purple-950/30 text-purple-800 dark:text-purple-200" data-testid="seed-preview">
+                {currentProfile.full_residue || currentProfile.residue}: {s ? `|Δω| ≈ ${s.value.toFixed(2)} ${unitLabel} (range ${s.min.toFixed(2)} – ${s.max.toFixed(2)})` : "no positive Rex, no seed"}
+              </div>
+            );
+          })()}
+          {rexSeed && <p className="text-slate-900 dark:text-slate-200">Last applied {new Date(rexSeed.appliedAt).toLocaleString()}: pB {rexSeed.pb}, kex {rexSeed.kex} ({rexSeed.residues} residues).</p>}
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setShowSeedDialog(false)} className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600">Cancel</button>
+            <button onClick={applySeeds} className="px-3 py-1.5 rounded-lg bg-purple-600 text-white font-bold">
+              Apply central seeds to DW_AB
+            </button>
+          </div>
+        </ModalDialog>
       )}
 
       {currentProfile ? (

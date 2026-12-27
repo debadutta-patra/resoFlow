@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, FolderPlus, Folder, Search } from 'lucide-react';
 import api from '../services/api';
 import FileBrowserModal from './FileBrowserModal';
+import ModalDialog from './ModalDialog';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -43,17 +44,22 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, onClose
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 dark:bg-slate-900/80 backdrop-blur-sm transition-opacity duration-200">
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200 border border-transparent dark:border-slate-700">
+    <>
+      <ModalDialog
+        aria-labelledby="create-project-title"
+        onClose={onClose}
+        className="bg-white dark:bg-slate-800 rounded-xl shadow-2xl max-w-md border border-transparent dark:border-slate-700"
+      >
         <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex justify-between items-center bg-slate-50 dark:bg-slate-800/50">
           <div className="flex items-center space-x-2">
             <div className="bg-blue-100 dark:bg-indigo-900/40 p-2 rounded-lg">
               <FolderPlus className="w-5 h-5 text-blue-700 dark:text-indigo-500" />
             </div>
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Create New Project</h3>
+            <h3 id="create-project-title" className="text-lg font-semibold text-slate-900 dark:text-white">Create New Project</h3>
           </div>
           <button
             onClick={onClose}
+            aria-label="Close"
             className="text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700"
           >
             <X className="w-5 h-5" />
@@ -74,6 +80,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, onClose
             <input
               type="text"
               id="name"
+              data-autofocus
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -104,6 +111,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, onClose
               <button
                 type="button"
                 onClick={() => setIsFileBrowserOpen(true)}
+                title="Browse folders"
                 className="px-3 py-2 bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors flex items-center justify-center shrink-0"
               >
                 <Search className="w-4 h-4" />
@@ -131,8 +139,8 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, onClose
             </button>
           </div>
         </form>
-      </div>
-      
+      </ModalDialog>
+
       <FileBrowserModal
         isOpen={isFileBrowserOpen}
         onClose={() => setIsFileBrowserOpen(false)}
@@ -143,7 +151,7 @@ const CreateProjectModal: React.FC<CreateProjectModalProps> = ({ isOpen, onClose
           setIsFileBrowserOpen(false);
         }}
       />
-    </div>
+    </>
   );
 };
 

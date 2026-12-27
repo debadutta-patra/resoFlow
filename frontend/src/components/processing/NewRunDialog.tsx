@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Folder } from 'lucide-react';
 import api from '../../services/api';
 import FileBrowserModal from '../FileBrowserModal';
+import ModalDialog from '../ModalDialog';
 import {
   apiErrorText,
   processingUrl,
@@ -63,18 +64,15 @@ export default function NewRunDialog({ projectUuid, runs, onClose, onCreated }: 
 
   return (
     <>
-      <div
-        className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
-        role="dialog"
-        aria-modal="true"
+      <ModalDialog
         aria-labelledby="new-run-title"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && !isBrowsing && !isCreating) onClose();
-        }}
+        onClose={onClose}
+        locked={isCreating}
+        className="max-w-lg bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700"
       >
         <form
           onSubmit={create}
-          className="w-full max-w-lg bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-6 space-y-4"
+          className="p-6 space-y-4"
         >
           <h2 id="new-run-title" className="text-lg font-bold text-slate-900 dark:text-white">
             Process raw data
@@ -140,7 +138,7 @@ export default function NewRunDialog({ projectUuid, runs, onClose, onCreated }: 
             </button>
           </div>
         </form>
-      </div>
+      </ModalDialog>
       <FileBrowserModal
         isOpen={isBrowsing}
         onClose={() => setIsBrowsing(false)}

@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { Folder } from 'lucide-react';
 import api from '../../services/api';
 import FileBrowserModal from '../FileBrowserModal';
+import ModalDialog from '../ModalDialog';
 import {
   apiErrorText,
   processingUrl,
@@ -142,18 +143,15 @@ export default function BatchDialog({ projectUuid, run, onClose }: Props) {
   const shown = outcomes ? experiments?.filter((e) => outcomes[e.path]) : experiments;
   return (
     <>
-      <div
-        className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
-        role="dialog"
-        aria-modal="true"
+      <ModalDialog
         aria-labelledby="batch-title"
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && !isBrowsing && !isWorking) onClose();
-        }}
+        onClose={onClose}
+        locked={isWorking}
+        className="max-w-2xl flex flex-col bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700"
       >
         <form
           onSubmit={start}
-          className="w-full max-w-2xl max-h-full flex flex-col gap-4 bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-6"
+          className="min-h-0 flex flex-col gap-4 p-6"
         >
           <h2 id="batch-title" className="text-lg font-bold text-slate-900 dark:text-white">
             Process other experiments like this one
@@ -244,7 +242,7 @@ export default function BatchDialog({ projectUuid, run, onClose }: Props) {
             )}
           </div>
         </form>
-      </div>
+      </ModalDialog>
       <FileBrowserModal
         isOpen={isBrowsing}
         onClose={() => setIsBrowsing(false)}
