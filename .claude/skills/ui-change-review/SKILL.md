@@ -59,8 +59,7 @@ python3 dev/contrast_audit.py [--fix] [files...]
 - `:hover` / `:focus` variants are deliberately skipped — state colours are not audited
 - Known stock shades (incl. `sky-500…800`) are understood, so it can suggest them instead of "no passing shade"
 
-**Run on:** changed component files, or the default set (`components/methods/*.tsx`, `components/chemex/*.tsx`).
-**Full app:** `python3 dev/contrast_audit.py --fix $(find frontend/src -name '*.tsx' | sort)` — run it 2–3 times until it reports `0 failing text classes`, then review the diff (79 files, ~1.6k lines last time) before committing.
+**Run on:** the whole app, which is the default. With `--fix`, run it 2–3 times until it reports `0 failing text classes`, then review the diff (79 files, ~1.6k lines last time) before committing.
 
 ## 3. Visual regression screenshots (light + dark)
 

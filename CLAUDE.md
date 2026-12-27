@@ -23,7 +23,7 @@ cd frontend; npm run dev  # also: lint, test (vitest), build
 
 uv run --project scripts/docs zensical build --strict   # docs site; then scripts/docs/check_links.py
 PYTHONPATH=backend uv run --project backend python scripts/docs/export_openapi.py && python3 scripts/docs/generate_rest_api_page.py   # after route/schema changes
-python3 dev/contrast_audit.py [--fix] [files...]   # WCAG AA; no files = default set
+python3 dev/contrast_audit.py [--fix] [files...]   # WCAG AA; no files = the whole app
 RESOFLOW_UPDATE_GOLDENS=1 uv run pytest tests/test_structure_export_golden.py
 pymol -cq view.pml ; chimerax --nogui --exit --script view.cxc   # export smoke (optional)
 ```
