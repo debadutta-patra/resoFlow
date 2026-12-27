@@ -5,6 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { parseParameterLabel } from '../../lib/parameterSymbols';
 
 import api from '../../services/api';
+import ModalDialog from '../ModalDialog';
 
 interface JointDistributionModalProps {
   isOpen: boolean;
@@ -172,81 +173,84 @@ export const JointDistributionModal: React.FC<JointDistributionModalProps> = ({
   const isHighCorr = absR >= 0.7;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-500 border border-indigo-100 dark:border-indigo-900">
-              <Layers className="w-5 h-5" />
+    <ModalDialog
+      aria-labelledby="joint-title"
+      onClose={onClose}
+      className="max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-500 border border-indigo-100 dark:border-indigo-900">
+            <Layers className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 id="joint-title" className="text-lg font-bold text-slate-900 dark:text-white font-mono">
+                {labelX.displaySymbol} × {labelY.displaySymbol}
+              </h3>
+              <span
+                className={`px-2.5 py-0.5 text-xs font-bold rounded-md font-mono border ${
+                  isHighCorr
+                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 border-rose-300 dark:border-rose-800'
+                    : absR >= 0.4
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-400 border-amber-300 dark:border-amber-800'
+                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-500 border-emerald-300 dark:border-emerald-800'
+                }`}
+              >
+                r = {rVal > 0 ? `+${rVal.toFixed(3)}` : rVal.toFixed(3)}
+                {isHighCorr && ' (High Correlation)'}
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white font-mono">
-                  {labelX.displaySymbol} × {labelY.displaySymbol}
-                </h3>
-                <span
-                  className={`px-2.5 py-0.5 text-xs font-bold rounded-md font-mono border ${
-                    isHighCorr
-                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300 border-rose-300 dark:border-rose-800'
-                      : absR >= 0.4
-                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-400 border-amber-300 dark:border-amber-800'
-                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-500 border-emerald-300 dark:border-emerald-800'
-                  }`}
-                >
-                  r = {rVal > 0 ? `+${rVal.toFixed(3)}` : rVal.toFixed(3)}
-                  {isHighCorr && ' (High Correlation)'}
+            <p className="text-xs text-slate-900 dark:text-slate-200 font-mono mt-0.5">
+              {labelX.raw} vs {labelY.raw}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Content */}
+      <div className="p-6 overflow-y-auto space-y-4">
+        {loading && (
+          <div className="h-72 flex flex-col items-center justify-center gap-3 text-slate-900 dark:text-slate-200">
+            <Activity className="w-6 h-6 animate-spin text-indigo-800 dark:text-indigo-500" />
+            <p className="text-sm font-medium">Computing 2D joint density matrix...</p>
+          </div>
+        )}
+
+        {error && (
+          <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-sm">
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && data && (
+          <>
+            {isHighCorr && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-300 flex items-center gap-2">
+                <GitCommit className="w-4 h-4 shrink-0 text-rose-500" />
+                <span>
+                  Strong linear dependence (|r| ≥ 0.70) detected. One parameter may not be independently identifiable with the current data set.
                 </span>
               </div>
-              <p className="text-xs text-slate-900 dark:text-slate-200 font-mono mt-0.5">
-                {labelX.raw} vs {labelY.raw}
-              </p>
+            )}
+
+            <div className="w-full h-96 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 p-2 border border-slate-100 dark:border-slate-800/80">
+              <Plot data={plotData} layout={plotLayout} />
             </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-4">
-          {loading && (
-            <div className="h-72 flex flex-col items-center justify-center gap-3 text-slate-900 dark:text-slate-200">
-              <Activity className="w-6 h-6 animate-spin text-indigo-800 dark:text-indigo-500" />
-              <p className="text-sm font-medium">Computing 2D joint density matrix...</p>
-            </div>
-          )}
-
-          {error && (
-            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-sm">
-              {error}
-            </div>
-          )}
-
-          {!loading && !error && data && (
-            <>
-              {isHighCorr && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/60 text-xs text-rose-800 dark:text-rose-300 flex items-center gap-2">
-                  <GitCommit className="w-4 h-4 shrink-0 text-rose-500" />
-                  <span>
-                    Strong linear dependence (|r| ≥ 0.70) detected. One parameter may not be independently identifiable with the current data set.
-                  </span>
-                </div>
-              )}
-
-              <div className="w-full h-96 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 p-2 border border-slate-100 dark:border-slate-800/80">
-                <Plot data={plotData} layout={plotLayout} />
-              </div>
-            </>
-          )}
-        </div>
+          </>
+        )}
       </div>
-    </div>
+    </ModalDialog>
   );
 };
 

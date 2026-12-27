@@ -43,6 +43,7 @@ import { JointDistributionModal } from './JointDistributionModal';
 import { strongCorrelationsByName } from '../../lib/runOverview';
 import { itemHasType, labelWithSequence } from '../../lib/sequence';
 import { stepDisplayName } from '../../lib/methodSteps';
+import { isDialogOpen } from '../../lib/openDialog';
 import {
   ChemexModalShell,
   ChemexTabHeader,
@@ -249,7 +250,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
   useEffect(() => {
     if (readOnly || editor.isRawEditMode) return;
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || isDialogOpen()) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))) return;
       const k = e.key.toLowerCase();

@@ -262,6 +262,22 @@
   }
 }
 
+@layer components {
+  /* Laid out the same before it is opened, so that plots inside measure their real size. */
+  .modal-dialog {
+    @apply fixed inset-0 block overflow-auto overscroll-contain text-slate-900 dark:text-slate-50;
+    margin: auto !important; /* over the space-y-* of the page around it */
+    width: calc(100% - 2rem);
+    height: fit-content;
+    max-height: calc(100dvh - 2rem);
+  }
+
+  .modal-dialog::backdrop {
+    background-color: rgb(15 23 42 / 0.6);
+    backdrop-filter: blur(4px);
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

@@ -57,7 +57,6 @@ const open = async () => {
   document.body.appendChild(root);
   render(<AuthProvider><Page /><SignInAgain /></AuthProvider>, { container: root });
   await screen.findByText('Save');
-  return root;
 };
 
 const enterPassword = (password: string) => {
@@ -79,13 +78,15 @@ describe('a session that ends while a page is open', () => {
   });
 
   it('keeps the edits, asks for the password and then finishes the save', async () => {
-    const root = await open();
+    await open();
     fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'my edits' } });
     accepted = 'none';
     fireEvent.click(screen.getByText('Save'));
 
-    await screen.findByRole('dialog');
-    expect(root.hasAttribute('inert')).toBe(true);
+    const dialog = await screen.findByRole('dialog', { name: 'Sign in again' });
+    expect(document.activeElement).toBe(screen.getByLabelText('Password'));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect((dialog as HTMLDialogElement).open).toBe(true);
     expect((screen.getByLabelText('Email address') as HTMLInputElement).value).toBe(USER.email);
 
     enterPassword('wrong');
@@ -94,7 +95,6 @@ describe('a session that ends while a page is open', () => {
 
     await screen.findByText('saved');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(root.hasAttribute('inert')).toBe(false);
     expect((screen.getByLabelText('Notes') as HTMLInputElement).value).toBe('my edits');
     expect(localStorage.getItem('token')).toBe('fresh');
     expect(requests('/save').map((r) => [r.auth, r.status])).toEqual([['Bearer old', 401], ['Bearer fresh', 200]]);

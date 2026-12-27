@@ -25,6 +25,7 @@ import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import FileBrowserModal from '../components/FileBrowserModal';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
+import ModalDialog from '../components/ModalDialog';
 
 
 interface Spectrum {
@@ -691,115 +692,114 @@ const ProjectDetails: React.FC = () => {
 
       {/* New Analysis Modal */}
       {isNewAnalysisModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-            <div className="fixed inset-0 transition-opacity" onClick={() => setIsNewAnalysisModalOpen(false)}>
-              <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"></div>
+        <ModalDialog
+          aria-labelledby="new-analysis-title"
+          onClose={() => setIsNewAnalysisModalOpen(false)}
+          closeOnBackdrop
+          className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl max-w-lg border border-slate-200 dark:border-slate-700"
+        >
+          <div className="px-6 py-6">
+            <div className="flex items-center justify-between mb-6">
+              <h3 id="new-analysis-title" className="text-xl font-bold text-slate-900 dark:text-white">Create New Analysis</h3>
+              <button onClick={() => setIsNewAnalysisModalOpen(false)} aria-label="Close" className="text-slate-900 dark:text-slate-200 hover:text-slate-500 transition-colors">
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <span className="hidden sm:inline-block sm:align-middle sm:h-screen"></span>&#8203;
-            <div className="inline-block align-bottom bg-white dark:bg-slate-800 rounded-2xl text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-200 dark:border-slate-700">
-              <div className="px-6 py-6">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">Create New Analysis</h3>
-                  <button onClick={() => setIsNewAnalysisModalOpen(false)} className="text-slate-900 dark:text-slate-200 hover:text-slate-500 transition-colors">
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-                
-                <div className="space-y-5">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Analysis Name</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. T1 Relaxation Room Temp"
-                      value={newAnalysisData.name}
-                      onChange={(e) => setNewAnalysisData({...newAnalysisData, name: e.target.value})}
-                      className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 dark:focus:ring-indigo-500 text-slate-900 dark:text-white"
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Analysis Type</label>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setNewAnalysisData({...newAnalysisData, type: 'R1'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R1' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
-                      >
-                        <span className="font-bold text-base">R1</span>
-                        <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">T1 Relaxation</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewAnalysisData({...newAnalysisData, type: 'R2'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R2' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
-                      >
-                        <span className="font-bold text-base">R2</span>
-                        <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">T2 Relaxation</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewAnalysisData({...newAnalysisData, type: 'hetNOE'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'hetNOE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
-                      >
-                        <span className="font-bold text-base">Noe</span>
-                        <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">hetNOE Ratio</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewAnalysisData({...newAnalysisData, type: 'SDM'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'SDM' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
-                      >
-                        <span className="font-bold text-base">SDM</span>
-                        <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Spectral Density</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewAnalysisData({...newAnalysisData, type: '15N-CEST'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === '15N-CEST' || newAnalysisData.type === 'CEST' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
-                      >
-                        <span className="font-bold text-base">CEST</span>
-                        <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">15N-CEST</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewAnalysisData({...newAnalysisData, type: 'CPMG'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'CPMG' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
-                      >
-                        <span className="font-bold text-base">CPMG</span>
-                        <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">CPMG</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setNewAnalysisData({...newAnalysisData, type: 'EXCHANGE'})}
-                        className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'EXCHANGE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 hover:border-slate-300 dark:hover:border-slate-600'}`}
-                      >
-                        <span className="font-bold text-base">Exchange</span>
-                        <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Combined</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+
+            <div className="space-y-5">
+              <div>
+                <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Analysis Name</label>
+                <input
+                  type="text"
+                  aria-label="Analysis Name"
+                  data-autofocus
+                  placeholder="e.g. T1 Relaxation Room Temp"
+                  value={newAnalysisData.name}
+                  onChange={(e) => setNewAnalysisData({...newAnalysisData, name: e.target.value})}
+                  className="w-full px-4 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg shadow-sm focus:ring-2 focus:ring-blue-500 dark:focus:ring-indigo-500 text-slate-900 dark:text-white"
+                />
               </div>
               
-              <div className="px-6 py-4 bg-slate-50 dark:bg-slate-900/50 flex justify-end space-x-3">
-                <button
-                  onClick={() => setIsNewAnalysisModalOpen(false)}
-                  className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleCreateAnalysis}
-                  disabled={!newAnalysisData.name}
-                  className="px-6 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Create Analysis
-                </button>
+              <div>
+                <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Analysis Type</label>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setNewAnalysisData({...newAnalysisData, type: 'R1'})}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R1' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                  >
+                    <span className="font-bold text-base">R1</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">T1 Relaxation</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewAnalysisData({...newAnalysisData, type: 'R2'})}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R2' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                  >
+                    <span className="font-bold text-base">R2</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">T2 Relaxation</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewAnalysisData({...newAnalysisData, type: 'hetNOE'})}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'hetNOE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                  >
+                    <span className="font-bold text-base">Noe</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">hetNOE Ratio</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewAnalysisData({...newAnalysisData, type: 'SDM'})}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'SDM' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                  >
+                    <span className="font-bold text-base">SDM</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Spectral Density</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewAnalysisData({...newAnalysisData, type: '15N-CEST'})}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === '15N-CEST' || newAnalysisData.type === 'CEST' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                  >
+                    <span className="font-bold text-base">CEST</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">15N-CEST</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewAnalysisData({...newAnalysisData, type: 'CPMG'})}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'CPMG' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                  >
+                    <span className="font-bold text-base">CPMG</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">CPMG</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNewAnalysisData({...newAnalysisData, type: 'EXCHANGE'})}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'EXCHANGE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                  >
+                    <span className="font-bold text-base">Exchange</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Combined</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+
+          <div className="px-6 py-4 bg-slate-50 dark:bg-slate-900/50 flex justify-end space-x-3">
+            <button
+              onClick={() => setIsNewAnalysisModalOpen(false)}
+              className="px-4 py-2 text-sm font-medium text-slate-900 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleCreateAnalysis}
+              disabled={!newAnalysisData.name}
+              className="px-6 py-2 bg-blue-600 hover:bg-blue-700 dark:bg-indigo-600 dark:hover:bg-indigo-700 text-white text-sm font-medium rounded-lg transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Create Analysis
+            </button>
+          </div>
+        </ModalDialog>
       )}
     </div>
   );

@@ -24,6 +24,7 @@ import {
 } from '../../lib/parameterConfig';
 import { ParameterBadge } from './ParameterBadge';
 import { MINOR_STATES, type MinorDwKey } from '../../lib/parameterConfig';
+import ModalDialog from '../ModalDialog';
 
 export interface ResyncItem {
   residue: string;
@@ -301,188 +302,191 @@ export const ResyncModal: React.FC<ResyncModalProps> = ({
     : diffItems;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-500">
-              <RefreshCw className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Re-sync Parameters from Picks
-              </h3>
-              <p className="text-xs text-slate-900 dark:text-slate-200 mt-0.5">
-                Review differences before updating. Manual edits are protected by default.
-              </p>
-            </div>
+    <ModalDialog
+      aria-labelledby="resync-title"
+      onClose={onClose}
+      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-4xl max-h-[85vh] flex flex-col overflow-hidden"
+    >
+      {/* Header */}
+      <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-500">
+            <RefreshCw className="w-5 h-5" />
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-white rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div>
+            <h3 id="resync-title" className="text-base font-bold text-slate-900 dark:text-white">
+              Re-sync Parameters from Picks
+            </h3>
+            <p className="text-xs text-slate-900 dark:text-slate-200 mt-0.5">
+              Review differences before updating. Manual edits are protected by default.
+            </p>
+          </div>
         </div>
+        <button
+          onClick={onClose}
+          aria-label="Close"
+          className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-white rounded-lg transition-colors"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
 
-        {/* Summary Info Bar */}
-        <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-3">
-            <span className="font-semibold text-slate-900 dark:text-slate-200">
-              {changedCount} total change{changedCount === 1 ? '' : 's'}
+      {/* Summary Info Bar */}
+      <div className="p-4 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-3">
+          <span className="font-semibold text-slate-900 dark:text-slate-200">
+            {changedCount} total change{changedCount === 1 ? '' : 's'}
+          </span>
+          {manualChangedCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-500 font-bold flex items-center gap-1">
+              <Edit3 className="w-3 h-3" />
+              {manualChangedCount} manual edit{manualChangedCount === 1 ? '' : 's'} (unchecked)
             </span>
-            {manualChangedCount > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-500 font-bold flex items-center gap-1">
-                <Edit3 className="w-3 h-3" />
-                {manualChangedCount} manual edit{manualChangedCount === 1 ? '' : 's'} (unchecked)
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => handleSelectAll(true)}
-              className="px-2.5 py-1 text-[11px] font-semibold bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors"
-            >
-              Select All
-            </button>
-            <button
-              onClick={handleResetToSafe}
-              className="px-2.5 py-1 text-[11px] font-semibold bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors text-blue-700 dark:text-blue-500"
-            >
-              Reset to Safe Default
-            </button>
-            <button
-              onClick={() => handleSelectAll(false)}
-              className="px-2.5 py-1 text-[11px] font-semibold bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors"
-            >
-              Deselect All
-            </button>
-          </div>
-        </div>
-
-        {/* Diff Table */}
-        <div className="flex-1 overflow-y-auto p-4">
-          {displayedItems.length === 0 ? (
-            <div className="p-8 text-center text-slate-900 dark:text-slate-200 text-sm">
-              <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-800 dark:text-emerald-700 mb-2" />
-              All parameters are in sync with your current picks!
-            </div>
-          ) : (
-            <table className="w-full text-xs text-left">
-              <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200 font-bold uppercase tracking-wider z-10">
-                <tr>
-                  <th className="px-3 py-2 w-10 text-center">Sync</th>
-                  <th className="px-3 py-2">Residue</th>
-                  <th className="px-3 py-2">Parameter</th>
-                  <th className="px-3 py-2">Current Value</th>
-                  <th className="px-3 py-2">Current Source</th>
-                  <th className="px-3 py-2">New Pick Value</th>
-                  <th className="px-3 py-2">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                {displayedItems.map((item) => {
-                  const globalIdx = diffItems.indexOf(item);
-                  return (
-                    <tr
-                      key={`${item.residue}-${item.paramKey}`}
-                      onClick={() => toggleSelect(globalIdx)}
-                      className={`cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-900/20 transition-colors ${
-                        item.selected
-                          ? 'bg-blue-50/20 dark:bg-blue-900/10'
-                          : item.isManual
-                          ? 'bg-amber-50/30 dark:bg-amber-900/10'
-                          : ''
-                      }`}
-                    >
-                      <td className="px-3 py-2 text-center" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => toggleSelect(globalIdx)}
-                          className="text-blue-700 dark:text-blue-500 focus:outline-hidden"
-                        >
-                          {item.selected ? (
-                            <CheckSquare className="w-4 h-4" />
-                          ) : (
-                            <Square className="w-4 h-4 text-slate-900 dark:text-slate-200" />
-                          )}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2 font-bold text-slate-900 dark:text-slate-200">
-                        {item.displayLabel || residueLabels[item.residue] || item.residue}
-                      </td>
-                      <td className="px-3 py-2 font-mono font-semibold text-blue-700 dark:text-blue-500 uppercase">
-                        {item.paramKey}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-slate-900 dark:text-slate-200">
-                        {item.oldValue != null ? item.oldValue.toFixed(3) : '—'}
-                      </td>
-                      <td className="px-3 py-2">
-                        <ParameterBadge source={item.oldSource} compact />
-                      </td>
-                      <td className="px-3 py-2 font-mono font-bold text-slate-900 dark:text-white">
-                        {item.newValue != null ? item.newValue.toFixed(3) : '—'}
-                      </td>
-                      <td className="px-3 py-2">
-                        {item.status === 'added' && (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-emerald-800 dark:text-emerald-700 font-bold">
-                            <PlusCircle className="w-3 h-3" /> Added
-                          </span>
-                        )}
-                        {item.status === 'removed' && (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-rose-600 font-bold">
-                            <MinusCircle className="w-3 h-3" /> Removed
-                          </span>
-                        )}
-                        {item.status === 'changed' && (
-                          <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 font-bold">
-                            <RefreshCw className="w-3 h-3" /> Changed
-                          </span>
-                        )}
-                        {item.status === 'unchanged' && (
-                          <span className="text-[10px] text-slate-900 dark:text-slate-200">Unchanged</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
           )}
         </div>
 
-        {/* Footer Actions */}
-        <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900">
-          <label className="flex items-center gap-2 text-xs text-slate-900 dark:text-slate-200 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={filterChangedOnly}
-              onChange={(e) => setFilterChangedOnly(e.target.checked)}
-              className="w-3.5 h-3.5 accent-blue-600 rounded"
-            />
-            Show only changed residues
-          </label>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onClose}
-              className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 text-xs font-semibold rounded-lg transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={handleConfirm}
-              disabled={selectedCount === 0}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm disabled:opacity-50 transition-all flex items-center gap-1.5"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span>Apply Selected ({selectedCount})</span>
-            </button>
-          </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => handleSelectAll(true)}
+            className="px-2.5 py-1 text-[11px] font-semibold bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors"
+          >
+            Select All
+          </button>
+          <button
+            onClick={handleResetToSafe}
+            className="px-2.5 py-1 text-[11px] font-semibold bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors text-blue-700 dark:text-blue-500"
+          >
+            Reset to Safe Default
+          </button>
+          <button
+            onClick={() => handleSelectAll(false)}
+            className="px-2.5 py-1 text-[11px] font-semibold bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-md hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors"
+          >
+            Deselect All
+          </button>
         </div>
       </div>
-    </div>
+
+      {/* Diff Table */}
+      <div className="flex-1 overflow-y-auto p-4">
+        {displayedItems.length === 0 ? (
+          <div className="p-8 text-center text-slate-900 dark:text-slate-200 text-sm">
+            <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-800 dark:text-emerald-700 mb-2" />
+            All parameters are in sync with your current picks!
+          </div>
+        ) : (
+          <table className="w-full text-xs text-left">
+            <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200 font-bold uppercase tracking-wider z-10">
+              <tr>
+                <th className="px-3 py-2 w-10 text-center">Sync</th>
+                <th className="px-3 py-2">Residue</th>
+                <th className="px-3 py-2">Parameter</th>
+                <th className="px-3 py-2">Current Value</th>
+                <th className="px-3 py-2">Current Source</th>
+                <th className="px-3 py-2">New Pick Value</th>
+                <th className="px-3 py-2">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {displayedItems.map((item) => {
+                const globalIdx = diffItems.indexOf(item);
+                return (
+                  <tr
+                    key={`${item.residue}-${item.paramKey}`}
+                    onClick={() => toggleSelect(globalIdx)}
+                    className={`cursor-pointer hover:bg-blue-50/40 dark:hover:bg-blue-900/20 transition-colors ${
+                      item.selected
+                        ? 'bg-blue-50/20 dark:bg-blue-900/10'
+                        : item.isManual
+                        ? 'bg-amber-50/30 dark:bg-amber-900/10'
+                        : ''
+                    }`}
+                  >
+                    <td className="px-3 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => toggleSelect(globalIdx)}
+                        className="text-blue-700 dark:text-blue-500 focus:outline-hidden"
+                      >
+                        {item.selected ? (
+                          <CheckSquare className="w-4 h-4" />
+                        ) : (
+                          <Square className="w-4 h-4 text-slate-900 dark:text-slate-200" />
+                        )}
+                      </button>
+                    </td>
+                    <td className="px-3 py-2 font-bold text-slate-900 dark:text-slate-200">
+                      {item.displayLabel || residueLabels[item.residue] || item.residue}
+                    </td>
+                    <td className="px-3 py-2 font-mono font-semibold text-blue-700 dark:text-blue-500 uppercase">
+                      {item.paramKey}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-slate-900 dark:text-slate-200">
+                      {item.oldValue != null ? item.oldValue.toFixed(3) : '—'}
+                    </td>
+                    <td className="px-3 py-2">
+                      <ParameterBadge source={item.oldSource} compact />
+                    </td>
+                    <td className="px-3 py-2 font-mono font-bold text-slate-900 dark:text-white">
+                      {item.newValue != null ? item.newValue.toFixed(3) : '—'}
+                    </td>
+                    <td className="px-3 py-2">
+                      {item.status === 'added' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-emerald-800 dark:text-emerald-700 font-bold">
+                          <PlusCircle className="w-3 h-3" /> Added
+                        </span>
+                      )}
+                      {item.status === 'removed' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-rose-600 font-bold">
+                          <MinusCircle className="w-3 h-3" /> Removed
+                        </span>
+                      )}
+                      {item.status === 'changed' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] text-amber-800 font-bold">
+                          <RefreshCw className="w-3 h-3" /> Changed
+                        </span>
+                      )}
+                      {item.status === 'unchanged' && (
+                        <span className="text-[10px] text-slate-900 dark:text-slate-200">Unchanged</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Footer Actions */}
+      <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900">
+        <label className="flex items-center gap-2 text-xs text-slate-900 dark:text-slate-200 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={filterChangedOnly}
+            onChange={(e) => setFilterChangedOnly(e.target.checked)}
+            className="w-3.5 h-3.5 accent-blue-600 rounded"
+          />
+          Show only changed residues
+        </label>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 text-xs font-semibold rounded-lg transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleConfirm}
+            disabled={selectedCount === 0}
+            className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm disabled:opacity-50 transition-all flex items-center gap-1.5"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Apply Selected ({selectedCount})</span>
+          </button>
+        </div>
+      </div>
+    </ModalDialog>
   );
 };

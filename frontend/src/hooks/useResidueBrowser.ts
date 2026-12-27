@@ -29,6 +29,7 @@ import {
   stepRow,
   toggleFlag as toggleFlagIn,
 } from '../lib/residueReview';
+import { isDialogOpen } from '../lib/openDialog';
 
 export const RESIDUE_URL_PARAM = 'res';
 
@@ -238,6 +239,7 @@ export function useResidueBrowser(opts: UseResidueBrowserOptions) {
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
+      if (isDialogOpen()) return;
       const action = shortcutFor(e, { armKeys: !!onArm });
       if (!action) return;
       // Buttons handle their own Enter; don't double-fire.

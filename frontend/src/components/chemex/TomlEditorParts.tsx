@@ -4,10 +4,11 @@
  * collapsible generated-TOML preview strip.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronUp, Code, Download, FileCode, GitCompare, Info } from 'lucide-react';
 import { diffStats, lineDiff } from '../../lib/textDiff';
 import { CopyButton } from '../CopyButton';
+import ModalDialog from '../ModalDialog';
 
 export const chemexInputCls =
   'w-full text-sm px-3 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-slate-900 dark:text-slate-200';
@@ -280,16 +281,21 @@ export const ChemexModalShell: React.FC<{
   onClose: () => void;
   footer: React.ReactNode;
   children: React.ReactNode;
-}> = ({ icon, title, subtitle, onClose, footer, children }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-    <div className="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 max-h-[85vh] overflow-hidden">
+}> = ({ icon, title, subtitle, onClose, footer, children }) => {
+  const titleId = useId();
+  return (
+    <ModalDialog
+      aria-labelledby={titleId}
+      onClose={onClose}
+      className="bg-white dark:bg-slate-900 max-w-2xl rounded-2xl shadow-2xl flex flex-col border border-slate-200 dark:border-slate-700 max-h-[85vh] overflow-hidden"
+    >
       <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center text-blue-700 dark:text-blue-500">
             {icon}
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{title}</h3>
+            <h3 id={titleId} className="text-base font-bold text-slate-900 dark:text-slate-100">{title}</h3>
             <p className="text-xs text-slate-900 dark:text-slate-200 mt-0.5">{subtitle}</p>
           </div>
         </div>
@@ -306,6 +312,6 @@ export const ChemexModalShell: React.FC<{
       <div className="p-4 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-2">
         {footer}
       </div>
-    </div>
-  </div>
-);
+    </ModalDialog>
+  );
+};

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 // Where the dev server proxies API calls. Defaults to a locally running
@@ -20,6 +20,9 @@ export default defineConfig({
   define: {
     global: 'window',
     'process.env': {},
+  },
+  test: {
+    setupFiles: './src/testing/setup.ts',
   },
   server: {
     proxy: {

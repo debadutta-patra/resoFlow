@@ -80,7 +80,7 @@ export const SaveTemplateModal: React.FC<{
       <div className="space-y-3 text-xs">
         <label className="block">
           <span className="font-bold text-slate-900 dark:text-slate-200">Name</span>
-          <input value={name} onChange={e => setName(e.target.value)} className={`${chemexInputCls} mt-1`} aria-label="Template name" />
+          <input data-autofocus value={name} onChange={e => setName(e.target.value)} className={`${chemexInputCls} mt-1`} aria-label="Template name" />
         </label>
         <label className="block">
           <span className="font-bold text-slate-900 dark:text-slate-200">Description</span>

@@ -179,6 +179,21 @@ describe('FileBrowserModal keyboard handling', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('empties the filter on Escape before it closes', async () => {
+    const onClose = vi.fn();
+    const { container } = renderModal({ onClose });
+    await screen.findByText('alpha');
+    const filter = screen.getByPlaceholderText('Filter this folder...') as HTMLInputElement;
+    fireEvent.change(filter, { target: { value: 'alp' } });
+
+    const list = container.querySelector('[tabindex]')!;
+    fireEvent.keyDown(list, { key: 'Escape' });
+    expect(filter.value).toBe('');
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.keyDown(list, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('hides New Folder action and disables project selection in read-only roots', async () => {
     get.mockResolvedValue({
       data: {

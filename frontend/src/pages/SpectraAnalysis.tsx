@@ -31,6 +31,7 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import ModalDialog from '../components/ModalDialog';
 
 interface SpectrumData {
   xs_pos: (number | null)[];
@@ -2030,33 +2031,36 @@ const SpectraAnalysis: React.FC = () => {
       />
 
       {showRerunWarning && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
-          <div className="bg-white dark:bg-slate-800 rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-300">
-            <div className="flex items-center space-x-4 mb-6">
-              <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-amber-800 dark:text-amber-700">
-                <AlertCircle className="w-8 h-8" />
-              </div>
-              <h3 className="text-xl font-bold text-slate-900 dark:text-white">Rerun Fitting?</h3>
+        <ModalDialog
+          aria-labelledby="rerun-title"
+          onClose={() => setShowRerunWarning(false)}
+          className="bg-white dark:bg-slate-800 rounded-3xl p-8 max-w-md shadow-2xl border border-slate-200 dark:border-slate-700"
+        >
+          <div className="flex items-center space-x-4 mb-6">
+            <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-amber-800 dark:text-amber-700">
+              <AlertCircle className="w-8 h-8" />
             </div>
-            <p className="text-slate-900 dark:text-slate-200 mb-8 leading-relaxed">
-              This will overwrite the current fitting results. A backup of the current results will be created, but any older backups will be permanently deleted.
-            </p>
-            <div className="flex items-center space-x-4">
-              <button
-                onClick={() => setShowRerunWarning(false)}
-                className="flex-1 px-6 py-3 font-bold text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={runFitting}
-                className="flex-1 px-6 py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-lg shadow-amber-600/20 transition-all"
-              >
-                Start Rerun
-              </button>
-            </div>
+            <h3 id="rerun-title" className="text-xl font-bold text-slate-900 dark:text-white">Rerun Fitting?</h3>
           </div>
-        </div>
+          <p className="text-slate-900 dark:text-slate-200 mb-8 leading-relaxed">
+            This will overwrite the current fitting results. A backup of the current results will be created, but any older backups will be permanently deleted.
+          </p>
+          <div className="flex items-center space-x-4">
+            <button
+              data-autofocus
+              onClick={() => setShowRerunWarning(false)}
+              className="flex-1 px-6 py-3 font-bold text-slate-900 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded-xl transition-all"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={runFitting}
+              className="flex-1 px-6 py-3 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-lg shadow-amber-600/20 transition-all"
+            >
+              Start Rerun
+            </button>
+          </div>
+        </ModalDialog>
       )}
     </div>
   );

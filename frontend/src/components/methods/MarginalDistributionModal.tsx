@@ -6,6 +6,7 @@ import { formatUncertainty } from '../../lib/uncertaintyFormatter';
 import { parseParameterLabel, ppmToHz } from '../../lib/parameterSymbols';
 
 import api from '../../services/api';
+import ModalDialog from '../ModalDialog';
 
 interface MarginalDistributionModalProps {
   isOpen: boolean;
@@ -193,138 +194,141 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
   const skewVal = stat?.skew ?? stat?.skewness;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
-      <div className="relative w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-500 border border-indigo-100 dark:border-indigo-900">
-              <BarChart2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white font-mono">
-                  {parsedLabel.displaySymbol}
-                </h3>
-                {parsedLabel.residue !== '—' && parsedLabel.residue !== 'Global' && (
-                  <span className="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200">
-                    {parsedLabel.residue}
-                  </span>
-                )}
-                {parsedLabel.field !== '—' && parsedLabel.field !== 'Global' && (
-                  <span className="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200">
-                    {parsedLabel.field}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-slate-900 dark:text-slate-200 font-mono mt-0.5">{parsedLabel.raw}</p>
-            </div>
+    <ModalDialog
+      aria-labelledby="marginal-title"
+      onClose={onClose}
+      className="max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+        <div className="flex items-center gap-3">
+          <div className="p-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-500 border border-indigo-100 dark:border-indigo-900">
+            <BarChart2 className="w-5 h-5" />
           </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 id="marginal-title" className="text-lg font-bold text-slate-900 dark:text-white font-mono">
+                {parsedLabel.displaySymbol}
+              </h3>
+              {parsedLabel.residue !== '—' && parsedLabel.residue !== 'Global' && (
+                <span className="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200">
+                  {parsedLabel.residue}
+                </span>
+              )}
+              {parsedLabel.field !== '—' && parsedLabel.field !== 'Global' && (
+                <span className="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200">
+                  {parsedLabel.field}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-900 dark:text-slate-200 font-mono mt-0.5">{parsedLabel.raw}</p>
+          </div>
+        </div>
 
-          <div className="flex items-center gap-2">
-            {isChemicalShift && (
-              <button
-                type="button"
-                onClick={() => setUnitModeHz(!unitModeHz)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors ${
-                  unitModeHz
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
-                }`}
-              >
-                {unitModeHz ? 'Units: Hz (600 MHz)' : 'Units: ppm'}
-              </button>
-            )}
+        <div className="flex items-center gap-2">
+          {isChemicalShift && (
             <button
               type="button"
-              onClick={onClose}
-              className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              onClick={() => setUnitModeHz(!unitModeHz)}
+              className={`px-2.5 py-1 text-xs font-semibold rounded-lg border transition-colors ${
+                unitModeHz
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+              }`}
             >
-              <X className="w-5 h-5" />
+              {unitModeHz ? 'Units: Hz (600 MHz)' : 'Units: ppm'}
             </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 overflow-y-auto space-y-5">
-          {loading && (
-            <div className="h-72 flex flex-col items-center justify-center gap-3 text-slate-900 dark:text-slate-200">
-              <Activity className="w-6 h-6 animate-spin text-indigo-800 dark:text-indigo-500" />
-              <p className="text-sm font-medium">Loading marginal distribution & Freedman–Diaconis bins...</p>
-            </div>
           )}
-
-          {error && (
-            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-sm">
-              {error}
-            </div>
-          )}
-
-          {!loading && !error && data && (
-            <>
-              {/* Legend Strip */}
-              <div className="flex flex-wrap items-center justify-between gap-3 text-xs px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3 h-3 rounded-xs bg-indigo-500"></span>
-                    <span className="text-slate-900 dark:text-slate-200 font-medium">95% Interval Band</span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-3.5 h-0.5 bg-emerald-500"></span>
-                    <span className="text-slate-900 dark:text-slate-200 font-medium">Median</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 font-mono">
-                  <span>N = {data.sample_count}</span>
-                  {isSkewed && (
-                    <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-400 border border-amber-300 dark:border-amber-800">
-                      Skewed (γ₁ = {skewVal?.toFixed(2)})
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Plot */}
-              <div className="w-full h-80 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 p-2 border border-slate-100 dark:border-slate-800/80">
-                <Plot data={plotData} layout={plotLayout} />
-              </div>
-
-              {/* Statistics Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
-                    Median (50%)
-                  </span>
-                  <span className="text-sm font-semibold font-mono text-slate-900 dark:text-white">
-                    {formatUncertainty(data.median * scale, null, { unit: currentUnit }).formatted}
-                  </span>
-                </div>
-
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
-                    SD ({methodName})
-                  </span>
-                  <span className="text-sm font-semibold font-mono text-slate-900 dark:text-white">
-                    {formatUncertainty(data.standard_deviation * scale, null, { unit: currentUnit }).formatted}
-                  </span>
-                </div>
-
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
-                    95% Equal-Tailed
-                  </span>
-                  <span className="text-xs font-semibold font-mono text-indigo-800 dark:text-indigo-500">
-                    [{formatUncertainty(data.percentile_95_lower * scale, null).formatted},{' '}
-                    {formatUncertainty(data.percentile_95_upper * scale, null).formatted}]
-                  </span>
-                </div>
-              </div>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="p-1.5 text-slate-900 dark:text-slate-200 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
       </div>
-    </div>
+
+      {/* Content */}
+      <div className="p-6 overflow-y-auto space-y-5">
+        {loading && (
+          <div className="h-72 flex flex-col items-center justify-center gap-3 text-slate-900 dark:text-slate-200">
+            <Activity className="w-6 h-6 animate-spin text-indigo-800 dark:text-indigo-500" />
+            <p className="text-sm font-medium">Loading marginal distribution & Freedman–Diaconis bins...</p>
+          </div>
+        )}
+
+        {error && (
+          <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-sm">
+            {error}
+          </div>
+        )}
+
+        {!loading && !error && data && (
+          <>
+            {/* Legend Strip */}
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-xs bg-indigo-500"></span>
+                  <span className="text-slate-900 dark:text-slate-200 font-medium">95% Interval Band</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3.5 h-0.5 bg-emerald-500"></span>
+                  <span className="text-slate-900 dark:text-slate-200 font-medium">Median</span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 font-mono">
+                <span>N = {data.sample_count}</span>
+                {isSkewed && (
+                  <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-400 border border-amber-300 dark:border-amber-800">
+                    Skewed (γ₁ = {skewVal?.toFixed(2)})
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Plot */}
+            <div className="w-full h-80 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 p-2 border border-slate-100 dark:border-slate-800/80">
+              <Plot data={plotData} layout={plotLayout} />
+            </div>
+
+            {/* Statistics Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
+                  Median (50%)
+                </span>
+                <span className="text-sm font-semibold font-mono text-slate-900 dark:text-white">
+                  {formatUncertainty(data.median * scale, null, { unit: currentUnit }).formatted}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
+                  SD ({methodName})
+                </span>
+                <span className="text-sm font-semibold font-mono text-slate-900 dark:text-white">
+                  {formatUncertainty(data.standard_deviation * scale, null, { unit: currentUnit }).formatted}
+                </span>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
+                  95% Equal-Tailed
+                </span>
+                <span className="text-xs font-semibold font-mono text-indigo-800 dark:text-indigo-500">
+                  [{formatUncertainty(data.percentile_95_lower * scale, null).formatted},{' '}
+                  {formatUncertainty(data.percentile_95_upper * scale, null).formatted}]
+                </span>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </ModalDialog>
   );
 };
 

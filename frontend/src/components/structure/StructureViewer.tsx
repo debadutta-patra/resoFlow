@@ -17,6 +17,7 @@ import { useStructureViewer } from '../../hooks/useStructureViewer';
 import type { MappedResidue } from '../../lib/structureViewer';
 import type { Structure3DHandle } from './Structure3D';
 import type { CameraSpec } from '../../lib/viewSpec';
+import ModalDialog from '../ModalDialog';
 
 const LazyStructure3DComponent = React.lazy(() => 
   import('./Structure3D').then(mod => ({ default: mod.Structure3D }))
@@ -435,113 +436,118 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
       
       {/* File Upload Modal */}
       {showFileUpload && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 max-w-md w-full">
-            <h3 className="text-lg font-semibold mb-4">Upload Structure File</h3>
-            <input
-              type="file"
-              accept=".pdb,.ent,.cif,.mmcif,.bcif"
-              onChange={handleFileSelect}
-              className="w-full mb-4 p-2 border border-slate-300 dark:border-slate-600 rounded-lg"
-            />
-            {uploadedFile && (
-              <p className="text-sm text-slate-900 dark:text-slate-200 mb-4">
-                Selected: {uploadedFile.name} ({(uploadedFile.size / 1024).toFixed(1)} KB)
-              </p>
-            )}
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => { setShowFileUpload(false); setUploadedFile(null); }}
-                className="px-4 py-2 text-sm text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleUpload}
-                disabled={!uploadedFile}
-                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg disabled:opacity-50"
-              >
-                Upload
-              </button>
-            </div>
+        <ModalDialog
+          aria-labelledby="upload-structure-title"
+          onClose={() => { setShowFileUpload(false); setUploadedFile(null); }}
+          className="bg-white dark:bg-slate-800 rounded-xl p-6 max-w-md"
+        >
+          <h3 id="upload-structure-title" className="text-lg font-semibold mb-4">Upload Structure File</h3>
+          <input
+            type="file"
+            accept=".pdb,.ent,.cif,.mmcif,.bcif"
+            onChange={handleFileSelect}
+            className="w-full mb-4 p-2 border border-slate-300 dark:border-slate-600 rounded-lg"
+          />
+          {uploadedFile && (
+            <p className="text-sm text-slate-900 dark:text-slate-200 mb-4">
+              Selected: {uploadedFile.name} ({(uploadedFile.size / 1024).toFixed(1)} KB)
+            </p>
+          )}
+          <div className="flex justify-end gap-3">
+            <button
+              onClick={() => { setShowFileUpload(false); setUploadedFile(null); }}
+              className="px-4 py-2 text-sm text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleUpload}
+              disabled={!uploadedFile}
+              className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg disabled:opacity-50"
+            >
+              Upload
+            </button>
           </div>
-        </div>
+        </ModalDialog>
       )}
       
       {/* Fetch-from-database modal */}
       {showFetch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="bg-white dark:bg-slate-800 rounded-xl p-6 max-w-md w-full space-y-4">
-            <div>
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Fetch a structure
-              </h3>
-              <p className="text-xs text-slate-900 dark:text-slate-200 mt-1">
-                The file is downloaded into this project's <code>structures/</code> folder, so it
-                travels with the project.
-              </p>
-            </div>
-
-            <div>
-              <label
-                htmlFor="fetch-source"
-                className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
-              >
-                Source
-              </label>
-              <select
-                id="fetch-source"
-                value={fetchSource}
-                onChange={e => setFetchSource(e.target.value as 'rcsb' | 'alphafold')}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg"
-              >
-                <option value="rcsb">RCSB PDB (entry id)</option>
-                <option value="alphafold">AlphaFold DB (UniProt accession)</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="fetch-id"
-                className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
-              >
-                {fetchSource === 'rcsb' ? 'PDB ID' : 'UniProt accession'}
-              </label>
-              <input
-                id="fetch-id"
-                type="text"
-                value={fetchId}
-                onChange={e => setFetchId(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') handleFetch();
-                }}
-                placeholder={fetchSource === 'rcsb' ? '9jmt' : 'P12345'}
-                className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"
-              />
-              {availablePdbId && (
-                <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
-                  Available for this project: <span className="font-mono">{availablePdbId}</span>
-                </p>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-3">
-              <button
-                onClick={() => setShowFetch(false)}
-                className="px-4 py-2 text-sm text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleFetch}
-                disabled={!fetchId.trim() || isFetching}
-                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg disabled:opacity-50"
-              >
-                {isFetching ? 'Fetching...' : 'Fetch'}
-              </button>
-            </div>
+        <ModalDialog
+          aria-labelledby="fetch-structure-title"
+          onClose={() => setShowFetch(false)}
+          className="bg-white dark:bg-slate-800 rounded-xl p-6 max-w-md space-y-4"
+        >
+          <div>
+            <h3 id="fetch-structure-title" className="text-lg font-semibold text-slate-900 dark:text-white">
+              Fetch a structure
+            </h3>
+            <p className="text-xs text-slate-900 dark:text-slate-200 mt-1">
+              The file is downloaded into this project's <code>structures/</code> folder, so it
+              travels with the project.
+            </p>
           </div>
-        </div>
+
+          <div>
+            <label
+              htmlFor="fetch-source"
+              className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
+            >
+              Source
+            </label>
+            <select
+              id="fetch-source"
+              value={fetchSource}
+              onChange={e => setFetchSource(e.target.value as 'rcsb' | 'alphafold')}
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg"
+            >
+              <option value="rcsb">RCSB PDB (entry id)</option>
+              <option value="alphafold">AlphaFold DB (UniProt accession)</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="fetch-id"
+              className="block text-xs font-medium text-slate-900 dark:text-slate-200 mb-1"
+            >
+              {fetchSource === 'rcsb' ? 'PDB ID' : 'UniProt accession'}
+            </label>
+            <input
+              id="fetch-id"
+              data-autofocus
+              type="text"
+              value={fetchId}
+              onChange={e => setFetchId(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') handleFetch();
+              }}
+              placeholder={fetchSource === 'rcsb' ? '9jmt' : 'P12345'}
+              className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500"
+            />
+            {availablePdbId && (
+              <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
+                Available for this project: <span className="font-mono">{availablePdbId}</span>
+              </p>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-3">
+            <button
+              onClick={() => setShowFetch(false)}
+              className="px-4 py-2 text-sm text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleFetch}
+              disabled={!fetchId.trim() || isFetching}
+              className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg disabled:opacity-50"
+            >
+              {isFetching ? 'Fetching...' : 'Fetch'}
+            </button>
+          </div>
+        </ModalDialog>
       )}
 
       {/* Main Content */}
