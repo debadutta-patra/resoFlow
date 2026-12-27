@@ -325,7 +325,7 @@ class ResamplingResultModel(BaseModel):
     status: str = "complete"  # "complete" | "incomplete" | "empty"
     summary: dict[str, ResamplingParameterSummary] = Field(default_factory=dict)
     sample_parameters: list[str] = Field(default_factory=list)
-    samples: list[list[float]] = Field(default_factory=list)
+    sample_count: int = 0  # the rows stay in samples.tsv and the .npz: an MCMC run has gigabytes of them
     correlations: dict[str, dict[str, float]] = Field(default_factory=dict)
     diagnostics: Optional[ResamplingDiagnostics] = None
     plots_pdf: Optional[str] = None
@@ -337,7 +337,7 @@ class McmcResultModel(BaseModel):
     status: str = "complete"  # "complete" | "incomplete" | "empty"
     summary: dict[str, McmcParameterSummary] = Field(default_factory=dict)
     sample_parameters: list[str] = Field(default_factory=list)
-    samples: list[list[float]] = Field(default_factory=list)
+    sample_count: int = 0  # the rows stay in samples.tsv and the .npz: an MCMC run has gigabytes of them
     correlations: dict[str, dict[str, float]] = Field(default_factory=dict)
     diagnostics: Optional[McmcDiagnostics] = None
     plots_pdf: Optional[str] = None

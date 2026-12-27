@@ -56,6 +56,7 @@ from ..services.fitting.stop_run import note_stop_in_log, stop_reply, stop_run
 from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config, read_config_file, write_config_file
 from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse, Response
 from ..services.processing.records import spectra_processing
+from ..services.results_bundle.headline import read_headline
 from ..services.reporting.model import build_report_model
 from ..services.reporting.render import render_html, render_pdf
 from ..services.reporting.report_generator import generate_modern_pdf_report
@@ -889,18 +890,10 @@ def _get_analysis_run_metadata(analysis: models.Analysis) -> Dict[str, Any]:
     chi2_red = None
     total_residues = 0
 
-    results_path = analysis.results_path or os.path.join(run_dir, "results.json")
-    if os.path.exists(results_path):
-        try:
-            with open_project_file(analysis.project, results_path, "r") as rf:
-                res_data = json.load(rf)
-                chi2_red = res_data.get("global", {}).get("chi2_red")
-                residues = res_data.get("residues", {})
-                total_residues = len(residues)
-                if not fit_mode and res_data.get("fit_mode"):
-                    fit_mode = res_data.get("fit_mode")
-        except Exception:
-            pass
+    headline = read_headline(analysis)
+    if headline:
+        chi2_red = headline.chi2_red
+        total_residues = headline.n_residues
 
     # Fallback to statistics.toml or parser if results.json didn't have chi2_red
     if chi2_red is None or total_residues == 0:
@@ -1218,7 +1211,7 @@ def _render_analysis_json(analysis: models.Analysis) -> Response:
         model.provenance.spectra = _spectra_processing(analysis, run_dir)
         from ..services.results_bundle import store
         etag = store.get_etag(run_dir)
-        json_str = json.dumps(model.to_dict())
+        json_str = json.dumps(model.to_dict(include_samples=False))
         return Response(content=json_str, media_type="application/json", headers={"ETag": etag})
     except Exception as e:
         logger.exception("Failed to generate report JSON for %s: %s", analysis.analysis_uuid, e)

@@ -130,7 +130,7 @@ export function toMcmcMethodData(mcmc: any, normalize: (c: any) => any = c => c)
     plots_pdf: mcmc.plots_pdf,
     has_plots_pdf: !!mcmc.plots_pdf,
     failures: mcmc.failures,
-    retained_samples: mcmc.diagnostics?.retained_samples ?? (mcmc.samples ? mcmc.samples.length : 0),
+    retained_samples: mcmc.diagnostics?.retained_samples ?? mcmc.sample_count ?? 0,
     steps: mcmc.diagnostics?.steps,
     discarded_steps: mcmc.diagnostics?.discarded_steps,
     acceptance_fraction_mean: mcmc.diagnostics?.acceptance_fraction_mean,
@@ -173,7 +173,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
         plots_pdf: mc.plots_pdf,
         has_plots_pdf: !!mc.plots_pdf,
         failures: mc.failures,
-        sample_count: mc.diagnostics?.completed_samples ?? (mc.samples ? mc.samples.length : 0),
+        sample_count: mc.diagnostics?.completed_samples ?? mc.sample_count ?? 0,
         requested_samples: mc.diagnostics?.requested_samples,
       };
     }
@@ -188,7 +188,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
         plots_pdf: bs.plots_pdf,
         has_plots_pdf: !!bs.plots_pdf,
         failures: bs.failures,
-        sample_count: bs.diagnostics?.completed_samples ?? (bs.samples ? bs.samples.length : 0),
+        sample_count: bs.diagnostics?.completed_samples ?? bs.sample_count ?? 0,
         requested_samples: bs.diagnostics?.requested_samples,
       };
     }
@@ -203,7 +203,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
         plots_pdf: bsn.plots_pdf,
         has_plots_pdf: !!bsn.plots_pdf,
         failures: bsn.failures,
-        sample_count: bsn.diagnostics?.completed_samples ?? (bsn.samples ? bsn.samples.length : 0),
+        sample_count: bsn.diagnostics?.completed_samples ?? bsn.sample_count ?? 0,
         requested_samples: bsn.diagnostics?.requested_samples,
       };
     }

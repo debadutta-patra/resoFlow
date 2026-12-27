@@ -29,6 +29,7 @@
 
 ### Fixed
 
+- After a long MCMC run, the whole app became slow, signing in and the dashboard included. All samples of the run were copied into its result files, which grew to gigabytes, and the dashboard read them on every visit. The samples now stay in their own files, and the dashboard reads only the few numbers it shows. The result files of existing runs are made again, much smaller, when the analysis is opened. `report.json` names the folder of the samples instead of containing them.
 - *Stop Run*, and *Cancel* on the dashboard, did not end the fit. The page said *Cancelled*, but ChemEx went on in the background until it was done, in installations with Podman and in development setups. The worker, which started ChemEx, now ends it, and the page says *Cancelled* only once it has ended.
 - When a stop failed, CEST and CPMG showed the run as failed although it went on. They now go on following it.
 - Combined exchange: a run that was stopped while it waited in the queue started anyway.

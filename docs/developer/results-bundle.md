@@ -26,7 +26,7 @@ The parser is tested against recorded output trees kept with the test suite, for
 | `manifest.json` | Bundle schema version, parser version, fingerprint and the list of artifacts |
 | `summary.json` | Run-level summary for the Results page |
 | `results.sqlite` | Relational tables for per-residue, per-step and per-replicate queries |
-| `report_model.json` | The data model reports are rendered from |
+| `report_model.json` | The data model reports are rendered from. It names the folder of MCMC and resampling samples instead of containing them |
 
 Ingestion is atomic: a bundle is written to a temporary location and moved into place, so a reader never sees a half-written bundle.
 

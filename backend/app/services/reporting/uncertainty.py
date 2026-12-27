@@ -443,6 +443,10 @@ class UncertaintyResolver:
                                 # Try with parent directory name as disambiguation
                                 cache_key = f"{method_key}_{s_root.parent.name}"
 
+                            rep_dict["samples_from"] = {
+                                "dir": os.path.relpath(m_dir.resolve(), self.analysis_dir.resolve()),
+                                "method": sm,
+                            }
                             self._resampled_cache[cache_key] = rep_dict
                             seen_hashes[dedup_key] = cache_key
 

@@ -14,6 +14,7 @@ from ..services.log_parser import extract_failure_reason, extract_current_step
 from ..services.fitting.chemex_runner import is_chemex_container_running
 from ..services.fitting.job_liveness import PeakFitTaskProbe, is_quiet
 from ..services.fitting.stop_run import note_stop_in_log, stop_reply, stop_run
+from ..services.results_bundle.headline import read_headline
 from ..services.path_auth import (
     open_project_file,
     PathAuthContext,
@@ -238,23 +239,11 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
 
 
 def _get_analysis_reduced_chi2(analysis: models.Analysis, auth_ctx: Optional[PathAuthContext] = None) -> Optional[float]:
-    """Extract reduced chi2 from results.json if available and authorized."""
+    """Reduced chi2 of the run, if its results are there and authorized."""
     if not _can_read_path(auth_ctx, analysis.results_path):
         return None
-    try:
-        with open_project_file(analysis.project, analysis.results_path, "r") as f:
-            data = json.load(f)
-        if "global" in data and "chi2_red" in data["global"]:
-            return float(data["global"]["chi2_red"])
-        if "summary" in data and "avg_redchi" in data["summary"]:
-            return float(data["summary"]["avg_redchi"])
-        if "peak_results" in data and isinstance(data["peak_results"], list) and len(data["peak_results"]) > 0:
-            redchis = [r["redchi"] for r in data["peak_results"] if "redchi" in r and r["redchi"] is not None]
-            if redchis:
-                return float(sum(redchis) / len(redchis))
-    except Exception:
-        pass
-    return None
+    headline = read_headline(analysis)
+    return headline.chi2_red if headline else None
 
 
 def _get_analysis_fit_mode(analysis: models.Analysis, auth_ctx: Optional[PathAuthContext] = None) -> Optional[str]:
@@ -267,13 +256,9 @@ def _get_analysis_fit_mode(analysis: models.Analysis, auth_ctx: Optional[PathAut
         except Exception:
             pass
     if _can_read_path(auth_ctx, analysis.results_path):
-        try:
-            with open_project_file(analysis.project, analysis.results_path, "r") as f:
-                data = json.load(f)
-            if "fit_mode" in data:
-                return str(data["fit_mode"]).capitalize()
-        except Exception:
-            pass
+        headline = read_headline(analysis)
+        if headline and headline.fit_mode:
+            return headline.fit_mode.capitalize()
     return "Global" if analysis.analysis_type in ["15N-CEST", "CPMG"] else None
 
 

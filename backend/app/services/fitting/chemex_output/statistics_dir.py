@@ -57,18 +57,27 @@ def _parse_json_file(file_path: Path, warnings: list[StructuredWarning]) -> Opti
         return None
 
 
-def _parse_tsv_samples(
+def _read_samples_info(
     file_path: Path,
+    rep_data: Optional[dict[str, Any]],
     warnings: list[StructuredWarning],
-) -> tuple[list[str], list[list[float]]]:
+) -> tuple[list[str], int]:
     """
-    Parse samples.tsv returning (parameter_names, rows).
+    Parameter names and number of rows of samples.tsv, without keeping the rows.
+
+    The replicate loader has already read them into an array, so they are counted in the
+    file only if it found none.
     """
-    if not file_path.exists() or not file_path.is_file():
-        return ([], [])
+    replicates = rep_data.get("replicates") if rep_data else None
+    count = int(replicates.shape[0]) if replicates is not None else None
+    if not file_path.is_file():
+        return ([], count or 0)
 
     try:
-        lines = file_path.read_text(encoding="utf-8").splitlines()
+        with file_path.open("r", encoding="utf-8") as f:
+            headers = [h.strip().strip("[]") for h in f.readline().split("\t") if h.strip()]
+            if count is None:
+                count = sum(1 for line in f if line.strip())
     except Exception as exc:
         warnings.append(
             StructuredWarning(
@@ -77,31 +86,9 @@ def _parse_tsv_samples(
                 path=str(file_path),
             )
         )
-        return ([], [])
+        return ([], count or 0)
 
-    if not lines:
-        return ([], [])
-
-    headers = [h.strip().strip("[]") for h in lines[0].split("\t") if h.strip()]
-    rows: list[list[float]] = []
-
-    for line_idx, raw_line in enumerate(lines[1:], start=2):
-        line = raw_line.strip()
-        if not line:
-            continue
-        tokens = line.split("\t")
-        row_vals: list[float] = []
-        for t in tokens:
-            t_clean = t.strip()
-            if t_clean.lower() == "nan":
-                row_vals.append(float("nan"))
-            else:
-                f_val = _safe_float(t_clean)
-                row_vals.append(f_val if f_val is not None else float("nan"))
-        if row_vals:
-            rows.append(row_vals)
-
-    return (headers, rows)
+    return (headers, count)
 
 
 def _parse_tsv_correlations(
@@ -270,7 +257,7 @@ def parse_resampling_directory(
             )
 
     # 3. Parse Samples & Correlations
-    sample_params, samples = _parse_tsv_samples(samples_file, warnings)
+    sample_params, sample_count = _read_samples_info(samples_file, rep_data, warnings)
     correlations = _parse_tsv_correlations(correlations_file, warnings)
     failures = _parse_failures_tsv(failures_file)
 
@@ -282,7 +269,7 @@ def parse_resampling_directory(
             status = "incomplete"
     elif bool(summary_map) and any(s.sample_count > 0 for s in summary_map.values()):
         status = "complete"
-    elif samples or bool(summary_map):
+    elif sample_count or bool(summary_map):
         status = "incomplete"
     else:
         status = "empty"
@@ -292,7 +279,7 @@ def parse_resampling_directory(
         status=status,
         summary=summary_map,
         sample_parameters=sample_params or (rep_data.get("parameter_names") if rep_data else []),
-        samples=samples,
+        sample_count=sample_count,
         correlations=correlations,
         diagnostics=diagnostics,
         plots_pdf=str(plots_file) if plots_file.exists() else None,
@@ -459,13 +446,13 @@ def parse_mcmc_directory(
         except Exception:
             pass
 
-    sample_params, samples = _parse_tsv_samples(samples_file, warnings)
+    sample_params, sample_count = _read_samples_info(samples_file, rep_data, warnings)
     correlations = _parse_tsv_correlations(correlations_file, warnings)
     failures = _parse_failures_tsv(failures_file)
 
     if bool(summary_map):
         status = "complete"
-    elif samples or diagnostics:
+    elif sample_count or diagnostics:
         status = "incomplete"
     else:
         status = "empty"
@@ -474,7 +461,7 @@ def parse_mcmc_directory(
         status=status,
         summary=summary_map,
         sample_parameters=sample_params or (rep_data.get("parameter_names") if rep_data else []),
-        samples=samples,
+        sample_count=sample_count,
         correlations=correlations,
         diagnostics=diagnostics,
         plots_pdf=str(plots_file) if plots_file.exists() else None,
@@ -533,7 +520,6 @@ def merge_resampling_results(
     merged_sample_params: list[str] = []
     merged_correlations: dict[str, dict[str, float]] = {}
     merged_failures: list[dict[str, Any]] = []
-    all_sample_matrices: list[list[list[float]]] = []
 
     for r in valid:
         merged_summary.update(r.summary)
@@ -542,20 +528,6 @@ def merge_resampling_results(
                 merged_sample_params.append(p)
         merged_correlations.update(r.correlations)
         merged_failures.extend(r.failures)
-        if r.samples:
-            all_sample_matrices.append(r.samples)
-
-    merged_samples: list[list[float]] = []
-    if all_sample_matrices:
-        n_rows = len(all_sample_matrices[0])
-        if all(len(m) == n_rows for m in all_sample_matrices):
-            for row_idx in range(n_rows):
-                row_vals: list[float] = []
-                for m in all_sample_matrices:
-                    row_vals.extend(m[row_idx])
-                merged_samples.append(row_vals)
-        else:
-            merged_samples = all_sample_matrices[0]
 
     # Build full N x N correlation matrix across all merged parameters
     all_p_keys = list(merged_summary.keys())
@@ -599,7 +571,7 @@ def merge_resampling_results(
         status=status,
         summary=merged_summary,
         sample_parameters=merged_sample_params,
-        samples=merged_samples,
+        sample_count=next((r.sample_count for r in valid if r.sample_count), 0),
         correlations=full_correlations,
         diagnostics=merged_diag,
         plots_pdf=plots_pdf,
@@ -618,7 +590,6 @@ def merge_mcmc_results(
     merged_sample_params: list[str] = []
     merged_correlations: dict[str, dict[str, float]] = {}
     merged_failures: list[dict[str, Any]] = []
-    all_sample_matrices: list[list[list[float]]] = []
 
     for r in valid:
         merged_summary.update(r.summary)
@@ -627,20 +598,6 @@ def merge_mcmc_results(
                 merged_sample_params.append(p)
         merged_correlations.update(r.correlations)
         merged_failures.extend(r.failures)
-        if r.samples:
-            all_sample_matrices.append(r.samples)
-
-    merged_samples: list[list[float]] = []
-    if all_sample_matrices:
-        n_rows = len(all_sample_matrices[0])
-        if all(len(m) == n_rows for m in all_sample_matrices):
-            for row_idx in range(n_rows):
-                row_vals: list[float] = []
-                for m in all_sample_matrices:
-                    row_vals.extend(m[row_idx])
-                merged_samples.append(row_vals)
-        else:
-            merged_samples = all_sample_matrices[0]
 
     # Build full N x N correlation matrix across all merged parameters
     all_p_keys = list(merged_summary.keys())
@@ -663,7 +620,7 @@ def merge_mcmc_results(
         status=status,
         summary=merged_summary,
         sample_parameters=merged_sample_params,
-        samples=merged_samples,
+        sample_count=next((r.sample_count for r in valid if r.sample_count), 0),
         correlations=full_correlations,
         diagnostics=primary_diag,
         plots_pdf=plots_pdf,

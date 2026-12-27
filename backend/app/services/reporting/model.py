@@ -320,17 +320,59 @@ def dof_accounting_from_dict(d: Optional[dict[str, Any]]) -> Optional[DegreeOfFr
 _RESAMPLED_ARRAY_KEYS = ("replicates", "chains", "chisqr")
 
 
-def resampled_from_dict(d: Optional[dict[str, Any]]) -> dict[str, dict]:
-    """Deserialize resampling statistics, restoring the numpy arrays JSON turned into lists.
+def resampled_to_dict(resampled: dict[str, dict], include_samples: bool = True) -> dict[str, Any]:
+    """Serialize resampling statistics.
+
+    Without samples, an entry names the folder they are in instead: as JSON, the samples of
+    one MCMC run take gigabytes, and they are on disk as an array already.
+    """
+    out: dict[str, Any] = {}
+    for method, entry in resampled.items():
+        by_reference = not include_samples and "samples_from" in entry
+        skipped = _RESAMPLED_ARRAY_KEYS if by_reference else ("samples_from",)
+        out[method] = {k: v for k, v in entry.items() if k not in skipped}
+    return to_json_serializable(out)
+
+
+def _load_referenced_samples(source: dict[str, Any], analysis_dir: Path) -> dict[str, Any]:
+    """The arrays that ``resampled_to_dict`` left out. Raises if they are not in the run any more."""
+    from ..fitting.statistics_engine import load_replicates_or_fallback
+
+    root = analysis_dir.resolve()
+    folder = (root / str(source.get("dir", ""))).resolve()
+    if not folder.is_relative_to(root):
+        raise ValueError("The samples of a cached report model are outside its run folder")
+    loaded = load_replicates_or_fallback(folder, str(source.get("method", "")))
+    if not loaded or loaded.get("replicates") is None:
+        raise ValueError(f"The samples of a cached report model are missing: {source.get('dir')}")
+    return {key: loaded.get(key) for key in _RESAMPLED_ARRAY_KEYS if key in loaded}
+
+
+def resampled_from_dict(
+    d: Optional[dict[str, Any]],
+    analysis_dir: Optional[Path] = None,
+    loaded: Optional[dict[str, dict[str, Any]]] = None,
+) -> dict[str, dict]:
+    """Deserialize resampling statistics, with their arrays as numpy arrays.
 
     Report code slices replicates column-wise (``reps[:, i]``), so a cached model must
-    hand back arrays exactly like a freshly built one.
+    hand back arrays exactly like a freshly built one. ``loaded`` keeps samples read from
+    the run folder, for the steps of a report that share them.
     """
+    loaded = {} if loaded is None else loaded
     out: dict[str, dict] = {}
     for method, entry in (d or {}).items():
         if not isinstance(entry, dict):
             continue
         restored = dict(entry)
+        source = restored.get("samples_from")
+        if isinstance(source, dict) and "replicates" not in restored:
+            if analysis_dir is None:
+                raise ValueError("A cached report model without samples needs its run folder")
+            key = f"{source.get('method')}|{source.get('dir')}"
+            if key not in loaded:
+                loaded[key] = _load_referenced_samples(source, analysis_dir)
+            restored.update(loaded[key])
         for key in _RESAMPLED_ARRAY_KEYS:
             value = restored.get(key)
             if isinstance(value, (list, tuple)):
@@ -340,6 +382,20 @@ def resampled_from_dict(d: Optional[dict[str, Any]]) -> dict[str, dict]:
                     pass
         out[method] = restored
     return out
+
+
+def _bundle_is_outdated(a_dir: Path) -> bool:
+    """True when the results bundle was written by another parser version.
+
+    Asked before its report model is read: older ones can hold gigabytes of samples.
+    """
+    from ..results_bundle.schema import PARSER_VERSION
+
+    try:
+        manifest = json.loads((a_dir / "results" / "manifest.json").read_text(encoding="utf-8"))
+        return manifest.get("parser_version") != PARSER_VERSION
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def provenance_from_dict(d: Optional[dict[str, Any]]) -> ReportProvenance:
@@ -563,7 +619,7 @@ class StepReportModel:
     ledger: dict[str, int] = field(default_factory=dict)
     excluded_residues: Optional[list[str]] = None
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self, include_samples: bool = True) -> dict[str, Any]:
         return {
             "step_name": self.step_name,
             "step_index": self.step_index,
@@ -577,7 +633,7 @@ class StepReportModel:
             "derived_kinetics": {k: derived_kinetic_to_dict(v) for k, v in self.derived_kinetics.items()},
             "residues": [r.to_dict() for r in self.residues],
             "dof_info": dof_accounting_to_dict(self.dof_info) if self.dof_info else None,
-            "resampled": to_json_serializable(self.resampled),
+            "resampled": resampled_to_dict(self.resampled, include_samples),
             "grid_1d": to_json_serializable(self.grid_1d),
             "ledger": dict(self.ledger),
             **({"excluded_residues": list(self.excluded_residues)}
@@ -585,7 +641,12 @@ class StepReportModel:
         }
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> StepReportModel:
+    def from_dict(
+        cls,
+        d: dict[str, Any],
+        analysis_dir: Optional[Path] = None,
+        loaded_samples: Optional[dict[str, dict[str, Any]]] = None,
+    ) -> StepReportModel:
         global_params = []
         for item in d.get("global_params", []):
             if isinstance(item, (list, tuple)) and len(item) == 2:
@@ -609,7 +670,7 @@ class StepReportModel:
             derived_kinetics=derived_kinetics,
             residues=residues,
             dof_info=dof_info,
-            resampled=resampled_from_dict(d.get("resampled")),
+            resampled=resampled_from_dict(d.get("resampled"), analysis_dir, loaded_samples),
             grid_1d=d.get("grid_1d", {}),
             grid_2d=d.get("grid_2d"),
             ledger=d.get("ledger", {}),
@@ -640,8 +701,11 @@ class ReportModel:
     spectral_density: Optional[Dict[str, Any]] = None
     residue_review: Optional[list[dict[str, Any]]] = None
 
-    def to_dict(self) -> dict[str, Any]:
-        """Convert model to plain JSON-serializable types for API and golden tests."""
+    def to_dict(self, include_samples: bool = True) -> dict[str, Any]:
+        """Convert model to plain JSON-serializable types for API and golden tests.
+
+        Without samples, resampling statistics refer to the files the samples are in.
+        """
         d = {
             "analysis_name": self.analysis_name,
             "analysis_type": self.analysis_type,
@@ -655,7 +719,7 @@ class ReportModel:
                 [name, resolved_param_to_dict(param)]
                 for name, param in self.global_params
             ],
-            "resampled": to_json_serializable(self.resampled),
+            "resampled": resampled_to_dict(self.resampled, include_samples),
             "grid_1d": to_json_serializable(self.grid_1d),
             "ledger": dict(self.ledger),
         }
@@ -670,7 +734,7 @@ class ReportModel:
         if self.is_multi_step:
             d["is_multi_step"] = True
             d["step_order"] = list(self.step_order)
-            d["steps"] = [s.to_dict() for s in self.steps]
+            d["steps"] = [s.to_dict(include_samples) for s in self.steps]
         return d
 
     @classmethod
@@ -689,7 +753,8 @@ class ReportModel:
                 p = resolved_param_from_dict(item[1])
                 if p is not None:
                     global_params.append((str(item[0]), p))
-        steps = [StepReportModel.from_dict(s) for s in d.get("steps", [])]
+        loaded_samples: dict[str, dict[str, Any]] = {}
+        steps = [StepReportModel.from_dict(s, a_dir, loaded_samples) for s in d.get("steps", [])]
         return cls(
             analysis_name=d.get("analysis_name", ""),
             analysis_type=d.get("analysis_type", "CEST"),
@@ -699,7 +764,7 @@ class ReportModel:
             derived_kinetics=derived_kinetics,
             residues=residues,
             global_params=global_params,
-            resampled=resampled_from_dict(d.get("resampled")),
+            resampled=resampled_from_dict(d.get("resampled"), a_dir, loaded_samples),
             grid_1d=d.get("grid_1d", {}),
             ledger=d.get("ledger", {}),
             is_multi_step=bool(d.get("is_multi_step", False)),
@@ -722,6 +787,7 @@ def build_report_model(
     excluded_residues: Optional[Sequence[str]] = None,
     noe_threshold: Any = NOE_THRESHOLD_UNSET,
     use_cache: bool = True,
+    results_data: Optional[Dict[str, Any]] = None,
 ) -> ReportModel:
     """
     Build the canonical ReportModel from an analysis output directory.
@@ -729,6 +795,8 @@ def build_report_model(
     Performs data assembly, uncertainty resolution, derived kinetics propagation,
     residue flag indexing, and pre-render validation. Raises RuntimeError early if
     resampling statistics artifacts exist but 0 parameters resolve to them.
+
+    ``results_data`` is the content of results.json, for a caller that has it already.
     """
     a_dir = Path(analysis_dir)
     a_type = analysis_type.upper()
@@ -738,6 +806,7 @@ def build_report_model(
     if (
         use_cache
         and cached_model_file.is_file()
+        and not _bundle_is_outdated(a_dir)
         and (noe_threshold is NOE_THRESHOLD_UNSET or noe_threshold is None)
     ):
         try:
@@ -767,13 +836,13 @@ def build_report_model(
             logger.warning("Could not deserialize cached report_model.json: %s", exc)
 
     # 1. Load results.json
-    results_data: Dict[str, Any] = {}
     res_file = a_dir / "results.json"
-    if res_file.is_file():
+    if results_data is None and res_file.is_file():
         try:
             results_data = json.loads(res_file.read_text(encoding="utf-8"))
         except Exception as exc:
             logger.warning("Could not read results.json: %s", exc)
+    results_data = results_data or {}
 
     # 2. Load residue mapping from configuration (cpmg_config.json then config.json)
     residue_mapping: Dict[str, str] = {}
@@ -1125,7 +1194,7 @@ def build_report_model(
     if is_multi_step and step_order:
         for s_idx, sname in enumerate(step_order):
             s_res = resolver.run_result.steps.get(sname)
-            s_resolver = UncertaintyResolver(a_dir, step_name=sname)
+            s_resolver = UncertaintyResolver(a_dir, step_name=sname, results_data=results_data)
 
             # Step global parameters
             s_kex = s_resolver.resolve("kex_ab", "global")

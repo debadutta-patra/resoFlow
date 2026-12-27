@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 BUNDLE_SCHEMA_VERSION = 1
-PARSER_VERSION = "2026.9.2-p3"  # p3: report_model.json carries experiments + model_schema
+PARSER_VERSION = "2026.9.2-p4"  # p4: no raw resampling/MCMC samples in the JSON files; headline in manifest.json
 
 SQLITE_INIT_DDL = """
 PRAGMA journal_mode = DELETE;
@@ -117,6 +117,14 @@ class ArtifactIndexEntry(BaseModel):
     status: str = "ready"  # "ready" | "pending" | "failed"
 
 
+class HeadlineModel(BaseModel):
+    """What lists of analyses show, so that they need not read results.json."""
+    model_config = ConfigDict(extra="ignore")
+    chi2_red: Optional[float] = None
+    n_residues: int = 0
+    fit_mode: Optional[str] = None
+
+
 class ManifestModel(BaseModel):
     model_config = ConfigDict(extra="ignore")
     bundle_schema: int = BUNDLE_SCHEMA_VERSION
@@ -126,6 +134,7 @@ class ManifestModel(BaseModel):
     created_at: str
     status: str = "complete"  # "complete" | "completed_with_errors" | "partial"
     artifacts: Dict[str, ArtifactIndexEntry] = Field(default_factory=dict)
+    headline: Optional[HeadlineModel] = None
 
 
 class SummaryModel(BaseModel):
