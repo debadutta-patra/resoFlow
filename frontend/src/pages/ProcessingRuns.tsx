@@ -9,6 +9,7 @@ import NewRunDialog from '../components/processing/NewRunDialog';
 import RunBadge from '../components/processing/RunBadge';
 import { Notice, PRIMARY_BUTTON } from '../components/processing/fields';
 import { apiErrorText, isActive, processingUrl, type ProcessingRun } from '../lib/processing';
+import { usePolling } from '../hooks/usePolling';
 
 const POLL_MS = 3000;
 
@@ -36,11 +37,7 @@ const ProcessingRuns: React.FC = () => {
   }, [load]);
 
   const active = !!runs?.some(isActive);
-  useEffect(() => {
-    if (!active) return;
-    const timer = window.setInterval(() => void load(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [active, load]);
+  usePolling(load, POLL_MS, active);
 
   const remove = async () => {
     if (!toDelete) return;

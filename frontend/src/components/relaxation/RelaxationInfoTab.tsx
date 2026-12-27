@@ -26,7 +26,7 @@ export const RelaxationInfoTab: React.FC<RelaxationInfoTabProps> = ({
 }) => {
   const { nmrSpectraIcon } = useAnalysisIcons();
   return (
-    <div className="space-y-10 animate-in slide-in-from-bottom-2 duration-500">
+    <div className="space-y-10">
         <section>
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center space-x-2">
@@ -55,7 +55,7 @@ export const RelaxationInfoTab: React.FC<RelaxationInfoTabProps> = ({
                 </div>
             </div>
             {error && (
-                <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start justify-between text-red-700 dark:text-red-500 text-sm animate-in shake shadow-sm">
+                <div className="mb-6 p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start justify-between text-red-700 dark:text-red-500 text-sm shadow-sm">
                     <div className="flex items-start space-x-3 flex-1">
                         <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-500" />
                         <div className="font-medium leading-relaxed">{error}</div>

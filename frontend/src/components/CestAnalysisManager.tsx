@@ -57,6 +57,7 @@ import { RunLogPanel } from './chemex/RunLogPanel';
 import { MethodsTab } from './methods/MethodsTab';
 import type { ResidueItem } from './methods/ResidueSelector';
 import { ParametersTab } from './parameters/ParametersTab';
+import { usePolling } from '../hooks/usePolling';
 
 interface CestAnalysisManagerProps {
   analysis: CestAnalysis;
@@ -297,9 +298,8 @@ const CestAnalysisManager: React.FC<CestAnalysisManagerProps> = ({
   useEffect(() => {
     if (status !== 'RUNNING' && status !== 'PENDING') return;
     fetchLogs();
-    const interval = setInterval(fetchLogs, 3000);
-    return () => clearInterval(interval);
   }, [status]);
+  usePolling(fetchLogs, 3000, status === 'RUNNING' || status === 'PENDING');
 
   // Auto-scroll logs
   useEffect(() => {

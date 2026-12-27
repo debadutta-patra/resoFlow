@@ -160,7 +160,7 @@ export const ResidueResultsTable: React.FC<ResidueResultsTableProps> = ({
         </h5>
         <div className="flex flex-wrap gap-2">
           {Object.keys(fieldColors).map(label => (
-            <div key={label} className="flex items-center gap-1.5 px-2 py-1 bg-white dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700 shadow-2xs">
+            <div key={label} className="flex items-center gap-1.5 px-2 py-1 bg-white dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700">
               <input
                 type="color"
                 value={fieldColors[label]}

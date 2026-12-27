@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import ModalDialog from '../components/ModalDialog';
+import { usePolling } from '../hooks/usePolling';
 
 interface SpectrumData {
   xs_pos: (number | null)[];
@@ -240,35 +241,28 @@ const SpectraAnalysis: React.FC = () => {
     }
   }, [activeTab]);
 
-  useEffect(() => {
-    let interval: any;
-    if (activeJob && (activeJob.status === 'RUNNING' || activeJob.status === 'PENDING')) {
-      interval = setInterval(async () => {
-        try {
-          const response = await api.get(`/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting/jobs/${activeJob.id}`);
-          setActiveJob(response.data);
-          
-          // Also fetch logs
-          const logResponse = await api.get(`/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting/jobs/${activeJob.id}/logs`);
-          if (logResponse.data && logResponse.data.logs) {
-            setJobLogs(logResponse.data.logs);
-          }
-          
-          if (response.data.status === 'COMPLETED') {
-            clearInterval(interval);
-            fetchFittingResults();
-          } else if (response.data.status === 'FAILED') {
-            clearInterval(interval);
-            setIsFitting(false);
-            setFitError('Background job failed. Check logs for details.');
-          }
-        } catch (err) {
-          console.error("Error polling job status", err);
-        }
-      }, 3000);
+  const jobActive = activeJob?.status === 'RUNNING' || activeJob?.status === 'PENDING';
+  usePolling(async () => {
+    try {
+      const response = await api.get(`/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting/jobs/${activeJob.id}`);
+      setActiveJob(response.data);
+
+      // Also fetch logs
+      const logResponse = await api.get(`/api/projects/${projectUuid}/spectra/${spectrumUuid}/fitting/jobs/${activeJob.id}/logs`);
+      if (logResponse.data && logResponse.data.logs) {
+        setJobLogs(logResponse.data.logs);
+      }
+
+      if (response.data.status === 'COMPLETED') {
+        fetchFittingResults();
+      } else if (response.data.status === 'FAILED') {
+        setIsFitting(false);
+        setFitError('Background job failed. Check logs for details.');
+      }
+    } catch (err) {
+      console.error("Error polling job status", err);
     }
-    return () => clearInterval(interval);
-  }, [activeJob?.id, activeJob?.status, projectUuid, spectrumUuid]);
+  }, 3000, jobActive);
 
   const fetchFittingResults = async () => {
     try {
@@ -1507,7 +1501,7 @@ const SpectraAnalysis: React.FC = () => {
                 )}
                 
                 {!isLoading && activeTab === 'general' && (
-                    <div className="space-y-6 max-w-2xl animate-in fade-in">
+                    <div className="space-y-6 max-w-2xl">
                         <div>
                             <div className="flex items-center justify-between mb-2">
                                 <label className="block text-sm font-medium text-slate-900 dark:text-slate-200">
@@ -1904,7 +1898,7 @@ const SpectraAnalysis: React.FC = () => {
                 )}
 
                 {!isLoading && activeTab === 'logs' && (
-                  <div className="space-y-6 max-w-5xl mx-auto animate-in slide-in-from-bottom-2 duration-300">
+                  <div className="space-y-6 max-w-5xl mx-auto">
                     {activeJob ? (
                       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 shadow-xl shadow-blue-500/5">
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">

@@ -33,7 +33,7 @@ export const ExchangeSetupTab: React.FC<ExchangeSetupTabProps> = ({
     selectedSpectrumIds, toggleSpectrumSelection,
   } = setup;
   return (
-    <div className="space-y-6 animate-in fade-in">
+    <div className="space-y-6">
       {/* Global Experiment Config */}
       <div className={sectionCls}>
         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-4 flex items-center gap-2">

@@ -173,7 +173,7 @@ export const ParameterBadge: React.FC<ParameterBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] border shadow-2xs select-none transition-all ${current.classes} ${className}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] border select-none transition-all ${current.classes} ${className}`}
       title={current.title}
     >
       <IconComponent className={`w-3 h-3 shrink-0 ${current.iconColor}`} />

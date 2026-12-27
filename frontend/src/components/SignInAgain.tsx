@@ -58,7 +58,7 @@ const Dialog: React.FC<{ email: string }> = ({ email }) => {
             autoComplete="username"
             readOnly
             value={email}
-            className="block w-full px-3 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-md text-sm text-slate-900 dark:text-slate-200 focus:outline-none"
+            className="block w-full px-3 py-2 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 rounded-md text-sm text-slate-900 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
         <div>

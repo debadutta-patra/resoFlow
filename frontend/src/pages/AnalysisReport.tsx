@@ -440,7 +440,7 @@ const AnalysisReport: React.FC = () => {
   if (error) {
     const isUnsupported = analysis && !['15N-CEST', 'CEST', 'CPMG', 'R1', 'R2', 'HETNOE', 'SDM', 'EXCHANGE'].includes((analysis.analysis_type || '').toUpperCase());
     return (
-      <div className="max-w-4xl mx-auto p-8 space-y-6 animate-in fade-in duration-200">
+      <div className="max-w-4xl mx-auto p-8 space-y-6">
         <button
           onClick={() => navigate(`/projects/${projectUuid}/analysis/${analysisUuid}`)}
           className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors"
@@ -574,7 +574,7 @@ const AnalysisReport: React.FC = () => {
                       >
                         <div className="flex items-center gap-2.5">
                           <span
-                            className="w-4 h-4 rounded-full border border-slate-300 dark:border-slate-600 flex-shrink-0 shadow-xs"
+                            className="w-4 h-4 rounded-full border border-slate-300 dark:border-slate-600 flex-shrink-0"
                             style={{ backgroundColor: p.primary }}
                           />
                           <div>

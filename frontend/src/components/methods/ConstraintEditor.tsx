@@ -12,6 +12,7 @@ import type { ParameterCatalog } from '../../lib/baselineRoles';
 import { checkConstraintRhs, parseConstraint, selectorName } from '../../lib/methodGrammar';
 import { rhsSuggestions, type Suggestion } from '../../lib/referenceAutocomplete';
 import SelectorBuilder from './SelectorBuilder';
+import { isComposing } from '../../lib/composing';
 
 const inputCls =
   'w-full text-xs font-mono px-2 py-1 rounded bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-200 outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60';
@@ -126,7 +127,7 @@ export const ConstraintEditor: React.FC<ConstraintEditorProps> = ({ value, onCha
             onSelect={e => setCaret((e.target as HTMLInputElement).selectionStart)}
             onBlur={() => window.setTimeout(() => setCaret(null), 150)}
             onKeyDown={e => {
-              if (!suggestions.length) return;
+              if (!suggestions.length || isComposing(e)) return;
               if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 setActive(a => (a + 1) % suggestions.length);

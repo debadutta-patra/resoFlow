@@ -112,7 +112,7 @@ export const RatePlot: React.FC<RatePlotProps> = ({
                   <select
                       value={ratePlotErrorType}
                       onChange={(e) => handleUpdateRatePlotErrorType(e.target.value as RatePlotErrorType)}
-                      className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all cursor-pointer shadow-xs"
+                      className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all cursor-pointer"
                   >
                       <option value="resampled">
                           Resampled SD {hasResampledData ? '(Bootstrap/MC)' : '(SD)'}

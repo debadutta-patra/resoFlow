@@ -46,6 +46,7 @@ import type { MethodConfig } from '../../lib/methodConfig';
 import type { ResidueProfileCell } from '../../lib/experimentPlugin';
 import { ParameterBadge } from './ParameterBadge';
 import { ProfileThumbnail, type CestProfile } from './ProfileThumbnail';
+import { scrollBehavior } from '../../lib/motion';
 
 export type { ResidueProfileCell };
 
@@ -595,7 +596,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
   useEffect(() => {
     if (!focus || !focusKey) return;
     const el = document.getElementById(`param-row-${focusKey}`);
-    el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    el?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() });
   }, [focus, focusKey, page]);
 
   // ── Multi-select & bulk edit ──
@@ -640,7 +641,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             onClick={() => { setSourceFilter('all'); setPage(0); }}
             className={`px-2.5 py-1 rounded-md border font-semibold transition-all ${
               sourceFilter === 'all'
-                ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 border-slate-300 dark:border-slate-600 shadow-2xs'
+                ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 border-slate-300 dark:border-slate-600'
                 : 'text-slate-900 dark:text-slate-200 border-transparent hover:bg-slate-200/50'
             }`}
           >
@@ -650,7 +651,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             onClick={() => { setSourceFilter('picked'); setPage(0); }}
             className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
               sourceFilter === 'picked'
-                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-500 border-emerald-300 dark:border-emerald-700 shadow-2xs'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-500 border-emerald-300 dark:border-emerald-700'
                 : 'text-emerald-800 dark:text-emerald-500 border-transparent hover:bg-emerald-50/50'
             }`}
           >
@@ -661,7 +662,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             onClick={() => { setSourceFilter('manual'); setPage(0); }}
             className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
               sourceFilter === 'manual'
-                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-500 border-blue-300 dark:border-blue-700 shadow-2xs'
+                ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-500 border-blue-300 dark:border-blue-700'
                 : 'text-blue-700 dark:text-blue-500 border-transparent hover:bg-blue-50/50'
             }`}
           >
@@ -672,7 +673,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
               onClick={() => { setSourceFilter('stale'); setPage(0); }}
               className={`px-2.5 py-1 rounded-md border font-bold transition-all flex items-center gap-1.5 ${
                 sourceFilter === 'stale'
-                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-400 border-amber-400 dark:border-amber-600 shadow-2xs'
+                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-400 border-amber-400 dark:border-amber-600'
                   : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border-amber-200 dark:border-amber-800 hover:bg-amber-100/50'
               }`}
             >
@@ -684,7 +685,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
             title="Residues whose CS_A or DW_AB is not in parameters.toml, so ChemEx starts them at its default"
             className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
               sourceFilter === 'chemex_default'
-                ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-slate-100 border-slate-400 dark:border-slate-500 shadow-2xs'
+                ? 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-slate-100 border-slate-400 dark:border-slate-500'
                 : 'text-slate-900 dark:text-slate-200 border-transparent hover:bg-slate-200/50'
             }`}
           >
@@ -695,7 +696,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
               onClick={() => { setSourceFilter('issues'); setPage(0); }}
               className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
                 sourceFilter === 'issues'
-                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-400 border-amber-400 dark:border-amber-600 shadow-2xs'
+                  ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-400 border-amber-400 dark:border-amber-600'
                   : 'text-amber-800 dark:text-amber-400 border-transparent hover:bg-amber-50/50'
               }`}
             >
@@ -708,7 +709,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
               onClick={() => { setSourceFilter('no_b'); setPage(0); }}
               className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
                 sourceFilter === 'no_b'
-                  ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700 shadow-2xs'
+                  ? 'bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-700'
                   : 'text-purple-600 dark:text-purple-400 border-transparent hover:bg-purple-50/50'
               }`}
             >
@@ -721,7 +722,7 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
               onClick={() => { setSourceFilter('excluded'); setPage(0); }}
               className={`px-2.5 py-1 rounded-md border font-semibold transition-all flex items-center gap-1.5 ${
                 sourceFilter === 'excluded'
-                  ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 border-rose-400 dark:border-rose-600 shadow-2xs'
+                  ? 'bg-rose-100 dark:bg-rose-900/60 text-rose-800 dark:text-rose-200 border-rose-400 dark:border-rose-600'
                   : 'text-rose-600 dark:text-rose-400 border-transparent hover:bg-rose-50/50'
               }`}
             >
@@ -799,10 +800,10 @@ export const ResidueParametersTable: React.FC<ResidueParametersTableProps> = ({
       )}
 
       {/* Main Table Container */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
         <div className="overflow-x-auto max-h-[550px]">
           <table className="w-full text-xs text-left">
-            <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs text-slate-900 dark:text-slate-200 font-bold uppercase tracking-wider z-20 border-b border-slate-200 dark:border-slate-700">
+            <thead className="sticky top-0 bg-slate-100/95 dark:bg-slate-800/95 text-slate-900 dark:text-slate-200 font-bold uppercase tracking-wider z-20 border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="px-2 py-2.5 w-8 text-center">
                   <input

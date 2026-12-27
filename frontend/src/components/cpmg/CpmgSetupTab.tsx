@@ -30,7 +30,7 @@ export const CpmgSetupTab: React.FC<CpmgSetupTabProps> = ({
     selectedSpectraFields, resolvedModuleName,
   } = setup;
   return (
-    <div className="space-y-6 animate-in fade-in">
+    <div className="space-y-6">
       {/* Module Selector Card */}
       <CpmgModuleSelector
         selectedParentId={selectedParentModule}

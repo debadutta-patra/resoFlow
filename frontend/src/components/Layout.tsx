@@ -442,7 +442,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 md:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-slate-950/60"
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative w-64 max-w-[80vw] bg-slate-100 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 p-4 h-full z-10 shadow-2xl">

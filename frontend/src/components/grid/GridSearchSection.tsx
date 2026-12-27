@@ -417,7 +417,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
       {/* Header Bar */}
       <div className="p-4 border-b border-blue-100 dark:border-blue-950/60 bg-blue-50/50 dark:bg-blue-950/20 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-blue-600 dark:bg-blue-500 flex items-center justify-center text-white shadow-xs">
+          <div className="w-8 h-8 rounded-lg bg-blue-600 dark:bg-blue-500 flex items-center justify-center text-white">
             <GridIcon className="w-4 h-4" />
           </div>
           <div>
@@ -445,7 +445,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
             <button
               type="button"
               onClick={() => onApplyStartingParameters(minCoords)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-lg shadow-xs shadow-amber-500/20 transition-all cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold rounded-lg shadow-amber-500/20 transition-all cursor-pointer"
               title="Copy grid minimum parameter coordinates to Starting Parameters in config"
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -512,7 +512,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                   <select
                     value={selectedGroup}
                     onChange={(e) => setSelectedGroup(e.target.value)}
-                    className="text-xs font-semibold bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 focus:ring-1 focus:ring-blue-500 cursor-pointer shadow-2xs"
+                    className="text-xs font-semibold bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 focus:ring-1 focus:ring-blue-500 cursor-pointer"
                   >
                     <option value="">All Groups (Combined)</option>
                     {meta.groups.map(g => (
@@ -564,7 +564,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                     onClick={() => setPlotType('contour')}
                     className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
                       plotType === 'contour'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500'
                         : 'text-slate-900 dark:text-slate-200 hover:text-slate-900'
                     }`}
                   >
@@ -575,7 +575,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                     onClick={() => setPlotType('heatmap')}
                     className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all ${
                       plotType === 'heatmap'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500'
                         : 'text-slate-900 dark:text-slate-200 hover:text-slate-900'
                     }`}
                   >
@@ -591,7 +591,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                     onClick={() => setActivePdfTab(prev => prev === '1d' ? 'none' : '1d')}
                     className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 transition-all ${
                       activePdfTab === '1d'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500'
                         : 'text-slate-900 dark:text-slate-200 hover:text-slate-900'
                     }`}
                   >
@@ -603,7 +603,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                     onClick={() => setActivePdfTab(prev => prev === '2d' ? 'none' : '2d')}
                     className={`px-2 py-0.5 rounded text-[10px] font-bold flex items-center gap-1 transition-all ${
                       activePdfTab === '2d'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500 shadow-2xs'
+                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-500'
                         : 'text-slate-900 dark:text-slate-200 hover:text-slate-900'
                     }`}
                   >
@@ -658,7 +658,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
               {meta.parameters && meta.parameters.length >= 2 && surfaceData && (
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                   {/* 2D Surface Plot (8 cols) */}
-                  <div className="lg:col-span-8 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+                  <div className="lg:col-span-8 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                     <div className="flex items-center justify-between mb-2">
                       <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200 flex items-center gap-1.5">
                         <span>2D Grid Surface (Δχ²)</span>
@@ -680,7 +680,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                   </div>
 
                   {/* Grid Minimum & Optimization Summary Card (4 cols) */}
-                  <div className="lg:col-span-4 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between space-y-3">
+                  <div className="lg:col-span-4 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col justify-between space-y-3">
                     <div>
                       <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-200 mb-3">
                         <Target className="w-4 h-4 text-red-500" />
@@ -754,7 +754,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
 
               {/* Bottom Row: 1D Profile Likelihood Curves */}
               {profilesData && profilesData.profiles && profilesData.profiles.length > 0 && (
-                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-2">
+                <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
                   <div className="flex items-center justify-between">
                     <h5 className="text-xs font-bold text-slate-900 dark:text-slate-200 flex items-center gap-1.5">
                       <Activity className="w-3.5 h-3.5 text-blue-700" />

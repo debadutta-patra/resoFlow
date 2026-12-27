@@ -17,7 +17,7 @@ export const chemexBtnPrimary =
 export const chemexBtnSecondary =
   'px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg transition-all';
 
-const actionBtnBase = 'px-3 py-1.5 text-xs font-bold rounded-lg border transition-all flex items-center gap-1.5 shadow-xs';
+const actionBtnBase = 'px-3 py-1.5 text-xs font-bold rounded-lg border transition-all flex items-center gap-1.5';
 export const actionBtnNeutral = `${actionBtnBase} bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 border-slate-200 dark:border-slate-700`;
 export const actionBtnAccent = `${actionBtnBase} bg-gradient-to-r from-blue-500/10 to-indigo-500/10 hover:from-blue-500/20 hover:to-indigo-500/20 text-blue-700 dark:text-blue-500 border-blue-200/60 dark:border-blue-800/60`;
 export const actionBtnInherit = `${actionBtnBase} bg-gradient-to-r from-indigo-500/10 to-purple-500/10 hover:from-indigo-500/20 hover:to-purple-500/20 text-indigo-800 dark:text-indigo-500 border-indigo-200/70 dark:border-indigo-800/70`;
@@ -192,7 +192,7 @@ export const TomlPreviewStrip: React.FC<{
   const diff = useMemo(() => (showDiff && baseline ? lineDiff(baseline, toml) : null), [showDiff, baseline, toml]);
   const stats = diff ? diffStats(diff) : null;
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden">
       <div className="p-3.5 bg-slate-50/80 dark:bg-slate-800/60 flex items-center justify-between">
         <button
           type="button"
@@ -215,7 +215,7 @@ export const TomlPreviewStrip: React.FC<{
                 setShowDiff(d => !d);
                 setOpen(true);
               }}
-              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 border shadow-2xs ${
+              className={`p-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 border ${
                 showDiff
                   ? 'bg-blue-600 text-white border-blue-600'
                   : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 border-slate-200 dark:border-slate-700'
@@ -231,12 +231,12 @@ export const TomlPreviewStrip: React.FC<{
             label="Copy"
             onCopied={() => onCopied?.(`Copied ${fileName} to clipboard`)}
             title="Copy TOML to clipboard"
-            className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700 shadow-2xs"
+            className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700"
           />
           <button
             type="button"
             onClick={() => downloadText(toml, downloadName)}
-            className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700 shadow-2xs"
+            className="p-1.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold flex items-center gap-1 border border-slate-200 dark:border-slate-700"
             title={`Download ${fileName}`}
           >
             <Download className="w-3.5 h-3.5" />

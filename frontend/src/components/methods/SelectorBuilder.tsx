@@ -132,7 +132,7 @@ export const SelectorBuilder: React.FC<SelectorBuilderProps> = ({
           return (
             <span
               key={q.key}
-              className="inline-flex items-center gap-1 pl-1.5 pr-0.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 text-xs"
+              className="inline-flex items-center gap-1 pl-1.5 pr-0.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 text-xs has-[input:focus]:ring-2 has-[input:focus]:ring-indigo-500"
               title={QUALIFIER_HELP[q.key]}
             >
               <span className="font-mono font-bold text-indigo-800 dark:text-indigo-500">{q.key}→</span>
@@ -180,7 +180,7 @@ export const SelectorBuilder: React.FC<SelectorBuilderProps> = ({
                 const first = qualifierSuggestions(catalog, sel.name, key)[0] ?? '';
                 emit({ ...sel, qualifiers: [...sel.qualifiers, { key, value: first }] });
               }}
-              className="text-xs bg-transparent border-none outline-none text-slate-900 dark:text-slate-200 cursor-pointer"
+              className="text-xs bg-transparent border-none rounded outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 text-slate-900 dark:text-slate-200 cursor-pointer"
             >
               <option value="">qualifier</option>
               {QUALIFIER_KEYS.filter(k => !usedKeys.has(k)).map(k => {

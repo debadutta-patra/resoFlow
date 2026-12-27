@@ -35,7 +35,7 @@ export const CestSetupTab: React.FC<CestSetupTabProps> = ({
     handleResetFilterOffsetsForSpectrum,
   } = setup;
   return (
-    <div className="space-y-6 animate-in fade-in">
+    <div className="space-y-6">
       {/* Module Selection Card */}
       <ModuleSelectorCard
         selectedModule={selectedModule}

@@ -271,7 +271,7 @@ export const SourceRunPickerModal: React.FC<SourceRunPickerModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onSelectRun(source)}
-                          className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shadow-xs transition-all flex items-center gap-1.5 group-hover:scale-102"
+                          className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 group-hover:scale-102"
                         >
                           <span>Select</span>
                           <ArrowRight className="w-3.5 h-3.5" />

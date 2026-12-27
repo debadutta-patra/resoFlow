@@ -441,7 +441,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
         {/* Action & Tab Switcher Bar */}
         <div className="flex items-center gap-2">
           {/* Method Tabs */}
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-indigo-100 dark:border-indigo-800/50 shadow-xs">
+          <div className="flex items-center gap-1 p-1 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-indigo-100 dark:border-indigo-800/50">
             {availableMethods.map(k => {
               const m = methods[k]!;
               const isActive = k === activeTab;
@@ -452,7 +452,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                   onClick={() => setActiveTab(k)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     isActive
-                      ? 'bg-indigo-600 text-white shadow-xs'
+                      ? 'bg-indigo-600 text-white'
                       : 'text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700/50'
                   }`}
                 >
@@ -467,7 +467,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                 onClick={() => setActiveTab('comparison')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                   isComparisonTab
-                    ? 'bg-indigo-600 text-white shadow-xs'
+                    ? 'bg-indigo-600 text-white'
                     : 'text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-700/50'
                 }`}
               >
@@ -481,7 +481,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
             <button
               type="button"
               onClick={() => setExportDropdownOpen(!exportDropdownOpen)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-700 transition-colors shadow-xs"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-xs font-semibold border border-slate-200/80 dark:border-slate-700 transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export</span>
@@ -593,7 +593,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                         onClick={() => setCategoryFilter('all')}
                         className={`px-2 py-0.5 rounded-md transition-colors ${
                           categoryFilter === 'all'
-                            ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                            ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-semibold'
                             : 'text-slate-900 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-200'
                         }`}
                       >
@@ -605,7 +605,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                           onClick={() => setCategoryFilter('global')}
                           className={`px-2 py-0.5 rounded-md transition-colors ${
                             categoryFilter === 'global'
-                              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-semibold'
                               : 'text-slate-900 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-200'
                           }`}
                         >
@@ -618,7 +618,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                           onClick={() => setCategoryFilter('chemical_shift')}
                           className={`px-2 py-0.5 rounded-md transition-colors ${
                             categoryFilter === 'chemical_shift'
-                              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-semibold'
                               : 'text-slate-900 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-200'
                           }`}
                         >
@@ -631,7 +631,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                           onClick={() => setCategoryFilter('relaxation')}
                           className={`px-2 py-0.5 rounded-md transition-colors ${
                             categoryFilter === 'relaxation'
-                              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                              ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-semibold'
                               : 'text-slate-900 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-200'
                           }`}
                         >
@@ -644,7 +644,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                             onClick={() => setCategoryFilter(categoryFilter === 'rates' ? 'all' : 'rates')}
                             className={`px-2 py-0.5 rounded-md transition-colors ${
                               categoryFilter === 'rates'
-                                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-semibold'
                                 : 'text-slate-900 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-200'
                             }`}
                           >
@@ -656,7 +656,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                               onClick={() => setCategoryFilter(categoryFilter === 'amplitudes' ? 'all' : 'amplitudes')}
                               className={`px-2 py-0.5 rounded-md transition-colors ${
                                 categoryFilter === 'amplitudes'
-                                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs font-semibold'
+                                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white font-semibold'
                                   : 'text-slate-900 dark:text-slate-200 hover:text-slate-800 dark:hover:text-slate-200'
                               }`}
                             >

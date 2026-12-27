@@ -413,7 +413,7 @@ export const CpmgDispersionTab: React.FC<CpmgDispersionTabProps> = ({
   const inputCls = "w-20 text-xs px-2 py-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded text-slate-900 dark:text-slate-200";
 
   return (
-    <div className="space-y-4 animate-in fade-in">
+    <div className="space-y-4">
       <ResidueNavBar browser={browser} buildExport={buildExport}>
         <button
           type="button"

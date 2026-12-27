@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import api from '../../services/api';
 import { apiErrorText } from '../../lib/processing';
+import { afterDelayWhenVisible } from '../../lib/polling';
 
 const PRE =
   'max-h-80 overflow-auto p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono text-slate-900 dark:text-slate-200 whitespace-pre-wrap break-words';
@@ -17,9 +18,9 @@ export function RunLog({ url, active }: { url: string; active: boolean }) {
 
   useEffect(() => {
     let current = true;
-    let timer: number | undefined;
+    let cancel = () => {};
     const next = () => {
-      timer = window.setTimeout(() => setTurn((n) => n + 1), 1500);
+      cancel = afterDelayWhenVisible(() => setTurn((n) => n + 1), 1500);
     };
     api
       .get<{ text: string; next_offset: number }>(`${url}/log`, { params: { offset } })
@@ -39,7 +40,7 @@ export function RunLog({ url, active }: { url: string; active: boolean }) {
       });
     return () => {
       current = false;
-      window.clearTimeout(timer);
+      cancel();
     };
   }, [url, offset, active, turn]);
 

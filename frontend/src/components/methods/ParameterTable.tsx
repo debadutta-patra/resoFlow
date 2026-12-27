@@ -15,6 +15,7 @@ import {
   Activity,
   Lock,
 } from 'lucide-react';
+import { scrollBehavior } from '../../lib/motion';
 
 export interface AvailableParamMeta {
   name: string;
@@ -443,7 +444,7 @@ export const ParameterTable: React.FC<ParameterTableProps> = ({
   }, [resolvedParams]);
   const idNames = useMemo(() => idNameMap(resolvedParams), [resolvedParams]);
   const scrollToAxis = (axisId: string) =>
-    document.getElementById(searchAxisDomId(axisId))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.getElementById(searchAxisDomId(axisId))?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
   const [expandedMixed, setExpandedMixed] = useState<Set<string>>(() => new Set());
   const toggleMixed = (name: string) =>
     setExpandedMixed(prev => {

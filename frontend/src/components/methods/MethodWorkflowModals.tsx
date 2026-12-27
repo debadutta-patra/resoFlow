@@ -13,6 +13,7 @@ import api from '../../services/api';
 import { ChemexModalShell, chemexBtnPrimary, chemexBtnSecondary, chemexInputCls } from '../chemex/TomlEditorParts';
 import { lineDiff, diffStats } from '../../lib/textDiff';
 import { formatDuration } from '../../lib/searchEstimate';
+import { afterDelayWhenVisible } from '../../lib/polling';
 
 const DIFF_CLS = {
   ' ': 'text-slate-300',
@@ -223,7 +224,7 @@ export const TestRunModal: React.FC<{
   const active = status && (status.state === 'queued' || status.state === 'running');
   useEffect(() => {
     if (!status || !active) return;
-    const t = window.setTimeout(async () => {
+    return afterDelayWhenVisible(async () => {
       try {
         const res = await api.get(`${base}/test-run/${status.test_id}`);
         setStatus(res.data);
@@ -232,7 +233,6 @@ export const TestRunModal: React.FC<{
         setError('Lost track of the test run.');
       }
     }, pollMs);
-    return () => window.clearTimeout(t);
   }, [status, active, base, pollMs, onFinished]);
   const start = async () => {
     setError(null);

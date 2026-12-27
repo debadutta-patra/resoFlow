@@ -44,6 +44,7 @@ import type { CpmgAnalysis, CpmgSpectrum } from './cpmg/types';
 import { MethodsTab } from './methods/MethodsTab';
 import type { ResidueItem } from './methods/ResidueSelector';
 import { ParametersTab } from './parameters/ParametersTab';
+import { usePolling } from "../hooks/usePolling";
 
 interface CpmgAnalysisManagerProps {
   projectUuid: string;
@@ -262,9 +263,8 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
     if (status !== "RUNNING" && status !== "PENDING") return;
     setIsFitting(true);
     fetchLogs();
-    const interval = setInterval(fetchLogs, 2000);
-    return () => clearInterval(interval);
   }, [status, projectUuid, analysis.analysis_uuid]);
+  usePolling(fetchLogs, 2000, status === "RUNNING" || status === "PENDING");
 
   // ── Auto-scroll logs ──
   useEffect(() => {
@@ -582,7 +582,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
       isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'
     } ${
       activeTab === key
-        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-sm shadow-2xs border border-blue-200/60 dark:border-blue-800/60'
+        ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-sm border border-blue-200/60 dark:border-blue-800/60'
         : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-white dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50 border border-transparent'
     }`;
 

@@ -12,7 +12,7 @@ export const RelaxationLogTab: React.FC<RelaxationLogTabProps> = ({
   currentAnalysis, logs,
 }) => {
   return (
-    <div className="animate-in slide-in-from-bottom-2 duration-500">
+    <div>
         <div className="bg-slate-900 rounded-[2.5rem] p-10 font-mono text-sm overflow-hidden border border-slate-800 shadow-2xl relative">
             <div className="flex items-center justify-between mb-8 border-b border-slate-800 pb-6">
                 <div className="flex items-center space-x-4">

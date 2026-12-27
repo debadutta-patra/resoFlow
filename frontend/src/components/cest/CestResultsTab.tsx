@@ -58,7 +58,7 @@ export const CestResultsTab: React.FC<CestResultsTabProps> = ({
   const residues = step.residues;
 
   return (
-    <div className="space-y-6 animate-in fade-in">
+    <div className="space-y-6">
       {status === 'COMPLETED_WITH_ERRORS' && (
         <div className="p-4 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-amber-800 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -89,7 +89,7 @@ export const CestResultsTab: React.FC<CestResultsTabProps> = ({
 
       {/* Step Statistics Drawer (§2) */}
       {view.showStepStats && (
-        <div className="animate-in fade-in slide-in-from-top-2 duration-200">
+        <div>
           <StatisticsResultsSection
             projectUuid={projectUuid!}
             analysisUuid={analysis.analysis_uuid}

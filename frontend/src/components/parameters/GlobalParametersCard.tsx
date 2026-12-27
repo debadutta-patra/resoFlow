@@ -149,7 +149,7 @@ export const GlobalParametersCard: React.FC<GlobalParametersCardProps> = ({
   };
 
   return (
-    <div className="bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-2xs">
+    <div className="bg-slate-50 dark:bg-slate-800/50 p-5 rounded-xl border border-slate-200 dark:border-slate-700">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Layers className="w-4 h-4 text-blue-700" />
@@ -208,7 +208,7 @@ export const GlobalParametersCard: React.FC<GlobalParametersCardProps> = ({
                   )}
                 </span>
               </div>
-              <div className="relative rounded-lg shadow-2xs">
+              <div className="relative rounded-lg">
                 <NumericField
                   id={`global-${f.key}`}
                   value={param?.value}

@@ -7,6 +7,7 @@ import {
   processingUrl,
   type ProcessingRunDetail,
 } from '../lib/processing';
+import { usePolling } from './usePolling';
 
 const POLL_MS = 1500;
 
@@ -48,11 +49,7 @@ export function useProcessingRun(projectUuid: string, runUuid: string) {
   }, [refresh]);
 
   const active = run !== null && isActive(run);
-  useEffect(() => {
-    if (!active) return;
-    const timer = window.setInterval(() => void refresh(), POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [active, refresh]);
+  usePolling(refresh, POLL_MS, active);
 
   return { run, error, accept, refresh };
 }

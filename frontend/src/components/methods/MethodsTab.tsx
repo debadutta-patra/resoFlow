@@ -56,6 +56,7 @@ import {
   chemexBtnSecondary,
   chemexInputCls,
 } from '../chemex/TomlEditorParts';
+import { scrollBehavior } from '../../lib/motion';
 
 export interface MethodsTabProps {
   editor: MethodEditor;
@@ -271,7 +272,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
   const showRules = (name: string) => {
     const ids = rulesByTargetName(activeStep)[name] ?? [];
     setHighlighted(new Set(ids));
-    if (ids[0]) requestAnimationFrame(() => document.getElementById(ruleDomId(ids[0]))?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    if (ids[0]) requestAnimationFrame(() => document.getElementById(ruleDomId(ids[0]))?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' }));
   };
   useEffect(() => {
     if (highlighted.size === 0) return;
@@ -286,7 +287,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
   }, [activeStep.search]);
 
   return (
-    <div className="space-y-6 animate-in fade-in">
+    <div className="space-y-6">
       <ChemexTabHeader
         icon={<Workflow className="w-5 h-5 text-blue-700 dark:text-blue-500" />}
         title="ChemEx Method Configuration"
@@ -422,7 +423,7 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
                 href={`#${sectionDomId(sec.id)}`}
                 onClick={e => {
                   e.preventDefault();
-                  document.getElementById(sectionDomId(sec.id))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  document.getElementById(sectionDomId(sec.id))?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
                 }}
                 className="px-2 py-0.5 rounded-md text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
               >

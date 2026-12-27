@@ -67,6 +67,7 @@ import type { ExchangeAnalysis, ExchangeSpectrum, ExchangeTab } from './exchange
 import { MethodsTab } from './methods/MethodsTab';
 import type { ResidueItem } from './methods/ResidueSelector';
 import { ParametersTab } from './parameters/ParametersTab';
+import { usePolling } from '../hooks/usePolling';
 
 export interface ExchangeAnalysisManagerProps {
   analysis: ExchangeAnalysis;
@@ -315,12 +316,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
   // Follow the run until it has ended
   useEffect(() => {
-    let interval: number;
-    if (isRunActive(status)) {
-      fetchLogs();
-      interval = window.setInterval(fetchLogs, 2000);
-    }
-    return () => clearInterval(interval);
+    if (isRunActive(status)) fetchLogs();
   }, [status, analysis.analysis_uuid]);
 
   // Auto-scroll logs
@@ -409,6 +405,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
       console.error('Error fetching logs', error);
     }
   };
+  usePolling(fetchLogs, 2000, isRunActive(status));
 
   // Generate Data Files
   const handleGenerate = async () => {
@@ -830,7 +827,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
       {/* Tab 2: Pick CEST */}
       {activeTab === 'pick_cest' && (
-        <div className="space-y-4 animate-in fade-in">
+        <div className="space-y-4">
           {cestProfiles.length > 0 ? (
             <PickCestPanel
               profiles={cestProfiles}
@@ -873,7 +870,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
 
       {/* Tab 3: Inspect Dispersion */}
       {activeTab === 'dispersion' && (
-        <div className="space-y-4 animate-in fade-in">
+        <div className="space-y-4">
           {cpmgProfiles.length > 0 ? (
             <CpmgDispersionTab
               profiles={cpmgProfiles}
