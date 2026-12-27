@@ -42,6 +42,7 @@
 
 - Most plots showed no axis titles, and the decay plots in the relaxation PDF had none either. CEST plots now name the measured nucleus instead of always ¹⁵N.
 - Pick CEST: the text of a switched-on button could not be read in the dark theme.
+- The engine could report a fit cancelled while it was starting as crashed, failed or complete.
 - In the light theme, the logs of peak fitting, relaxation and combined exchange and the JSON view of a report were dark text on a dark panel.
 - In the dark theme, icons, warnings and links in about 30 parts of the app were too dark to read well.
 - Opening the app in the dark theme showed a white page for a moment.
