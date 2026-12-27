@@ -410,6 +410,7 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `hooks/useAnalysisIcons.ts` | Tab icons for the current theme | `useTheme` | analysis managers |
 | `lib/lazyPage.tsx` | `lazyPage`: a page fetched when first opened, with a spinner and a *Reload* message when its files are gone | React `lazy` | `App.tsx` |
 | `components/CopyButton.tsx` / `lib/clipboard.ts` | `CopyButton` (shows and announces the outcome), `copyText` (Clipboard API, else `execCommand` for plain HTTP) | — | log and TOML panels, report page, `structure/ExportMenu` |
+| `components/ModalDialog.tsx` / `lib/openDialog.ts` | `ModalDialog`: the native `<dialog>` behind everything that opens over the page (`onClose`, `locked`, `closeOnBackdrop`, `data-autofocus`; look in `index.css` `.modal-dialog`); `isDialogOpen` for shortcuts on `window` | — | every dialog, `chemex/TomlEditorParts` (`ChemexModalShell`), `SignInAgain`, `useResidueBrowser`, `MethodsTab` |
 | `hooks/usePageTitle.ts` | `usePageTitle`: names the browser tab | — | every page |
 | `components/Plot.tsx` | themed `Plot` wrapper, `PLOT_COLORS` | react-plotly, `useTheme` | every chart |
 | `pages/StructureViewer.tsx` | Structure page (`/projects/:p/structure`), sized to the space below the two navbars | `components/structure/StructureViewer` | `App.tsx` |

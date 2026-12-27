@@ -23,7 +23,7 @@ npm run test        # Vitest
 npm run build       # tsc -b && vite build
 ```
 
-Most tests run on plain modules. Component tests that need a DOM opt in per file with a `@vitest-environment jsdom` docblock (see `src/components/FileBrowserModal.test.tsx`), which keeps the pure-logic suites fast.
+Most tests run on plain modules. Component tests that need a DOM opt in per file with a `@vitest-environment jsdom` docblock (see `src/components/FileBrowserModal.test.tsx`), which keeps the pure-logic suites fast. jsdom cannot open a `<dialog>`, so `src/testing/setup.ts` adds opening, closing and Escape for every test. It lays nothing out: check the position and size of a dialog in a browser.
 
 Each main screen has a test beside it that works the page the way a person does: it clicks and types, then checks what was sent to the server and what the page says. The server is a mock of `src/services/api`; `src/testing/fakeServer.ts` answers its requests by path and builds the errors a FastAPI server returns. `src/components/ChemexEditors.test.tsx` runs the same tests on the CEST and the CPMG editor.
 
