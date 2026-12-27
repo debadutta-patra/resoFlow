@@ -178,7 +178,7 @@ const StartingValueNote: React.FC<{
   if (stepIndex > 0) {
     return (
       <div className="flex flex-wrap items-center gap-1.5 text-slate-900 dark:text-slate-200 text-xs" title={PREVIOUS_STEP_TITLE}>
-        <Activity className="w-3.5 h-3.5 text-blue-700" />
+        <Activity className="w-3.5 h-3.5 text-blue-700 dark:text-blue-500" />
         <span>{label}</span>
         <span className="font-semibold text-slate-900 dark:text-slate-200">From previous step result</span>
         {committed !== undefined && previousStepName && (
@@ -192,7 +192,7 @@ const StartingValueNote: React.FC<{
   const value = startVal ?? provenance?.value;
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-slate-900 dark:text-slate-200 text-xs">
-      <Activity className="w-3.5 h-3.5 text-blue-700" />
+      <Activity className="w-3.5 h-3.5 text-blue-700 dark:text-blue-500" />
       <span>{label}</span>
       <span className="font-mono font-semibold text-slate-900 dark:text-slate-200">
         {value !== undefined ? fmtValue(value) : 'Auto'}
@@ -254,7 +254,7 @@ const ResidueOverrides: React.FC<{ step: Step; name: string; residues: string[];
                   onChange(setResidueOverride(step, name, res, mode === 'constrain' ? { kind: 'constrain', to } : { kind: mode }));
                 }}
                 className={`px-1.5 py-0.5 rounded font-semibold ${
-                  cur.kind === mode ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-700 shadow-sm' : 'text-slate-900 dark:text-slate-200'
+                  cur.kind === mode ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm' : 'text-slate-900 dark:text-slate-200'
                 } disabled:opacity-50`}
               >
                 {OVERRIDE_LABEL[mode]}
@@ -302,7 +302,7 @@ const CommittedCell: React.FC<{ step: OverviewStep; name: string; previousMethod
             type="button"
             aria-expanded={open}
             onClick={() => setOpen(v => !v)}
-            className="mt-0.5 text-blue-700 dark:text-blue-700 hover:underline"
+            className="mt-0.5 text-blue-700 dark:text-blue-500 hover:underline"
           >
             per residue {open ? '▴' : '▾'}
           </button>
@@ -669,7 +669,7 @@ export const ParameterTable: React.FC<ParameterTableProps> = ({
                             type="button"
                             aria-expanded={overridesOpen}
                             onClick={() => toggleResidues(uName)}
-                            className="mt-1 text-xs text-blue-700 dark:text-blue-700 hover:underline"
+                            className="mt-1 text-xs text-blue-700 dark:text-blue-500 hover:underline"
                           >
                             per residue{overrideCount ? ` · ${overrideCount} override${overrideCount === 1 ? '' : 's'}` : ''} {overridesOpen ? '▴' : '▾'}
                           </button>

@@ -26,7 +26,7 @@ export const TomlDiff: React.FC<{ before: string; after: string }> = ({ before, 
   return (
     <div className="space-y-1">
       <p className="text-xs text-slate-900 dark:text-slate-200" data-testid="diff-stats">
-        <span className="text-emerald-800 dark:text-emerald-700">+{stats.added}</span> / <span className="text-red-700 dark:text-red-600">−{stats.removed}</span> lines vs the current method
+        <span className="text-emerald-800 dark:text-emerald-700">+{stats.added}</span> / <span className="text-red-700 dark:text-red-500">−{stats.removed}</span> lines vs the current method
       </p>
       <pre className="max-h-72 overflow-auto rounded-lg bg-slate-900 p-2 text-xs font-mono" data-testid="load-diff">
         {lines.map((l, i) => (
@@ -157,7 +157,7 @@ export const LoadFromRunModal: React.FC<{
         </>
       }
     >
-      {error && <p className="text-xs text-red-700 dark:text-red-600">{error}</p>}
+      {error && <p className="text-xs text-red-700 dark:text-red-500">{error}</p>}
       {!picked && runs === null && !error && <p className="text-xs text-slate-900 dark:text-slate-200">Loading runs…</p>}
       {!picked && runs?.length === 0 && <p className="text-xs text-slate-900 dark:text-slate-200">No completed runs with a method snapshot yet.</p>}
       {!picked && runs && runs.length > 0 && (
@@ -272,14 +272,14 @@ export const TestRunModal: React.FC<{
             ))}
           </select>
         </label>
-        {error && <p className="text-red-700 dark:text-red-600">{error}</p>}
+        {error && <p className="text-red-700 dark:text-red-500">{error}</p>}
         {status && (
           <div className="rounded-lg border border-slate-200 dark:border-slate-700 p-2 space-y-1" data-testid="test-status">
             <p className="font-semibold text-slate-900 dark:text-slate-200">
               TEST RUN · {status.residue} · {status.state}
               {typeof status.seconds === 'number' ? ` · ${formatDuration(status.seconds)}` : ''}
             </p>
-            {status.error && <p className="text-red-700 dark:text-red-600 break-words">{status.error}</p>}
+            {status.error && <p className="text-red-700 dark:text-red-500 break-words">{status.error}</p>}
             {status.steps.length > 0 && (
               <ul className="font-mono text-slate-900 dark:text-slate-200">
                 {status.steps.map(s => (

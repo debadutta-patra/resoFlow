@@ -115,15 +115,15 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
   };
   
   const columns = [
-    { key: 'nmr_key', label: 'NMR Key', width: '100px' },
-    { key: 'struct_res_num', label: 'Struct Pos', width: '80px' },
-    { key: 'struct_res_name', label: 'AA', width: '50px' },
-    { key: 'chain', label: 'Chain', width: '60px' },
-    { key: 'status', label: 'Status', width: '130px' },
-    { key: 'scope', label: 'Scope', width: '100px' },
-    { key: 'value', label: 'Value', width: '100px' },
-    { key: 'error', label: 'Error', width: '80px' },
-    { key: 'probe', label: 'Probe', width: '80px' },
+    { key: 'nmr_key', label: 'Key', width: '64px' },
+    { key: 'struct_res_num', label: 'Pos', width: '52px' },
+    { key: 'struct_res_name', label: 'AA', width: '44px' },
+    { key: 'chain', label: 'Ch', width: '36px' },
+    { key: 'status', label: 'Status', width: '86px' },
+    { key: 'scope', label: 'Scope', width: '78px' },
+    { key: 'value', label: 'Value', width: '72px' },
+    { key: 'error', label: '± Err', width: '66px' },
+    { key: 'probe', label: 'Probe', width: '58px' },
   ];
   
   // Render value cell
@@ -207,7 +207,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
             type="checkbox"
             checked={showOnlyWithData}
             onChange={e => setShowOnlyWithData(e.target.checked)}
-            className="rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+            className="rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
           />
           Only with data
         </label>
@@ -218,19 +218,19 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
       
       {/* Table: bounded height with its own scroll, inside the scrolling column */}
       <div className="overflow-auto max-h-[45vh] min-h-[8rem]">
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900">
+        <table className="w-full text-xs tabular-nums">
+          <thead className="sticky top-0 bg-slate-50 dark:bg-slate-900 z-10">
             <tr>
               {columns.map(col => (
                 <th
                   key={col.key}
-                  className="px-3 py-2 text-left font-semibold text-slate-900 dark:text-slate-200 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 select-none"
+                  className="px-2 py-2 text-left font-semibold whitespace-nowrap text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 select-none"
                   onClick={() => handleSort(col.key)}
-                  style={{ width: col.width }}
+                  style={{ minWidth: col.width }}
                 >
                   <div className="flex items-center gap-1">
                     {col.label}
-                    <span className="text-xs opacity-50">{getSortIcon(col.key)}</span>
+                    <span className="text-[10px] opacity-50">{getSortIcon(col.key)}</span>
                   </div>
                 </th>
               ))}
@@ -254,40 +254,40 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
                     onClick?.(residue);
                   }}
                   className={[
-                    isSelected && 'bg-indigo-50 dark:bg-indigo-900/30',
-                    isHighlighted && !isSelected && 'bg-blue-50/50 dark:bg-blue-900/10',
-                    index % 2 === 1 && 'bg-slate-50/50 dark:bg-slate-800/50',
-                    'cursor-pointer transition-colors',
-                  ].join(' ')}
+                    isSelected && 'bg-blue-50 dark:bg-indigo-900/50 font-semibold',
+                    isHighlighted && !isSelected && 'bg-blue-50/50 dark:bg-blue-900/15',
+                    !isSelected && index % 2 === 1 && 'bg-slate-50/50 dark:bg-slate-800/40',
+                    'cursor-pointer transition-colors whitespace-nowrap',
+                  ].filter(Boolean).join(' ')}
                 >
-                  <td className="px-3 py-2 font-mono text-slate-900 dark:text-white">
+                  <td className="px-2 py-1.5 font-mono text-slate-900 dark:text-white">
                     {residue.nmr_key}
                   </td>
-                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200">
+                  <td className="px-2 py-1.5 text-slate-900 dark:text-slate-200">
                     {residue.struct_res_num}
                     {residue.struct_ins_code && (
                       <span className="text-xs text-slate-900 dark:text-slate-200 ml-1">{residue.struct_ins_code}</span>
                     )}
                   </td>
-                  <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-200">
+                  <td className="px-2 py-1.5 font-medium text-slate-900 dark:text-slate-200">
                     {residue.struct_res_name}
                   </td>
-                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200">
+                  <td className="px-2 py-1.5 text-slate-900 dark:text-slate-200">
                     {residue.chain}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-2 py-1.5">
                     {renderStatusCell(residue)}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-2 py-1.5">
                     {renderScopeBadge(residue)}
                   </td>
-                  <td className="px-3 py-2 font-mono text-slate-900 dark:text-white">
+                  <td className="px-2 py-1.5 font-mono text-slate-900 dark:text-white">
                     {renderValueCell(residue)}
                   </td>
-                  <td className="px-3 py-2 font-mono text-slate-900 dark:text-slate-200">
+                  <td className="px-2 py-1.5 font-mono text-slate-900 dark:text-slate-200">
                     {renderErrorCell(residue)}
                   </td>
-                  <td className="px-3 py-2 text-slate-900 dark:text-slate-200">
+                  <td className="px-2 py-1.5 text-slate-900 dark:text-slate-200">
                     {residue.probe}
                   </td>
                 </tr>

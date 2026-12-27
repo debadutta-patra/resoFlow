@@ -69,17 +69,18 @@ const AnalysisDetails: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-        <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
+    <div className="px-4 sm:px-6 py-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center space-x-3 min-w-0">
                 <button 
                   onClick={handleClose}
-                  className="p-2 text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-800 rounded-xl shadow-sm border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-all"
+                  className="p-2 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-lg transition-all shrink-0"
+                  aria-label="Back to project"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
-                <div>
-                  <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                <div className="min-w-0">
+                  <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
                     {selectedAnalysis.name}
                   </h1>
                 </div>
@@ -87,7 +88,7 @@ const AnalysisDetails: React.FC = () => {
             {selectedAnalysis.status === 'COMPLETED' && ['15N-CEST', 'CEST', 'CPMG', 'R1', 'R2', 'HETNOE', 'SDM', 'EXCHANGE'].includes((selectedAnalysis.analysis_type || '').toUpperCase()) && (
               <button
                 onClick={() => navigate(`/projects/${projectUuid}/analysis/${analysisUuid}/report`)}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-indigo-800 dark:text-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 rounded-xl border border-indigo-200 dark:border-indigo-800 transition-all shadow-sm active:scale-[0.98]"
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold text-blue-700 dark:text-indigo-300 bg-blue-50 dark:bg-indigo-950/60 hover:bg-blue-100 dark:hover:bg-indigo-900/60 rounded-lg border border-blue-200 dark:border-indigo-800 transition-all shadow-sm whitespace-nowrap shrink-0"
               >
                 <FileText className="w-4 h-4" />
                 View Interactive Report

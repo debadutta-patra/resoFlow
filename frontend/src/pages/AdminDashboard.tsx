@@ -9,8 +9,6 @@ import {
   UserX,
   UserCheck,
   Search,
-  LogOut,
-  ChevronLeft,
   KeyRound,
   Trash2,
   FolderLock,
@@ -19,8 +17,6 @@ import {
   ScrollText,
   UserCog,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { ThemeToggle } from '../components/ThemeToggle';
 
 interface AdminUser {
   id: number;
@@ -78,7 +74,7 @@ type AdminTab = 'users' | 'grants' | 'groups' | 'audit';
 const ROOT_KINDS = ['workspace', 'home', 'archive', 'shared', 'public', 'scratch'] as const;
 
 const AdminDashboard: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('users');
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [grants, setGrants] = useState<PathGrant[]>([]);
@@ -293,64 +289,33 @@ const AdminDashboard: React.FC = () => {
       (u.external_principal && u.external_principal.toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
+  const formatAuditUser = (id: number | null) => {
+    if (id === null || id === undefined) return '—';
+    const match = users.find((u) => u.id === id);
+    return match ? match.email : `#${id}`;
+  };
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
+      <div className="min-h-[60vh] bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 dark:border-indigo-500"></div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 transition-colors duration-200">
-      {/* Top Navbar */}
-      <nav className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30 shadow-sm dark:shadow-lg transition-colors duration-200">
-        <div className="mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-4">
-              <Link
-                to="/dashboard"
-                className="text-slate-900 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors bg-slate-100 dark:bg-slate-800 p-2 rounded-lg"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </Link>
-              <div className="bg-indigo-600 p-2 rounded-lg">
-                <ShieldCheck className="text-white w-5 h-5" />
-              </div>
-              <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-indigo-500 dark:from-indigo-400 to-purple-600 dark:to-purple-400">
-                Admin Console
-              </span>
-            </div>
-
-            <div className="flex items-center space-x-4 sm:space-x-6">
-              <ThemeToggle />
-              <div className="flex flex-col text-right">
-                <span className="text-sm font-medium text-slate-900 dark:text-white">{user?.full_name || 'Admin'}</span>
-                <span className="text-xs text-indigo-800 dark:text-indigo-500">Superuser</span>
-              </div>
-              <button
-                onClick={logout}
-                className="text-slate-900 dark:text-slate-200 hover:text-red-500 dark:hover:text-red-400 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                title="Sign out"
-              >
-                <LogOut className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      {/* Main Content */}
-      <main className="mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-        <div className="flex sm:flex-row flex-col sm:items-center justify-between gap-4">
+    <div className="bg-slate-50 dark:bg-slate-900 transition-colors duration-200">
+      {/* Main Content (unified single shell header lives in Layout.tsx) */}
+      <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <div className="flex lg:flex-row flex-col lg:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Platform Administration</h1>
-            <p className="text-slate-900 dark:text-slate-200 mt-1">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Platform Administration</h1>
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
               Manage accounts, per-user path grants, lab groups, and filesystem audit history.
             </p>
           </div>
 
-          <div className="inline-flex rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 shadow-sm">
+          <div className="inline-flex rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 shadow-sm overflow-x-auto shrink-0">
             {(
               [
                 { id: 'users', label: 'Users', icon: Users },
@@ -365,13 +330,13 @@ const AdminDashboard: React.FC = () => {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                     active
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700'
+                      ? 'bg-blue-600 dark:bg-indigo-600 text-white shadow-sm'
+                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4 shrink-0" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -404,9 +369,10 @@ const AdminDashboard: React.FC = () => {
                   className="w-full pl-10 px-4 py-2 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:focus:ring-indigo-500/50 focus:border-indigo-500 transition-all text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500"
                 />
               </div>
-              <div className="flex items-center space-x-2 text-sm text-slate-900 dark:text-slate-200 bg-white dark:bg-slate-900/50 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-sm transition-colors">
-                <Users className="w-4 h-4 text-indigo-800 dark:text-indigo-500" />
-                <span className="font-medium text-slate-900 dark:text-white">{filteredUsers.length}</span> Users
+              <div className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900/60 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 shadow-sm transition-colors tabular-nums">
+                <Users className="w-4 h-4 text-blue-600 dark:text-indigo-400" />
+                <span className="font-semibold text-slate-900 dark:text-white">{filteredUsers.length}</span>
+                <span>{filteredUsers.length === 1 ? 'User' : 'Users'}</span>
               </div>
             </div>
 
@@ -704,64 +670,79 @@ const AdminDashboard: React.FC = () => {
             </form>
 
             <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-x-auto">
-              <table className="w-full text-left text-sm whitespace-nowrap">
-                <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-200 font-medium">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-900/60 text-slate-600 dark:text-slate-300 font-semibold uppercase tracking-wider">
                   <tr>
-                    <th className="px-6 py-3">Subject</th>
-                    <th className="px-6 py-3">Root Path</th>
-                    <th className="px-6 py-3">Kind</th>
-                    <th className="px-6 py-3">Capabilities</th>
-                    <th className="px-6 py-3">State</th>
-                    <th className="px-6 py-3 text-right">Action</th>
+                    <th className="px-4 py-3 whitespace-nowrap">Subject</th>
+                    <th className="px-4 py-3 whitespace-nowrap">Root Path</th>
+                    <th className="px-4 py-3 whitespace-nowrap">Kind</th>
+                    <th className="px-4 py-3 whitespace-nowrap">Capabilities</th>
+                    <th className="px-4 py-3 whitespace-nowrap">State</th>
+                    <th className="px-4 py-3 text-right whitespace-nowrap">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/50">
-                  {grants.map(g => (
-                    <tr key={g.grant_uuid} className="text-slate-900 dark:text-slate-200">
-                      <td className="px-6 py-3">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60">
+                  {grants.map(g => {
+                    const capList = [
+                      g.can_browse && 'browse',
+                      g.can_read && 'read',
+                      g.can_create && 'create',
+                      g.can_write && 'write',
+                      g.can_delete && 'delete',
+                      g.allow_project_root && 'projects',
+                    ].filter(Boolean) as string[];
+                    return (
+                    <tr key={g.grant_uuid} className="text-slate-900 dark:text-slate-200 hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
+                      <td className="px-4 py-3 font-medium whitespace-nowrap">
                         {g.user_email ? `User: ${g.user_email}` : `Group: ${g.group_name}`}
                       </td>
-                      <td className="px-6 py-3 font-mono text-xs">{g.root_path}</td>
-                      <td className="px-6 py-3">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-xs">
+                      <td className="px-4 py-3 font-mono text-xs break-all max-w-[260px]" title={g.root_path}>
+                        {g.root_path}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-mono text-[11px]">
                           {g.root_kind}
                           {g.is_default_workspace ? ' (default)' : ''}
                         </span>
                       </td>
-                      <td className="px-6 py-3 text-xs">
-                        {[
-                          g.can_browse && 'browse',
-                          g.can_read && 'read',
-                          g.can_create && 'create',
-                          g.can_write && 'write',
-                          g.can_delete && 'delete',
-                          g.allow_project_root && 'projects',
-                        ]
-                          .filter(Boolean)
-                          .join(', ')}
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1 max-w-[240px]">
+                          {capList.map(cap => (
+                            <span
+                              key={cap}
+                              className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 text-[10px] font-mono text-slate-700 dark:text-slate-300"
+                            >
+                              {cap}
+                            </span>
+                          ))}
+                        </div>
                       </td>
-                      <td className="px-6 py-3 text-xs">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         {g.is_active && !g.revoked_at ? (
-                          <span className="text-emerald-800 dark:text-emerald-500 font-medium">Active</span>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                            Active
+                          </span>
                         ) : (
-                          <span className="text-slate-900 dark:text-slate-200">Revoked</span>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            Revoked
+                          </span>
                         )}
                       </td>
-                      <td className="px-6 py-3 text-right">
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
                         {g.is_active && !g.revoked_at && (
                           <button
                             onClick={() => handleRevokeGrant(g.grant_uuid)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-500 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800"
+                            className="px-2.5 py-1 rounded-lg text-xs font-medium bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/60 border border-red-200 dark:border-red-800 transition-colors"
                           >
                             Revoke
                           </button>
                         )}
                       </td>
                     </tr>
-                  ))}
+                  );})}
                   {grants.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-6 py-10 text-center text-slate-900 dark:text-slate-200">
+                      <td colSpan={6} className="px-6 py-10 text-center text-slate-600 dark:text-slate-300">
                         No path grants configured yet.
                       </td>
                     </tr>
@@ -808,6 +789,15 @@ const AdminDashboard: React.FC = () => {
               </button>
             </form>
 
+            {groups.length === 0 ? (
+              <div className="bg-white dark:bg-slate-800 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 p-10 text-center">
+                <Layers className="w-8 h-8 text-slate-500 dark:text-slate-400 mx-auto mb-2.5" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">No lab groups yet</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-md mx-auto">
+                  Create a lab group above to share filesystem roots across multiple researchers.
+                </p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {groups.map(g => (
                 <div
@@ -873,6 +863,7 @@ const AdminDashboard: React.FC = () => {
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
 
@@ -923,8 +914,11 @@ const AdminDashboard: React.FC = () => {
                           {ev.decision}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 font-mono">
-                        {ev.actor_user_id ?? '—'} → {ev.subject_user_id ?? '—'}
+                      <td
+                        className="px-4 py-2.5 font-mono"
+                        title={`Actor ID: ${ev.actor_user_id ?? '—'}, Subject ID: ${ev.subject_user_id ?? '—'}`}
+                      >
+                        {formatAuditUser(ev.actor_user_id)} → {formatAuditUser(ev.subject_user_id)}
                       </td>
                       <td className="px-4 py-2.5 font-mono max-w-[320px] truncate">{ev.path || '—'}</td>
                       <td className="px-4 py-2.5">{ev.reason || ev.capability || '—'}</td>

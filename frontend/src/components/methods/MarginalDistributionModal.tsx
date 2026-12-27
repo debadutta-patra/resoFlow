@@ -249,7 +249,7 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
         <div className="p-6 overflow-y-auto space-y-5">
           {loading && (
             <div className="h-72 flex flex-col items-center justify-center gap-3 text-slate-900 dark:text-slate-200">
-              <Activity className="w-6 h-6 animate-spin text-indigo-800 dark:text-indigo-700" />
+              <Activity className="w-6 h-6 animate-spin text-indigo-800 dark:text-indigo-500" />
               <p className="text-sm font-medium">Loading marginal distribution & Freedman–Diaconis bins...</p>
             </div>
           )}

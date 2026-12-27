@@ -73,6 +73,31 @@ function Tabs<T extends string>({
   );
 }
 
+class ViewerErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Spectrum viewer failed to render.' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6">
+          <Notice tone="error">
+            The interactive spectrum viewer could not initialize ({this.state.message}). You can still inspect the Log and Scripts tabs.
+          </Notice>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const ProcessingRunPage: React.FC = () => {
   const { projectUuid = '', runUuid = '' } = useParams<{ projectUuid: string; runUuid: string }>();
   // A new run starts with fresh forms and a fresh viewer.
@@ -184,8 +209,8 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
   };
 
   return (
-    // The two navbars above take 7rem and their borders.
-    <div className="flex flex-col bg-slate-50 dark:bg-slate-900 lg:h-[calc(100dvh-7rem-2px)]">
+    // Desktop uses the left sidebar only (full dvh).
+    <div className="flex flex-col bg-slate-50 dark:bg-slate-900 lg:h-dvh">
       <header className="flex-none flex flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-6 lg:px-8 py-2 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
         <Link
           to={`/projects/${projectUuid}/processing`}
@@ -303,20 +328,22 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
                 className={`absolute inset-0 ${view === 'spectrum' ? '' : 'invisible'}`}
                 inert={active || view !== 'spectrum'}
               >
-                <Suspense
-                  fallback={
-                    <p className="p-4 text-sm text-slate-900 dark:text-slate-200">
-                      Loading the viewer…
-                    </p>
-                  }
-                >
-                  <SpectrumPanel
-                    projectUuid={projectUuid}
-                    runUuid={runUuid}
-                    version={ready ? run.completed_at : null}
-                    onUsePhase={finished ? undefined : applyPhase}
-                  />
-                </Suspense>
+                <ViewerErrorBoundary>
+                  <Suspense
+                    fallback={
+                      <p className="p-4 text-sm text-slate-700 dark:text-slate-200">
+                        Loading the viewer…
+                      </p>
+                    }
+                  >
+                    <SpectrumPanel
+                      projectUuid={projectUuid}
+                      runUuid={runUuid}
+                      version={ready ? run.completed_at : null}
+                      onUsePhase={finished ? undefined : applyPhase}
+                    />
+                  </Suspense>
+                </ViewerErrorBoundary>
               </div>
             )}
             {showViewer && active && view === 'spectrum' && (
@@ -326,15 +353,17 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
             )}
             {view === 'fids' && (
               <div className="absolute inset-0">
-                <Suspense
-                  fallback={
-                    <p className="p-4 text-sm text-slate-900 dark:text-slate-200">
-                      Loading the viewer…
-                    </p>
-                  }
-                >
-                  <SpectrumPanel projectUuid={projectUuid} runUuid={runUuid} fids version={null} />
-                </Suspense>
+                <ViewerErrorBoundary>
+                  <Suspense
+                    fallback={
+                      <p className="p-4 text-sm text-slate-700 dark:text-slate-200">
+                        Loading the viewer…
+                      </p>
+                    }
+                  >
+                    <SpectrumPanel projectUuid={projectUuid} runUuid={runUuid} fids version={null} />
+                  </Suspense>
+                </ViewerErrorBoundary>
               </div>
             )}
             {view === 'log' && (

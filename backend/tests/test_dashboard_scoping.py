@@ -317,6 +317,31 @@ class TestDashboardAndScoping(unittest.TestCase):
         self.assertEqual(old_pending.status, "FAILED")
         self.assertIn("never started", old_pending.error_message.lower())
 
+    def test_not_started_analysis_not_marked_failed(self):
+        """Analyses created in NOT_STARTED state are never reconciled to FAILED or counted as queued."""
+        old_draft = models.Analysis(
+            name="Unstarted Draft Analysis",
+            analysis_type="15N-CEST",
+            status="NOT_STARTED",
+            project_id=self.proj_a.id,
+            created_at=datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc),
+        )
+        self.db.add(old_draft)
+        self.db.commit()
+
+        reconcile_orphaned_runs(self.db, self.user_a.id)
+
+        self.db.refresh(old_draft)
+        self.assertEqual(old_draft.status, "NOT_STARTED")
+        self.assertIsNone(old_draft.error_message)
+
+        headers_a = self._login(self.user_a.email, "password123")
+        dash = self.client.get("/api/users/me/dashboard", headers=headers_a).json()
+        run_uuids = {r["uuid"] for r in dash["runs"]}
+        self.assertNotIn(old_draft.analysis_uuid, run_uuids)
+        recent_map = {a["analysis_uuid"]: a["status"] for a in dash["recent_analyses"]}
+        self.assertEqual(recent_map.get(old_draft.analysis_uuid), "NOT_STARTED")
+
     def test_cancelled_run_in_terminal_runs_and_logs(self):
         """Cancelled run appears in recent runs list and suppresses active progress in logs endpoint."""
         # Cancel analysis_a

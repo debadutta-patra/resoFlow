@@ -111,7 +111,7 @@ export const StepRolesSection: React.FC<StepRolesSectionProps> = ({
           className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
         >
           {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          <ListOrdered className="w-4 h-4 text-indigo-800 dark:text-indigo-700" />
+          <ListOrdered className="w-4 h-4 text-indigo-800 dark:text-indigo-500" />
           <span>Ordered Roles (ROLES) — applied top to bottom, later entries win</span>
           <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-500 font-mono font-bold">
             {rolesFrom.status === 'none' ? 'baseline' : `from ${rolesFrom.name}${rolesFrom.status === 'ok' ? '' : ' ⚠'}`} · {tableCount + rules.filter(r => r.entries.some(e => e.trim())).length} actions

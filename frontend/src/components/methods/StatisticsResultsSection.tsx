@@ -236,7 +236,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
     const isGridWithheld = /grid/i.test(reason);
     return (
       <div className="p-4 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 flex gap-3 text-xs">
-        <AlertTriangle className="w-4 h-4 text-amber-800 shrink-0 mt-0.5" />
+        <AlertTriangle className="w-4 h-4 text-amber-800 dark:text-amber-700 shrink-0 mt-0.5" />
         <div className="space-y-1">
           <div className="font-bold text-amber-800 dark:text-amber-400">
             No uncertainty estimates for this step
@@ -503,7 +503,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                   onClick={() => handleDownload('npz')}
                   className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-900 dark:text-slate-200 flex items-center gap-2"
                 >
-                  <FileArchive className="w-4 h-4 text-indigo-800 dark:text-indigo-700" />
+                  <FileArchive className="w-4 h-4 text-indigo-800 dark:text-indigo-500" />
                   <span>Download Archive (.npz)</span>
                 </button>
                 {activeMethod?.has_plots_pdf && (
@@ -538,7 +538,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
             {/* Incomplete Banner */}
             {isIncomplete && (
               <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-400 flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-amber-800 shrink-0 mt-0.5" />
+                <AlertTriangle className="w-5 h-5 text-amber-800 dark:text-amber-700 shrink-0 mt-0.5" />
                 <div className="text-xs space-y-1">
                   <h4 className="font-bold">Partial Replicates Retained — Summary Withheld</h4>
                   <p className="leading-relaxed">

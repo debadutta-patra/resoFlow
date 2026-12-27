@@ -158,7 +158,7 @@ export const SelectorBuilder: React.FC<SelectorBuilderProps> = ({
                   type="button"
                   aria-label={`Remove ${q.key}`}
                   onClick={() => emit({ ...sel, qualifiers: sel.qualifiers.filter((_, i) => i !== qi) })}
-                  className="p-0.5 rounded text-indigo-800 dark:text-indigo-700 hover:text-red-500"
+                  className="p-0.5 rounded text-indigo-800 dark:text-indigo-500 hover:text-red-500"
                 >
                   <X className="w-3 h-3" />
                 </button>

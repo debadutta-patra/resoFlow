@@ -6,6 +6,7 @@ import {
   Clock, 
   Layers, 
   CheckCircle2, 
+  CircleDashed,
   XCircle, 
   Loader2,
   TrendingDown
@@ -74,11 +75,19 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
             Failed
           </span>
         );
+      case 'PENDING':
+        return (
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+            <Clock className="w-3 h-3 mr-1" />
+            Queued
+          </span>
+        );
+      case 'NOT_STARTED':
       default:
         return (
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
-            <Clock className="w-3 h-3 mr-1 text-slate-900 dark:text-slate-200" />
-            Queued
+          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <CircleDashed className="w-3 h-3 mr-1" />
+            Not Started
           </span>
         );
     }
@@ -109,7 +118,7 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
           {analyses.map((analysis) => (
             <div
               key={analysis.analysis_uuid}
-              className="px-6 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-750/50 transition-colors flex items-center justify-between gap-4 group"
+              className="px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors flex items-center justify-between gap-4 group"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -137,7 +146,7 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
                   </span>
 
                   {analysis.reduced_chi2 !== null && analysis.reduced_chi2 !== undefined && (
-                    <span className="inline-flex items-center font-mono text-[11px] text-emerald-800 dark:text-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30 px-1.5 py-0.5 rounded border border-emerald-100 dark:border-emerald-900/40" title="Reduced Chi-Squared Fit Metric">
+                    <span className="inline-flex items-center font-mono tabular-nums text-[11px] text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-200/80 dark:border-emerald-900/60" title="Reduced Chi-Squared Fit Metric">
                       <TrendingDown className="w-3 h-3 mr-1" />
                       &chi;&sup2;<sub>red</sub>: {analysis.reduced_chi2.toFixed(3)}
                     </span>

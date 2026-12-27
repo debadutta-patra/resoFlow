@@ -27,9 +27,7 @@ import {
   ChevronUp,
   Loader2,
   AlertCircle,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight
+  CheckCircle2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -113,7 +111,6 @@ const SpectraAnalysis: React.FC = () => {
     use_persistent_peaktable: false,
   });
   const [isFitting, setIsFitting] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem('resoFlow_sidebar_collapsed') === 'true');
   const [activeJob, setActiveJob] = useState<any>(null);
   const [jobLogs, setJobLogs] = useState<string>('');
   const [fitResults, setFitResults] = useState<FitResultRow[]>([]);
@@ -631,10 +628,10 @@ const SpectraAnalysis: React.FC = () => {
         {/* Top row: sidebar + plot */}
         <div className="flex flex-col lg:flex-row gap-4">
           {/* Unified Sidebar — all controls in one scroll */}
-          <div className="lg:w-[320px] space-y-3 flex-shrink-0 overflow-y-auto max-h-[calc(100vh-200px)]">
+          <div className="lg:w-[290px] space-y-3 flex-shrink-0 overflow-y-auto max-h-[calc(100vh-180px)] pr-1">
             {/* Plot Controls */}
             <div className={sectionClass}>
-              <h4 className="text-sm font-semibold mb-2 text-slate-900 dark:text-slate-200">Plot Controls</h4>
+              <h4 className="text-xs font-semibold uppercase tracking-wider mb-2.5 text-slate-600 dark:text-slate-400">Plot Controls</h4>
               <div className="space-y-2">
                 <div>
                   <div className="flex justify-between items-center mb-1">
@@ -646,7 +643,7 @@ const SpectraAnalysis: React.FC = () => {
                             spectrumData.estimated_noise * (spectrumData.auto_base_level_sigma ?? 8)
                           )
                         }
-                        className="text-[10px] text-blue-700 hover:underline"
+                        className="text-[11px] font-medium text-blue-700 dark:text-indigo-400 hover:underline"
                       >
                         Auto ({spectrumData.auto_base_level_sigma ?? 8}σ)
                       </button>
@@ -665,7 +662,7 @@ const SpectraAnalysis: React.FC = () => {
                   </div>
                 </div>
                 <button onClick={() => fetchSpectrumData()} disabled={isLoading}
-                  className="w-full mt-1 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-xs font-medium py-1.5 px-3 rounded-md transition-colors">
+                  className="w-full mt-1 bg-blue-600 dark:bg-indigo-600 hover:bg-blue-700 dark:hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold py-2 px-3 rounded-lg shadow-sm transition-colors">
                   {isLoading ? 'Updating...' : 'Update Plot'}
                 </button>
               </div>
@@ -889,7 +886,7 @@ const SpectraAnalysis: React.FC = () => {
                     }
                   }}
                   disabled={isSaving}
-                  className="w-full bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-700 text-xs font-semibold py-2 px-4 rounded-lg transition-all flex items-center justify-center gap-2 shadow-sm"
+                  className="w-full bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-500 text-xs font-semibold py-2 px-4 rounded-lg transition-all flex items-center justify-center gap-2 shadow-sm"
                 >
                   {isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   Save Peaks to JSON Sidecar
@@ -1349,32 +1346,38 @@ const SpectraAnalysis: React.FC = () => {
             <div className="flex items-center space-x-4">
                 <button 
                   onClick={() => navigate(`/projects/${projectUuid}`)}
-                  className="p-2 text-slate-900 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                  className="p-2 text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 rounded-lg transition-colors shrink-0"
+                  aria-label="Back to project"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
-                <div>
-                  <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center">
-                    {spectrum?.name || 'Spectra Analysis'}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h1 className="text-xl font-bold font-mono tracking-tight text-slate-900 dark:text-white truncate">
+                      {spectrum?.name || 'Spectra Analysis'}
+                    </h1>
                     {spectrum?.is_fitted && (
-                      <span className="ml-3 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-500 border border-emerald-200 dark:border-emerald-800">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                         <CheckCircle2 className="w-3 h-3 mr-1" />
                         Fitting Data Available
                       </span>
                     )}
-                  </h1>
+                  </div>
                   <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <p className="text-slate-900 dark:text-slate-200 text-sm border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono inline-block">
+                    <p
+                      className="text-slate-600 dark:text-slate-300 text-xs border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/80 font-mono truncate max-w-xl"
+                      title={spectrum?.file_path || 'No file path configured'}
+                    >
                       {spectrum?.file_path || 'No file path configured'}
                     </p>
                     {spectrum?.file_path && spectrum?.file_path_exists === false && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-400 border border-amber-300 dark:border-amber-700">
-                        <AlertCircle className="w-3 h-3 mr-1 text-amber-800" />
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-400 border border-amber-300 dark:border-amber-700">
+                        <AlertCircle className="w-3 h-3 mr-1" />
                         File not found on disk
                       </span>
                     )}
                     {spectrum?.file_path && spectrum?.file_path_exists === true && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium text-emerald-800 dark:text-emerald-500">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="w-3 h-3 mr-1" />
                         Verified on disk
                       </span>
@@ -1385,14 +1388,14 @@ const SpectraAnalysis: React.FC = () => {
                         setActiveTab('general');
                         openFileBrowser('filepath');
                       }}
-                      className="text-xs text-blue-700 dark:text-blue-500 hover:underline font-medium ml-1"
+                      className="text-xs text-blue-700 dark:text-indigo-400 hover:underline font-medium"
                     >
                       Update Path
                     </button>
                     {spectrum?.processing_run_uuid && (
                       <Link
                         to={`/projects/${projectUuid}/processing/${spectrum.processing_run_uuid}`}
-                        className="text-xs text-blue-700 dark:text-blue-500 hover:underline font-medium ml-1"
+                        className="text-xs text-blue-700 dark:text-indigo-400 hover:underline font-medium"
                       >
                         Raw data processing
                       </Link>
@@ -1404,9 +1407,9 @@ const SpectraAnalysis: React.FC = () => {
             <button
                 onClick={handleSaveInfo}
                 disabled={isSaving || activeTab !== 'general'}
-                className={`inline-flex items-center px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg transition-all ${isSaving || activeTab !== 'general' ? 'opacity-50 cursor-not-allowed' : 'hover:bg-blue-700 shadow-sm'}`}
+                className={`inline-flex items-center px-4 py-2 bg-blue-600 dark:bg-indigo-600 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0 transition-all ${isSaving || activeTab !== 'general' ? 'opacity-45 cursor-not-allowed' : 'hover:bg-blue-700 dark:hover:bg-indigo-700 shadow-sm'}`}
             >
-                <Save className="w-4 h-4 mr-2" />
+                <Save className="w-4 h-4 mr-1.5 shrink-0" />
                 Save Information
             </button>
         </div>
@@ -1448,66 +1451,51 @@ const SpectraAnalysis: React.FC = () => {
             </div>
         )}
 
-        {/* Tabs Widget */}
-        <div className="bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden flex flex-col md:flex-row min-h-[600px]">
-            {/* Sidebar */}
-            <div className={`${isSidebarCollapsed ? 'w-full md:w-20' : 'w-full md:w-64'} flex-shrink-0 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/10 p-4 flex flex-row md:flex-col gap-2 overflow-x-auto md:overflow-x-visible transition-all duration-300`}>
+        {/* Full-Width Workbench Card with Horizontal Tab Strip */}
+        <div className="bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden flex flex-col min-h-[600px]">
+            {/* Horizontal View Tabs (Maximizes 2D Contour & Peak Table width) */}
+            <div className="flex items-center gap-1.5 px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 overflow-x-auto">
                 <button 
                   onClick={() => setActiveTab('general')}
-                  className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'general' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
+                  className={`inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap gap-2 ${activeTab === 'general' ? 'bg-blue-600 dark:bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'}`}
                   title="General Information"
                 >
-                    <img src={atomSpinIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-                    <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>General Information</span>
+                    <img src={atomSpinIcon} className="w-5 h-5 rounded flex-shrink-0 border border-white/20" alt="" />
+                    <span>General Information</span>
                 </button>
                 <button 
                   onClick={() => setActiveTab('viewer')}
-                  className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'viewer' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
+                  className={`inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap gap-2 ${activeTab === 'viewer' ? 'bg-blue-600 dark:bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'}`}
                   title="Spectra Viewer"
                 >
-                    <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-                    <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Spectra Viewer</span>
+                    <img src={nmrSpectraIcon} className="w-5 h-5 rounded flex-shrink-0 border border-white/20" alt="" />
+                    <span>Spectra Viewer</span>
                 </button>
                 <button
                     onClick={() => setActiveTab('fitting')}
-                    className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'fitting' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
+                    className={`inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap gap-2 ${activeTab === 'fitting' ? 'bg-blue-600 dark:bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'}`}
                     title="Peak Fitting Results"
                   >
-                    <img src={peakFittingIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-                    <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Peak Fitting Results</span>
+                    <img src={peakFittingIcon} className="w-5 h-5 rounded flex-shrink-0 border border-white/20" alt="" />
+                    <span>Peak Fitting Results</span>
                   </button>
                   <button
                     onClick={() => setActiveTab('logs')}
-                    className={`flex items-center px-4 py-3 rounded-xl transition-all duration-200 whitespace-nowrap gap-3 w-auto md:w-full ${isSidebarCollapsed ? 'md:justify-center' : 'md:justify-start'} ${activeTab === 'logs' ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-500 font-semibold text-base scale-[1.03] shadow-sm border border-blue-100/50 dark:border-blue-900/50' : 'text-sm text-slate-900 hover:text-slate-900 hover:bg-slate-50 dark:text-slate-200 dark:hover:text-white dark:hover:bg-slate-800/50'}`}
+                    className={`inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap gap-2 ${activeTab === 'logs' ? 'bg-blue-600 dark:bg-indigo-600 text-white shadow-sm font-semibold' : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'}`}
                     title="Job Logs & Monitor"
                   >
-                    <img src={terminalLogsIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg flex-shrink-0 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
-                    <span className={isSidebarCollapsed ? 'md:hidden' : 'md:inline'}>Job Logs & Monitor</span>
+                    <img src={terminalLogsIcon} className="w-5 h-5 rounded flex-shrink-0 border border-white/20" alt="" />
+                    <span>Job Logs & Monitor</span>
                     {activeJob && (activeJob.status === 'RUNNING' || activeJob.status === 'PENDING') && (
-                      <span className={`${isSidebarCollapsed ? 'md:absolute md:top-2 md:right-2' : 'ml-auto'} flex h-2 w-2 relative`}>
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+                      <span className="flex h-2 w-2 relative ml-1">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                       </span>
                     )}
                   </button>
-
-                <div className="hidden md:flex flex-grow flex-col justify-end mt-4">
-                  <button
-                    onClick={() => {
-                      const newVal = !isSidebarCollapsed;
-                      setIsSidebarCollapsed(newVal);
-                      localStorage.setItem('resoFlow_sidebar_collapsed', String(newVal));
-                    }}
-                    className={`flex items-center px-4 py-3 text-sm font-medium text-slate-900 hover:text-slate-800 dark:text-slate-200 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-850 rounded-xl transition-all gap-3 ${isSidebarCollapsed ? 'justify-center' : 'justify-start'}`}
-                    title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-                  >
-                    {isSidebarCollapsed ? <ChevronRight className="w-4 h-4 flex-shrink-0" /> : <ChevronLeft className="w-4 h-4 flex-shrink-0" />}
-                    <span className={isSidebarCollapsed ? 'hidden' : 'inline'}>Collapse Menu</span>
-                  </button>
-                </div>
             </div>
 
-            <div className="flex-1 p-6 md:p-8 overflow-x-hidden">
+            <div className="flex-1 p-5 md:p-6 overflow-x-hidden">
                 {isLoading && (
                    <div className="py-12 flex justify-center items-center">
                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
@@ -2004,7 +1992,7 @@ const SpectraAnalysis: React.FC = () => {
                           jobLogs.split('\n').map((line, i) => {
                             let colorClass = 'text-slate-900 dark:text-slate-200';
                             if (line.includes('ERROR')) colorClass = 'text-rose-400 font-bold';
-                            if (line.includes('WARNING')) colorClass = 'text-amber-800';
+                            if (line.includes('WARNING')) colorClass = 'text-amber-800 dark:text-amber-700';
                             if (line.includes('COMPLETED')) colorClass = 'text-emerald-800 dark:text-emerald-500 font-bold';
                             if (line.includes('Starting')) colorClass = 'text-blue-700 dark:text-blue-500';
                             
@@ -2043,7 +2031,7 @@ const SpectraAnalysis: React.FC = () => {
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
           <div className="bg-white dark:bg-slate-800 rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-200 dark:border-slate-700 animate-in zoom-in-95 duration-300">
             <div className="flex items-center space-x-4 mb-6">
-              <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-amber-800">
+              <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-2xl text-amber-800 dark:text-amber-700">
                 <AlertCircle className="w-8 h-8" />
               </div>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white">Rerun Fitting?</h3>

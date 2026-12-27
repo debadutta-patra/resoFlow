@@ -16,7 +16,7 @@ import {
 } from '../chemex/RunStatusBadges';
 import SaveButton from '../chemex/SaveButton';
 import StartingValuesMenu from '../chemex/StartingValuesMenu';
-import { btnPrimary, btnSecondary, RUN_STATUS_COLORS } from '../chemex/styles';
+import { btnPrimary, btnSecondary, formatRunStatus, RUN_STATUS_COLORS } from '../chemex/styles';
 import type { CestAnalysis } from './types';
 
 interface CestRunBarProps {
@@ -60,10 +60,10 @@ export const CestRunBar: React.FC<CestRunBarProps> = ({
   return (
     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
       <div className="flex flex-wrap items-center gap-2.5">
-        <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${RUN_STATUS_COLORS[status] || ''}`}>
+        <span className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 ${RUN_STATUS_COLORS[status] || RUN_STATUS_COLORS.NOT_STARTED}`}>
           {(status === 'RUNNING' || status === 'PENDING' || status === 'CANCELLING' || isRunning) && <Loader2 className="w-3 h-3 animate-spin" />}
           {status === 'COMPLETED' && <CheckCircle2 className="w-3 h-3 text-emerald-800 dark:text-emerald-700" />}
-          <span>{status}</span>
+          <span>{formatRunStatus(status)}</span>
         </span>
 
         {(status === 'RUNNING' || status === 'CANCELLING' || isRunning) && progressInfo && <LiveRunBadge progress={progressInfo} />}
@@ -90,15 +90,15 @@ export const CestRunBar: React.FC<CestRunBarProps> = ({
           <button
             onClick={handleStop}
             disabled={isCancelling || status === 'CANCELLING'}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-600 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-500 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
           >
             <Square size={13} fill="currentColor" /> {isCancelling || status === 'CANCELLING' ? 'Cancelling...' : 'Stop Run'}
           </button>
         )}
         <div role="radiogroup" aria-labelledby="fit-mode-label" className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700" title={FIT_MODE_HELP}>
-          <span className="px-1.5 text-xs font-semibold text-slate-900 dark:text-slate-200" id="fit-mode-label">Fit mode</span>
-          <button onClick={() => setFitMode('global')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'global' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-900 hover:text-slate-700'}`}>Global</button>
-          <button onClick={() => setFitMode('individual')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'individual' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-500 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-900 hover:text-slate-700'}`}>Individual</button>
+          <span className="px-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap" id="fit-mode-label">Fit mode</span>
+          <button onClick={() => setFitMode('global')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'global' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Global</button>
+          <button onClick={() => setFitMode('individual')} className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all ${fitMode === 'individual' ? 'bg-white dark:bg-slate-700 text-blue-700 dark:text-blue-400 shadow-sm border border-slate-200 dark:border-slate-600' : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}>Individual</button>
           <FitModeHelp />
         </div>
 

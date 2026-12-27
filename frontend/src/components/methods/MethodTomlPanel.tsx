@@ -56,7 +56,7 @@ export const MethodTomlPanel: React.FC<MethodTomlPanelProps> = ({
           className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-200 lg:pointer-events-none"
         >
           <span className="lg:hidden">{collapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}</span>
-          <FileCode className="w-4 h-4 text-blue-700" />
+          <FileCode className="w-4 h-4 text-blue-700 dark:text-blue-500" />
           <span>method.toml</span>
           <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-900 dark:text-slate-200 font-mono">
             {stepCount} step{stepCount === 1 ? '' : 's'}

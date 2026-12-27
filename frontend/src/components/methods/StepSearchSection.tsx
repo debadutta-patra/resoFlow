@@ -239,7 +239,7 @@ export const StepSearchSection: React.FC<StepSearchSectionProps> = ({
           className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400"
         >
           {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          <Grid3x3 className="w-4 h-4 text-amber-800" />
+          <Grid3x3 className="w-4 h-4 text-amber-800 dark:text-amber-700" />
           <span>Deterministic Search (SEARCH.GRID / SEARCH.DE)</span>
           {searchIssues.length > 0 && (
             <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-500 font-bold">

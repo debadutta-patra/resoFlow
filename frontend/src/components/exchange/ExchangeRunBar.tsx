@@ -25,7 +25,7 @@ import {
 } from '../chemex/RunStatusBadges';
 import SaveButton from '../chemex/SaveButton';
 import StartingValuesMenu from '../chemex/StartingValuesMenu';
-import { btnPrimary, btnSecondary, RUN_STATUS_COLORS } from '../chemex/styles';
+import { btnPrimary, btnSecondary, formatRunStatus, RUN_STATUS_COLORS } from '../chemex/styles';
 import type { AvailableParamMeta } from '../methods/ParameterTable';
 import type { ExchangeAnalysis, ExchangeTab } from './types';
 
@@ -67,8 +67,8 @@ export const ExchangeRunBar: React.FC<ExchangeRunBarProps> = ({
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{analysis.name}</h2>
-        <span className={`px-2 py-0.5 rounded-full text-xs font-bold border ${RUN_STATUS_COLORS[status] || 'bg-slate-100'}`}>
-          {status}
+        <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${RUN_STATUS_COLORS[status] || RUN_STATUS_COLORS.NOT_STARTED}`}>
+          {formatRunStatus(status)}
         </span>
         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wider uppercase border bg-indigo-50 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-500 border-indigo-200 dark:border-indigo-800">
           Combined Exchange (CEST + CPMG)
@@ -88,7 +88,7 @@ export const ExchangeRunBar: React.FC<ExchangeRunBarProps> = ({
           <button
             onClick={handleCancelFit}
             disabled={isCancelling || status === 'CANCELLING'}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-600 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 dark:text-red-500 text-xs font-bold rounded-lg border border-red-200 transition-all shadow-sm disabled:opacity-50"
           >
             <Square size={13} fill="currentColor" /> {isCancelling || status === 'CANCELLING' ? 'Cancelling...' : 'Stop Run'}
           </button>

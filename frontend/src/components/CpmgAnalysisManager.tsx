@@ -68,7 +68,7 @@ export const CpmgAnalysisManager: React.FC<CpmgAnalysisManagerProps> = ({
   type TabKey = "experiments" | "dispersion" | "parameters" | "methods" | "logs" | "results";
   const [activeTab, setActiveTab] = useState<TabKey>("experiments");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => localStorage.getItem("resoFlow_sidebar_collapsed") === "true");
-  const [status, setStatus] = useState(analysis.status || "PENDING");
+  const [status, setStatus] = useState(analysis.status || "NOT_STARTED");
   const [fitMode, setFitMode] = useState<"global" | "individual">("global");
   const [logs, setLogs] = useState("");
   const [error, setError] = useState("");

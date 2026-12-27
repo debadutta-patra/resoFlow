@@ -740,7 +740,7 @@ def import_project(
                 analysis_uuid=a_uuid,
                 name=a_data.get("name", f"analysis_{a_uuid[:8]}"),
                 analysis_type=a_data.get("analysis_type", "CEST"),
-                status=a_data.get("status", "PENDING"),
+                status=a_data.get("status", "NOT_STARTED"),
                 parameters=a_data.get("parameters"),
                 use_height=a_data.get("use_height", False),
                 project_id=db_project.id,

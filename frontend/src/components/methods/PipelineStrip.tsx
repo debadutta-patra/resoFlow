@@ -15,8 +15,8 @@ export interface PipelineNodeInfo {
   runtime: string | null;
 }
 
-const NODE_W = 168;
-const GAP = 64;
+const NODE_W = 148;
+const GAP = 46;
 const ARC_H = 34;
 
 export const PipelineStrip: React.FC<{
@@ -53,9 +53,9 @@ export const PipelineStrip: React.FC<{
                 const mid = (x1 + x2) / 2;
                 return (
                   <g key={`${from}-${to}`} data-testid={`roles-arc-${from}-${to}`}>
-                    <path d={`M ${x1} ${ARC_H + 6} Q ${mid} ${-ARC_H / 2} ${x2 - 4} ${ARC_H + 4}`} fill="none" stroke="currentColor" strokeDasharray="5 4" strokeWidth={1.5} className="text-indigo-800 dark:text-indigo-700" />
-                    <polygon points={`${x2 - 4},${ARC_H + 6} ${x2 - 9},${ARC_H - 2} ${x2 + 1},${ARC_H}`} className="fill-indigo-600 dark:fill-indigo-700" />
-                    <text x={mid} y={8} textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-700" fontSize={12}>
+                    <path d={`M ${x1} ${ARC_H + 6} Q ${mid} ${-ARC_H / 2} ${x2 - 4} ${ARC_H + 4}`} fill="none" stroke="currentColor" strokeDasharray="5 4" strokeWidth={1.5} className="text-indigo-700 dark:text-indigo-400" />
+                    <polygon points={`${x2 - 4},${ARC_H + 6} ${x2 - 9},${ARC_H - 2} ${x2 + 1},${ARC_H}`} className="fill-indigo-600 dark:fill-indigo-400" />
+                    <text x={mid} y={8} textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-400" fontSize={12}>
                       roles
                     </text>
                   </g>
@@ -79,8 +79,8 @@ export const PipelineStrip: React.FC<{
                     style={{ width: NODE_W }}
                     className={`text-left rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
                       active
-                        ? 'border-blue-500 bg-blue-50 text-blue-900 dark:text-blue-700'
-                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-200 hover:border-blue-300'
+                        ? 'border-blue-500 bg-blue-50 dark:bg-indigo-950/60 text-blue-800 dark:text-indigo-300'
+                        : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-200 hover:border-blue-300 dark:hover:border-indigo-600'
                     }`}
                   >
                     <span className="block font-mono font-bold truncate">{name}</span>

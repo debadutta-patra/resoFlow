@@ -250,17 +250,17 @@ export const StepTabs: React.FC<StepTabsProps> = ({
                 </span>
                 {badge?.coords === 0 && (
                   <span title="No FIT coordinates in this step">
-                    <AlertCircle className="w-3 h-3 text-amber-800" />
+                    <AlertCircle className="w-3 h-3 text-amber-800 dark:text-amber-700" />
                   </span>
                 )}
                 {badge?.search === 'grid' && (
                   <span title="SEARCH.GRID">
-                    <Grid3x3 className="w-3 h-3 text-amber-800" />
+                    <Grid3x3 className="w-3 h-3 text-amber-800 dark:text-amber-700" />
                   </span>
                 )}
                 {badge?.search === 'de' && (
                   <span title="SEARCH.DE">
-                    <Shuffle className="w-3 h-3 text-amber-800" />
+                    <Shuffle className="w-3 h-3 text-amber-800 dark:text-amber-700" />
                   </span>
                 )}
                 {badge && badge.statistics.length > 0 && (
