@@ -20,7 +20,7 @@ The residue table lists each residue's **Δω** with its uncertainty, **R₂**, 
 
 - **Reduced χ²** near 1 means the model describes the data within their errors. Much larger values mean the model, the starting point or the errors are wrong. Much smaller values usually mean the errors are overestimated.
 - Look at the residuals as well as χ²: a systematic pattern means the model misses something even when χ² looks acceptable.
-- A parameter marked **at bound** finished within 1% of a bound. Its value is set by the bound, not by the data; widen the bound or reconsider the model.
+- A parameter marked **at bound** was stopped by one of its bounds. Its value is set by the bound, not by the data; widen the bound or reconsider the model.
 
 ## Parameter status
 
@@ -29,7 +29,7 @@ The residue table lists each residue's **Δω** with its uncertainty, **R₂**, 
 | **Fitted** | Varied in this step |
 | **Fixed** | Held constant in this step |
 | **Derived** | Computed from other parameters by the model |
-| **At bound** | Fitted, but finished within 1% of a bound |
+| **At bound** | Fitted, but stopped by a bound: within 1% of the allowed range from it, and its 95% interval reaches it. A value without an error must sit on the bound |
 | **Not in model** | Not part of the chosen kinetic model |
 
 ## Derived kinetics

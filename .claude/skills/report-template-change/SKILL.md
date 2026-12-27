@@ -118,6 +118,7 @@ Open `/tmp/test_report.pdf` and verify layout, pagination, figures, cross-refere
 
 | Trap | File / Test | Why it bites |
 |------|-------------|--------------|
+| **Changed how a value is worked out, and old runs keep the old one** | `model.py` `REPORT_MODEL_SCHEMA_VERSION`, `results_bundle/schema.py` `PARSER_VERSION` | The report reads the stored `results/report_model.json`; bump both, so that bundles are rebuilt |
 | **Forgot to bump `REPORT_TEMPLATE_VERSION`** | `artifacts.py:27` | Cached PDFs served instead of new template |
 | **Missing variable in template** | `render.py:34` (`StrictUndefined`) | Render fails with `UndefinedError` |
 | **CSS not in `print.css`** | `static/print.css` | PDF missing styles that HTML has |

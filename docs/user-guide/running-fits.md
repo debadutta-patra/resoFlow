@@ -1,13 +1,13 @@
 # Running and monitoring fits
 
-CPMG, CEST and combined exchange analyses share one action bar above their pages. This page covers starting, following and stopping a ChemEx fit, and the badges that tell you whether the results on screen match the configuration.
+CPMG, CEST and combined exchange analyses share one action bar and one step bar above their pages. This page covers starting, following and stopping a ChemEx fit, and the badges that tell you whether the results on screen match the configuration.
 
 ## The action bar
 
 | Control | Effect |
 | --- | --- |
 | **Fit mode** | **Global**: all selected residues share the kinetic parameters (`PB`, `KEX_AB`). **Individual**: each residue is fitted on its own. |
-| **Save Config** | Saves the experiments, parameters and method without running |
+| **Save** | Saves the experiments, parameters and method without running |
 | **Run ChemEx** | Saves, then queues the fit |
 | **Stop Run** | Cancels a queued or running fit |
 | **Starting values** | Writes values from the last completed run into the next run's parameters. See [Parameters tab](parameters.md#writing-values-from-the-last-run) |
@@ -15,6 +15,20 @@ CPMG, CEST and combined exchange analyses share one action bar above their pages
 !!! example "Screenshot placeholder · `running-action-bar`"
     The action bar during a running fit: Fit mode, Run ChemEx disabled, Stop Run, and the run status badges.
     Save as `assets/screens/running-action-bar-light.png` and `-dark.png`.
+
+When **Run ChemEx** is greyed out, point at it to see why: a run is in progress, there are no experiment files yet, the parameters are not configured, or the method has an error.
+
+## The step bar
+
+The bar below the action bar lists the steps of the analysis from left to right, from **Experiments** to **Results**. Click a step to open it. The line under its name says how far it is, for example how many residues are reviewed, how many method errors there are, or the reduced χ² of the last run.
+
+R1, R2, hetNOE and spectral density analyses have the same bar with fewer steps.
+
+**Next** marks the step to go on with. When nothing is left to do, no step is marked. On a narrow screen the bar scrolls sideways.
+
+The address of the page names the open step, for example `?tab=parameters`. Reloading the page or opening a bookmark returns to it, and a copied link opens the same step for anyone who is signed in and may open the project. After you choose a method step in the results, the link names it too. The browser's Back button leaves the page; it does not go through the steps. Save your changes before you reload.
+
+The spectrum page, the project page, the structure viewer, the administration page and raw data processing keep their open tab in the same way.
 
 ## What happens when you run
 
