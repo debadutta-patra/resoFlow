@@ -2,6 +2,7 @@ import React from 'react';
 import createPlotlyComponent from 'react-plotly.js/factory';
 import Plotly from 'plotly.js';
 import { useTheme } from '../context/ThemeContext';
+import { layoutTitles, traceTitles } from '../lib/plotTitles';
 
 // Handle Vite ESM/CommonJS interop for the factory
 // @ts-ignore
@@ -65,7 +66,7 @@ export const DEFAULT_LAYOUT = {
  */
 const Plot: React.FC<PlotProps> = ({ 
   data, 
-  layout, 
+  layout: givenLayout,
   config = { responsive: true, displaylogo: false }, 
   useResizeHandler = true,
   style = { width: "100%", height: "100%" },
@@ -78,6 +79,8 @@ const Plot: React.FC<PlotProps> = ({
   // Contrast-adjusted colors based on dark/light Obsidian-Cobalt / Lab Paper theme
   const textColor = isDark ? '#e2e8f4' : '#161c2d';
   const gridColor = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(22, 28, 45, 0.10)';
+  const titleFont = { color: textColor, size: 11, weight: 600 };
+  const layout = layoutTitles(givenLayout, titleFont);
 
   // Merge theme-aware properties with default layout
   const themeLayout = {
@@ -91,11 +94,7 @@ const Plot: React.FC<PlotProps> = ({
       color: textColor,
       gridcolor: gridColor,
       title: {
-        font: {
-          color: textColor,
-          size: 11,
-          weight: 600,
-        }
+        font: titleFont,
       },
       tickfont: {
         ...DEFAULT_LAYOUT.xaxis.tickfont,
@@ -107,11 +106,7 @@ const Plot: React.FC<PlotProps> = ({
       color: textColor,
       gridcolor: gridColor,
       title: {
-        font: {
-          color: textColor,
-          size: 11,
-          weight: 600,
-        }
+        font: titleFont,
       },
       tickfont: {
         ...DEFAULT_LAYOUT.yaxis.tickfont,
@@ -168,7 +163,7 @@ const Plot: React.FC<PlotProps> = ({
 
   return (
     <PlotlyComponent
-      data={data}
+      data={traceTitles(data)}
       layout={mergedLayout}
       config={config}
       useResizeHandler={useResizeHandler}

@@ -151,8 +151,8 @@ export async function exportProfilesPdf(
               width: 700,
               height: 350,
               margin: { l: 60, r: 20, b: 60, t: 20 },
-              xaxis: { title: 'Delay (ms)', gridcolor: '#f1f5f9' },
-              yaxis: { title: 'Intensity', gridcolor: '#f1f5f9' },
+              xaxis: { title: { text: 'Delay (ms)' }, gridcolor: '#f1f5f9' },
+              yaxis: { title: { text: 'Intensity' }, gridcolor: '#f1f5f9' },
               paper_bgcolor: 'white',
               plot_bgcolor: 'white',
           }
