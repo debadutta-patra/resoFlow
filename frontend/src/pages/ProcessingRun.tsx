@@ -209,8 +209,8 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
   };
 
   return (
-    // Single h-14 (3.5rem) top header bar in Layout.
-    <div className="flex flex-col bg-slate-50 dark:bg-slate-900 lg:h-[calc(100dvh-3.5rem)]">
+    // Desktop uses the left sidebar only (full dvh).
+    <div className="flex flex-col bg-slate-50 dark:bg-slate-900 lg:h-dvh">
       <header className="flex-none flex flex-wrap items-center gap-x-4 gap-y-2 px-4 sm:px-6 lg:px-8 py-2 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
         <Link
           to={`/projects/${projectUuid}/processing`}

@@ -18,11 +18,8 @@ const StructureViewerPage: React.FC = () => {
   };
 
   return (
-    // Layout above this page renders a single h-14 (3.5rem) top bar.
-    <div
-      className="flex flex-col bg-slate-50 dark:bg-slate-900"
-      style={{ height: 'calc(100dvh - 3.5rem)' }}
-    >
+    // Mobile header is h-14 (3.5rem); desktop uses the left sidebar only (full dvh).
+    <div className="flex flex-col bg-slate-50 dark:bg-slate-900 h-[calc(100dvh-3.5rem)] md:h-dvh">
       {/* Top Bar */}
       <div className="flex-none bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
         <div className="mx-auto px-4 sm:px-6">
