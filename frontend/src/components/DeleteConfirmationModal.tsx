@@ -65,7 +65,7 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({
                   type="checkbox"
                   checked={deleteFiles}
                   onChange={(e) => setDeleteFiles(e.target.checked)}
-                  className="w-5 h-5 rounded border-slate-300 dark:border-slate-600 text-red-600 focus:ring-red-500 cursor-pointer"
+                  className="w-5 h-5 rounded border-slate-300 dark:border-slate-600 text-red-600 dark:text-red-500 focus:ring-red-500 cursor-pointer"
                 />
               </div>
               <span className="text-sm font-medium text-slate-900 dark:text-slate-200">

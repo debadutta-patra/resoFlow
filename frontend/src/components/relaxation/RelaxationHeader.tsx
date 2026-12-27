@@ -19,7 +19,7 @@ export const RelaxationHeader: React.FC<RelaxationHeaderProps> = ({
   return (
     <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between transition-colors">
       <div className="flex items-center space-x-5">
-        <div className={`p-4 rounded-2xl ${currentAnalysis.status === 'COMPLETED' || currentAnalysis.status === 'COMPLETED_WITH_ERRORS' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-700' : 'bg-blue-50 dark:bg-indigo-900/20 text-blue-700'}`}>
+        <div className={`p-4 rounded-2xl ${currentAnalysis.status === 'COMPLETED' || currentAnalysis.status === 'COMPLETED_WITH_ERRORS' ? 'bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-700' : 'bg-blue-50 dark:bg-indigo-900/20 text-blue-700 dark:text-blue-500'}`}>
           <ActivityIcon className="w-7 h-7" />
         </div>
         <div>
@@ -29,7 +29,7 @@ export const RelaxationHeader: React.FC<RelaxationHeaderProps> = ({
             <span className="text-slate-900 dark:text-slate-200">/</span>
             <div className="flex items-center px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
               {currentAnalysis.status === 'RUNNING' && <div className="animate-spin rounded-full h-2 w-2 border-b-2 border-blue-600 mr-2"></div>}
-              <span className={`text-[10px] font-black uppercase tracking-tighter ${currentAnalysis.status === 'COMPLETED' ? 'text-emerald-800 dark:text-emerald-700' : currentAnalysis.status === 'COMPLETED_WITH_ERRORS' ? 'text-amber-800' : currentAnalysis.status === 'FAILED' ? 'text-red-500' : 'text-blue-700'}`}>
+              <span className={`text-[10px] font-black uppercase tracking-tighter ${currentAnalysis.status === 'COMPLETED' ? 'text-emerald-800 dark:text-emerald-700' : currentAnalysis.status === 'COMPLETED_WITH_ERRORS' ? 'text-amber-800 dark:text-amber-700' : currentAnalysis.status === 'FAILED' ? 'text-red-500' : 'text-blue-700 dark:text-blue-500'}`}>
                   {currentAnalysis.status}
               </span>
             </div>

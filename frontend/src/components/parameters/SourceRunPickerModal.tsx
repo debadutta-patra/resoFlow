@@ -145,7 +145,7 @@ export const SourceRunPickerModal: React.FC<SourceRunPickerModalProps> = ({
             type="checkbox"
             checked={filterCompatibleOnly}
             onChange={(e) => setFilterCompatibleOnly(e.target.checked)}
-            className="rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500 w-4 h-4"
+            className="rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500 w-4 h-4"
           />
           <Filter className="w-3.5 h-3.5 text-slate-900 dark:text-slate-200" />
           <span>Show compatible runs only</span>
@@ -257,7 +257,7 @@ export const SourceRunPickerModal: React.FC<SourceRunPickerModalProps> = ({
                         </span>
                       ) : hasWarnings ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
-                          <AlertTriangle className="w-3.5 h-3.5 text-amber-800 shrink-0" />
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-800 dark:text-amber-700 shrink-0" />
                           <span>Warning</span>
                         </span>
                       ) : (

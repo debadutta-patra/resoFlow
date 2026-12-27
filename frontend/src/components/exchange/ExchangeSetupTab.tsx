@@ -37,7 +37,7 @@ export const ExchangeSetupTab: React.FC<ExchangeSetupTabProps> = ({
       {/* Global Experiment Config */}
       <div className={sectionCls}>
         <h3 className="text-sm font-bold text-slate-900 dark:text-slate-200 mb-4 flex items-center gap-2">
-          <Sliders className="w-4 h-4 text-blue-700" />
+          <Sliders className="w-4 h-4 text-blue-700 dark:text-blue-500" />
           <span>Global Exchange Fit Settings</span>
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

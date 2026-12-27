@@ -165,10 +165,10 @@ export const LoadFromRunModal: React.FC<{
         <table className="w-full text-xs" aria-label="Completed runs">
           <thead>
             <tr className="text-left text-slate-900 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
-              <th className="py-1 pr-2 font-semibold">Run</th>
-              <th className="py-1 pr-2 font-semibold">Date</th>
-              <th className="py-1 pr-2 font-semibold">red-χ²</th>
-              <th className="py-1 font-semibold">Steps</th>
+              <th scope="col" className="py-1 pr-2 font-semibold">Run</th>
+              <th scope="col" className="py-1 pr-2 font-semibold">Date</th>
+              <th scope="col" className="py-1 pr-2 font-semibold">red-χ²</th>
+              <th scope="col" className="py-1 font-semibold">Steps</th>
             </tr>
           </thead>
           <tbody>

@@ -153,19 +153,19 @@ export const ResolvedRolesSummary: React.FC<{ state: ResolvedRolesState; stepNam
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-200">
                 <tr>
-                  <th className="py-1.5 px-2 font-semibold">Parameter</th>
-                  <th className="py-1.5 px-2 font-semibold">Spin</th>
-                  <th className="py-1.5 px-2 font-semibold">Conditions</th>
-                  <th className="py-1.5 px-2 font-semibold">Role</th>
-                  <th className="py-1.5 px-2 font-semibold">Decided by</th>
-                  <th className="py-1.5 px-2 font-semibold">Expression</th>
+                  <th scope="col" className="py-1.5 px-2 font-semibold">Parameter</th>
+                  <th scope="col" className="py-1.5 px-2 font-semibold">Spin</th>
+                  <th scope="col" className="py-1.5 px-2 font-semibold">Conditions</th>
+                  <th scope="col" className="py-1.5 px-2 font-semibold">Role</th>
+                  <th scope="col" className="py-1.5 px-2 font-semibold">Decided by</th>
+                  <th scope="col" className="py-1.5 px-2 font-semibold">Expression</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono">
                 {rows.slice(0, MAX_ROWS).map(p => (
                   <tr key={p.id}>
                     <td className="py-1 px-2 font-bold text-slate-900 dark:text-slate-200">{p.name}</td>
-                    <td className="py-1 px-2 text-slate-900 dark:text-slate-200">{p.spin || <span className="text-slate-900">global</span>}</td>
+                    <td className="py-1 px-2 text-slate-900 dark:text-slate-200">{p.spin || <span className="text-slate-900 dark:text-slate-200">global</span>}</td>
                     <td className="py-1 px-2 text-slate-900 dark:text-slate-200">{conditionsText(p.conditions)}</td>
                     <td className="py-1 px-2">
                       <span className={`px-1.5 rounded ${ROLE_STYLE[p.role]}`}>{p.role}</span>

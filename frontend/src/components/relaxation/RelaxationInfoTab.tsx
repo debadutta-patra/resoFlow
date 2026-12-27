@@ -77,7 +77,7 @@ export const RelaxationInfoTab: React.FC<RelaxationInfoTabProps> = ({
                             onClick={() => handleToggleSpectrum(s.id)}
                             className={`flex items-center p-4 rounded-2xl border-2 transition-all cursor-pointer ${isSelected ? 'border-blue-500 bg-blue-50/50 dark:bg-indigo-900/10' : 'border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700'}`}
                         >
-                            <div className={`p-1.5 rounded-xl mr-4 ${isSelected ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-slate-200'}`}>
+                            <div className={`p-1.5 rounded-xl mr-4 ${isSelected ? 'bg-blue-100 text-blue-700 dark:text-blue-500' : 'bg-slate-100 dark:bg-slate-900 text-slate-900 dark:text-slate-200'}`}>
                                 <img src={nmrSpectraIcon} className="w-10 h-10 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
                             </div>
                             <div className="flex-1">
@@ -87,18 +87,18 @@ export const RelaxationInfoTab: React.FC<RelaxationInfoTabProps> = ({
                                     {s.is_fitted ? (
                                         <span className="text-[9px] bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-700 px-1 rounded uppercase font-bold">Fitted</span>
                                     ) : (
-                                        <span className="text-[9px] bg-amber-100 dark:bg-amber-900/40 text-amber-800 px-1 rounded uppercase font-bold">Not Fitted</span>
+                                        <span className="text-[9px] bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-700 px-1 rounded uppercase font-bold">Not Fitted</span>
                                     )}
                                     {['T1', 'R1'].includes((s.experiment_type || '').toUpperCase()) && (
                                         s.vdlist_path ? (
-                                            <span className="text-[9px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 px-1 rounded uppercase font-bold">VD List</span>
+                                            <span className="text-[9px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-500 px-1 rounded uppercase font-bold">VD List</span>
                                         ) : (
                                             <span className="text-[9px] bg-rose-100 dark:bg-rose-900/40 text-rose-600 px-1 rounded uppercase font-bold">No VD List</span>
                                         )
                                     )}
                                     {['T2', 'R2'].includes((s.experiment_type || '').toUpperCase()) && (
                                         (s.vclist_path || s.vdlist_path) ? (
-                                            <span className="text-[9px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 px-1 rounded uppercase font-bold">
+                                            <span className="text-[9px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-500 px-1 rounded uppercase font-bold">
                                                 {s.vclist_path ? (s.delay && Number(s.delay) > 0 ? `VC List (d=${s.delay}s)` : 'VC List (No delay!)') : 'VD List'}
                                             </span>
                                         ) : (

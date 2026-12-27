@@ -26,7 +26,7 @@ export const RelaxationParamsTab: React.FC<RelaxationParamsTabProps> = ({
     <div className="space-y-12 max-w-2xl">
         <section>
              <div className="flex items-center space-x-2 mb-8">
-                <Settings className="w-5 h-5 text-indigo-800 dark:text-indigo-700" />
+                <Settings className="w-5 h-5 text-indigo-800 dark:text-indigo-500" />
                 <h4 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-widest">Processing Configuration</h4>
             </div>
             <div className="bg-slate-50 dark:bg-slate-900/50 rounded-3xl p-8 border border-slate-100 dark:border-slate-800">
@@ -34,7 +34,7 @@ export const RelaxationParamsTab: React.FC<RelaxationParamsTabProps> = ({
                     <div>
                         <div className="flex items-center justify-between mb-4">
                             <div className="flex items-center">
-                                <Users className="w-4 h-4 mr-3 text-indigo-800 dark:text-indigo-700" />
+                                <Users className="w-4 h-4 mr-3 text-indigo-800 dark:text-indigo-500" />
                                 <span className="text-sm font-bold text-slate-900 dark:text-white">Celery Workers</span>
                             </div>
                             <span className="bg-indigo-600 text-white text-[10px] font-black px-3 py-1 rounded-full uppercase tracking-widest">{workers} Active</span>

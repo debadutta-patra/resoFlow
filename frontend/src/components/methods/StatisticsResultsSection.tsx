@@ -674,18 +674,18 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-800">
-                        <th className="py-2.5 px-3">Parameter</th>
-                        <th className="py-2.5 px-3">Residue</th>
-                        <th className="py-2.5 px-3">Field</th>
-                        <th className="py-2.5 px-3">Deterministic</th>
-                        <th className="py-2.5 px-3">Median (50%)</th>
-                        <th className="py-2.5 px-3 font-bold text-indigo-800 dark:text-indigo-500" title="Standard deviation of the replicate distribution">
+                        <th scope="col" className="py-2.5 px-3">Parameter</th>
+                        <th scope="col" className="py-2.5 px-3">Residue</th>
+                        <th scope="col" className="py-2.5 px-3">Field</th>
+                        <th scope="col" className="py-2.5 px-3">Deterministic</th>
+                        <th scope="col" className="py-2.5 px-3">Median (50%)</th>
+                        <th scope="col" className="py-2.5 px-3 font-bold text-indigo-800 dark:text-indigo-500" title="Standard deviation of the replicate distribution">
                           {methodTechniqueLabel}
                         </th>
-                        <th className="py-2.5 px-3">
+                        <th scope="col" className="py-2.5 px-3">
                           {isMcmcTab ? '95% Equal-Tailed Credible' : '95% Percentile Interval'}
                         </th>
-                        <th className="py-2.5 px-3 text-center">Distribution</th>
+                        <th scope="col" className="py-2.5 px-3 text-center">Distribution</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono">
@@ -814,7 +814,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                     <table className="w-full text-left text-xs border-collapse font-mono">
                       <thead>
                         <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-200 font-semibold border-b border-slate-200 dark:border-slate-800">
-                          <th className="py-2 px-3 sticky left-0 bg-slate-50 dark:bg-slate-800/80 z-10"></th>
+                          <th scope="col" className="py-2 px-3 sticky left-0 bg-slate-50 dark:bg-slate-800/80 z-10"><span className="sr-only">Parameter</span></th>
                           {activeCorrelations.parameters.map(p => {
                             const parsed = parseParameterLabel(p);
                             const label =
@@ -822,7 +822,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                                 ? `${parsed.displaySymbol} [${parsed.residue}]`
                                 : parsed.displaySymbol;
                             return (
-                              <th key={p} className="py-2 px-2.5 text-center min-w-[70px]" title={p}>
+                              <th scope="col" key={p} className="py-2 px-2.5 text-center min-w-[70px]" title={p}>
                                 {label}
                               </th>
                             );
@@ -839,12 +839,13 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                           return (
                             <tr key={pRow}>
                               {/* Row Header */}
-                              <td
+                              <th
+                                scope="row"
                                 className="py-2 px-3 font-bold text-slate-900 dark:text-white sticky left-0 bg-white dark:bg-slate-900 z-10 border-r border-slate-100 dark:border-slate-800"
                                 title={pRow}
                               >
                                 {labelRow}
-                              </td>
+                              </th>
 
                               {activeCorrelations!.parameters.map((pCol, colIdx) => {
                                 // Lower triangle only: rowIdx >= colIdx

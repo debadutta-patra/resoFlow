@@ -13,7 +13,7 @@ export const RelaxationLogTab: React.FC<RelaxationLogTabProps> = ({
 }) => {
   return (
     <div>
-        <div className="bg-slate-900 rounded-[2.5rem] p-10 font-mono text-sm overflow-hidden border border-slate-800 shadow-2xl relative">
+        <div className="dark bg-slate-900 rounded-[2.5rem] p-10 font-mono text-sm overflow-hidden border border-slate-800 shadow-2xl relative">
             <div className="flex items-center justify-between mb-8 border-b border-slate-800 pb-6">
                 <div className="flex items-center space-x-4">
                     <div className={`w-3 h-3 rounded-full ${currentAnalysis.status === 'RUNNING' ? 'bg-amber-500 animate-pulse' : currentAnalysis.status === 'FAILED' ? 'bg-rose-500' : 'bg-emerald-500'}`}></div>

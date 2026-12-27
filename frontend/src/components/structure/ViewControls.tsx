@@ -111,7 +111,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
           type="checkbox"
           checked={representation.probe_spheres}
           onChange={e => onRepresentationChange({ probe_spheres: e.target.checked })}
-          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
         />
         Sphere on the probe atom (backbone N)
       </label>
@@ -122,7 +122,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
           type="checkbox"
           checked={representation.show_sidechains}
           onChange={e => onRepresentationChange({ show_sidechains: e.target.checked })}
-          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+          className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
         />
         Show sidechains as sticks
       </label>
@@ -161,7 +161,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
             type="checkbox"
             checked={viewSpec.highlight.label_residues}
             onChange={e => onHighlightChange({ label_residues: e.target.checked })}
-            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
           />
           Label highlighted residues
         </label>
@@ -197,7 +197,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
             type="checkbox"
             checked={scene.ortho}
             onChange={e => onSceneChange({ ortho: e.target.checked })}
-            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
           />
           Orthographic projection
         </label>
@@ -207,7 +207,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
             type="checkbox"
             checked={scene.outline}
             onChange={e => onSceneChange({ outline: e.target.checked })}
-            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
           />
           Outline silhouette
         </label>
@@ -217,7 +217,7 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
             type="checkbox"
             checked={scene.legend}
             onChange={e => onSceneChange({ legend: e.target.checked })}
-            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-700 focus:ring-indigo-500"
+            className="w-4 h-4 rounded border-slate-300 text-indigo-800 dark:text-indigo-500 focus:ring-indigo-500"
           />
           Colour bar (also in image exports)
         </label>

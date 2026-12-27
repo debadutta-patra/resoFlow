@@ -24,11 +24,11 @@ export const RateTable: React.FC<RateTableProps> = ({
                 <table className="w-full text-left text-sm border-collapse">
                     <thead className="sticky top-0 bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700 z-10">
                         <tr>
-                            <th className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200 w-12 text-center"></th>
-                            <th className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">Res #</th>
-                            <th className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">Assignment</th>
-                            <th className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">{currentAnalysis.analysis_type === 'hetNOE' ? 'Ratio' : 'Rate (s⁻¹)'}</th>
-                            <th className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200 text-right">
+                            <th scope="col" className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200 w-12 text-center"><span className="sr-only">Included</span></th>
+                            <th scope="col" className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">Res #</th>
+                            <th scope="col" className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">Assignment</th>
+                            <th scope="col" className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200">{currentAnalysis.analysis_type === 'hetNOE' ? 'Ratio' : 'Rate (s⁻¹)'}</th>
+                            <th scope="col" className="px-6 py-4 font-black uppercase tracking-tighter text-[10px] text-slate-900 dark:text-slate-200 text-right">
                                 Error {ratePlotErrorType === 'covariance' ? '(Cov)' : ratePlotErrorType === 'interval_95' ? '(95% CI)' : ratePlotErrorType === 'interval_68' ? '(68% CI)' : ratePlotErrorType === 'none' ? '' : '(SD)'}
                             </th>
                         </tr>

@@ -130,7 +130,7 @@ export const StepStatisticsSection: React.FC<StepStatisticsSectionProps> = ({ st
             }`}
             title="Every MC/BS/BSN replicate is one full refit of this step"
           >
-            <Flame className={`w-3.5 h-3.5 ${highCost ? 'text-amber-800' : 'text-slate-900 dark:text-slate-200'}`} />
+            <Flame className={`w-3.5 h-3.5 ${highCost ? 'text-amber-800 dark:text-amber-700' : 'text-slate-900 dark:text-slate-200'}`} />
             <span>
               {estimate.refits > 0 && `${estimate.refits} refits`}
               {totalSeconds > 0 && ` ≈ ${formatDuration(totalSeconds)}`}

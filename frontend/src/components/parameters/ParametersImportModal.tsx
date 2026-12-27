@@ -139,11 +139,11 @@ export const ParametersImportModal: React.FC<ParametersImportModalProps> = ({
               <table className="text-[11px] font-mono" aria-label="DWP/DWM conversion preview">
                 <thead>
                   <tr className="text-left">
-                    <th className="pr-3">Residue</th>
-                    <th className="pr-3">DWP</th>
-                    <th className="pr-3">DWM</th>
-                    <th className="pr-3">→ DW0</th>
-                    <th className="pr-3">DW1</th>
+                    <th scope="col" className="pr-3">Residue</th>
+                    <th scope="col" className="pr-3">DWP</th>
+                    <th scope="col" className="pr-3">DWM</th>
+                    <th scope="col" className="pr-3">→ DW0</th>
+                    <th scope="col" className="pr-3">DW1</th>
                   </tr>
                 </thead>
                 <tbody>

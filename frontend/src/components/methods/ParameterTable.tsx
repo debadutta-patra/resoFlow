@@ -581,11 +581,11 @@ export const ParameterTable: React.FC<ParameterTableProps> = ({
         <table className="w-full text-left text-xs border-collapse">
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/60 text-slate-900 dark:text-slate-200">
-              <th className="py-3 px-4 font-semibold uppercase tracking-wider w-1/4">Parameter</th>
-              <th className="py-3 px-4 font-semibold uppercase tracking-wider w-1/4">Treatment</th>
-              <th className={`py-3 px-4 font-semibold uppercase tracking-wider ${committedStep ? 'w-1/3' : 'w-1/2'}`}>Setting / Expression / Grid</th>
+              <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider w-1/4">Parameter</th>
+              <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider w-1/4">Treatment</th>
+              <th scope="col" className={`py-3 px-4 font-semibold uppercase tracking-wider ${committedStep ? 'w-1/3' : 'w-1/2'}`}>Setting / Expression / Grid</th>
               {committedStep && (
-                <th className="py-3 px-4 font-semibold uppercase tracking-wider" title="Value ± error committed by this step in the last completed run">
+                <th scope="col" className="py-3 px-4 font-semibold uppercase tracking-wider" title="Value ± error committed by this step in the last completed run">
                   Last committed
                 </th>
               )}

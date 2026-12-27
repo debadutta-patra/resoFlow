@@ -103,7 +103,7 @@ export const SdmSetupPanel: React.FC<SdmSetupPanelProps> = ({
           role="alert"
           className="mt-4 p-3.5 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start gap-2.5 text-xs text-red-800 dark:text-red-500"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-red-600 dark:text-red-500" />
           <div>
             <span className="font-bold">Static field mismatch: </span>
             {fieldCheck.message}

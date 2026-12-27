@@ -19,7 +19,7 @@ export const StaleStartingValuesBadge: React.FC<{ count: number; noun: string; o
       className={`px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700 flex items-center gap-1 ${onClick ? 'cursor-pointer hover:bg-amber-100' : ''}`}
       title="Some starting values were seeded from data that has since changed. Review them in the Parameters tab."
     >
-      <AlertTriangle className="w-3 h-3 text-amber-800 animate-pulse" />
+      <AlertTriangle className="w-3 h-3 text-amber-800 dark:text-amber-700 animate-pulse" />
       <span>
         {count} {noun}
         {count > 1 ? 's' : ''} changed
@@ -33,7 +33,7 @@ export const ConfigChangedBadge: React.FC<{ show: boolean }> = ({ show }) =>
       className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-300 dark:bg-amber-900/30 dark:text-amber-400 dark:border-amber-700 flex items-center gap-1"
       title="The configuration currently on screen differs from the one that produced the completed results below."
     >
-      <AlertTriangle className="w-3 h-3 text-amber-800" />
+      <AlertTriangle className="w-3 h-3 text-amber-800 dark:text-amber-700" />
       <span>Config changed since last run</span>
     </span>
   ) : null;
