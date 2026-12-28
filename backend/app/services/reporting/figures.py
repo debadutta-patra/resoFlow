@@ -616,11 +616,14 @@ def _draw_1d_grid_profile(
     ax: plt.Axes,
     prof: Dict[str, Any],
     palette: Optional[List[str]] = None,
+    label: Optional[str] = None,
 ):
     """Render 1D Grid Search Chi2 profile with 1-sigma and 2-sigma thresholds."""
     x_pts = np.array(prof.get("x", []))
     dchi_pts = np.array(prof.get("delta_chisqr", []))
-    p_name = format_param_label(prof.get("parameter", "Param"))
+    p_name = label or format_param_label(prof.get("parameter", "Param"))
+    if "(%)" in p_name:
+        x_pts = x_pts * 100.0  # grids are over the fraction
     active_palette = palette or get_current_palette()
 
     if len(x_pts) > 0 and len(dchi_pts) > 0:
@@ -884,15 +887,16 @@ def correlation_matrix_plot(
 def grid_1d_profile_plot(
     prof: Dict[str, Any],
     palette: Optional[str] = None,
+    label: Optional[str] = None,
 ) -> str:
     """Generate standalone SVG for a 1D grid search likelihood profile."""
     if palette:
         with apply_report_style(palette=palette):
             fig, ax = plt.subplots(figsize=(4.0, 3.0))
-            _draw_1d_grid_profile(ax, prof)
+            _draw_1d_grid_profile(ax, prof, label=label)
             return _svg(fig)
     fig, ax = plt.subplots(figsize=(4.0, 3.0))
-    _draw_1d_grid_profile(ax, prof)
+    _draw_1d_grid_profile(ax, prof, label=label)
     return _svg(fig)
 
 

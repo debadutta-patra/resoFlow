@@ -958,8 +958,9 @@ def build_grid_1d_data(model_or_grid: Any) -> Optional[List[Dict[str, Any]]]:
         profs = list(grid_dict.values())
         if profs:
             grid_1d_plots = []
-            for prof in profs[:4]:
-                p_svg = figures.grid_1d_profile_plot(prof)
+            labels = figures.format_param_labels([prof.get("parameter", "Param") for prof in profs])
+            for prof, label in list(zip(profs, labels))[:4]:
+                p_svg = figures.grid_1d_profile_plot(prof, label=label)
                 grid_1d_plots.append({"svg": p_svg})
             return grid_1d_plots
     return None

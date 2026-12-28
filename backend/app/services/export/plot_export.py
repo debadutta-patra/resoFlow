@@ -323,11 +323,13 @@ def _render_grid_1d_plots(
     results: Dict[str, Tuple[bytes, bytes]] = {}
     grid_dict = getattr(item, "grid_1d", None)
     if grid_dict:
-        file_names = unique_names([str(prof.get("parameter") or key) for key, prof in grid_dict.items()])
-        for (p_key, prof), file_name in zip(grid_dict.items(), file_names):
+        names = [str(prof.get("parameter") or key) for key, prof in grid_dict.items()]
+        for (p_key, prof), file_name, label in zip(
+            grid_dict.items(), unique_names(names), figures.format_param_labels(names)
+        ):
             try:
                 fig, ax = plt.subplots(figsize=(4.5, 3.2))
-                figures._draw_1d_grid_profile(ax, prof)
+                figures._draw_1d_grid_profile(ax, prof, label=label)
                 p_clean = _safe_name(file_name.lower())
                 results[f"{p_clean}_profile_1d"] = _render_fig_to_png_and_pdf(fig, dpi=300)
             except Exception as e:

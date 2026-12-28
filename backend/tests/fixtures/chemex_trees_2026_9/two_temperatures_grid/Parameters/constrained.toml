@@ -1,0 +1,31 @@
+[GLOBAL]
+"KAB, T->25.0C" =  2.28800e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([KEX_AB, T->25.0C] * [PB, T->25.0C])
+"KAB, T->35.0C" =  2.12800e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([KEX_AB, T->35.0C] * [PB, T->35.0C])
+"KBA, T->25.0C" =  5.17712e+02 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([KEX_AB, T->25.0C] * [PA, T->25.0C])
+"KBA, T->35.0C" =  5.57872e+02 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([KEX_AB, T->35.0C] * [PA, T->35.0C])
+"PA, T->25.0C"  =  9.95600e-01 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; (1.0 - [PB, T->25.0C])
+"PA, T->35.0C"  =  9.96200e-01 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; (1.0 - [PB, T->35.0C])
+
+["CS_B, T->25.0C"]
+14N =  1.20308e+02 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([CS_A, NUC->14N, T->25.0C] + [DW_AB, NUC->14N, T->25.0C])
+55N =  1.21494e+02 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([CS_A, NUC->55N, T->25.0C] + [DW_AB, NUC->55N, T->25.0C])
+
+["CS_B, T->35.0C"]
+14N =  1.20275e+02 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([CS_A, NUC->14N, T->35.0C] + [DW_AB, NUC->14N, T->35.0C])
+55N =  1.21454e+02 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([CS_A, NUC->55N, T->35.0C] + [DW_AB, NUC->55N, T->35.0C])
+
+["R1_B, T->25.0C, B0->600.3MHZ"]
+14N =  1.97135e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([R1_A])
+55N =  1.59562e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([R1_A])
+
+["R1_B, T->35.0C, B0->600.3MHZ"]
+14N =  1.95281e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([R1_A])
+55N =  1.60092e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([R1_A])
+
+["R2_B, T->25.0C, B0->600.3MHZ"]
+14N =  4.83861e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; (0.5 * [R2_A])
+55N =  4.44040e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; (0.5 * [R2_A])
+
+["R2_B, T->35.0C, B0->600.3MHZ"]
+14N =  4.98428e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; (0.5 * [R2_A])
+55N =  4.69217e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; (0.5 * [R2_A])

@@ -36,6 +36,7 @@ from ..fitting.param_canonicalizer import (
     canonicalize,
     conditions_sort_key,
     parse_condition,
+    unique_names,
 )
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ logger = logging.getLogger(__name__)
 #: (for example per-residue experiments written before they were serialized),
 #: and because ingest built the new bundle while the old model was still in
 #: place, the staleness could reproduce itself indefinitely.
-REPORT_MODEL_SCHEMA_VERSION = 4
+REPORT_MODEL_SCHEMA_VERSION = 5
 
 
 def natural_sort_key(s: str) -> list:
@@ -474,6 +475,12 @@ def to_json_serializable(obj: Any) -> Any:
     return str(obj)
 
 
+def grid_1d_to_dict(grid_1d: dict) -> dict[str, Any]:
+    """Grid profiles by the name of their parameter, with the conditions that tell them apart."""
+    names = unique_names([str(prof.get("parameter") or key) for key, prof in grid_1d.items()])
+    return dict(zip(names, to_json_serializable(list(grid_1d.values()))))
+
+
 #: Attribute of a ResidueRecord -> its parameter in the ChemEx results.
 _RESIDUE_PARAMETERS = {
     "dw": "dw_ab", "r1a": "r1_a", "r2a": "r2_a", "r2b": "r2_b", "csa": "cs_a", "csb": "cs_b",
@@ -838,7 +845,7 @@ class StepReportModel:
             "residues": [r.to_dict() for r in self.residues],
             "dof_info": dof_accounting_to_dict(self.dof_info) if self.dof_info else None,
             "resampled": resampled_to_dict(self.resampled, include_samples),
-            "grid_1d": to_json_serializable(self.grid_1d),
+            "grid_1d": grid_1d_to_dict(self.grid_1d),
             "ledger": dict(self.ledger),
             **({"excluded_residues": list(self.excluded_residues)}
                if self.excluded_residues is not None else {}),
@@ -924,7 +931,7 @@ class ReportModel:
                 for name, param in self.global_params
             ],
             "resampled": resampled_to_dict(self.resampled, include_samples),
-            "grid_1d": to_json_serializable(self.grid_1d),
+            "grid_1d": grid_1d_to_dict(self.grid_1d),
             "ledger": dict(self.ledger),
         }
         if self.excluded_residues is not None:
