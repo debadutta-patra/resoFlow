@@ -11,6 +11,7 @@ Validates:
 from __future__ import annotations
 
 import io
+import shutil
 from pathlib import Path
 import jinja2
 import numpy as np
@@ -31,6 +32,7 @@ from app.services.reporting.provenance import (
 from app.services.reporting.render import (
     build_index_data,
     build_provenance_data,
+    build_statistics_data,
     build_summary_data,
     create_jinja_env,
     render_weasy_pdf,
@@ -879,3 +881,38 @@ def test_relaxation_report_generation(tmp_path):
     assert len(reader.pages) >= 2
 
 
+@pytest.mark.parametrize("name", ["multi_step", "cest_grid_edge", "killed_step2"])
+def test_steps_with_covariance_statistics_render(name, tmp_path):
+    """A step does not know the type of its analysis, which its statistics need."""
+    run = tmp_path / name  # rendering can write beside the results
+    shutil.copytree(Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / name, run)
+    model = build_report_model(run, "Test", "CEST", use_cache=False)
+    with_statistics = [s.step_name for s in model.steps if s.has_statistics and not s.resampled]
+    assert with_statistics
+
+    reader = pypdf.PdfReader(io.BytesIO(generate_modern_pdf_report(run, "Test").getvalue()))
+    text = "\n".join(page.extract_text() for page in reader.pages)
+    for step_name in with_statistics:
+        assert f"Step Statistical Uncertainty Analysis ({step_name})" in text
+    assert "Covariance Parameter Distributions" in text
+
+
+def test_statistics_of_a_step_follow_the_analysis_type():
+    """The same step lists rates for a relaxation analysis and exchange parameters otherwise."""
+    fitted = dict(scope="residue", status=ParameterStatus.FITTED, source=UncertaintySource.COVARIANCE)
+    rate = ResolvedParameter(name="rate", value=12.0, err_low=0.5, err_high=0.5, unit="s⁻¹", **fitted)
+    dw = ResolvedParameter(name="dw_ab", value=2.0, err_low=0.1, err_high=0.1, unit="ppm", **fitted)
+    run = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "multi_step"
+    step = build_report_model(run, "Test", "CEST", use_cache=False).steps[0]
+    step.global_params = []
+    step.residues = step.residues[:1]
+    residue = step.residues[0]
+    residue.rate, residue.dw = rate, dw
+
+    def names(analysis_type):
+        method = build_statistics_data(step, analysis_type)["methods"][0]
+        assert method["corr_img"] is None and method["couplings"] == []
+        return [d["name"] for d in method["distributions"]]
+
+    assert names("R1") == [f"R₁ ({residue.display_name})"]
+    assert names("CEST")[0] == f"Δω ({residue.display_name})"
