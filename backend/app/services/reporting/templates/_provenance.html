@@ -113,8 +113,8 @@
 
 {% if prov_data.fallback_params %}
 <div class="warning-callout">
-  <strong>⚠ Partial Resolution Warning:</strong> Some fitted parameters lacked resampling statistics and fell back to covariance approximations:<br>
-  {{ prov_data.fallback_params|join(', ') }}
+  <strong>⚠ Partial Resolution Warning:</strong> These fitted parameters have no resampling statistics; their errors are from the covariance:<br>
+  {{ prov_data.fallback_params|join('; ') }}
 </div>
 {% endif %}
 

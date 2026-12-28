@@ -62,6 +62,8 @@
 - Image cleanup left every old version name on an image that a build had not changed, so `podman images` listed the same image dozens of times. Each image now keeps one version name besides `latest`.
 - Reports: p<sub>B</sub> with errors from resampling, MCMC or a grid was printed with wrong errors, such as 0.4 +0.0/−0.4 % instead of 0.3562 +0.0026/−0.0023 %. Reports of earlier runs are corrected when the analysis is next opened.
 - Reports marked nearly every k<sub>ex</sub> and p<sub>B</sub> as at its bound, because ChemEx's default range is so wide, and then listed the fitted globals of a step as *None (Fixed)*. A parameter is now at its bound only when its 95% interval reaches the bound.
+- Reports left out residues without saying so. The detailed profiles showed only flagged residues, the table of degrees of freedom stopped after 24 residues, the parameter distributions after 24 parameters and the one-dimensional grid scans after four. All of them are now complete, so reports of large fits are longer.
+- Reports warned that parameters without resampling statistics had errors from the covariance, but named none, and did so also when only values calculated from others, such as CS<sub>B</sub>, were concerned. The warning now lists the fitted parameters and residues, and appears only if there are any.
 - PDF reports had blank pages and pages with only a heading before the grids of plots. The plots now start below their heading.
 - Residuals beyond ±3.5σ were cut off in the PDF report and the exported plots. The axis now shows every point.
 - CEST: the generated experiment files said *Offsets: 0*. They now show the number of offsets measured.

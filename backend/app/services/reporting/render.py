@@ -357,17 +357,49 @@ def build_index_data(
     }
 
 
+def _covariance_fallbacks(model: ReportModel) -> List[str]:
+    """The fitted parameters with an error from the covariance, e.g. "Δω: 3N, 14N".
+
+    Values that follow from others, such as CS_B, always have one and are not listed.
+    """
+    def fell_back(p: Optional[ResolvedParameter]) -> bool:
+        return p is not None and p.status in FITTED_STATUSES and p.source == UncertaintySource.COVARIANCE
+
+    global_symbols = {"kex_ab": "k_ex", "pb": "p_B", "tauc_a": "τ_c"}
+    listed = []
+    for name, p in model.global_params:
+        if fell_back(p):
+            base = name.partition(",")[0]
+            listed.append(_at(global_symbols.get(base, base), p.conditions))
+
+    rate, amplitude = {"R1": ("R₁", "I₀"), "R2": ("R₂", "I₀"), "HETNOE": ("NOE", "I_unsat")}.get(
+        (model.analysis_type or "").upper(), ("Rate", "I₀")
+    )
+    residues: Dict[str, List[str]] = {}
+    for r in model.residues:
+        values = [(rate, r.rate), (amplitude, r.amplitude)]
+        for symbol, attr, name in (
+            ("Δω", "dw", "dw_ab"), ("R₂A", "r2a", "r2_a"), ("R₂B", "r2b", "r2_b"),
+            ("R₁A", "r1a", "r1_a"), ("CS_A", "csa", "cs_a"), ("CS_B", "csb", "cs_b"),
+        ):
+            for label, p in r.rates_by_field.get(name) or r.values_of(attr):
+                values.append((_at(symbol, label.replace("MHZ", " MHz")), p))
+        for symbol, p in values:
+            if fell_back(p):
+                residues.setdefault(symbol, []).append(r.display_name)
+    for symbol, names in residues.items():
+        everyone = len(names) > 1 and len(names) == len(model.residues)
+        listed.append(f"{symbol}: {'all residues' if everyone else ', '.join(names)}")
+    return listed
+
+
 def build_provenance_data(model: ReportModel) -> Dict[str, Any]:
     """Prepare context variables for provenance metadata and degrees of freedom tables."""
     prov = model.provenance
-    fallback_params = []
-    if "RESAMPLED" in prov.uncertainty_sources_used and "COVARIANCE" in prov.uncertainty_sources_used:
-        for res_name, count in model.ledger.items():
-            if "COVARIANCE" in res_name:
-                fallback_params.append(res_name)
+    fallback_params = _covariance_fallbacks(model) if "RESAMPLED" in prov.uncertainty_sources_used else []
 
     norm_residue_dofs = []
-    for r_name, r_dof in list(prov.dof_accounting.residue_dofs.items())[:24]:
+    for r_name, r_dof in prov.dof_accounting.residue_dofs.items():
         norm_residue_dofs.append({
             "name": r_name,
             "n_points": r_dof.get("ndata", r_dof.get("n_points", 0)),
@@ -453,7 +485,7 @@ def build_detailed_residues(
     model_or_residues: Union[ReportModel, List[ResidueRecord]],
     analysis_type: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Render composite SVG (profile + residuals) and parameters table for flagged/detailed residues."""
+    """Render composite SVG (profile + residuals) and parameters table for every residue."""
     if isinstance(model_or_residues, list):
         residues = model_or_residues
         a_type = analysis_type or "CEST"
@@ -461,14 +493,8 @@ def build_detailed_residues(
         residues = model_or_residues.residues
         a_type = model_or_residues.analysis_type
 
-    n_res = len(residues)
-    if n_res <= 4:
-        detailed_records = residues
-    else:
-        detailed_records = [r for r in residues if r.has_flags]
-
     detailed_data = []
-    for r in detailed_records:
+    for r in residues:
         svg = figures.detailed_residue_plot(r, analysis_type=a_type)
 
         if (a_type or "").upper() in ("R1", "R2", "HETNOE"):
@@ -679,9 +705,6 @@ def _collect_fitted_params_from_model(
                         at = label.replace("MHZ", " MHz")
                         params_list.append((_at(f"{symbol} ({d_name})", at), f"{attr}_{d_name}", p))
 
-    if len(params_list) > 24:
-        params_list = params_list[:24]
-
     return params_list
 
 
@@ -709,17 +732,11 @@ def build_statistics_data(
 
                 labels = figures.format_param_labels(p_names)
                 distributions = []
-                dist_p_indices = list(range(len(p_names)))
-                if len(dist_p_indices) > 24:
-                    rate_indices = [i for i, p in enumerate(p_names) if any(k in p.upper() for k in ("R2", "R1", "NOE", "RATE", "KEX", "PB"))]
-                    if len(rate_indices) >= 24:
-                        dist_p_indices = rate_indices[:24]
-                    else:
-                        other_indices = [i for i in range(len(p_names)) if i not in rate_indices]
-                        dist_p_indices = rate_indices + other_indices[:(24 - len(rate_indices))]
-                        dist_p_indices.sort()
-
-                for p_idx in dist_p_indices:
+                # The global parameters first, not between those of the residues; ln(posterior) stays last
+                order = sorted(range(len(p_names)), key=lambda i: (
+                    canonicalize(p_names[i]).scope != "global" or p_names[i].lower().startswith("ln")
+                ))
+                for p_idx in order:
                     p_raw = p_names[p_idx]
                     col_data = reps[:, p_idx]
                     dist_svg = figures.parameter_distribution_plot(col_data, p_raw, label=labels[p_idx])
@@ -931,7 +948,7 @@ def build_grid_1d_data(model_or_grid: Any) -> Optional[List[Dict[str, Any]]]:
         if profs:
             grid_1d_plots = []
             labels = figures.format_param_labels([prof.get("parameter", "Param") for prof in profs])
-            for prof, label in list(zip(profs, labels))[:4]:
+            for prof, label in zip(profs, labels):
                 p_svg = figures.grid_1d_profile_plot(prof, label=label)
                 grid_1d_plots.append({"svg": p_svg})
             return grid_1d_plots
