@@ -60,6 +60,7 @@ Every variable resoFlow reads, with its default. In an installed deployment they
 | `RESOFLOW_BACKUP_PROJECTS` | `false` | Include the data directory in nightly backups |
 | `RESOFLOW_IMAGE_CLEANUP` | `1` | Set to `0` to stop automatic removal of superseded images |
 | `RESOFLOW_KEEP_IMAGES` | `1` | Superseded builds kept per component as rollback points |
+| `RESOFLOW_SOURCE_CONTACT` | — | For `deploy/bundle.sh`: puts a written source offer with this address into the bundle, see [Passing a bundle on](../administration/offline-install.md#passing-a-bundle-on) |
 
 ## Frontend (build time)
 

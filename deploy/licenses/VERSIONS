@@ -1,0 +1,5 @@
+CADDY_IMAGE=docker.io/library/caddy:2-alpine@sha256:98eb57d882ccd5213d1688764db10c1ca2c58a1ca3a6717a3411ad798f7a423a
+POSTGRES_IMAGE=docker.io/library/postgres:16-alpine@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
+REDIS_IMAGE=docker.io/library/redis:7-alpine@sha256:1db42ccef14898aa29bae778452d567534b59c107129cbc1163fb552de184d3c
+PODMAN_STATIC_VER=5.8.4
+# Caddy v2.11.4, PostgreSQL 16.15, Redis 7.4.11

@@ -36,7 +36,7 @@ The coding-agent skill `release` has the full procedure. In outline:
 1. Choose the version number and set it in `backend/pyproject.toml` and `frontend/package.json`.
 2. Add a `CHANGELOG.md` entry with Added, Changed, Fixed and Migration notes.
 3. Build and check the images: `./containers/build.sh`.
-4. Build the offline bundle: `./deploy/bundle.sh <version>`.
+4. Build the offline bundle: `./deploy/bundle.sh <version>`. If Caddy, Postgres, Redis or the bundled Podman changed since the last one, first run `python3 scripts/licenses/collect.py`, which updates their licence texts in `deploy/licenses/`.
 5. Check the installers on a clean machine.
 6. Update the documentation and its changelog page.
 7. Run the full test suites.
