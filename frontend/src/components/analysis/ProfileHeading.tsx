@@ -20,8 +20,28 @@ export const ProfileHeading = ({ title, caption, children }: ProfileHeadingProps
 
 const chip = 'px-2 py-0.5 rounded border font-semibold flex items-center gap-1';
 
-/** Shifts of the two states and their difference. */
-export const ShiftChips = ({ csA, csB, dw }: { csA?: number | null; csB?: number | null; dw?: number | null }) => (
+/** Shifts of the two states and their difference, for each set of conditions on a line of its own. */
+export const ShiftChips = ({ shifts }: { shifts: Array<ShiftChipsProps & { conditions: string }> }) =>
+  shifts.length === 1
+    ? <ShiftChipsAt {...shifts[0]} />
+    : (
+      <div className="space-y-1">
+        {shifts.map(set => (
+          <div key={set.conditions} className="flex items-center gap-2 flex-wrap">
+            <span className="font-sans font-semibold text-slate-900 dark:text-slate-200">{set.conditions}</span>
+            <ShiftChipsAt {...set} />
+          </div>
+        ))}
+      </div>
+    );
+
+interface ShiftChipsProps {
+  csA?: number | null;
+  csB?: number | null;
+  dw?: number | null;
+}
+
+const ShiftChipsAt = ({ csA, csB, dw }: ShiftChipsProps) => (
   <>
     {csA != null && (
       <span className={`${chip} bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-500 border-blue-200 dark:border-blue-800`}>

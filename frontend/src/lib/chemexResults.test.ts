@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type ChemexResults, fieldRates, nearestResiduals, offsetRange, orderedResidues, rateFields, residualRange,
-  residueR2, residueShifts, residueValue, resultsSummary, selectStep, stepKinetics,
+  residueAt, residueR2, residueShifts, residueValue, resultsSummary, selectStep, stepConditions, stepKinetics,
 } from './chemexResults';
 
 const results = (over: Partial<ChemexResults> = {}): ChemexResults => ({
@@ -39,22 +39,73 @@ describe('selectStep', () => {
   });
 });
 
+const twoTemperatures = results({
+  global: {
+    'kex_ab, t->25.0c': 309.718, 'kex_ab, t->25.0c_err': 50.783, 'KEX_AB, T->25.0C': 309.718,
+    'kex_ab, t->35.0c': 452.344, 'kex_ab, t->35.0c_err': 53.79,
+    'pb, t->25.0c': 0.0037, 'pb, t->25.0c_err': 0.0002, 'pb, t->35.0c': 0.0039, 'pb, t->35.0c_err': 0.0002,
+    'kab, t->25.0c': 1.15, 'kab, t->35.0c': 1.77, 'kba, t->25.0c': 308.6, 'kba, t->35.0c': 450.6,
+    'tau_b, t->25.0c': 3.24, 'tau_b, t->25.0c_err': 0.53, 'tau_b, t->35.0c': 2.22, 'tau_b, t->35.0c_err': 0.26,
+    chi2: 575.6,
+  },
+  residues: {
+    '14N': {
+      parameters: {
+        'dw_ab, t->25.0c': 6.595, 'dw_ab, t->25.0c_err': 0.096, 'dw_ab, t->35.0c': 6.626, 'dw_ab, t->35.0c_err': 0.079,
+        'cs_a, t->25.0c': 113.589, 'cs_a, t->35.0c': 113.589, 'cs_b, t->25.0c': 120.184, 'cs_b, t->35.0c': 120.215,
+        'r2_a, t->25.0c, b0->600.3mhz': 10.8, 'r2_a, t->25.0c, b0->600.3mhz_err': 0.25,
+        'r2_a, t->35.0c, b0->600.3mhz': 10.3, 'r2_a, t->35.0c, b0->800.0mhz': 12.1,
+      },
+    },
+  },
+});
+
 describe('stepKinetics', () => {
   it('prefers the step over the whole fit, whatever the case of the name', () => {
-    expect(stepKinetics(stepped, 'PB').kex.formatted).toContain('310');
-    expect(stepKinetics(results(), '').kex.formatted).toContain('200');
+    expect(stepKinetics(stepped, 'PB')[0].kex.formatted).toContain('310');
+    expect(stepKinetics(results(), '')[0].kex.formatted).toContain('200');
   });
 
   it('shows the population as a percentage', () => {
-    expect(stepKinetics(results(), '').pb.formatted).toContain('5');
-    expect(stepKinetics(results(), '').pb.formatted).toContain('%');
+    expect(stepKinetics(results(), '')[0].pb.formatted).toContain('5');
+    expect(stepKinetics(results(), '')[0].pb.formatted).toContain('%');
   });
 
   it('takes the kinetics of the residue when residues were fitted on their own', () => {
     const individual = results({ fit_mode: 'individual', global: {}, residues: { '7N': { parameters: { kex_ab: 412, kex_ab_err: 9 } } } });
-    expect(stepKinetics(individual, '', '7N').kex.formatted).toContain('412');
-    expect(stepKinetics(individual, '').kex.formatted).toBe('—');
-    expect(stepKinetics(results({ residues: { '7N': { parameters: { kex_ab: 412 } } } }), '', '7N').kex.formatted).toContain('200');
+    expect(stepKinetics(individual, '', '7N')[0].kex.formatted).toContain('412');
+    expect(stepKinetics(individual, '')[0].kex.formatted).toBe('—');
+    expect(stepKinetics(results({ residues: { '7N': { parameters: { kex_ab: 412 } } } }), '', '7N')[0].kex.formatted).toContain('200');
+  });
+
+  it('gives one entry without conditions for a fit with one set, also if it has a temperature', () => {
+    const warm = results({ global: { 'kex_ab, t->25.0c': 380, 'KEX_AB, T->25.0C': 380, kex_ab: 380 } });
+    expect(stepKinetics(warm, '').map(k => [k.conditions, k.kex.formatted])).toEqual([['', expect.stringContaining('380')]]);
+  });
+
+  it('gives every temperature its own values and errors', () => {
+    const kinetics = stepKinetics(twoTemperatures, '');
+    expect(kinetics.map(k => k.conditions)).toEqual(['25.0 °C', '35.0 °C']);
+    expect(kinetics.map(k => k.kex.formatted)).toEqual([expect.stringMatching(/310.*51|309\.7.*50\.8/), expect.stringMatching(/452.*54|452\.3.*53\.8/)]);
+    expect(kinetics.map(k => k.tauB.formatted)).toEqual([expect.stringContaining('3.2'), expect.stringContaining('2.2')]);
+    expect(kinetics.every(k => k.kab.formatted !== '—' && k.kba.formatted !== '—' && k.pb.formatted !== '—')).toBe(true);
+  });
+});
+
+describe('residues of a step with several sets of conditions', () => {
+  const [cold, warm] = stepConditions(selectStep(twoTemperatures, ''));
+  const residue = twoTemperatures.residues['14N'];
+
+  it('have the values of each set by their plain names', () => {
+    expect(residueValue(residueAt(residue, cold), 'dw_ab')).toEqual({ value: 6.595, stderr: 0.096 });
+    expect(residueValue(residueAt(residue, warm), 'dw_ab')).toEqual({ value: 6.626, stderr: 0.079 });
+    expect(residueShifts(residueAt(residue, warm), null, null)).toMatchObject({ csA: 113.589, csB: 120.215, dw: 6.626 });
+  });
+
+  it('keep the rates per field apart', () => {
+    expect(fieldRates(residueAt(residue, cold))).toEqual([{ field: 600, value: 10.8, stderr: 0.25 }]);
+    expect(fieldRates(residueAt(residue, warm)).map(r => [r.field, r.value])).toEqual([[600, 10.3], [800, 12.1]]);
+    expect(residueValue(residue, 'dw_ab')).toEqual({});
   });
 });
 

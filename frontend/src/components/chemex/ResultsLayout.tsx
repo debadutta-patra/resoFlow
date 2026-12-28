@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ResultsView } from '../../hooks/useResultsView';
-import { type ChemexResults, orderedResidues, type ResidueResult, selectStep } from '../../lib/chemexResults';
+import { type ChemexResults, orderedResidues, residuesAt, type ResidueResult, selectStep, stepConditions } from '../../lib/chemexResults';
+import type { ConditionSet } from '../../lib/conditions';
 import type { ExchangeExperiment } from '../../lib/exchangeResults';
 import { CompletedWithWarnings, NoResults } from '../analysis/ResultsNotices';
 import { GridSearchSection } from '../grid/GridSearchSection';
@@ -42,9 +43,9 @@ interface ResultsLayoutProps extends ResultsTabProps {
   /** Messages about the fit, above the numbers. */
   notices?: React.ReactNode;
   /** Fitted curves of one residue. */
-  renderProfile: (key: string, residue: ResidueResult | undefined) => React.ReactNode;
+  renderProfile: (key: string, residue: ResidueResult | undefined, conditions: ConditionSet[]) => React.ReactNode;
   /** Plots of one kind of analysis only, below the ones that all have. */
-  extraPlots?: (residues: Record<string, ResidueResult>, globals: Record<string, any>) => React.ReactNode;
+  extraPlots?: (residues: Record<string, ResidueResult>, globals: Record<string, any>, conditions: ConditionSet[]) => React.ReactNode;
 }
 
 /** The results tab of every ChemEx page: numbers of the chosen step, residue table and profile side by side, plots over the sequence. */
@@ -56,8 +57,9 @@ export const ResultsLayout: React.FC<ResultsLayoutProps> = ({
   const analysisUuid = analysis.analysis_uuid;
   const step = selectStep(results, selectedStep);
   const { residues } = step;
+  const conditions = stepConditions(step);
   const resKeys = orderedResidues(
-    residues,
+    residuesAt(residues, conditions[0]),
     { query: view.searchQuery, column: view.sortColumn, direction: view.sortDirection },
     labelOf,
   );
@@ -124,6 +126,7 @@ export const ResultsLayout: React.FC<ResultsLayoutProps> = ({
               resKeys={resKeys}
               colorsTitle={colorsTitle}
               residues={residues}
+              conditions={conditions}
               hasShifts={hasShifts}
             />
             <div className="lg:col-span-7 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm p-4">
@@ -135,17 +138,18 @@ export const ResultsLayout: React.FC<ResultsLayoutProps> = ({
                   labelOf={labelOf}
                   residues={residues}
                   resKeys={resKeys}
+                  conditions={conditions}
                   isCpmg={isCpmg}
                   signedShift={hasShifts}
                 />
               ) : (
-                renderProfile(shown, residues[shown])
+                renderProfile(shown, residues[shown], conditions)
               )}
             </div>
           </div>
 
-          <DiagnosticPlots labelOf={labelOf} residues={residues} signedShift={hasShifts} />
-          {extraPlots?.(residues, step.globals)}
+          <DiagnosticPlots labelOf={labelOf} residues={residues} conditions={conditions} signedShift={hasShifts} />
+          {extraPlots?.(residues, step.globals, conditions)}
           {results.provenance && <RunProvenance analysisResults={results} view={view} />}
         </>
       )}

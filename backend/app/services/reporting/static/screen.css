@@ -312,3 +312,8 @@ tr[id] {
   margin-left: 0.25em;
   vertical-align: 0.35em;
 }
+
+.field-tag.own-line {
+  display: block;
+  margin-left: 0;
+}

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from ..services.path_auth import open_project_file, validate_clean_child_name
 from .. import models
 from ..services.analysis_paths import locate_analysis_run_dir
+from ..services.fitting.param_canonicalizer import find_parameter
 from .deps import get_analysis
 
 router = APIRouter(prefix="/api/projects/{project_uuid}/analysis", tags=["analysis"])
@@ -198,25 +199,22 @@ def get_parameter_histogram(
     bins: Optional[int] = None,
 ):
     """Return server-side Freedman-Diaconis binned histogram counts and edges for single/grouped fits."""
-    from ..services.fitting.statistics_engine import compute_parameter_histogram, load_replicates_or_fallback, clean_param_name
+    from ..services.fitting.statistics_engine import compute_parameter_histogram, find_deterministic_value, load_replicates_or_fallback
     method_dirs = _locate_all_statistics_method_dirs(analysis, method_name, step_name)
     det_vals = _get_step_deterministic_values(analysis, step_name)
-    det_val = det_vals.get(parameter_name) or det_vals.get(clean_param_name(parameter_name))
-
-    clean_target = clean_param_name(parameter_name).lower()
 
     for m_dir in method_dirs:
         rep_data = load_replicates_or_fallback(m_dir, method_name)
         if rep_data and rep_data.get("replicates") is not None:
             p_names = rep_data["parameter_names"]
-            match_found = any(clean_param_name(p).lower() == clean_target for p in p_names)
-            if match_found:
+            column = find_parameter(parameter_name, p_names)
+            if column is not None:
                 hist_data = compute_parameter_histogram(
                     rep_data["replicates"],
                     p_names,
                     target_param=parameter_name,
                     bins=bins,
-                    deterministic_value=det_val,
+                    deterministic_value=find_deterministic_value(p_names[column], det_vals),
                 )
                 if hist_data is not None:
                     return hist_data
@@ -234,46 +232,41 @@ def get_joint_distribution(
     bins: int = 25,
 ):
     """Return 2D joint density matrix and correlation r for a parameter pair in single/grouped fits."""
-    from ..services.fitting.statistics_engine import compute_joint_2d_distribution, load_replicates_or_fallback, clean_param_name
+    from ..services.fitting.statistics_engine import compute_joint_2d_distribution, find_deterministic_value, load_replicates_or_fallback
     import numpy as np
     method_dirs = _locate_all_statistics_method_dirs(analysis, method_name, step_name)
     det_vals = _get_step_deterministic_values(analysis, step_name)
-    det_x = det_vals.get(param_x) or det_vals.get(clean_param_name(param_x))
-    det_y = det_vals.get(param_y) or det_vals.get(clean_param_name(param_y))
-
-    clean_x = clean_param_name(param_x).lower()
-    clean_y = clean_param_name(param_y).lower()
-
     # 1. First check if both parameters reside in the same group
     for m_dir in method_dirs:
         rep_data = load_replicates_or_fallback(m_dir, method_name)
         if rep_data and rep_data.get("replicates") is not None:
             p_names = rep_data["parameter_names"]
-            has_x = any(clean_param_name(p).lower() == clean_x for p in p_names)
-            has_y = any(clean_param_name(p).lower() == clean_y for p in p_names)
-            if has_x and has_y:
+            idx_x, idx_y = find_parameter(param_x, p_names), find_parameter(param_y, p_names)
+            if idx_x is not None and idx_y is not None:
                 joint_data = compute_joint_2d_distribution(
                     rep_data["replicates"],
                     p_names,
                     param_x=param_x,
                     param_y=param_y,
                     bins=bins,
-                    x_deterministic=det_x,
-                    y_deterministic=det_y,
+                    x_deterministic=find_deterministic_value(p_names[idx_x], det_vals),
+                    y_deterministic=find_deterministic_value(p_names[idx_y], det_vals),
                 )
                 if joint_data is not None:
                     return joint_data
 
     # 2. If in different groups, merge aligned columns
     col_x, col_y = None, None
+    name_x, name_y = param_x, param_y
     for m_dir in method_dirs:
         rep_data = load_replicates_or_fallback(m_dir, method_name)
         if rep_data and rep_data.get("replicates") is not None:
-            for idx, p in enumerate(rep_data["parameter_names"]):
-                if clean_param_name(p).lower() == clean_x and col_x is None:
-                    col_x = rep_data["replicates"][:, idx]
-                if clean_param_name(p).lower() == clean_y and col_y is None:
-                    col_y = rep_data["replicates"][:, idx]
+            p_names = rep_data["parameter_names"]
+            idx_x, idx_y = find_parameter(param_x, p_names), find_parameter(param_y, p_names)
+            if idx_x is not None and col_x is None:
+                col_x, name_x = rep_data["replicates"][:, idx_x], p_names[idx_x]
+            if idx_y is not None and col_y is None:
+                col_y, name_y = rep_data["replicates"][:, idx_y], p_names[idx_y]
 
     if col_x is not None and col_y is not None and len(col_x) == len(col_y):
         merged_reps = np.column_stack([col_x, col_y])
@@ -283,8 +276,8 @@ def get_joint_distribution(
             param_x=param_x,
             param_y=param_y,
             bins=bins,
-            x_deterministic=det_x,
-            y_deterministic=det_y,
+            x_deterministic=find_deterministic_value(name_x, det_vals),
+            y_deterministic=find_deterministic_value(name_y, det_vals),
         )
         if joint_data is not None:
             return joint_data

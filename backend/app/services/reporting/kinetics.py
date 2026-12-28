@@ -39,6 +39,8 @@ class DerivedKineticResult:
     n_samples: Optional[int] = None
     correlation_r: Optional[float] = None
     expression: str = ""
+    #: Conditions for people ("35.0 °C"), if the fit has several sets of them.
+    conditions: Optional[str] = None
 
     @property
     def sigma(self) -> Optional[float]:

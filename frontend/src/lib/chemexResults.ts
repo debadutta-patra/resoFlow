@@ -3,6 +3,7 @@
  * its kinetics, the order of its residues, and the shifts and residuals of one residue.
  */
 
+import { atConditions, conditionSets, type ConditionSet } from './conditions';
 import { deduplicateSpinKeys } from './spinSystem';
 import { formatUncertainty } from './uncertaintyFormatter';
 
@@ -159,11 +160,35 @@ export function residueValue(residue: ResidueResult | undefined, key: string): F
   return fittedValue(residue, key) ?? fittedValue(residue?.parameters, key) ?? {};
 }
 
-/** Exchange kinetics of the chosen step, ready to show. Residues fitted on their own have their own kinetics. */
+/** The sets of conditions (temperatures, concentrations) of a step; one without a label for most fits. */
+export function stepConditions({ globals, residues }: Pick<SelectedStep, 'globals' | 'residues'>): ConditionSet[] {
+  return conditionSets([globals, ...Object.values(residues).map(r => r.parameters)]);
+}
+
+/** A residue with its values at one set of conditions, by their names without conditions. */
+export function residueAt(residue: ResidueResult | undefined, set: ConditionSet): ResidueResult | undefined {
+  return residue?.parameters ? { ...residue, parameters: atConditions(residue.parameters, set) } : residue;
+}
+
+export function residuesAt(residues: Record<string, ResidueResult>, set: ConditionSet): Record<string, ResidueResult> {
+  return Object.fromEntries(Object.entries(residues).map(([key, residue]) => [key, residueAt(residue, set)!]));
+}
+
+/**
+ * Exchange kinetics of the chosen step, ready to show, for each set of conditions.
+ * Residues fitted on their own have their own kinetics.
+ */
 export function stepKinetics(results: ChemexResults, selectedStep: string, residue?: string) {
-  const { globals, residues } = selectStep(results, selectedStep);
-  const own = residue ? residues[residue] : undefined;
-  const valueOf = (key: string) => fittedValue(globals, key) ?? fittedValue(results.global, key) ?? residueValue(own, key);
+  const step = selectStep(results, selectedStep);
+  const own = residue ? step.residues[residue] : undefined;
+  return stepConditions(step).map(set => ({
+    conditions: set.label,
+    ...kineticsOf(atConditions(step.globals, set), atConditions(results.global, set), residueAt(own, set)),
+  }));
+}
+
+function kineticsOf(globals: Record<string, any>, fallback: Record<string, any>, own: ResidueResult | undefined) {
+  const valueOf = (key: string) => fittedValue(globals, key) ?? fittedValue(fallback, key) ?? residueValue(own, key);
 
   const kex = valueOf('kex_ab');
   const pb = valueOf('pb');
@@ -211,7 +236,7 @@ export function rateFields(residues: Record<string, ResidueResult>): number[] {
   return Array.from(new Set(Object.values(residues).flatMap(r => fieldRates(r).map(rate => rate.field)))).sort((a, b) => a - b);
 }
 
-export type ResidueSortColumn = 'res' | 'csA' | 'csB' | 'dw' | 'redchi' | 'r2' | `r2:${number}`;
+export type ResidueSortColumn = 'res' | 'conditions' | 'csA' | 'csB' | 'dw' | 'redchi' | 'r2' | `r2:${number}`;
 
 export interface ResidueOrder {
   query: string;

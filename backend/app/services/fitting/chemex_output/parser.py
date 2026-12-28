@@ -29,6 +29,7 @@ from .provenance import (
 )
 from .statistics import parse_statistics_toml
 from .statistics_dir import parse_statistics_tree, merge_statistics_collections
+from ..param_canonicalizer import canonicalize
 from ..spin_system import SpinSystemKey
 
 
@@ -84,6 +85,19 @@ def _only_value(sets: dict[str, dict[str, UncertaintyValue]], name: str) -> Opti
     """The parameter if only one set of conditions has it. With several there is no single value."""
     found = [values[name] for values in sets.values() if name in values]
     return found[0] if len(found) == 1 else None
+
+
+def _single_values(params: dict[str, UncertaintyValue]) -> dict[str, UncertaintyValue]:
+    """The parameters of a residue by their bare name, those of several static fields as the last one.
+
+    A parameter with several temperatures or concentrations is left out: none of its
+    values may pass for the one of the whole step. All are under their full names.
+    """
+    sets: dict[str, dict[str, UncertaintyValue]] = {}
+    for full_name, param in params.items():
+        key = canonicalize(full_name)
+        sets.setdefault(key.name, {})[key.conditions] = param
+    return {name: next(iter(found.values())) for name, found in sets.items() if len(found) == 1}
 
 
 def _derive_kinetics(values: dict[str, UncertaintyValue], conditions: str, section: str) -> dict[str, UncertaintyValue]:
@@ -410,12 +424,7 @@ def _extract_step_residues(
         raw_spin0 = raw_parsed.spins[0] if raw_parsed.spins else ""
 
         res_params: dict[str, UncertaintyValue] = {}
-        r2_a = None
-        r2_b = None
-        r1_a = None
-        cs_a = None
-        cs_b = None
-        dw_ab = None
+        single: dict[str, Optional[UncertaintyValue]] = {}
         kinetics: dict[str, Optional[UncertaintyValue]] = {}
         nvarys = 0
 
@@ -443,19 +452,8 @@ def _extract_step_residues(
                             res_params[section] = param
                             if group_name == "fitted":
                                 nvarys += 1
-                            sec_upper = section.upper()
-                            if sec_upper.startswith("R2_A"):
-                                r2_a = param
-                            elif sec_upper.startswith("R2_B"):
-                                r2_b = param
-                            elif sec_upper.startswith("R1_A"):
-                                r1_a = param
-                            elif sec_upper.startswith("CS_A"):
-                                cs_a = param
-                            elif sec_upper.startswith("CS_B"):
-                                cs_b = param
-                            elif sec_upper.startswith("DW_AB"):
-                                dw_ab = param
+
+            single = _single_values(res_params)
 
             # Kinetics at each set of conditions: those of the residue, else the shared ones
             own = _by_conditions(res_params)
@@ -575,12 +573,12 @@ def _extract_step_residues(
             ndata=ndata,
             nvarys=nvarys,
             dof_convention=PER_RESIDUE_DOF_CONVENTION,
-            r2_a=r2_a,
-            r2_b=r2_b,
-            r1_a=r1_a,
-            cs_a=cs_a,
-            cs_b=cs_b,
-            dw_ab=dw_ab,
+            r2_a=single.get("R2_A"),
+            r2_b=single.get("R2_B"),
+            r1_a=single.get("R1_A"),
+            cs_a=single.get("CS_A"),
+            cs_b=single.get("CS_B"),
+            dw_ab=single.get("DW_AB"),
             kex_ab=kinetics.get("KEX_AB"),
             pb=kinetics.get("PB"),
             kab=kinetics.get("KAB"),

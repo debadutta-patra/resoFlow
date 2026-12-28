@@ -1,5 +1,5 @@
 import React from 'react';
-import { residueShifts } from '../../lib/chemexResults';
+import { residueAt, residueShifts } from '../../lib/chemexResults';
 import type { NucleusInfo } from '../../lib/experimentPlugin';
 import type { ParameterConfig } from '../../lib/parameterConfig';
 import { CestProfilePlot } from '../chemex/CestProfilePlot';
@@ -27,14 +27,17 @@ export const CestResultsTab: React.FC<CestResultsTabProps> = ({ picks, parameter
       reportFileName={`cest_${analysis.analysis_uuid}_report.pdf`}
       hasShifts
       isCpmg={() => false}
-      renderProfile={(key, residue) => {
-        const { csA, csB, csC, dw } = residueShifts(residue, picks[key], parameterConfig.residues?.[key]?.cs_a?.value);
+      renderProfile={(key, residue, conditions) => {
+        const shifts = conditions.map(set => ({
+          conditions: set.label,
+          ...residueShifts(residueAt(residue, set), picks[key], parameterConfig.residues?.[key]?.cs_a?.value),
+        }));
         return (
           <div className="space-y-2">
             <ProfileHeading title={labelOf(key)} caption="Ground state CS_A (solid blue), excited state CS_B (dashed red), and normalized I/I₀ profiles">
-              <ShiftChips csA={csA} csB={csB} dw={dw} />
+              <ShiftChips shifts={shifts} />
             </ProfileHeading>
-            <CestProfilePlot experiments={residue?.experiments ?? []} fieldColors={fieldColors} csA={csA} csB={csB} csC={csC} unitLabel={nucleusInfo.unitLabel} />
+            <CestProfilePlot experiments={residue?.experiments ?? []} fieldColors={fieldColors} shifts={shifts} unitLabel={nucleusInfo.unitLabel} />
           </div>
         );
       }}

@@ -26,7 +26,7 @@ from .schema import ArtifactIndexEntry
 
 logger = logging.getLogger(__name__)
 
-REPORT_TEMPLATE_VERSION = "1.2.0"
+REPORT_TEMPLATE_VERSION = "1.3.0"
 MAX_ARTIFACTS_PER_RUN = 8
 
 

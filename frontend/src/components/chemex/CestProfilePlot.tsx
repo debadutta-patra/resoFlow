@@ -11,12 +11,17 @@ import { ResidualPlot } from '../analysis/ResidualPlot';
 interface CestProfilePlotProps {
   experiments: ExchangeExperiment[];
   fieldColors: Record<string, string>;
-  csA?: number | null;
-  csB?: number | null;
-  csC?: number | null;
+  /** The states at each set of conditions; without a label if there is one set only. */
+  shifts: Array<{ conditions: string; csA?: number | null; csB?: number | null; csC?: number | null }>;
   unitLabel?: string;
   /** Narrower margins, for a plot that shares its row with another one. */
   compact?: boolean;
+}
+
+/** A shift that all conditions have in common is drawn once, without their label. */
+function distinct(shifts: CestProfilePlotProps['shifts'], state: 'csA' | 'csB' | 'csC') {
+  const found = shifts.flatMap(set => (set[state] != null ? [{ x: set[state], conditions: set.conditions }] : []));
+  return new Set(found.map(f => f.x)).size > 1 ? found : found.slice(0, 1).map(f => ({ ...f, conditions: '' }));
 }
 
 const stateLine = (x: number, color: string, dash?: 'dash' | 'dot') => ({
@@ -24,21 +29,24 @@ const stateLine = (x: number, color: string, dash?: 'dash' | 'dot') => ({
 });
 
 /** CEST profiles of a residue with their fit and the shifts of its states, and the residuals below on the same axis. */
-export const CestProfilePlot: React.FC<CestProfilePlotProps> = ({ experiments, fieldColors, csA, csB, csC, unitLabel, compact = false }) => {
+export const CestProfilePlot: React.FC<CestProfilePlotProps> = ({ experiments, fieldColors, shifts, unitLabel, compact = false }) => {
   const isDark = useTheme().theme === 'dark';
   const margin = compact ? { l: 48, r: 8 } : { l: 60, r: 20 };
   const series = experiments.map((exp, i) => {
     const label = experimentLabel(exp, i);
     return { label, color: fieldColors[label] ?? fieldColorAt(i), measured: exp.exp_points ?? {}, fitted: exp.calc_points ?? exp.fit_curve ?? {} };
   });
+  const [stateA, stateB, stateC] = (['csA', 'csB', 'csC'] as const).map(state => distinct(shifts, state));
+  const labelRows = Math.max(1, stateA.length, stateB.length);
   const xRange = offsetRange(series.flatMap(s => [s.measured, s.fitted]));
 
   /** The labels point away from each other, so that close shifts stay readable. */
-  const stateLabel = (name: string, x: number, other: number | null | undefined, text: string, border: string) => ({
+  const stateLabel = (name: string, { x, conditions }: { x: number; conditions: string }, row: number, other: number | undefined, text: string, border: string) => ({
     x,
     y: 1.02,
+    yshift: 19 * row,
     yref: 'paper' as const,
-    text: `${name}: ${x.toFixed(2)}`,
+    text: `${name}${conditions && ` ${conditions}`}: ${x.toFixed(2)}`,
     showarrow: false,
     xanchor: (other == null ? 'center' : other > x ? 'left' : 'right') as 'center' | 'left' | 'right',
     yanchor: 'bottom' as const,
@@ -58,16 +66,16 @@ export const CestProfilePlot: React.FC<CestProfilePlotProps> = ({ experiments, f
           layout={{
             xaxis: { ...(xRange ? { range: xRange } : { autorange: 'reversed' }) },
             yaxis: { title: 'I / I₀', autorange: true },
-            margin: { ...margin, t: 38, b: 46 },
+            margin: { ...margin, t: 38 + 19 * (labelRows - 1), b: 46 },
             legend: { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.09 },
             shapes: [
-              ...(csA != null ? [stateLine(csA, STATE_A_COLOR)] : []),
-              ...(csB != null ? [stateLine(csB, STATE_B_COLOR, 'dash')] : []),
-              ...(csC != null ? [stateLine(csC, '#10b981', 'dot')] : []),
+              ...stateA.map(s => stateLine(s.x, STATE_A_COLOR)),
+              ...stateB.map(s => stateLine(s.x, STATE_B_COLOR, 'dash')),
+              ...stateC.map(s => stateLine(s.x, '#10b981', 'dot')),
             ],
             annotations: [
-              ...(csA != null ? [stateLabel('CS_A', csA, csB, isDark ? '#93b4ff' : '#1d4ed8', isDark ? '#3b82f6' : '#2563eb')] : []),
-              ...(csB != null ? [stateLabel('CS_B', csB, csA, isDark ? '#fca5a5' : '#b91c1c', isDark ? '#f87171' : '#dc2626')] : []),
+              ...stateA.map((s, i) => stateLabel('CS_A', s, i, stateB[0]?.x, isDark ? '#93b4ff' : '#1d4ed8', isDark ? '#3b82f6' : '#2563eb')),
+              ...stateB.map((s, i) => stateLabel('CS_B', s, i, stateA[0]?.x, isDark ? '#fca5a5' : '#b91c1c', isDark ? '#f87171' : '#dc2626')),
             ],
           }}
           config={{ responsive: true, displayModeBar: 'hover', displaylogo: false, showTips: false }}

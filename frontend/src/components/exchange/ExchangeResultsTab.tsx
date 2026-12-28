@@ -1,5 +1,5 @@
 import React from 'react';
-import { residueShifts } from '../../lib/chemexResults';
+import { residueAt, residueShifts } from '../../lib/chemexResults';
 import { isCpmgExperiment } from '../../lib/exchangeResults';
 import type { NucleusInfo } from '../../lib/experimentPlugin';
 import type { ParameterConfig } from '../../lib/parameterConfig';
@@ -36,22 +36,25 @@ export const ExchangeResultsTab: React.FC<ExchangeResultsTabProps> = ({ picks, r
       reportFileName={`exchange_${analysis.analysis_uuid}_report.pdf`}
       hasShifts
       isCpmg={isCpmgExperiment}
-      renderProfile={(key, residue) => {
-        const { csA, csB, csC, dw } = residueShifts(residue, picks[key], parameterConfig.residues?.[key]?.cs_a?.value);
+      renderProfile={(key, residue, conditions) => {
+        const shifts = conditions.map(set => ({
+          conditions: set.label,
+          ...residueShifts(residueAt(residue, set), picks[key], parameterConfig.residues?.[key]?.cs_a?.value),
+        }));
         const experiments = residue?.experiments ?? [];
         const cest = experiments.filter(e => !isCpmgExperiment(e));
         const cpmg = experiments.filter(isCpmgExperiment);
         const both = cest.length > 0 && cpmg.length > 0;
         return (
           <div className="space-y-2">
-            <ProfileHeading title={labelOf(key)} caption="CEST profile and CPMG dispersion, fitted together with one set of kinetics">
-              <ShiftChips csA={csA} csB={csB} dw={dw} />
+            <ProfileHeading title={labelOf(key)} caption={`CEST profile and CPMG dispersion, fitted together with ${conditions.length > 1 ? 'their own kinetics for each condition' : 'one set of kinetics'}`}>
+              <ShiftChips shifts={shifts} />
             </ProfileHeading>
             <div className={`grid grid-cols-1 gap-3 ${both ? 'md:grid-cols-2' : ''}`}>
               {cest.length > 0 && (
                 <section aria-label="CEST profile" className="min-w-0">
                   <PlotTitle count={cest.length}>CEST</PlotTitle>
-                  <CestProfilePlot experiments={cest} fieldColors={fieldColors} csA={csA} csB={csB} csC={csC} unitLabel={nucleusInfo.unitLabel} compact={both} />
+                  <CestProfilePlot experiments={cest} fieldColors={fieldColors} shifts={shifts} unitLabel={nucleusInfo.unitLabel} compact={both} />
                 </section>
               )}
               {cpmg.length > 0 && (

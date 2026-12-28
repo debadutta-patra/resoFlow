@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
-from app.services.fitting.param_canonicalizer import canonicalize
+from app.services.fitting.param_canonicalizer import canonicalize, find_parameter, unique_names
 
 logger = logging.getLogger(__name__)
 
@@ -22,6 +22,20 @@ logger = logging.getLogger(__name__)
 def clean_param_name(name: str) -> str:
     """Strip brackets, quotes, and whitespace from parameter names and return its canonical string representation."""
     return str(canonicalize(name))
+
+
+def find_deterministic_value(raw_name: str, values: Dict[str, float]) -> Optional[float]:
+    """The fitted value of a sampled parameter at the conditions of the samples.
+
+    The files give the residue apart, so its place in a name differs from that in the
+    samples: "DW_AB, T->25.0C, NUC->14N" and "[DW_AB, NUC->14N, T->25.0C]".
+    """
+    clean = clean_param_name(raw_name)
+    for name in (clean, raw_name, clean.lower()):
+        if values.get(name) is not None:
+            return values[name]
+    wanted = canonicalize(raw_name)
+    return next((value for name, value in values.items() if canonicalize(name) == wanted), None)
 
 
 def compute_parameter_summary(
@@ -44,8 +58,8 @@ def compute_parameter_summary(
     p_lower_val = alpha
     p_upper_val = 100.0 - alpha
 
-    for col_idx, raw_name in enumerate(parameter_names):
-        param_name = clean_param_name(raw_name)
+    for col_idx, (raw_name, param_name) in enumerate(zip(parameter_names, unique_names(parameter_names))):
+        det_val = find_deterministic_value(raw_name, deterministic_values)
         col = replicates[:, col_idx]
 
         # Filter out NaNs if any
@@ -75,7 +89,7 @@ def compute_parameter_summary(
                 "asymmetric_lower": None,
                 "asymmetric_upper": None,
                 "is_skewed": False,
-                "deterministic_value": deterministic_values.get(param_name),
+                "deterministic_value": det_val,
                 "bias": None,
             }
             continue
@@ -111,11 +125,6 @@ def compute_parameter_summary(
                 and (asym_lower / asym_upper > 1.35 or asym_upper / asym_lower > 1.35)
             )
         )
-
-        det_val = deterministic_values.get(param_name)
-        if det_val is None:
-            # Check raw name or lowercase name
-            det_val = deterministic_values.get(raw_name) or deterministic_values.get(param_name.lower())
 
         bias = float((det_val - median_val) / std_val) if (det_val is not None and std_val > 1e-15) else None
 
@@ -195,14 +204,7 @@ def compute_parameter_histogram(
     Compute 1D server-side histogram binning with Freedman-Diaconis rule.
     Returns bin edges, bin centers, counts, and statistical markers.
     """
-    clean_target = clean_param_name(target_param).lower()
-    col_idx = None
-
-    for idx, name in enumerate(parameter_names):
-        if clean_param_name(name).lower() == clean_target:
-            col_idx = idx
-            break
-
+    col_idx = find_parameter(target_param, parameter_names)
     if col_idx is None:
         return None
 
@@ -274,18 +276,8 @@ def compute_joint_2d_distribution(
     """
     Compute 2D joint histogram / density grid and correlation for a parameter pair.
     """
-    clean_x = clean_param_name(param_x).lower()
-    clean_y = clean_param_name(param_y).lower()
-
-    idx_x = None
-    idx_y = None
-
-    for idx, name in enumerate(parameter_names):
-        cname = clean_param_name(name).lower()
-        if cname == clean_x:
-            idx_x = idx
-        if cname == clean_y:
-            idx_y = idx
+    idx_x = find_parameter(param_x, parameter_names)
+    idx_y = find_parameter(param_y, parameter_names)
 
     if idx_x is None or idx_y is None:
         return None
@@ -342,8 +334,6 @@ def compute_correlation_matrix(
     n_params = len(parameter_names)
     matrix = [[0.0] * n_params for _ in range(n_params)]
 
-    clean_names = [clean_param_name(p) for p in parameter_names]
-
     for i in range(n_params):
         matrix[i][i] = 1.0
         for j in range(i + 1, n_params):
@@ -364,7 +354,7 @@ def compute_correlation_matrix(
             matrix[j][i] = val
 
     return {
-        "parameters": clean_names,
+        "parameters": unique_names(parameter_names),
         "matrix": matrix,
     }
 
@@ -377,10 +367,8 @@ def propagate_derived_quantities(
     Evaluate derived quantities per replicate sample to preserve exact parameter correlations.
     Calculates k_AB = k_ex * p_B, k_BA = k_ex * (1 - p_B), tau_B = 1 / k_BA (in seconds & ms).
     """
-    clean_map = {clean_param_name(name).upper(): idx for idx, name in enumerate(parameter_names)}
-
-    kex_idx = clean_map.get("KEX_AB")
-    pb_idx = clean_map.get("PB")
+    kex_idx = find_parameter("KEX_AB", parameter_names)
+    pb_idx = find_parameter("PB", parameter_names)
 
     derived: Dict[str, np.ndarray] = {}
 

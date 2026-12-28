@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..fitting.param_canonicalizer import condition_label, varying_conditions
+
 RESOFLOW_VERSION = "2026.12.0"
 
 
@@ -211,6 +213,19 @@ def extract_report_provenance(
 
     # Count local vs global parameters
     n_global_params = 2 if (g_dict.get("kex_ab") is not None and g_dict.get("pb") is not None) else 0
+    shared_at: List[str] = []
+    if g_dict.get("kex_ab") is None and not any(
+        # A residue-specific model: the globals are only the means of its residues
+        name.startswith("kex_ab,") for r in r_dict.values() for name in r.get("parameters", {})
+    ):
+        # Several temperatures or concentrations: "kex_ab, t->25.0c"
+        sets = [name.partition(", ")[2] for name in g_dict if name.startswith("kex_ab, ") and not name.endswith("_err")]
+        shared_at = [c for c in sets if g_dict.get(f"pb, {c}") is not None]
+        n_global_params = 2 * len(shared_at)
+    varying = varying_conditions(f"KEX_AB, {c}" for c in shared_at)
+    shared_text = "k_ex, p_b" + (
+        f" at {' and '.join(condition_label(c, varying) for c in shared_at)}" if shared_at else ""
+    )
     n_local_params_total = max(0, nvarys_global - n_global_params)
     dof_global = max(1, ndata_global - nvarys_global) if ndata_global > 0 else 1
 
@@ -286,7 +301,7 @@ def extract_report_provenance(
         reconciliation = (
             f"Global DOF = {dof_global} (N_points={ndata_global} − N_local={n_local_params_total} − N_global={n_global_params}). "
             f"Sum of per-residue DOF = {sum_res_dof}. The difference of {sum_res_dof - dof_global} corresponds to the "
-            f"{n_global_params} globally shared exchange parameters (k_ex, p_b)."
+            f"{n_global_params} globally shared exchange parameters ({shared_text})."
         )
         chemex_ver = chemex_version or "2026.9.2"
         chemex_digest = chemex_image_digest or "sha256:unavailable"
