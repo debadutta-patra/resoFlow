@@ -2,13 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
-import { useTheme } from '../context/ThemeContext';
-import nmrSpectraDark from '../assets/nmr_spectra_dark.webp';
-import nmrSpectraLight from '../assets/nmr_spectra_light.webp';
 import { 
   ArrowLeft, 
   Save, 
-  Activity, 
   Info,
   Folder,
   X,
@@ -19,8 +15,22 @@ import {
   CircleDashed,
   AlertCircle,
   Trash2,
-  Box
 } from 'lucide-react';
+import {
+  analysisIconFor,
+  CestProfileIcon,
+  CombinedExchangeIcon,
+  CpmgDispersionIcon,
+  FidProcessingIcon,
+  FitResultsIcon,
+  HetNoeIcon,
+  IconTile,
+  NmrSpectraIcon,
+  ProteinStructureIcon,
+  R1RelaxationIcon,
+  R2RelaxationIcon,
+  SpectralDensityIcon,
+} from '../components/icons';
 import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
 import FileBrowserModal from '../components/FileBrowserModal';
@@ -75,9 +85,6 @@ const ProjectDetails: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   useAuth();
-  const { theme } = useTheme();
-  const isDarkTheme = theme === 'dark';
-  const nmrSpectraIcon = isDarkTheme ? nmrSpectraDark : nmrSpectraLight;
 
   const [project, setProject] = useState<Project | null>(null);
   usePageTitle(project?.name);
@@ -370,21 +377,21 @@ const ProjectDetails: React.FC = () => {
                   onClick={() => selectTab('spectra')}
                   className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'spectra' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
-                    <img src={nmrSpectraIcon} className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg shadow-sm border border-slate-200 dark:border-slate-700 mr-2" alt="" />
+                    <NmrSpectraIcon className="w-4 h-4 mr-2 shrink-0" />
                     Spectra
                 </button>
                 <button 
                   onClick={() => selectTab('analysis')}
                   className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'analysis' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
-                    <Activity className="w-4 h-4 mr-2" />
+                    <FitResultsIcon className="w-4 h-4 mr-2 shrink-0" />
                     Analysis
                 </button>
                 <button 
                   onClick={() => navigate(`/projects/${projectUuid}/structure`)}
                   className={`flex items-center px-6 py-4 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${activeTab === 'structure' ? 'border-blue-500 dark:border-indigo-500 text-blue-700 dark:text-indigo-500 bg-blue-50/50 dark:bg-indigo-900/20' : 'border-transparent text-slate-900 dark:text-slate-200 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'}`}
                 >
-                    <Box className="w-4 h-4 mr-2" />
+                    <ProteinStructureIcon className="w-4 h-4 mr-2 shrink-0" />
                     Structure
                 </button>
             </div>
@@ -505,7 +512,7 @@ const ProjectDetails: React.FC = () => {
                                 to={`/projects/${projectUuid}/processing`}
                                 className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-200 text-sm font-medium rounded-lg transition-colors flex items-center shadow-sm"
                               >
-                                <Settings className="w-4 h-4 mr-2" />
+                                <FidProcessingIcon className="w-4 h-4 mr-2 shrink-0" />
                                 Process Raw Data
                               </Link>
                             )}
@@ -528,9 +535,11 @@ const ProjectDetails: React.FC = () => {
                                 to={`/projects/${project.project_uuid}/spectra/${spectrum.spectrum_uuid}`}
                                 className="flex-1 min-w-0 flex items-start gap-4 group cursor-pointer"
                               >
-                                <div className="flex-shrink-0 p-2 bg-slate-100 dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 group-hover:border-blue-300 dark:group-hover:border-indigo-700 transition-colors">
-                                  <img src={nmrSpectraIcon} className="w-14 h-14 min-w-[56px] aspect-square object-cover rounded-lg" alt="" />
-                                </div>
+                                <IconTile
+                                  icon={NmrSpectraIcon}
+                                  size="lg"
+                                  className="group-hover:border-blue-300 dark:group-hover:border-indigo-700 transition-colors"
+                                />
                                 <div className="flex-1 min-w-0 space-y-2">
                                   <div className="flex items-center flex-wrap gap-2">
                                     <h4 className="text-sm font-bold font-mono text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-indigo-400 transition-colors break-words" title={spectrum.name}>
@@ -574,7 +583,7 @@ const ProjectDetails: React.FC = () => {
                           ))
                         ) : (
                           <div className="col-span-full py-8 text-center border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
-                            <img src={nmrSpectraIcon} className="w-20 h-20 min-w-[80px] aspect-square object-cover mx-auto mb-4 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700" alt="" />
+                            <IconTile icon={NmrSpectraIcon} size="xl" className="mx-auto mb-4" />
                             <p className="text-sm text-slate-900 dark:text-slate-200">No spectra added yet.</p>
                             <button
                               onClick={() => setIsFileBrowserOpen(true)}
@@ -610,9 +619,11 @@ const ProjectDetails: React.FC = () => {
                                         className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-5 shadow-sm flex items-center justify-between transition-all hover:shadow-md hover:border-blue-200 dark:hover:border-indigo-800 cursor-pointer group"
                                     >
                                         <div className="flex items-center space-x-4">
-                                            <div className="p-3 bg-blue-50 dark:bg-indigo-900/40 rounded-xl group-hover:bg-blue-100 dark:group-hover:bg-indigo-900/60 transition-colors">
-                                                <Activity className="w-6 h-6 text-blue-700 dark:text-indigo-500" />
-                                            </div>
+                                            <IconTile
+                                              icon={analysisIconFor(analysis.analysis_type)}
+                                              size="md"
+                                              className="group-hover:border-blue-300 dark:group-hover:border-indigo-700 transition-colors"
+                                            />
                                             <div>
                                                 <h4 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-indigo-400 transition-colors">
                                                     {analysis.name}
@@ -651,7 +662,7 @@ const ProjectDetails: React.FC = () => {
                                 ))
                             ) : (
                                 <div className="py-12 text-center border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-lg">
-                                    <Activity className="w-12 h-12 mx-auto text-slate-900 dark:text-slate-200 mb-4" />
+                                    <IconTile icon={FitResultsIcon} size="xl" className="mx-auto mb-4" />
                                     <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">No analyses yet</h3>
                                     <p className="text-slate-900 dark:text-slate-200 text-sm mb-6 max-w-sm mx-auto">
                                         Start your first relaxation analysis by selecting the type and project spectra.
@@ -722,61 +733,68 @@ const ProjectDetails: React.FC = () => {
               
               <div>
                 <label className="block text-sm font-medium text-slate-900 dark:text-slate-200 mb-2">Analysis Type</label>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <button
                     type="button"
                     onClick={() => setNewAnalysisData({...newAnalysisData, type: 'R1'})}
-                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R1' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1.5 ${newAnalysisData.type === 'R1' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
                   >
-                    <span className="font-bold text-base">R1</span>
+                    <IconTile icon={R1RelaxationIcon} size="sm" />
+                    <span className="font-bold text-base leading-tight">R1</span>
                     <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">T1 Relaxation</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNewAnalysisData({...newAnalysisData, type: 'R2'})}
-                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'R2' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1.5 ${newAnalysisData.type === 'R2' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
                   >
-                    <span className="font-bold text-base">R2</span>
+                    <IconTile icon={R2RelaxationIcon} size="sm" />
+                    <span className="font-bold text-base leading-tight">R2</span>
                     <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">T2 Relaxation</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNewAnalysisData({...newAnalysisData, type: 'hetNOE'})}
-                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'hetNOE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1.5 ${newAnalysisData.type === 'hetNOE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
                   >
-                    <span className="font-bold text-base">Noe</span>
+                    <IconTile icon={HetNoeIcon} size="sm" />
+                    <span className="font-bold text-base leading-tight">Noe</span>
                     <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">hetNOE Ratio</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNewAnalysisData({...newAnalysisData, type: 'SDM'})}
-                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'SDM' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1.5 ${newAnalysisData.type === 'SDM' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
                   >
-                    <span className="font-bold text-base">SDM</span>
+                    <IconTile icon={SpectralDensityIcon} size="sm" />
+                    <span className="font-bold text-base leading-tight">SDM</span>
                     <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Spectral Density</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNewAnalysisData({...newAnalysisData, type: '15N-CEST'})}
-                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === '15N-CEST' || newAnalysisData.type === 'CEST' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1.5 ${newAnalysisData.type === '15N-CEST' || newAnalysisData.type === 'CEST' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
                   >
-                    <span className="font-bold text-base">CEST</span>
+                    <IconTile icon={CestProfileIcon} size="sm" />
+                    <span className="font-bold text-base leading-tight">CEST</span>
                     <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">15N-CEST</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNewAnalysisData({...newAnalysisData, type: 'CPMG'})}
-                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'CPMG' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1.5 ${newAnalysisData.type === 'CPMG' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
                   >
-                    <span className="font-bold text-base">CPMG</span>
+                    <IconTile icon={CpmgDispersionIcon} size="sm" />
+                    <span className="font-bold text-base leading-tight">CPMG</span>
                     <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">CPMG</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setNewAnalysisData({...newAnalysisData, type: 'EXCHANGE'})}
-                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center ${newAnalysisData.type === 'EXCHANGE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
+                    className={`px-3 py-3 rounded-xl border-2 transition-all flex flex-col items-center justify-center gap-1.5 ${newAnalysisData.type === 'EXCHANGE' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-500' : 'border-slate-100 dark:border-slate-700 text-slate-900 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-600'}`}
                   >
-                    <span className="font-bold text-base">Exchange</span>
+                    <IconTile icon={CombinedExchangeIcon} size="sm" />
+                    <span className="font-bold text-base leading-tight">Exchange</span>
                     <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">Combined</span>
                   </button>
                 </div>

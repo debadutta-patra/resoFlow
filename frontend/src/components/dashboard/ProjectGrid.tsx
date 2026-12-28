@@ -14,9 +14,9 @@ import {
   Loader2, 
   XCircle, 
   Clock, 
-  Layers, 
-  Sparkles
+  Layers,
 } from 'lucide-react';
+import { ResoFlowLogo } from '../icons';
 import api from '../../services/api';
 
 export interface EnrichedProject {
@@ -138,8 +138,8 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
     return (
       <div className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 p-8 transition-colors">
         <div className="max-w-2xl mx-auto text-center space-y-6">
-          <div className="w-16 h-16 rounded-2xl bg-blue-50 dark:bg-indigo-950/60 border border-blue-100 dark:border-indigo-900/60 flex items-center justify-center mx-auto text-blue-700 dark:text-indigo-500 shadow-sm">
-            <Sparkles className="w-8 h-8" />
+          <div className="w-16 h-16 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-2.5 mx-auto shadow-sm">
+            <ResoFlowLogo className="w-full h-full" />
           </div>
 
           <div>

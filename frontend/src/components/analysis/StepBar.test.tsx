@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { type Step, StepBar } from './StepBar';
+import { type Step, StepBar, StepIcon } from './StepBar';
+import { MethodsPipelineIcon } from '../icons';
 
 afterEach(cleanup);
 
@@ -23,4 +24,9 @@ it('names the steps, the open one, and what each of them says', () => {
   fireEvent.click(button('Methods'));
   expect(open).toHaveBeenLastCalledWith('b');
   expect(button('Results').disabled).toBe(true);
+});
+
+it('renders StepIcon as a decorative svg tile', () => {
+  const { container } = render(<StepIcon icon={MethodsPipelineIcon} />);
+  expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
 });

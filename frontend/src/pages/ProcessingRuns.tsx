@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { FidProcessingIcon, IconTile } from '../components/icons';
 import { usePageTitle } from '../hooks/usePageTitle';
 import api from '../services/api';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal';
@@ -80,6 +81,7 @@ const ProcessingRuns: React.FC = () => {
 
       {runs?.length === 0 && (
         <div className="py-12 text-center border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-slate-200">
+          <IconTile icon={FidProcessingIcon} size="xl" className="mx-auto mb-3" />
           Nothing processed yet. Start with the folder of a pseudo-3D experiment.
         </div>
       )}
@@ -87,6 +89,7 @@ const ProcessingRuns: React.FC = () => {
         <ul className="divide-y divide-slate-200 dark:divide-slate-700/80 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm">
           {runs.map((run) => (
             <li key={run.run_uuid} className="flex items-center gap-4 px-5 py-4 hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
+              <IconTile icon={FidProcessingIcon} size="sm" />
               <div className="flex-1 min-w-0">
                 <Link
                   to={`/projects/${projectUuid}/processing/${run.run_uuid}`}

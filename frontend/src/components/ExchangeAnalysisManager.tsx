@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Activity, Sliders } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { CestProfileIcon, CpmgDispersionIcon, IconTile } from './icons';
 import { useOptionalUserRuns } from '../context/RunsContext';
 import { useChemexSteps } from '../hooks/useChemexSteps';
 import { useExchangeSetup } from '../hooks/useExchangeSetup';
@@ -770,7 +770,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             />
           ) : (
             <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-center">
-              <Activity className="w-12 h-12 text-slate-900 dark:text-slate-200 mb-3" />
+              <IconTile icon={CestProfileIcon} size="xl" className="mb-3" />
               <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">No CEST Profiles Available</h4>
               <p className="text-xs text-slate-900 dark:text-slate-200 mt-1 max-w-sm">
                 Select CEST spectra in the Experiments tab and click "Generate Experiment Files" to populate the Pick CEST interactive view.
@@ -810,7 +810,7 @@ export const ExchangeAnalysisManager: React.FC<ExchangeAnalysisManagerProps> = (
             />
           ) : (
             <div className="flex flex-col items-center justify-center p-12 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-center">
-              <Sliders className="w-12 h-12 text-slate-900 dark:text-slate-200 mb-3" />
+              <IconTile icon={CpmgDispersionIcon} size="xl" className="mb-3" />
               <h4 className="text-sm font-bold text-slate-900 dark:text-slate-200">No CPMG Dispersion Profiles Available</h4>
               <p className="text-xs text-slate-900 dark:text-slate-200 mt-1 max-w-sm">
                 Select CPMG spectra in the Experiments tab and click "Generate Experiment Files" to inspect dispersion curves and seed Δω.

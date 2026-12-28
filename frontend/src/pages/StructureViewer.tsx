@@ -6,6 +6,7 @@ import React from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { ArrowLeft } from 'lucide-react';
+import { IconTile, ProteinStructureIcon } from '../components/icons';
 import { useAuth } from '../context/AuthContext';
 import StructureViewer from '../components/structure/StructureViewer';
 
@@ -33,9 +34,12 @@ const StructureViewerPage: React.FC = () => {
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <div className="flex items-baseline gap-3 min-w-0">
-              <h1 className="text-base font-bold text-slate-900 dark:text-white">Structure Viewer</h1>
-              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">Map NMR metrics onto protein structures</p>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <IconTile icon={ProteinStructureIcon} size="sm" />
+              <div className="flex items-baseline gap-3 min-w-0">
+                <h1 className="text-base font-bold text-slate-900 dark:text-white">Structure Viewer</h1>
+                <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate">Map NMR metrics onto protein structures</p>
+              </div>
             </div>
           </div>
         </div>
