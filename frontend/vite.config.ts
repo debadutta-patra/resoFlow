@@ -21,6 +21,10 @@ export default defineConfig({
     global: 'window',
     'process.env': {},
   },
+  build: {
+    // The licence texts of all packages in the app, which must go with every copy of it.
+    license: { fileName: 'third-party-licenses.txt' },
+  },
   test: {
     setupFiles: './src/testing/setup.ts',
   },

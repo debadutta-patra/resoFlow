@@ -243,7 +243,8 @@ detect_bundled_podman() {
 extract_podman_archive() {
     local archive="$1"
     local target_dir="$2"
-    echo -e "${BLUE}Extracting static Podman from ${archive} to ${target_dir}...${NC}"
+    # The output is the path of the program, so messages go to stderr.
+    echo -e "${BLUE}Extracting static Podman from ${archive} to ${target_dir}...${NC}" >&2
     mkdir -p "${target_dir}"
     tar -xzf "${archive}" -C "${target_dir}"
 
@@ -383,6 +384,13 @@ elif ! command -v podman > /dev/null 2>&1; then
         fi
     else
         echo -e "${RED}Error: 'podman' is not installed or not in PATH.${NC}" >&2
+        for manager in "apt-get:sudo apt-get install -y podman" "dnf:sudo dnf install -y podman" \
+            "zypper:sudo zypper install -y podman" "pacman:sudo pacman -S podman"; do
+            if [ "${OS_TYPE}" != "Darwin" ] && command -v "${manager%%:*}" > /dev/null 2>&1; then
+                echo -e "${YELLOW}Install it with: ${manager#*:}${NC}" >&2
+                break
+            fi
+        done
         echo -e "${YELLOW}You can point to a static binary or archive using: ./deploy/install.sh --podman /path/to/podman${NC}" >&2
         if [ "${OS_TYPE}" = "Darwin" ]; then
             echo -e "${YELLOW}On macOS, install via Homebrew: brew install podman${NC}" >&2
@@ -676,7 +684,8 @@ fi
 
 # Verify required container images are present locally
 MISSING_IMAGES=()
-for img in "localhost/resoflow-api:latest" "localhost/resoflow-worker:latest" "localhost/resoflow-web:latest"; do
+for img in "localhost/resoflow-api:latest" "localhost/resoflow-worker:latest" \
+    "localhost/resoflow-web:latest" "localhost/resoflow-chemex:latest"; do
     if ! "${PODMAN_BIN}" image exists "${img}" 2>/dev/null; then
         MISSING_IMAGES+=("${img}")
     fi
@@ -692,7 +701,8 @@ if [ ${#MISSING_IMAGES[@]} -gt 0 ]; then
     if [ -f "${BUILD_SCRIPT}" ]; then
         DO_BUILD="true"
         if [ "$IS_TTY" = true ] && [ "$NON_INTERACTIVE" = false ]; then
-            read -r -p "Build missing container images now using ./containers/build.sh? [Y/n]: " input_build
+            echo -e "The installer can download what they need (a few GB) and build them. This takes a while."
+            read -r -p "Download and build them now? [Y/n]: " input_build
             case "${input_build}" in
                 [nN]|[nN][oO])
                     DO_BUILD="false"
@@ -704,7 +714,11 @@ if [ ${#MISSING_IMAGES[@]} -gt 0 ]; then
         fi
         if [ "${DO_BUILD}" = "true" ]; then
             echo -e "\n${BLUE}Building container images via ${BUILD_SCRIPT}...${NC}"
-            PODMAN_BIN="${PODMAN_BIN}" "${BUILD_SCRIPT}" --keep "${KEEP_IMAGES}"
+            if ! PODMAN_BIN="${PODMAN_BIN}" "${BUILD_SCRIPT}" --keep "${KEEP_IMAGES}"; then
+                echo -e "${RED}Error: the container images could not be built. Nothing was installed or changed.${NC}" >&2
+                echo -e "Check the internet connection and run the installer again: finished steps are not repeated." >&2
+                exit 1
+            fi
             echo -e "${GREEN}✓ Container images built successfully.${NC}"
         else
             echo -e "${RED}Error: Cannot start resoFlow without required container images.${NC}" >&2

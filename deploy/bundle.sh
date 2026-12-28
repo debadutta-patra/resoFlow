@@ -2,7 +2,9 @@
 set -euo pipefail
 
 # resoFlow Offline Distribution Bundle Generator
-# Packages all container images, quadlet units, and installation scripts into a self-contained archive.
+# Packages all container images, quadlet units, and installation scripts into a self-contained archive,
+# for your own machines without internet access. It is not published: elsewhere, the installer
+# downloads and builds everything itself.
 
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -20,7 +22,8 @@ BUNDLE_NAME="resoflow-${VERSION}-offline-bundle"
 BUNDLE_DIR="${DIST_DIR}/${BUNDLE_NAME}"
 ARCHIVE_PATH="${DIST_DIR}/${BUNDLE_NAME}.tar.gz"
 
-# Pinned podman-static version for consistent behavior across installations
+# Pinned podman-static version for consistent behavior across installations.
+# After changing it, run scripts/licenses/collect.py.
 PODMAN_STATIC_VER="5.8.4"
 
 echo -e "${BLUE}${BOLD}======================================================${NC}"
@@ -44,8 +47,9 @@ cp -f "${SCRIPT_DIR}/uninstall.sh" "${BUNDLE_DIR}/uninstall.sh"
 # post-install use; both must travel with the bundle.
 cp -f "${SCRIPT_DIR}/lib/"* "${BUNDLE_DIR}/lib/"
 cp -f "${SCRIPT_DIR}/browse-roots.sh" "${BUNDLE_DIR}/browse-roots.sh"
-# Whoever gets a copy of Redis or PostgreSQL must get its licence too, and their images have none.
+# The licences of the programs in the bundle ask for their texts to go with every copy.
 cp -R "${SCRIPT_DIR}/licenses" "${BUNDLE_DIR}/licenses"
+cp -f "${REPO_ROOT}/LICENSE" "${BUNDLE_DIR}/LICENSE"
 cp -f "${SCRIPT_DIR}/resoflow-ctl.sh" "${BUNDLE_DIR}/resoflow-ctl.sh"
 chmod +x "${BUNDLE_DIR}/install.sh" "${BUNDLE_DIR}/uninstall.sh" "${BUNDLE_DIR}/backup.sh" "${BUNDLE_DIR}/browse-roots.sh" "${BUNDLE_DIR}/resoflow-ctl.sh" "${BUNDLE_DIR}/macos/resoflow-service.sh" 2>/dev/null || true
 
@@ -142,9 +146,11 @@ To remove all services, configuration, and delete project data/databases:
 
 ## Third-Party Licences
 
-This bundle contains Redis 7.4, which is used under the Redis Source Available License 2.0 (RSALv2) or the Server Side Public License v1 (SSPLv1), at your choice. Parts of it remain under the BSD-3-Clause License. The full texts are in `licenses/redis/`.
+resoFlow is under the GNU General Public License, version 3 or later (`LICENSE`). The licences of the other programs in this bundle, and where their source code is, are in `licenses/`; start with `licenses/README.md`. Keep that folder with the bundle.
 
-It also contains PostgreSQL 16, under the PostgreSQL License. The text is in `licenses/postgresql/`.
+This bundle is meant for the machines of whoever made it, not for passing on: that would also oblige you to supply the source code of the programs under the GPL. Others can install resoFlow from https://github.com/debadutta-patra/resoFlow; the installer downloads the rest.
+
+Redis 7.4 is not under an open-source licence: it is used under the Redis Source Available License 2.0 (RSALv2) or the Server Side Public License v1 (SSPLv1), at your choice.
 EOF
 
 # 4. Source image references
@@ -175,6 +181,14 @@ IMAGES_TO_SAVE=(
     "docker.io/library/postgres:16-alpine"
     "docker.io/library/redis:7-alpine"
 )
+
+# What is in each image, with its licence and source. Read from the images, so it always fits.
+mkdir -p "${BUNDLE_DIR}/licenses/images"
+for image in "${IMAGES_TO_SAVE[@]}"; do
+    name="${image##*/}"
+    bash "${REPO_ROOT}/scripts/licenses/list_image.sh" "${image}" > "${BUNDLE_DIR}/licenses/images/${name%%:*}.md"
+done
+echo -e "${GREEN}✓ Licences and sources listed (licenses/).${NC}"
 
 echo "  Saving images: ${IMAGES_TO_SAVE[*]}"
 # Without --multi-image-archive podman saves only the first image, under all these names.

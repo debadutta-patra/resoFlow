@@ -50,7 +50,7 @@ For scripted/unattended installs on any platform, pass CLI flags:
 ## What the installer does
 
 1. **Pre-flight checks** — verifies `podman` is available (or resolves the static binary / bundled archive), initializes `podman machine` on macOS, and verifies `systemd` on Linux/WSL.
-2. **Loads offline images**, if run from an offline bundle (an adjacent `images/` directory with image tarballs).
+2. **Gets the images**: from the `images/` folder if run from an offline bundle. Otherwise it downloads what is needed and builds the missing ones with `./containers/build.sh`; it asks first, unless run with `-y`. If that fails, nothing is installed or changed.
 3. **Generates secrets** on first run: a Postgres password and the JWT `SECRET_KEY`, written to `~/.config/resoflow/resoflow.env` (`chmod 600`). Re-running the installer preserves those secrets — but it re-prompts from built-in defaults rather than your current settings, so see [Updating resoFlow](updating.md) before re-running it against a live install.
 4. **Installs service definitions**:
    - **Linux / WSL 2**: Installs Podman 5.x Quadlets (`~/.config/containers/systemd/`) or customized systemd user units (`~/.config/systemd/user/`) invoking the resolved Podman binary.

@@ -21,6 +21,10 @@ ENV CARGO_NET_RETRY=10
 RUN cargo build --release --locked -p spex-server && install -D target/release/spex-server /out/spex-server \
     && install -m 644 -D LICENSE* -t /out/licenses/
 
+# The licence texts of the Rust packages in the program.
+COPY containers/spex-licenses.sh /usr/local/bin/spex-licenses
+RUN sh /usr/local/bin/spex-licenses > /out/licenses/THIRD-PARTY.txt
+
 FROM scratch
 ARG SPEX_COMMIT
 LABEL io.resoflow.managed="true" \

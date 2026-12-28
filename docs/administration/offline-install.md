@@ -1,17 +1,21 @@
 # Offline and air-gapped install
 
-resoFlow has no image registry: images are always local (`localhost/...`) and the service units are set to `Pull=never`. For a lab machine without internet access, build a self-contained bundle on a connected machine and copy it over.
+On a machine with internet access you do not need this page: [the installer](install-linux.md) downloads and builds everything itself. For a lab machine without it, make a bundle on a connected machine and copy it over.
 
 ## Building the bundle
-
-For an air-gapped lab machine, build a self-contained offline bundle on a connected machine instead:
 
 ```bash
 ./containers/build.sh          # bundle.sh does not build for you
 ./deploy/bundle.sh [version]
 ```
 
-This produces `dist/resoflow-<version>-offline-bundle.tar.gz`, containing the pre-built images (`podman save`d as tarballs, including `postgres:16-alpine` and `redis:7-alpine`), a pinned standalone static Podman release (`5.8.4` for Linux `amd64`/`arm64`), systemd and Quadlet units, `install.sh`/`uninstall.sh`, the licence texts of Redis and PostgreSQL (`licenses/`), and a generated `INSTALL.md`. Copy that archive to the target host, extract it, and run `./install.sh` from inside — the installer auto-detects and `podman load`s any image tarballs found under its own `images/` directory, and can automatically extract and configure the bundled static Podman if Podman is missing or outdated on the host.
+This produces `dist/resoflow-<version>-offline-bundle.tar.gz`, containing the pre-built images (`podman save`d as tarballs, including `postgres:16-alpine` and `redis:7-alpine`), a pinned standalone static Podman release (`5.8.4` for Linux `amd64`/`arm64`), systemd and Quadlet units, `install.sh`/`uninstall.sh`, the licences and source addresses of everything in it (`licenses/`), and a generated `INSTALL.md`. Copy that archive to the target host, extract it, and run `./install.sh` from inside — the installer auto-detects and `podman load`s any image tarballs found under its own `images/` directory, and can automatically extract and configure the bundled static Podman if Podman is missing or outdated on the host.
+
+## Keep it on your own machines
+
+A bundle is meant for the machines of your own group. It contains programs of other projects, and giving copies to others brings duties, such as supplying the source code of those under the GPL. Point others to the [repository](https://github.com/debadutta-patra/resoFlow) instead: the installer downloads and builds everything on their machine.
+
+The bundle has the licence texts of these programs and the addresses of their source code in `licenses/`; `licenses/README.md` says what is where.
 
 ## Using a static Podman binary
 

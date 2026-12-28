@@ -25,15 +25,7 @@ podman system migrate
 
 ## Install
 
-1. Build the container images from the repository root:
-
-    ```bash
-    ./containers/build.sh
-    ```
-
-    This builds five images: `resoflow-base`, `resoflow-api`, `resoflow-worker`, `resoflow-chemex` and `resoflow-web`.
-
-2. Run the installer and accept the defaults when prompted:
+1. Run the installer from the repository root and accept the defaults when prompted:
 
     ```bash
     ./deploy/install.sh
@@ -41,7 +33,9 @@ podman system migrate
 
     The installer asks for a web port (default `8080`), a data directory (default `~/.local/share/resoflow/projects`), extra directories the file browser may reach, and an administrator account. Create the administrator account now.
 
-3. Open `http://127.0.0.1:8080` and sign in with the administrator account.
+    The first time, it also offers to download and build the container images. This needs an internet connection and takes a while.
+
+2. Open `http://127.0.0.1:8080` and sign in with the administrator account.
 
 !!! example "Screenshot placeholder · `install-first-login`"
     The resoFlow sign-in page in a browser at `http://127.0.0.1:8080`.

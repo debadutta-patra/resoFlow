@@ -27,13 +27,12 @@ The full documentation is at **<https://debadutta-patra.github.io/resoFlow/>**.
 
 ## Quick install (Linux)
 
-Requirements: rootless Podman 3.4 or later, `curl`, `openssl`, and about 2–3 GB of disk for the images. On macOS and Windows (WSL 2) read [Requirements](https://debadutta-patra.github.io/resoFlow/administration/requirements/) first; for an isolated machine use the [offline bundle](https://debadutta-patra.github.io/resoFlow/administration/offline-install/).
+Requirements: rootless Podman 3.4 or later, `curl`, `openssl`, and about 2–3 GB of disk for the images. On macOS and Windows (WSL 2) read [Requirements](https://debadutta-patra.github.io/resoFlow/administration/requirements/) first; for a machine without internet access make an [offline bundle](https://debadutta-patra.github.io/resoFlow/administration/offline-install/).
 
 ```bash
 grep "^$USER:" /etc/subuid                 # rootless Podman needs a subuid range
 systemctl --user is-system-running         # "running" or "degraded" is fine
-./containers/build.sh                      # builds the images locally
-./deploy/install.sh                        # prompts, then starts the pod
+./deploy/install.sh                        # prompts, downloads and builds what is missing, starts the pod
 resoflow status                            # service, containers, and whether the UI answers
 ```
 

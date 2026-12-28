@@ -245,6 +245,52 @@ def test_nmrpipe_is_built_and_turned_on_only_when_asked_for(machine, tmp_path):
     assert len(builds()) == 1
 
 
+NOTHING_BUILT_YET = """#!/bin/sh
+echo "$@" >> "$HOME/podman.log"
+case "$*" in
+    --version) echo "podman version 5.0.0" ;;
+    "ps "*) echo running ;;
+    "image exists localhost/resoflow-"*) name="${3#*resoflow-}"; [ -e "$HOME/built-${name%%:*}" ] ;;
+    build*)
+        [ -z "$DOWNLOAD_FAILS" ] || exit 1
+        name="${*##*Containerfile.}"; touch "$HOME/built-${name%% *}" ;;
+esac
+"""
+
+
+def test_the_installer_builds_missing_images_itself(machine, tmp_path):
+    (tmp_path / "bin/podman").write_text(NOTHING_BUILT_YET)
+    install = (DEPLOY / "install.sh", "-y", "--skip-admin", "--mode", "systemd")
+    out = machine(*install, check=False, DOWNLOAD_FAILS="1")
+    assert out.returncode == 1 and "Nothing was installed or changed" in out.stderr
+    assert not (machine.home / ".config/resoflow").exists()
+
+    def builds() -> int:
+        log = machine.home / "podman.log"
+        count = sum(line.startswith("build ") for line in log.read_text().splitlines())
+        log.unlink()
+        return count
+
+    builds()
+    _install(machine)
+    assert builds() == 6
+    _install(machine)
+    assert builds() == 0
+    # Each fit runs in this one, so a missing one would show only then.
+    (machine.home / "built-chemex").unlink()
+    _install(machine)
+    assert builds() == 6
+
+
+def test_static_podman_archive_is_unpacked_and_used(machine, tmp_path):
+    archive = tmp_path / "podman-linux-amd64.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(tmp_path / "bin/podman", "podman-linux-amd64/usr/local/bin/podman")
+    env = _install(machine, "--podman", str(archive))
+    unpacked = machine.home / ".local/podman-static/podman-linux-amd64/usr/local/bin/podman"
+    assert env["PODMAN_BIN"].strip('"') == str(unpacked) and unpacked.exists()
+
+
 def test_offline_bundle_asks_for_the_nmrpipe_image(machine, tmp_path):
     (tmp_path / "bin/podman").write_text(NO_NMRPIPE_YET)
     bundle = tmp_path / "bundle/deploy"
@@ -258,7 +304,15 @@ def test_offline_bundle_asks_for_the_nmrpipe_image(machine, tmp_path):
 
 
 # `podman save` as it is: without the option, the other names become names of the first image.
-SAVES_IMAGES = """#!/bin/sh
+# `podman run` answers with the packages of an Alpine or a Debian image.
+PACKS_IMAGES = r"""#!/bin/sh
+case "$*" in
+    "run "*resoflow-web*installed|"run "*postgres*installed|"run "*redis*installed)
+        printf 'P:.deps\n\nP:busybox\nV:1.37\nL:%s\no:busybox\nc:abc123\n' "${APK_LICENCE:-GPL-2.0-only}" ;;
+    "run "*installed) exit 1 ;;
+    "run "*dpkg-query*) echo 'libc6|2.41-12|glibc|2.41-12' ;;
+    "run "*python3*) echo '| ChemEx | 2026.9 | GPL-3.0-or-later | https://pypi.org/project/ChemEx/2026.9/#files |' ;;
+esac
 [ "$1" = save ] || exit 0
 shift
 multi=false
@@ -269,31 +323,68 @@ while :; do
         *) break ;;
     esac
 done
-if [ "$multi" = true ]; then printf '%s\\n' "$@"; else echo "$1"; fi > "$out"
+if [ "$multi" = true ]; then printf '%s\n' "$@"; else echo "$1"; fi > "$out"
 """
 
 
-def test_offline_bundle_holds_every_image_and_the_licences(machine, tmp_path):
-    (tmp_path / "bin/podman").write_text(SAVES_IMAGES)
-    shutil.copytree(DEPLOY, tmp_path / "repo/deploy")  # the bundle goes to repo/dist
-    (tmp_path / "repo/containers").mkdir()
-    shutil.copy(REPO_ROOT / "containers/images.env", tmp_path / "repo/containers")
-    machine(tmp_path / "repo/deploy/bundle.sh", "v1")
-    name = "resoflow-v1-offline-bundle"
-    with tarfile.open(tmp_path / f"repo/dist/{name}.tar.gz") as bundle:
-        packed = bundle.extractfile(f"{name}/images/resoflow-images.tar.gz").read()
-        # Passing Redis and PostgreSQL on requires passing their terms on.
-        guide = bundle.extractfile(f"{name}/INSTALL.md").read().decode()
-        for file in ("redis/LICENSE.txt", "redis/REDISCONTRIBUTIONS.txt", "postgresql/COPYRIGHT"):
-            text = bundle.extractfile(f"{name}/licenses/{file}").read()
-            assert text == (DEPLOY / "licenses" / file).read_bytes()
-            assert f"licenses/{file.split('/')[0]}/" in guide
-    images = gzip.decompress(packed).decode()
+@pytest.fixture()
+def make_bundle(machine, tmp_path):
+    """Make a bundle in a copy of the needed folders; return the output and its files by path."""
+    (tmp_path / "bin/podman").write_text(PACKS_IMAGES)
+    repo = tmp_path / "repo"
+    for folder in ("deploy", "scripts/licenses"):
+        shutil.copytree(REPO_ROOT / folder, repo / folder)
+    (repo / "containers").mkdir()
+    shutil.copy(REPO_ROOT / "containers/images.env", repo / "containers")
+    shutil.copy(REPO_ROOT / "LICENSE", repo)
+
+    def make(**env: str):
+        out = machine(repo / "deploy/bundle.sh", "v1", check=False, **env)
+        name = "resoflow-v1-offline-bundle"
+        if out.returncode:
+            return out, {}
+        with tarfile.open(repo / f"dist/{name}.tar.gz") as bundle:
+            files = {m.name.removeprefix(f"{name}/"): m for m in bundle if m.isfile()}
+            return out, {path: bundle.extractfile(m).read() for path, m in files.items()}
+
+    return make
+
+
+def test_offline_bundle_holds_every_image(make_bundle):
+    _, files = make_bundle()
+    images = gzip.decompress(files["images/resoflow-images.tar.gz"]).decode()
     assert images.split() == [
         *(f"localhost/resoflow-{name}:latest" for name in ("api", "worker", "chemex", "web")),
         "docker.io/library/postgres:16-alpine",
         "docker.io/library/redis:7-alpine",
     ]
+
+
+def test_offline_bundle_holds_the_licences_and_sources(make_bundle):
+    _, files = make_bundle()
+    assert files["LICENSE"] == (REPO_ROOT / "LICENSE").read_bytes()
+    for path in (DEPLOY / "licenses").rglob("*"):
+        if path.is_file():
+            assert files[f"licenses/{path.relative_to(DEPLOY / 'licenses')}"] == path.read_bytes()
+    assert "licenses/README.md" in files["INSTALL.md"].decode()
+    lists = {p: t.decode() for p, t in files.items() if p.startswith("licenses/images/")}
+    assert len(lists) == 6
+    assert "aports/tree/abc123" in lists["licenses/images/redis.md"]
+    assert ".deps" not in lists["licenses/images/redis.md"]
+    assert "snapshot.debian.org/package/glibc/2.41-12/" in lists["licenses/images/resoflow-api.md"]
+    assert "ChemEx" in lists["licenses/images/resoflow-chemex.md"]
+
+    # A new licence in an image must not go unnoticed.
+    out, _ = make_bundle(APK_LICENCE="MIT AND (New-1.0 OR GPL-2.0-only)")
+    assert out.returncode and "no licence text for: New-1.0" in out.stderr
+
+
+def test_collected_licences_are_those_of_the_pinned_versions():
+    """If this fails, run scripts/licenses/collect.py and look at what changed."""
+    pins = (REPO_ROOT / "containers/images.env").read_text() + (DEPLOY / "bundle.sh").read_text()
+    for line in (DEPLOY / "licenses/VERSIONS").read_text().splitlines():
+        if not line.startswith("#"):
+            assert line in pins.replace('"', "").splitlines()
 
 
 def test_build_script_builds_the_other_images_without_nmrpipe(machine, tmp_path):

@@ -9,7 +9,7 @@ description: |
 # When to use / when not to
 
 **Use for:**
-- Preparing a new release (version bump, changelog, images, deploy bundle)
+- Preparing a new release (version bump, changelog, images)
 - Any task that involves coordinating version numbers across the repo
 
 **Do not use for:**
@@ -25,7 +25,7 @@ Read:
 2. `containers/images.env` — pinned base image digests
 3. `containers/build.sh` — image build script
 4. `containers/Containerfile.*` — 5 container definitions
-4. `deploy/bundle.sh` — offline bundle generator
+4. `deploy/bundle.sh` — offline bundle for one's own machines, not published
 5. `deploy/install.sh`, `deploy/uninstall.sh` — installers
 6. `deploy/quadlet/`, `deploy/systemd/`, `deploy/macos/`, `deploy/windows/` — platform units
 7. `backend/pyproject.toml` — backend version
@@ -90,18 +90,18 @@ Verify all 5 images built:
 
 Check `podman images localhost/resoflow-*` shows the new tag and `latest`.
 
-## 5. Generate offline deployment bundle
+## 5. Update the collected licences
+
+If Caddy, Postgres or Redis in `containers/images.env`, or `PODMAN_STATIC_VER` in
+`deploy/bundle.sh`, changed since the last release:
 
 ```bash
-cd deploy
-./bundle.sh <version>   # e.g., ./bundle.sh 0.2.0
+python3 scripts/licenses/collect.py   # then look at the diff of deploy/licenses/
 ```
 
-Produces `dist/resoflow-<version>-offline-bundle.tar.gz` with:
-- All container images (saved + compressed)
-- Quadlet units, systemd templates, macOS/Windows scripts
-- `INSTALL.md` with installation instructions
-- Bundled `podman-static` binaries
+No images and no offline bundle are published: a bundle would mean passing on
+other projects' programs, with the duties of their licences. The installer
+downloads and builds everything on each machine.
 
 ## 6. Verify deploy scripts work
 
@@ -167,15 +167,7 @@ cd frontend && npm run test && npm run build && npm run lint
    git tag -a vX.Y.Z -m "Release vX.Y.Z"
    git push origin main --tags
    ```
-4. Push container images to registry (if not localhost):
-   ```bash
-   # Retag and push to your registry
-   podman tag localhost/resoflow-api:vX.Y.Z your-registry/resoflow-api:vX.Y.Z
-   podman push your-registry/resoflow-api:vX.Y.Z
-   # ... repeat for all 5 images ...
-   ```
-5. Upload the offline bundle to GitHub Releases (or your distribution channel)
-6. Announce / deploy
+4. Announce / deploy (never publish images or the offline bundle)
 
 ---
 
@@ -194,7 +186,6 @@ first and let it tell you what you missed.
 - [ ] `docs/reference/citing.md` — the current release and the BibTeX entry
 - [ ] `CHANGELOG.md` — dated section at top
 - [ ] `containers/images.env` — base image digests current?
-- [ ] `deploy/bundle.sh` — uses `git describe --tags` for version
 
 ---
 
@@ -202,11 +193,9 @@ first and let it tell you what you missed.
 
 | Trap | Location | Why it bites |
 |------|----------|--------------|
-| **Frontend/backend version drift** | `pyproject.toml` vs `package.json` | Deploy bundle tags mismatch; UI shows wrong version |
+| **Frontend/backend version drift** | `pyproject.toml` vs `package.json` | UI shows wrong version |
 | **Forgot to update base image digests** | `images.env` | Builds non-reproducible; security updates missed |
 | **Changelog missing migration notes** | `CHANGELOG.md` | Users don't know about breaking changes |
-| **Bundle generated before images built** | `bundle.sh` order | Bundle misses new images |
-| **Tag pushed before images published** | CI/CD | Users pull tag but images not in registry |
 
 ---
 
@@ -215,12 +204,11 @@ first and let it tell you what you missed.
 - [ ] Version numbers match in `pyproject.toml` and `package.json`
 - [ ] `CHANGELOG.md` has new entry with Added/Changed/Fixed/Migration
 - [ ] `containers/build.sh` completes successfully (5 images)
-- [ ] `deploy/bundle.sh` produces valid `.tar.gz`
 - [ ] All backend tests pass
 - [ ] All frontend tests/lint/build pass
 - [ ] Deploy scripts syntax-check cleanly
 
-**Human takes over for:** tag, push, image publish, bundle upload, announcement.
+**Human takes over for:** tag, push, announcement.
 
 ---
 
@@ -228,6 +216,6 @@ first and let it tell you what you missed.
 
 - `CHANGELOG.md` — format reference
 - `containers/build.sh` — image build process
-- `deploy/bundle.sh` — offline bundle generation
+- `deploy/bundle.sh` — offline bundle for one's own machines, not published
 - `deploy/install.sh` — installer entry point
 - `docs/user-guide.md` — user documentation
