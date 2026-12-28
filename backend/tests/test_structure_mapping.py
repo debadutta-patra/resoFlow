@@ -18,6 +18,7 @@ from app.main import app
 from app.services.results_bundle.ingest import ingest_results
 from app.services.structure.metrics import (
     EXCHANGE_METRICS,
+    _metric_has_data,
     determine_metric_scope,
     get_step_specific_metrics,
 )
@@ -293,6 +294,176 @@ def test_rates_per_field_in_the_api_and_the_exports(test_project_with_structure)
         assert {"r2_a_600.3.csv", "r2_a_600.3.defattr", "r2_a_600.3_bfactor.pdb"} <= names
         assert "r2_a_600.3.defattr" in archive.read("view.cxc").decode()
         assert "/A:1\t10.235700" in archive.read("r2_a_600.3.defattr").decode()
+
+
+CEST_FIXTURE = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "cest_step_grid"
+
+
+def _add_conditions(run_dir, *temperatures, qualifiers="", step_name="STEP1"):
+    """Name the parameters of a step as ChemEx does when experiments give the conditions.
+
+    ChemEx 2026.9.2 qualifies the sections of the residues ("DW_AB, T->25.0C") and the
+    global names ('"KEX_AB, T->25.0C" = ...'), which alone get the concentrations. The
+    values at each further temperature are 1 higher.
+    """
+    for path in (run_dir / step_name / "Parameters").glob("*.toml"):
+        lines = []
+        for n, temperature in enumerate(temperatures):
+            in_global = False
+            for line in path.read_text().splitlines():
+                if line.startswith("["):
+                    name, _, field = line.strip('[]"').partition(", ")
+                    in_global = name == "GLOBAL"
+                    if not in_global:
+                        line = f'["{", ".join(filter(None, [name, f"T->{temperature}C", field]))}"]'
+                elif "=" in line:
+                    key, rest = line.split("=", 1)
+                    value, comment = rest.split("#", 1)
+                    if in_global:
+                        key = f'"{key.strip()}, T->{temperature}C{qualifiers}"'
+                    line = f"{key} = {float(value) + n:.5e} #{comment}"
+                lines.append(line)
+        path.write_text("\n".join(lines) + "\n")
+
+
+def _ingested_step(tmp_path, *temperatures, **kwargs):
+    run_dir = tmp_path / "run"
+    shutil.copytree(CEST_FIXTURE, run_dir)
+    if temperatures:
+        _add_conditions(run_dir, *temperatures, **kwargs)
+    ingest_results(run_dir, analysis_uuid="conditions", analysis_type="CEST")
+    step_data = dict(store.get_summary(run_dir)["steps"]["STEP1"])
+    step_data.pop("statistical_analyses", None)  # not needed here
+    return step_data
+
+
+def _values_of_all_metrics(step_data):
+    """Key -> value of residue 14N, for every metric that has values."""
+    step = StepResult.model_validate(step_data)
+    values = {}
+    for metric in get_step_specific_metrics(step, EXCHANGE_METRICS):
+        found = _get_exchange_metric_values(step_data, metric["key"])
+        # What the catalogue offers and what the mapping finds is the same.
+        assert _metric_has_data(step, metric) == bool(found), metric["key"]
+        if found:
+            assert set(found) == {"14N", "55N", "65N"}
+            values[metric["key"]] = found["14N"][0]
+    return values
+
+
+def test_reduced_chi2_has_values(tmp_path):
+    step_data = _ingested_step(tmp_path)
+    values = _get_exchange_metric_values(step_data, "redchi")
+    assert set(values) == {"14N", "55N", "65N"}
+    for residue, (value, error, scope) in values.items():
+        assert value == step_data["residues"][residue]["chi2_red"] > 0
+        assert error is None
+        assert scope == "per_residue"
+
+
+def test_one_set_of_conditions_keeps_the_keys(tmp_path):
+    """Saved views store the keys, so a temperature must not change them."""
+    plain = _values_of_all_metrics(_ingested_step(tmp_path / "plain"))
+    given = _values_of_all_metrics(_ingested_step(
+        tmp_path / "given", "25.0", qualifiers=", [P]->1.000E-03M, [L]->5.000E-04M"
+    ))
+    assert {"dw_ab", "cs_a", "cs_b", "kex_ab", "pb", "r2_a_600.3", "redchi"} <= set(given)
+    plain.pop("tau_b")  # the parser derives it only from globals without conditions
+    assert given == pytest.approx(plain)
+
+
+def test_each_temperature_of_a_step_has_its_metrics(tmp_path):
+    step_data = _ingested_step(tmp_path, "35.0", "-5.0")
+    values = _values_of_all_metrics(step_data)
+
+    assert values["dw_ab_t35.0"] == pytest.approx(6.36585)
+    assert values["dw_ab_t-5.0"] == pytest.approx(7.36585)
+    assert values["r2_a_600.3_t35.0"] == pytest.approx(10.2357)
+    assert values["r2_a_600.3_t-5.0"] == pytest.approx(11.2357)
+    assert values["kex_ab_t35.0"] == pytest.approx(300)
+    assert values["kex_ab_t-5.0"] == pytest.approx(301)
+    assert not {"dw_ab", "r2_a_600.3", "kex_ab"} & set(values)
+
+    metrics = get_step_specific_metrics(StepResult.model_validate(step_data), EXCHANGE_METRICS)
+    labels = {m["key"]: m["label"] for m in metrics}
+    assert labels["dw_ab_t-5.0"] == "Δω_AB @ -5.0 °C"
+    assert labels["r2_a_600.3_t35.0"] == "R₂ᴬ @ 600.3 MHz, 35.0 °C"
+    # Sorted by temperature, and only the first is the default.
+    assert [m["key"] for m in metrics if m["key"].startswith("dw_ab")] == ["dw_ab_t-5.0", "dw_ab_t35.0"]
+    assert [m["key"] for m in metrics if m["is_default"]] == ["dw_ab_t-5.0"]
+
+
+def test_conditions_that_differ_are_in_the_key():
+    """Only those, and also when one of the experiments does not give the condition."""
+    step = _exchange_step({
+        "DW_AB, T->25.0C, D2O->0.1000": 1.0,
+        "DW_AB, T->25.0C, D2O->0.9000": 2.0,
+        "CS_A, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M": 3.0,
+        "CS_A, T->25.0C, [P]->1.000E+00M, [L]->5.000E-04M": 4.0,
+        "CS_A, T->25.0C, [L]->5.000E-04M": 5.0,
+        "CS_B, SOMETHING->1": 6.0,
+    })
+    metrics = get_step_specific_metrics(step, EXCHANGE_METRICS)
+    found = {
+        m["label"]: (m["key"], values["14N"][0])
+        for m in metrics
+        if (values := _get_exchange_metric_values(step.model_dump(), m["key"]))
+    }
+    assert found == {
+        "Δω_AB @ D₂O 0.1000": ("dw_ab_d2o0.1000", 1.0),
+        "Δω_AB @ D₂O 0.9000": ("dw_ab_d2o0.9000", 2.0),
+        "CS_A": ("cs_a", 5.0),
+        "CS_A @ [P] 0.001 M": ("cs_a_p1.000e-03", 3.0),
+        "CS_A @ [P] 1 M": ("cs_a_p1.000e00", 4.0),
+    }
+
+
+@pytest.mark.parametrize("temperatures, metric_key, value", [
+    ((), "redchi", None),
+    (("25.0",), "dw_ab", 6.36585),
+    (("25.0", "35.0"), "dw_ab_t35.0", 7.36585),
+    (("25.0", "35.0"), "r2_a_600.3_t35.0", 11.2357),
+])
+def test_conditions_and_chi2_in_the_api_and_the_exports(
+    test_project_with_structure, tmp_path, temperatures, metric_key, value
+):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+    run_dir = tmp_path / "proj_mapping" / "cest_fitting" / an_uuid
+    if temperatures:
+        _add_conditions(run_dir, *temperatures)
+        ingest_results(run_dir, analysis_uuid=an_uuid, analysis_type="CEST")
+    if value is None:
+        value = store.get_summary(run_dir)["steps"]["STEP1"]["residues"]["14N"]["chi2_red"]
+    base = f"/api/projects/{proj_uuid}/structure"
+
+    response = client.get(f"{base}/metrics?analysis_uuid={an_uuid}&step=STEP1", headers=headers)
+    assert response.status_code == 200, response.text
+    metrics = {m["key"]: m for m in response.json()["metrics"]}
+    assert metrics[metric_key]["scope"] == "per_residue"
+    if temperatures:
+        # A global keeps its scope with a temperature in its key.
+        assert {m["scope"] for k, m in metrics.items() if k.startswith("kex_ab")} == {"global_shared"}
+    assert sum(m["is_default"] for m in metrics.values()) == 1
+
+    response = client.get(
+        f"{base}/mapping",
+        params={"analysis_uuid": an_uuid, "step": "STEP1", "metric_key": metric_key,
+                "chain": "A", "offset": -13},
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    mapped = {r["nmr_key"]: r for r in response.json()["residues"]}
+    assert mapped["14N"]["status"] == "ok"
+    assert mapped["14N"]["value"] == pytest.approx(value)
+
+    spec = _export_spec(an_uuid)
+    spec["metric"]["name"] = metric_key
+    spec["structure"]["offset"] = -13
+    response = client.post(f"{base}/export/bundle", headers=headers, json={"view_spec": spec})
+    assert response.status_code == 200, response.text
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        assert f"{metric_key}.csv" in archive.namelist()
+        assert f"/A:1\t{value:.6f}" in archive.read(f"{metric_key}.defattr").decode()
 
 
 def test_mapping_endpoint(test_project_with_structure):

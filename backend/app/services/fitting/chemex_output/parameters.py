@@ -17,7 +17,8 @@ from .models import (
     UncertaintyValue,
 )
 
-RE_SECTION = re.compile(r"^\s*\[(?P<section>[^\]]+)\]\s*$")
+# A quoted name may hold brackets: ["KEX_AB, T->25.0C, [P]->1.000E-03M"].
+RE_SECTION = re.compile(r"^\s*\[(?P<section>\"[^\"]+\"|'[^']+'|[^\]]+)\]\s*$")
 RE_KEY_VALUE = re.compile(
     r"^\s*(?P<key>\"[^\"]+\"|'[^']+'|[^\s=]+)\s*=\s*(?P<value>[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?|nan|inf|-inf)(?:\s*#\s*(?P<comment>.*))?$",
     re.IGNORECASE,

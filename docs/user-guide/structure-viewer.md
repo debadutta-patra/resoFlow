@@ -32,6 +32,8 @@ Pick an **Analysis**, **Step**, and **Metric**. The metric list adapts to the an
 | R1 / R2 / hetNOE | fitted rate (hetNOE: ratio) |
 | Spectral density mapping | J(0), J(ω_N), J(0.87ω_H), τ_c, R₁, R₂, hetNOE, σ_NH, R_ex |
 
+If the experiments of a step were measured at several temperatures, concentrations or D₂O fractions, ChemEx fits separate parameters for them. Each then has its own entry, such as *Δω_AB @ 25.0 °C* and *Δω_AB @ 35.0 °C*.
+
 Parameters that are the same for every residue (global kex/pB in a global fit) or held fixed in a step are shown dimmed with an explanation, rather than hidden.
 
 ## Signed versus magnitude

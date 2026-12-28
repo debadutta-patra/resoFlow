@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from ..fitting.chemex_output.models import StepResult, StepResidueModel
+from ..fitting.chemex_output.models import StepResult
 from ..results_bundle import store, is_bundle_valid
 from ..analysis_paths import get_analysis_run_dir
 from ...models import Analysis
@@ -22,6 +22,7 @@ from ...models import Analysis
 # signed: True for Δω (CEST), False for rates, populations, etc.
 # sign_defined: True only for CEST Δω (CPMG Δω sign is undefined)
 # step_specific: True for R2_A/R1_A per B0 field
+# section: the name of the parameter in the ChemEx results, without its conditions
 
 EXCHANGE_METRICS = [
     {
@@ -140,7 +141,7 @@ EXCHANGE_METRICS = [
         "sign_defined": False,
         "is_default": False,
         "step_specific": True,  # per B0 field
-        "section_prefix": "R1_A, B0->",
+        "section": "R1_A",
     },
     {
         "key": "r2_a",
@@ -151,7 +152,7 @@ EXCHANGE_METRICS = [
         "sign_defined": False,
         "is_default": False,
         "step_specific": True,  # per B0 field
-        "section_prefix": "R2_A, B0->",
+        "section": "R2_A",
     },
     {
         "key": "r2_b",
@@ -162,7 +163,7 @@ EXCHANGE_METRICS = [
         "sign_defined": False,
         "is_default": False,
         "step_specific": True,
-        "section_prefix": "R2_B, B0->",
+        "section": "R2_B",
     },
     {
         "key": "redchi",
@@ -298,8 +299,114 @@ SDM_METRICS = [
 ]
 
 
-#: What follows "R2_A, B0->" in a section name such as "R2_A, B0->600.3MHZ".
-_FIELD_SECTION = re.compile(r"(\d+(?:\.\d+)?)MHZ")
+#: One condition in a section name such as "R2_A, T->25.0C, B0->600.3MHZ". ChemEx
+#: writes T, B0, [P], [L] and D2O, in this order, and only those that were given.
+_CONDITION = re.compile(r"(T|B0|\[P\]|\[L\]|D2O)->([-+]?\d+(?:\.\d+)?(?:E[-+]?\d+)?)(?:C|MHZ|M)?")
+
+#: Condition -> its mark in a metric key and its text in a label, in label order.
+_CONDITION_TEXT = {
+    "B0": ("", "{} MHz"),
+    "T": ("t", "{} °C"),
+    "[P]": ("p", "[P] {} M"),
+    "[L]": ("l", "[L] {} M"),
+    "D2O": ("d2o", "D₂O {}"),
+}
+
+
+def _parse_section(section: str) -> Optional[Tuple[str, Dict[str, str]]]:
+    """Name and conditions of a section, or None if it has another qualifier."""
+    name, *qualifiers = [part.strip() for part in section.upper().split(",")]
+    conditions = {}
+    for qualifier in qualifiers:
+        match = _CONDITION.fullmatch(qualifier)
+        if not match:
+            return None
+        conditions[match.group(1)] = match.group(2)
+    return name, conditions
+
+
+def expand_exchange_metrics(
+    base_metrics: List[Dict[str, Any]],
+    sections: Iterable[str],
+    global_names: Iterable[str],
+) -> List[Dict[str, Any]]:
+    """The metrics of one step: every base metric at every set of conditions found.
+
+    This is the only link between a metric key and the results. The catalogue
+    lists what it returns and ``find_exchange_metric`` looks a key up in it, so a
+    metric that is offered always leads to its values. ``section`` (or
+    ``global_key``) of a returned metric is the name as found, never one rebuilt
+    from the key.
+
+    The field of a rate is always in its key ("r2_a_600.3"). Any other condition
+    is added only when it tells two sets of the step apart ("dw_ab_t25.0" and
+    "dw_ab_t35.0"): saved views store the keys without it.
+    """
+    def by_name(names: Iterable[str]) -> Dict[str, List[Tuple[Dict[str, str], str]]]:
+        found: Dict[str, List[Tuple[Dict[str, str], str]]] = {}
+        # The bundle has each global in capitals and in small letters: take one.
+        for raw in {name.upper(): name for name in sorted(names, reverse=True)}.values():
+            parsed = _parse_section(raw)
+            if parsed:
+                found.setdefault(parsed[0], []).append((parsed[1], raw))
+        return found
+
+    per_residue, shared = by_name(sections), by_name(global_names)
+
+    def sets_of(base: Dict[str, Any]) -> List[Tuple[Dict[str, str], str]]:
+        if base.get("global_key"):
+            return shared.get(base["global_key"].upper(), [])
+        return per_residue.get(base.get("section", ""), [])
+
+    # Decided for the whole step, so that the temperature is either in all the
+    # keys and labels or in none.
+    varying = {
+        condition
+        for base in base_metrics
+        for condition in _CONDITION_TEXT
+        if len({conditions.get(condition) for conditions, _ in sets_of(base)}) > 1
+    }
+
+    metrics = []
+    for base in base_metrics:
+        found = sets_of(base)
+        if not found:
+            metrics.append(base)  # filtered later: it has no data
+            continue
+
+        shown = [
+            c for c in _CONDITION_TEXT
+            if c in varying or (c == "B0" and base.get("step_specific"))
+        ]
+        found = sorted(found, key=lambda item: [float(item[0].get(c, "-inf")) for c in shown])
+        for index, (conditions, name) in enumerate(found):
+            metric = base.copy()
+            metric["global_key" if base.get("global_key") else "section"] = name
+            metric["is_default"] = base["is_default"] and index == 0
+            texts = []
+            for condition in shown:
+                value = conditions.get(condition)
+                if value is None:
+                    continue
+                mark, text = _CONDITION_TEXT[condition]
+                # The key is also a file name and part of a link: no "+".
+                metric["key"] += f"_{mark}{value.lower().replace('+', '')}"
+                texts.append(text.format(f"{float(value):g}" if "E" in value else value))
+            if texts:
+                metric["label"] = f"{base['label']} @ {', '.join(texts)}"
+            metrics.append(metric)
+
+    return metrics
+
+
+def find_exchange_metric(step_data: Dict[str, Any], metric_key: str) -> Optional[Dict[str, Any]]:
+    """The metric with this key in a step as stored in the results bundle."""
+    metrics = expand_exchange_metrics(
+        EXCHANGE_METRICS,
+        {s for res in step_data.get("residues", {}).values() for s in res.get("parameters", {})},
+        step_data.get("globals", {}),
+    )
+    return next((m for m in metrics if m["key"] == metric_key), None)
 
 
 def get_base_metrics_for_analysis_type(analysis_type: str) -> List[Dict[str, Any]]:
@@ -317,52 +424,12 @@ def get_base_metrics_for_analysis_type(analysis_type: str) -> List[Dict[str, Any
 
 
 def get_step_specific_metrics(step: StepResult, base_metrics: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Expand step-specific metrics (e.g., R2_A per B0 field) based on actual data."""
-    metrics = []
-    
-    for base in base_metrics:
-        if not base.get("step_specific"):
-            metrics.append(base)
-            continue
-        
-        # Step-specific: find all matching sections in step data
-        prefix = base.get("section_prefix", "")
-        if not prefix:
-            metrics.append(base)
-            continue
-        
-        # Section names come from step.parameters (fitted/fixed/constrained) and
-        # from the parameters of each residue.
-        section_names = set()
-        if step.parameters:
-            for group in (step.parameters.fitted, step.parameters.fixed, step.parameters.constrained):
-                section_names.update(group)
-        for res_model in step.residues.values():
-            section_names.update(res_model.parameters)
-
-        # Field as written in the section -> the section itself. The name is kept
-        # as found, never rebuilt: the field may have decimals ("600.3") or not.
-        # get_metric_values finds the section again from the field in the key.
-        sections_found: Dict[str, str] = {}
-        for section in section_names:
-            match = _FIELD_SECTION.fullmatch(section[len(prefix):]) if section.startswith(prefix) else None
-            if match:
-                sections_found[match.group(1)] = section
-
-        # Create a metric for each B0 field found
-        for b0 in sorted(sections_found, key=float):
-            m = base.copy()
-            m["key"] = f"{base['key']}_{b0}"
-            m["label"] = f"{base['label']} @ {b0} MHz"
-            m["section"] = sections_found[b0]
-            m["b0_field"] = float(b0)
-            metrics.append(m)
-        
-        # If no B0 fields found, add base metric anyway (will be filtered later if no data)
-        if not sections_found:
-            metrics.append(base)
-    
-    return metrics
+    """Expand the metrics per field, temperature, ... based on actual data."""
+    return expand_exchange_metrics(
+        base_metrics,
+        {section for res_model in step.residues.values() for section in res_model.parameters},
+        step.globals,
+    )
 
 
 def determine_metric_scope(
@@ -372,7 +439,6 @@ def determine_metric_scope(
     fit_mode: str
 ) -> str:
     """Determine the scope of a metric: per_residue, global_shared, or fixed."""
-    key = metric_def["key"]
     section = metric_def.get("section")
     global_key = metric_def.get("global_key")
     
@@ -398,7 +464,7 @@ def determine_metric_scope(
     # Check if it's a global parameter shared across residues
     if global_key and global_key in step.globals:
         # In global fit mode, kex/pB/tau_b are global
-        if fit_mode == "global" and key in ("kex_ab", "pb", "tau_b", "kab", "kba"):
+        if fit_mode == "global":
             return "global_shared"
     
     return "per_residue"
@@ -448,11 +514,9 @@ def build_metric_catalogue(
 
 def _metric_has_data(step: StepResult, metric_def: Dict[str, Any]) -> bool:
     """Check if a metric has any data in the step."""
-    key = metric_def["key"]
     section = metric_def.get("section")
     global_key = metric_def.get("global_key")
     special = metric_def.get("special")
-    section_prefix = metric_def.get("section_prefix")
     
     if special == "redchi":
         # Check if any residue has redchi
@@ -470,15 +534,6 @@ def _metric_has_data(step: StepResult, metric_def: Dict[str, Any]) -> bool:
             if section in res_model.parameters:
                 if res_model.parameters[section].value is not None:
                     return True
-        return False
-    
-    if section_prefix:
-        # Check for any B0-specific section
-        for res_model in step.residues.values():
-            for sec in res_model.parameters.keys():
-                if sec.startswith(section_prefix):
-                    if res_model.parameters[sec].value is not None:
-                        return True
         return False
     
     return False
