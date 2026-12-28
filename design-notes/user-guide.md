@@ -416,7 +416,7 @@ Everything above — structure, metric, colours, representation, scene and camer
 | Export | What you get |
 |---|---|
 | **Everything (.zip)** | The structure file, both scripts, the `.defattr`, the values CSV, the colour-bar legend and a README — everything needed to reproduce the figure elsewhere |
-| **PyMOL (.pml)** | Loads the structure, writes the metric into the B-factor column, and shows a putty cartoon coloured by it |
+| **PyMOL (.pml)** | Loads the structure and shows it as a putty tube with the colours and widths of the view, or as a plain cartoon when only colour shows the metric |
 | **ChimeraX (.zip)** | `.defattr` attribute file plus a `.cxc` script; the structure file is shipped inside the zip |
 | **Structure with values** | The structure file with the metric written into the B-factor column; occupancy 0 marks a residue with no value. Opens colour-by-B in any viewer. mmCIF keeps full precision, PDB rounds to two decimals |
 | **CSV** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
@@ -440,7 +440,7 @@ Both are exercised by the test suite against the real programs, so a release can
 
 Two limits worth knowing:
 
-- **PyMOL width** uses the putty radius settings. Some PyMOL builds draw putty, others keep the cartoon uniform; the colour always works either way.
+- **PyMOL width** follows the magnitude of the value, as in the 3D view, while the colour keeps the sign. PyMOL can only read a tube width from the B-factor column, so in a view that shows the metric by width the script puts the width there and the metric in `partial_charge`. To colour by the metric again, use `spectrum partial_charge`. With colour only, or a surface, the metric stays in the B-factor column and the width is uniform.
 - **ChimeraX insertion codes** cannot be expressed in an atom spec, so those residues are matched by number only and the `.defattr` lists them in a comment.
 
 ### Verifying a mapping

@@ -28,7 +28,7 @@ Files
 
 view.pml
     PyMOL script. Run it from this directory:  pymol view.pml
-    (B = metric value, Q = 1 for residues with data.)
+    (Its header says which atom properties hold the value and the width.)
 
 view.cxc + {defattr_name}
     ChimeraX script and its attribute file. Run:  chimerax view.cxc

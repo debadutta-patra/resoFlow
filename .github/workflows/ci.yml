@@ -133,12 +133,12 @@ jobs:
         working-directory: backend
         run: uv sync --frozen
 
-      # Renders the exported .pml through the real PyMOL and asserts the log is
-      # free of errors. The ChimeraX equivalents in the same file skip when the
+      # Runs the exported .pml in the real PyMOL, asserts the log is free of
+      # errors and measures the colours and tube widths it draws. The ChimeraX equivalents in the same file skip when the
       # binary is absent.
       - name: PyMOL / ChimeraX smoke tests
         working-directory: backend
-        run: uv run pytest tests/test_structure_export_golden.py tests/test_structure_camera_export.py -q -k "runs_without_errors or accepts_the_view"
+        run: uv run pytest tests/test_structure_export_golden.py tests/test_structure_camera_export.py -q -k "runs_without_errors or accepts_the_view or drawn_in_pymol"
 
   docs:
     name: Documentation site

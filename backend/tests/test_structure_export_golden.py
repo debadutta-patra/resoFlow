@@ -11,9 +11,13 @@ Regenerate with::
 
 from __future__ import annotations
 
+import json
+import math
 import os
+import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -191,6 +195,71 @@ def test_csv_golden():
     assert text == expected
 
 
+# --- PyMOL width --------------------------------------------------------------
+
+def _pml(values: dict[int, float | None], **spec) -> str:
+    """The script for residues of chain A with these values."""
+    from app.services.structure.view_spec import ViewSpec
+
+    export = _export()
+    export.spec = ViewSpec(**spec)
+    export.residues = [
+        ResolvedResidue(
+            f"{number}N", number, "A", "ALA", "A", number, number, None, "", "ALA",
+            value, None, "ok" if value is not None else "no_data", "N", "per_residue",
+        )
+        for number, value in values.items()
+    ]
+    export.color_range = resolve_color_range(
+        [v for v in values.values() if v is not None], "signed"
+    )
+    return get_exporter("pymol").build(export)["view.pml"].decode()
+
+
+def _widths(script: str) -> dict[int, float]:
+    section = script.split("# ---- Tube width")[1]
+    return {
+        int(number.replace("\\", "")): float(width)
+        for number, width in re.findall(r'resi (\S+)", "b=([\d.]+)"', section)
+    }
+
+
+def test_pymol_width_follows_the_magnitude():
+    script = _pml({1: -6.0, 2: -3.0, 3: 0.0, 4: 3.0, 5: 6.0, 6: None})
+
+    # A value and its negative are equally wide, from 0.2 to 1.5.
+    assert _widths(script) == {1: 1.5, 2: 0.85, 3: 0.2, 4: 0.85, 5: 1.5}
+    # The colour is set from the signed value, before B is given to the width.
+    signed = script.index('resi 1", "b=-6.000000"')
+    assert signed < script.index("cmd.spectrum(") < script.index('resi 1", "b=1.500"')
+    # Residues without a value are thinner than any value.
+    assert 'cmd.alter("structure", "b=0.125")' in script
+
+
+def test_pymol_width_uses_the_log_scale_of_the_view():
+    script = _pml({1: 1.0, 2: 10.0, 3: 100.0}, color={"scale": "log"})
+
+    assert _widths(script) == {1: 0.2, 2: 0.85, 3: 1.5}
+
+
+@pytest.mark.parametrize(
+    "representation", [{"data_mode": "color_only"}, {"base": "surface"}]
+)
+def test_pymol_width_is_uniform_when_only_colour_shows_the_metric(representation):
+    script = _pml({1: -6.0, 2: 3.0}, representation=representation)
+
+    assert "putty" not in script
+    assert "partial_charge" not in script
+    assert "cmd.spectrum(" in script
+
+
+def test_pymol_selector_escapes_negative_numbers_and_blank_chains():
+    from app.services.structure.exporters.pymol import _selector
+
+    residue = replace(_residues()[0], auth_res_num=-5, chain=" ")
+    assert _selector(residue) == r"structure and chain '' and resi \\-5"
+
+
 # --- Smoke runs against the real programs (skipped when not installed) --------
 
 def _structure_file(tmp_path: Path) -> Path:
@@ -282,6 +351,76 @@ def test_pymol_script_runs_without_errors(tmp_path):
     # -cq still exits 0 on script errors, so the log is the real assertion.
     problems = [line for line in output.splitlines() if "Error" in line or "Traceback" in line]
     assert not problems, "\n".join(problems[:10])
+
+
+def _helix_pdb(count: int) -> str:
+    """An ideal alpha helix of alanines, which PyMOL draws as one cartoon."""
+    # Radius, angle and height of each backbone atom within a residue.
+    backbone = {
+        "N": (1.55, -27.7, -0.87),
+        "CA": (2.29, 0.0, 0.0),
+        "C": (1.68, 26.0, 1.07),
+        "O": (2.04, 22.0, 2.28),
+    }
+    lines = []
+    for index in range(count):
+        for name, (radius, angle, height) in backbone.items():
+            phi = math.radians(100.0 * index + angle)
+            lines.append(
+                f"ATOM  {len(lines) + 1:5d}  {name:<3} ALA A{index + 1:4d}    "
+                f"{radius * math.cos(phi):8.3f}{radius * math.sin(phi):8.3f}"
+                f"{1.5 * index + height:8.3f}  1.00  0.00           {name[0]}"
+            )
+    return "\n".join([*lines, "END", ""])
+
+
+@pytest.mark.skipif(_pymol_argv() is None, reason="PyMOL is not installed")
+def test_width_and_colour_drawn_in_pymol(tmp_path):
+    """Measure the tube PyMOL draws: a script can run cleanly and do nothing."""
+    values = {n: (n - 15) * 0.5 for n in range(3, 28)} | {1: None, 2: None, 28: None, 29: None}
+    (tmp_path / "9jmt.pdb").write_text(_helix_pdb(29))
+    script = _pml(values).replace("9jmt.cif", "9jmt.pdb")
+    # One statement per line. An identity view keeps the mesh in model space.
+    script += (
+        "rows = []\n"
+        "cmd.iterate_state(1, 'name CA', "
+        "'rows.append((int(resi), x, y, z, color, partial_charge))', "
+        "space={'rows': rows, 'int': int})\n"
+        "rows = [(*row[:4], cmd.get_color_tuple(row[4]), row[5]) for row in rows]\n"
+        "import json\n"
+        "open('atoms.json', 'w').write(json.dumps(rows))\n"
+        "cmd.set_view([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -200, 0, 0, 0, 100, 300, 0])\n"
+        "cmd.save('mesh.obj')\n"
+    )
+    (tmp_path / "view.pml").write_text(script)
+
+    run = subprocess.run(_pymol_argv(), cwd=tmp_path, capture_output=True, text=True, timeout=300)
+    assert (tmp_path / "mesh.obj").exists(), (run.stdout + run.stderr)[-2000:]
+
+    vertices = [
+        tuple(float(number) for number in line.split()[1:4])
+        for line in (tmp_path / "mesh.obj").read_text().splitlines()
+        if line.startswith("v ")
+    ]
+    atoms = {row[0]: row[1:] for row in json.loads((tmp_path / "atoms.json").read_text())}
+    # The tube runs through the CA atoms, so the nearest vertex is one radius away.
+    radius = {
+        number: min(math.dist(atom[:3], vertex) for vertex in vertices)
+        for number, atom in atoms.items()
+    }
+
+    for number in range(3, 28):
+        expected = 0.4 * (0.2 + 1.3 * abs(values[number]) / 6.0)
+        assert radius[number] == pytest.approx(expected, abs=0.02), number
+        assert atoms[number][4] == pytest.approx(values[number], abs=1e-3)
+    assert radius[2] == pytest.approx(0.05, abs=0.01)
+
+    # The colour keeps the sign: blue below zero, red above, grey without a value.
+    red, _green, blue = atoms[3][3]
+    assert blue > red
+    red, _green, blue = atoms[27][3]
+    assert red > blue
+    assert len(set(atoms[2][3])) == 1
 
 
 @pytest.mark.skipif(shutil.which("chimerax") is None, reason="ChimeraX is not installed")

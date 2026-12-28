@@ -28,11 +28,6 @@ class ColorRange:
     #: Values are folded to |value| before normalising.
     use_abs: bool
 
-    @property
-    def magnitude(self) -> float:
-        """Largest |bound|, used for putty width and the legend."""
-        return max(abs(self.min), abs(self.max))
-
 
 def _log10(value: float) -> float:
     return math.log10(max(abs(value), 1e-10))
@@ -91,6 +86,27 @@ def resolve_color_range(
     if not hi > lo:
         hi = lo + 1.0
     return ColorRange(lo, hi, diverging=signed and lo < 0 < hi, use_abs=not signed)
+
+
+def normalize_magnitude(
+    value: float, scale: str, magnitudes: tuple[float, float]
+) -> float:
+    """Map |value| into [0, 1] for a width; port of ``normalizeMagnitude``.
+
+    ``magnitudes`` is the smallest and largest |value| of the view. A manual
+    colour range does not change it, as on screen.
+    """
+    low, high = magnitudes
+    magnitude = abs(value)
+    if not math.isfinite(magnitude):
+        return 0.0
+    if scale == "log":
+        if magnitude <= 0:
+            return 0.0
+        magnitude, low, high = _log10(magnitude), _log10(low), _log10(high)
+    if high <= low:
+        return 0.5
+    return max(0.0, min(1.0, (magnitude - low) / (high - low)))
 
 
 def normalize_value(value: float, color_range: ColorRange) -> float:
