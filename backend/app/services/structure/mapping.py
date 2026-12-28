@@ -17,6 +17,7 @@ from ..fitting.spin_system import SpinSystemKey, sort_spin_keys
 from ..results_bundle import store, is_bundle_valid
 from ..analysis_paths import get_analysis_run_dir
 from ...models import Analysis, Project
+from .metrics import find_exchange_metric
 
 logger = logging.getLogger(__name__)
 
@@ -390,62 +391,32 @@ def _get_exchange_metric_values(
     metric_key: str
 ) -> Dict[str, Tuple[Optional[float], Optional[float], str]]:
     """Extract metric values from exchange analysis step data."""
-    values = {}
+    metric = find_exchange_metric(step_data, metric_key)
+    if metric is None:
+        return {}
+
     residues = step_data.get("residues", {})
-    
-    # Map metric_key to section
-    section_map = {
-        "dw_ab": "DW_AB",
-        "dw_ac": "DW_AC",
-        "kex_ab": "kex_ab",  # global
-        "pb": "pb",  # global
-        "kab": "kab",  # global (derived)
-        "kba": "kba",  # global (derived)
-        "tau_b": "tau_b",  # global (derived)
-        "cs_a": "CS_A",
-        "cs_b": "CS_B",
-        "r1_a": "R1_A",
-        "r2_a": "R2_A",
-        "r2_b": "R2_B",
-    }
-    
-    # Handle B0-specific metrics (r2_a_800, etc.)
-    if metric_key.startswith("r2_a_"):
-        b0 = metric_key.replace("r2_a_", "")
-        section = f"R2_A, B0->{b0}MHZ"
-    elif metric_key.startswith("r1_a_"):
-        b0 = metric_key.replace("r1_a_", "")
-        section = f"R1_A, B0->{b0}MHZ"
-    elif metric_key.startswith("r2_b_"):
-        b0 = metric_key.replace("r2_b_", "")
-        section = f"R2_B, B0->{b0}MHZ"
-    else:
-        section = section_map.get(metric_key)
-    
-    if not section:
-        return values
-    
-    # Check if global
-    if section in ("kex_ab", "pb", "kab", "kba", "tau_b"):
-        globals_dict = step_data.get("globals", {})
-        if section in globals_dict:
-            g = globals_dict[section]
-            # Apply to all residues
-            for res_key in residues:
-                values[res_key] = (g.get("value"), g.get("stderr"), "global_shared")
-        return values
-    
-    # Per-residue
+
+    if metric.get("special") == "redchi":
+        return {
+            res_key: (res_data["chi2_red"], None, "per_residue")
+            for res_key, res_data in residues.items()
+            if res_data.get("chi2_red") is not None
+        }
+
+    if metric.get("global_key"):
+        g = step_data.get("globals", {}).get(metric["global_key"])
+        if g is None:
+            return {}
+        # Apply to all residues
+        return {res_key: (g.get("value"), g.get("stderr"), "global_shared") for res_key in residues}
+
+    values = {}
     for res_key, res_data in residues.items():
-        params = res_data.get("parameters", {})
-        if section in params:
-            p = params[section]
+        p = res_data.get("parameters", {}).get(metric.get("section"))
+        if p is not None:
             values[res_key] = (p.get("value"), p.get("stderr"), "per_residue")
-        # Also check flat parameters dict (legacy)
-        elif section.lower() in params:
-            p = params[section.lower()]
-            values[res_key] = (p.get("value"), p.get("stderr"), "per_residue")
-    
+
     return values
 
 

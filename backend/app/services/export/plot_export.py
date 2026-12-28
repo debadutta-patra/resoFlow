@@ -24,7 +24,14 @@ import numpy as np
 
 from ..reporting import figures
 from ..reporting.uncertainty import ParameterStatus
-from ..reporting.model import ReportModel, ResidueRecord, StepReportModel, build_report_model
+from ..fitting.param_canonicalizer import unique_names
+from ..reporting.model import (
+    ReportModel,
+    ResidueRecord,
+    StepReportModel,
+    build_report_model,
+    kinetic_correlations,
+)
 from ..reporting.plot_styles import apply_report_style, get_plot_palette, PALETTE_METADATA, OKABE_ITO
 
 logger = logging.getLogger(__name__)
@@ -92,10 +99,7 @@ def _render_residue_plots(
             cpmg_r = figures._with_experiments(r, cpmg_exps)
 
             disp_name = getattr(r, "display_name", "") or (r.get("display_name", "") if isinstance(r, dict) else "")
-            dw_obj = getattr(r, "dw", None) or (r.get("dw", None) if isinstance(r, dict) else None)
-            dw_status = ""
-            if dw_obj is not None:
-                dw_status = dw_obj.status.value if hasattr(dw_obj.status, "value") else str(dw_obj.status)
+            dw_status = figures.dw_status_text(r)
 
             # 1. Detailed 2x2 composite (CEST profile+residuals on left, CPMG dispersion+residuals on right)
             try:
@@ -209,8 +213,8 @@ def _render_residue_plots(
 
 def _render_kinetic_correlation(
     item: Union[ReportModel, StepReportModel],
-) -> Optional[Tuple[bytes, bytes]]:
-    """Render 2D grid Chi2 confidence contour or joint posterior density."""
+) -> Dict[str, Tuple[bytes, bytes]]:
+    """Render 2D grid Chi2 confidence contour or joint posterior density, one per set of conditions."""
     grid_prof_2d = getattr(item, "grid_2d", None)
     if grid_prof_2d is None and hasattr(item, "analysis_dir") and item.analysis_dir:
         a_dir = Path(item.analysis_dir)
@@ -237,33 +241,23 @@ def _render_kinetic_correlation(
                 except Exception:
                     pass
 
-    samples_2d = None
-    if getattr(item, "resampled", None):
-        for sm_dict in item.resampled.values():
-            p_names = [figures.clean_param_name(x).upper() for x in sm_dict.get("parameter_names", [])]
-            reps = sm_dict.get("replicates")
-            if reps is not None and "KEX_AB" in p_names and "PB" in p_names:
-                samples_2d = (reps[:, p_names.index("PB")], reps[:, p_names.index("KEX_AB")])
-                break
+    if grid_prof_2d is not None:
+        plots: List[Dict[str, Any]] = [{"grid_prof_2d": grid_prof_2d, "conditions": None}]
+    else:
+        plots = kinetic_correlations(item)
 
-    if grid_prof_2d is not None or samples_2d is not None:
-        best_fit = None
-        kex_p = next((p for n, p in item.global_params if n == "kex_ab"), None)
-        pb_p = next((p for n, p in item.global_params if n == "pb"), None)
-        if kex_p and pb_p and kex_p.value and pb_p.value:
-            best_fit = (pb_p.value, kex_p.value)
-
+    results: Dict[str, Tuple[bytes, bytes]] = {}
+    for plot in plots:
         try:
             fig, ax = plt.subplots(figsize=(6.4, 4.8))
-            rendered = figures._draw_kinetic_correlation(
-                ax, fig=fig, grid_prof_2d=grid_prof_2d, samples_2d=samples_2d, best_fit=best_fit
-            )
-            if rendered:
-                return _render_fig_to_png_and_pdf(fig, dpi=300)
-            plt.close(fig)
+            if figures._draw_kinetic_correlation(ax, fig=fig, **plot):
+                suffix = f"_{_safe_name(plot['conditions'])}" if plot["conditions"] else ""
+                results[f"kinetic_surface{suffix}"] = _render_fig_to_png_and_pdf(fig, dpi=300)
+            else:
+                plt.close(fig)
         except Exception as e:
             logger.warning("Error rendering kinetic correlation plot: %s", e)
-    return None
+    return results
 
 
 def _render_statistics_plots(
@@ -280,14 +274,16 @@ def _render_statistics_plots(
             corr_mat = sm_dict.get("correlation_matrix")
 
             # Parameter distributions
+            labels = figures.format_param_labels(p_names)
+            file_names = unique_names([str(name) for name in p_names])
             if reps is not None and len(p_names) > 0:
                 for idx, p_raw in enumerate(p_names):
                     if idx < reps.shape[1]:
                         col_data = reps[:, idx]
                         try:
                             fig, ax = plt.subplots(figsize=(4.5, 3.2))
-                            figures._draw_parameter_distribution(ax, col_data, str(p_raw))
-                            p_clean = _safe_name(figures.clean_param_name(str(p_raw)).lower())
+                            figures._draw_parameter_distribution(ax, col_data, str(p_raw), label=labels[idx])
+                            p_clean = _safe_name(file_names[idx].lower())
                             results[f"{p_clean}_distribution_{method_key}"] = _render_fig_to_png_and_pdf(fig, dpi=300)
                         except Exception as e:
                             logger.warning("Error rendering distribution for %s: %s", p_raw, e)
@@ -295,10 +291,9 @@ def _render_statistics_plots(
             # Correlation matrix
             if corr_mat is not None and len(p_names) > 1:
                 try:
-                    clean_labels = [figures.format_param_label(x) for x in p_names]
                     fig, ax = plt.subplots(figsize=(6.0, 5.0))
                     figures._draw_correlation_matrix(
-                        ax, fig=fig, corr_mat=corr_mat, labels=clean_labels,
+                        ax, fig=fig, corr_mat=corr_mat, labels=labels,
                         title=f"Parameter Correlation ({method_label})"
                     )
                     results[f"correlation_matrix_{method_key}"] = _render_fig_to_png_and_pdf(fig, dpi=300)
@@ -310,7 +305,7 @@ def _render_statistics_plots(
         for name, p_obj in item.global_params:
             if p_obj.status == ParameterStatus.FITTED and p_obj.value is not None:
                 try:
-                    label = figures.format_param_label(name)
+                    label = figures.format_param_label(name) + (f", {p_obj.conditions}" if p_obj.conditions else "")
                     fig, ax = plt.subplots(figsize=(4.5, 2.5))
                     figures._draw_covariance_distribution(ax, label, p_obj)
                     p_clean = _safe_name(name.lower())
@@ -328,11 +323,14 @@ def _render_grid_1d_plots(
     results: Dict[str, Tuple[bytes, bytes]] = {}
     grid_dict = getattr(item, "grid_1d", None)
     if grid_dict:
-        for p_key, prof in grid_dict.items():
+        names = [str(prof.get("parameter") or key) for key, prof in grid_dict.items()]
+        for (p_key, prof), file_name, label in zip(
+            grid_dict.items(), unique_names(names), figures.format_param_labels(names)
+        ):
             try:
                 fig, ax = plt.subplots(figsize=(4.5, 3.2))
-                figures._draw_1d_grid_profile(ax, prof)
-                p_clean = _safe_name(figures.clean_param_name(str(p_key)).lower())
+                figures._draw_1d_grid_profile(ax, prof, label=label)
+                p_clean = _safe_name(file_name.lower())
                 results[f"{p_clean}_profile_1d"] = _render_fig_to_png_and_pdf(fig, dpi=300)
             except Exception as e:
                 logger.warning("Error rendering 1D grid profile for %s: %s", p_key, e)
@@ -403,9 +401,8 @@ def export_all_plots_zip(
                             add_plot(f"{step_folder}/residues/{suffix}", r_name, pair)
 
                     # Kinetics
-                    kin_pair = _render_kinetic_correlation(step)
-                    if kin_pair:
-                        add_plot(f"{step_folder}/kinetics", "kinetic_surface", kin_pair)
+                    for name, pair in _render_kinetic_correlation(step).items():
+                        add_plot(f"{step_folder}/kinetics", name, pair)
 
                     # Statistics
                     stat_plots = _render_statistics_plots(step)
@@ -425,9 +422,8 @@ def export_all_plots_zip(
                         add_plot(f"residues/{suffix}", r_name, pair)
 
                 # Kinetics
-                kin_pair = _render_kinetic_correlation(model)
-                if kin_pair:
-                    add_plot("kinetics", "kinetic_surface", kin_pair)
+                for name, pair in _render_kinetic_correlation(model).items():
+                    add_plot("kinetics", name, pair)
 
                 # Statistics
                 stat_plots = _render_statistics_plots(model)

@@ -59,7 +59,7 @@ When CEST picks change after the last sync, a **Starting values out of date** ba
 
 **Inherit from run** seeds starting values from an earlier completed run, in this analysis or another compatible one.
 
-1. Choose the source run.
+1. Choose the source run. If it was fitted at several temperatures or concentrations, choose which values to take under **Take the values at**.
 2. Choose what to inherit: **Global Kinetics** (`kex_ab` and `pb`), `cs_a`, `dw_ab`, and **residue exclusions**.
 3. For kinetics, optionally **Fix in run**: write `kex_ab` or `pb` as fixed in the method instead of fitting it.
 4. Resolve any **chemical shift conflicts** between current and inherited values. **Fill Pick CEST tab** also writes the inherited shifts as picks.
@@ -76,5 +76,5 @@ The τc estimator gives a starting value for `TAUC_A` from molecular weight, tem
 The **Starting values** menu, in the bar above the pages, writes values from the last completed run into the next run's parameters file, with an old → new preview:
 
 - **Write `<step>` fitted values → parameters**: every fitted value from that step.
-- **Write `<step>` grid minimum → parameters**: the grid minimum of that step's grid axes.
+- **Write `<step>` grid minimum → parameters**: the grid minimum of that step's grid axes. With several temperatures or concentrations, one value is written for each, such as `"KEX_AB, T->25.0C"`.
 - **Continue from Run (restart.toml)**: creates a new analysis whose parameters file is the run's final state. The current analysis is unchanged.

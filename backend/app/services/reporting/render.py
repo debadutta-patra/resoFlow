@@ -21,7 +21,14 @@ import weasyprint
 from weasyprint.urls import URLFetcher
 
 from ..processing import CITATION
-from .model import ReportModel, ResidueRecord, StepReportModel, is_param_excluded
+from .model import (
+    ReportModel,
+    ResidueRecord,
+    StepReportModel,
+    is_param_excluded,
+    kinetic_correlations,
+    kinetic_sets,
+)
 from .formatting import format_with_error, SOURCE_SUPERSCRIPTS_HTML, format_subscript_html
 from .uncertainty import ParameterStatus, UncertaintySource, ResolvedParameter
 from .plot_styles import apply_report_style, PALETTE_METADATA
@@ -60,6 +67,58 @@ def create_jinja_env(template_dir: Optional[Path] = None) -> Environment:
 
 # A value stopped by a bound was still varied in the fit.
 FITTED_STATUSES = (ParameterStatus.FITTED, ParameterStatus.AT_BOUND)
+
+
+def _at(name: str, conditions: Optional[str]) -> str:
+    """The name of a value, with its conditions if the fit has several sets of them."""
+    return f"{name}, {conditions}" if conditions else name
+
+
+def _exchange_rows(item: Union[ReportModel, StepReportModel]) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Rows of the exchange parameters and of the kinetics derived from them, for each set of conditions."""
+    global_rows: List[Dict[str, Any]] = []
+    derived_rows: List[Dict[str, Any]] = []
+
+    def add(name: str, symbol: str, p: ResolvedParameter) -> None:
+        global_rows.append({
+            "name": _at(name, p.conditions),
+            "symbol": format_subscript_html(symbol),
+            "status": p.status.value,
+            "value_html": format_with_error(p, style="html"),
+            "source_text": p.source.value if p.status in FITTED_STATUSES else "—",
+        })
+
+    for found in kinetic_sets(item):
+        kex, pb = found.params.get("kex_ab"), found.params.get("pb")
+        if kex:
+            add("Exchange Rate", "k_ex", kex)
+        if pb:
+            add("Excited Population", "p_b", pb)
+            global_rows.append({
+                "name": _at("Major State Pop.", pb.conditions),
+                "symbol": format_subscript_html("p_a"),
+                "status": "DERIVED",
+                "value_html": f'<span class="v">{100.0 - pb.value:.3f}</span> %' if pb.value is not None else "—",
+                "source_text": format_subscript_html("Derived (1 − p_b)"),
+            })
+        for key in ("kab", "kba", "tau_b", "tau_a"):
+            k = found.derived.get(key)
+            if k and k.value is not None:
+                derived_rows.append({
+                    "name": _at(k.name.upper(), k.conditions),
+                    "symbol": format_subscript_html(k.symbol),
+                    "expression": format_subscript_html(k.expression),
+                    "value_html": format_with_error(
+                        k.value, k.err_low, k.err_high, unit=k.unit, source=k.source.value, status="FITTED", style="html"
+                    ),
+                    "method": k.propagation_method,
+                })
+
+    for name, p in item.global_params:
+        if name.partition(",")[0] == "tauc_a" and p.status != ParameterStatus.NOT_IN_MODEL:
+            add("Correlation Time", "τ_c", p)
+            global_rows[-1]["source_text"] = p.source.value
+    return global_rows, derived_rows
 
 
 def build_summary_data(model: ReportModel) -> Dict[str, Any]:
@@ -154,59 +213,10 @@ def build_summary_data(model: ReportModel) -> Dict[str, Any]:
             "multi_step_pipeline": [],
         }
 
-    # 1. Exchange rate
-    kex_res = next((p for name, p in model.global_params if name == "kex_ab"), None)
-    if kex_res:
-        kex_html = format_with_error(kex_res, style="html")
-        kex_src = kex_res.source.value if kex_res.status in FITTED_STATUSES else "—"
-        global_rows.append({
-            "name": "Exchange Rate",
-            "symbol": format_subscript_html("k_ex"),
-            "status": kex_res.status.value,
-            "value_html": kex_html,
-            "source_text": kex_src,
-        })
+    # 1. Exchange parameters, correlation time and what follows from them
+    global_rows, derived_rows = _exchange_rows(model)
 
-    # 2. Excited state population
-    pb_res = next((p for name, p in model.global_params if name == "pb"), None)
-    if pb_res:
-        pb_html = format_with_error(pb_res, style="html")
-        pb_src = pb_res.source.value if pb_res.status in FITTED_STATUSES else "—"
-        global_rows.append({
-            "name": "Excited Population",
-            "symbol": format_subscript_html("p_b"),
-            "status": pb_res.status.value,
-            "value_html": pb_html,
-            "source_text": pb_src,
-        })
-
-        # 3. Major state population (derived 100 - pb)
-        if pb_res.value is not None:
-            pa_val = 100.0 - pb_res.value
-            pa_html = f'<span class="v">{pa_val:.3f}</span> %'
-        else:
-            pa_html = "—"
-        global_rows.append({
-            "name": "Major State Pop.",
-            "symbol": format_subscript_html("p_a"),
-            "status": "DERIVED",
-            "value_html": pa_html,
-            "source_text": format_subscript_html("Derived (1 − p_b)"),
-        })
-
-    # 4. Correlation time (if present in model)
-    tauc_res = next((p for name, p in model.global_params if name == "tauc_a"), None)
-    if tauc_res and tauc_res.status != ParameterStatus.NOT_IN_MODEL:
-        tauc_html = format_with_error(tauc_res, style="html")
-        global_rows.append({
-            "name": "Correlation Time",
-            "symbol": format_subscript_html("τ_c"),
-            "status": tauc_res.status.value,
-            "value_html": tauc_html,
-            "source_text": tauc_res.source.value,
-        })
-
-    # 5. Chi-square statistics
+    # 2. Chi-square statistics
     dof_info = model.provenance.dof_accounting
     global_rows.append({
         "name": "Overall Chi-Square",
@@ -223,21 +233,6 @@ def build_summary_data(model: ReportModel) -> Dict[str, Any]:
         "source_text": "Goodness of fit",
     })
 
-    # 6. Derived Kinetics
-    derived_rows = []
-    if model.derived_kinetics:
-        for k_key in ["kab", "kba", "tau_b", "tau_a"]:
-            k_obj = model.derived_kinetics.get(k_key)
-            if k_obj and k_obj.value is not None:
-                val_html = format_with_error(k_obj.value, k_obj.err_low, k_obj.err_high, unit=k_obj.unit, source=k_obj.source.value, status="FITTED", style="html")
-                derived_rows.append({
-                    "name": k_obj.name.upper(),
-                    "symbol": format_subscript_html(k_obj.symbol),
-                    "expression": format_subscript_html(k_obj.expression),
-                    "value_html": val_html,
-                    "method": k_obj.propagation_method,
-                })
-
     # Multi-Step Pipeline Overview
     multi_step_pipeline = []
     if model.is_multi_step and model.steps:
@@ -245,8 +240,11 @@ def build_summary_data(model: ReportModel) -> Dict[str, Any]:
             fitted_g = []
             for name, p in step.global_params:
                 if p.status in FITTED_STATUSES:
-                    sym = "k_ex" if name == "kex_ab" else ("p_b" if name == "pb" else name)
-                    fitted_g.append(format_subscript_html(sym))
+                    base = name.partition(",")[0]
+                    sym = {"kex_ab": "k_ex", "pb": "p_b"}.get(base, base)
+                    fitted_g.append(
+                        format_subscript_html(sym) + (f" ({html.escape(p.conditions)})" if p.conditions else "")
+                    )
             fitted_g_str = ", ".join(fitted_g) if fitted_g else "None (Fixed)"
 
             if step.has_grid:
@@ -276,25 +274,28 @@ def build_summary_data(model: ReportModel) -> Dict[str, Any]:
 
 
 def _rate_html(record: Any, attr: str, param_name: str) -> str:
-    """Render a field-dependent rate, labelled by field when there are several.
+    """Render a parameter of a residue, each value with its conditions when there are several.
 
     A multi-field fit has one R2,0 per static field -- in this repo's own
     fixtures 5.83 s^-1 at 500 MHz against 7.94 at 800 -- so showing a single
     unlabelled number is wrong twice over: it hides one value and misattributes
-    the other. Each field gets its own line with the field as a label.
+    the other. Each field gets its own line with the field as a label. The same
+    holds for every parameter of a fit with several temperatures or concentrations.
     """
-    entries = getattr(record, "rates_by_field", {}).get(param_name) or []
+    entries = getattr(record, "by_conditions", {}).get(param_name) or [
+        (field.upper().replace("MHZ", "").strip(), resolved)
+        for field, resolved in getattr(record, "rates_by_field", {}).get(param_name) or []
+    ]
     if len(entries) <= 1:
         return format_with_error(getattr(record, attr), style="html",
                                  include_unit=False)
 
     parts = []
-    for field_label, resolved in entries:
-        mhz = html.escape(field_label.upper().replace("MHZ", "").strip(), quote=True)
+    for label, resolved in entries:
         value = format_with_error(resolved, style="html", include_unit=False)
         parts.append(
             f'<span class="rate-field">{value}'
-            f'<span class="field-tag">{mhz}</span></span>'
+            f'<span class="field-tag{" own-line" if "," in label else ""}">{html.escape(label, quote=True)}</span></span>'
         )
     return "<br>".join(parts)
 
@@ -323,7 +324,7 @@ def build_index_data(
     rows = []
     for idx, r in enumerate(model.residues):
         chi2_red_str = f"{r.chi2_red:.2f}" if r.chi2_red is not None else "—"
-        dw_html = format_with_error(r.dw, style="html", include_unit=False)
+        dw_html = _rate_html(r, "dw", "dw_ab")
         r2a_html = _rate_html(r, "r2a", "r2_a")
         r2b_html = _rate_html(r, "r2b", "r2_b")
         r1a_html = _rate_html(r, "r1a", "r1_a")
@@ -410,32 +411,17 @@ def build_kinetic_data(model: Any) -> Optional[Dict[str, Any]]:
                     except Exception:
                         pass
 
-    samples_2d = None
-    if model.resampled:
-        for sm_dict in model.resampled.values():
-            p_names = [figures.clean_param_name(x).upper() for x in sm_dict.get("parameter_names", [])]
-            reps = sm_dict.get("replicates")
-            if reps is not None and "KEX_AB" in p_names and "PB" in p_names:
-                samples_2d = (reps[:, p_names.index("PB")], reps[:, p_names.index("KEX_AB")])
-                break
+    if grid_prof_2d is not None:
+        plots: List[Dict[str, Any]] = [{"grid_prof_2d": grid_prof_2d, "conditions": None}]
+    else:
+        plots = kinetic_correlations(model)
 
-    if grid_prof_2d is not None or samples_2d is not None:
-        best_fit = None
-        kex_p = next((p for n, p in model.global_params if n == "kex_ab"), None)
-        pb_p = next((p for n, p in model.global_params if n == "pb"), None)
-        if kex_p and pb_p and kex_p.value and pb_p.value:
-            best_fit = (pb_p.value, kex_p.value)
-
-        img_data = figures.kinetic_correlation_plot(
-            grid_prof_2d=grid_prof_2d,
-            samples_2d=samples_2d,
-            best_fit=best_fit,
-            fmt="png",
-            dpi=300,
-        )
+    images = []
+    for plot in plots:
+        img_data = figures.kinetic_correlation_plot(**plot, fmt="png", dpi=300)
         if img_data:
-            return {"img_data": img_data}
-    return None
+            images.append({"img_data": img_data, "conditions": plot["conditions"]})
+    return {"images": images} if images else None
 
 
 def build_profile_curves(
@@ -534,12 +520,16 @@ def build_detailed_residues(
             dw_status = f"χ²ᵣ = {r.chi2_red:.2f}" if r.chi2_red is not None else "FITTED"
         else:
             p_items = [
-                ("Chemical Shift A", format_subscript_html("CS_A"), r.csa),
-                ("Chemical Shift B", format_subscript_html("CS_B"), r.csb),
-                ("Chemical Shift Diff", format_subscript_html("Δω_AB"), r.dw),
-                ("Transverse Rel. A", format_subscript_html("R₂A"), r.r2a),
-                ("Transverse Rel. B", format_subscript_html("R₂B"), r.r2b),
-                ("Longitudinal Rel. A", format_subscript_html("R₁A"), r.r1a),
+                (_at(name, label.replace("MHZ", " MHz")), format_subscript_html(sym), p_res)
+                for name, sym, attr in (
+                    ("Chemical Shift A", "CS_A", "csa"),
+                    ("Chemical Shift B", "CS_B", "csb"),
+                    ("Chemical Shift Diff", "Δω_AB", "dw"),
+                    ("Transverse Rel. A", "R₂A", "r2a"),
+                    ("Transverse Rel. B", "R₂B", "r2b"),
+                    ("Longitudinal Rel. A", "R₁A", "r1a"),
+                )
+                for label, p_res in r.values_of(attr)
             ]
             params = []
             for name, sym, p_res in p_items:
@@ -552,7 +542,7 @@ def build_detailed_residues(
                     "value_html": val_html,
                     "source_text": src_text,
                 })
-            dw_status = r.dw.status.value if hasattr(r.dw.status, "value") else str(r.dw.status)
+            dw_status = figures.dw_status_text(r)
 
         detailed_data.append({
             "anchor": r.anchor,
@@ -612,38 +602,32 @@ def _extract_coupling_pairs(corr_mat: np.ndarray, labels: List[str], threshold: 
     return rows
 
 
-def _collect_fitted_params_from_model(model: ReportModel) -> List[Tuple[str, str, ResolvedParameter]]:
+def _collect_fitted_params_from_model(
+    model: Union[ReportModel, StepReportModel], analysis_type: str
+) -> List[Tuple[str, str, ResolvedParameter]]:
     """Collect active fitted parameters for covariance distribution curves and correlation matrix."""
     params_list: List[Tuple[str, str, ResolvedParameter]] = []
-    kex_r = next((p for n, p in model.global_params if n == "kex_ab"), None)
-    pb_r = next((p for n, p in model.global_params if n == "pb"), None)
+    for name, p in model.global_params:
+        symbol = {"kex_ab": "k_ex (s⁻¹)", "pb": "p_b (%)"}.get(name.partition(",")[0])
+        if symbol and p.value is not None and p.status in (*FITTED_STATUSES, ParameterStatus.DERIVED):
+            params_list.append((_at(symbol, p.conditions), name, p))
 
-    if kex_r and kex_r.value is not None and kex_r.status in (ParameterStatus.FITTED, ParameterStatus.AT_BOUND, ParameterStatus.DERIVED):
-        params_list.append(("k_ex (s⁻¹)", "kex_ab", kex_r))
-    if pb_r and pb_r.value is not None and pb_r.status in (ParameterStatus.FITTED, ParameterStatus.AT_BOUND, ParameterStatus.DERIVED):
-        params_list.append(("p_b (%)", "pb", pb_r))
-
-    if model.analysis_type in ("R1", "R2", "HETNOE"):
+    if analysis_type in ("R1", "R2", "HETNOE"):
         for r_rec in model.residues:
             d_name = r_rec.display_name
             if r_rec.rate and r_rec.rate.value is not None and r_rec.rate.status in FITTED_STATUSES:
-                r_lbl = f"R₁ ({d_name})" if model.analysis_type == "R1" else (f"R₂ ({d_name})" if model.analysis_type == "R2" else f"NOE ({d_name})")
+                r_lbl = f"R₁ ({d_name})" if analysis_type == "R1" else (f"R₂ ({d_name})" if analysis_type == "R2" else f"NOE ({d_name})")
                 params_list.append((r_lbl, f"rate_{d_name}", r_rec.rate))
             if r_rec.amplitude and r_rec.amplitude.value is not None and r_rec.amplitude.status in FITTED_STATUSES:
                 params_list.append((f"I₀ ({d_name})", f"amp_{d_name}", r_rec.amplitude))
     else:
         for r_rec in model.residues:
             d_name = r_rec.display_name
-            if r_rec.dw.value is not None and r_rec.dw.status in FITTED_STATUSES:
-                params_list.append((f"Δω ({d_name})", f"dw_{d_name}", r_rec.dw))
-            if r_rec.r2a.value is not None and r_rec.r2a.status in FITTED_STATUSES:
-                params_list.append((f"R₂A ({d_name})", f"r2a_{d_name}", r_rec.r2a))
-            if r_rec.r2b.value is not None and r_rec.r2b.status in FITTED_STATUSES:
-                params_list.append((f"R₂B ({d_name})", f"r2b_{d_name}", r_rec.r2b))
-            if r_rec.csa.value is not None and r_rec.csa.status in FITTED_STATUSES:
-                params_list.append((f"CS_A ({d_name})", f"csa_{d_name}", r_rec.csa))
-            if r_rec.r1a.value is not None and r_rec.r1a.status in FITTED_STATUSES:
-                params_list.append((f"R₁A ({d_name})", f"r1a_{d_name}", r_rec.r1a))
+            for symbol, attr in (("Δω", "dw"), ("R₂A", "r2a"), ("R₂B", "r2b"), ("CS_A", "csa"), ("R₁A", "r1a")):
+                for label, p in r_rec.values_of(attr):
+                    if p.value is not None and p.status in FITTED_STATUSES:
+                        at = label.replace("MHZ", " MHz")
+                        params_list.append((_at(f"{symbol} ({d_name})", at), f"{attr}_{d_name}", p))
 
     if len(params_list) > 24:
         params_list = params_list[:24]
@@ -651,14 +635,22 @@ def _collect_fitted_params_from_model(model: ReportModel) -> List[Tuple[str, str
     return params_list
 
 
-def _build_covariance_corr_mat(labels: List[str]) -> np.ndarray:
-    """Construct covariance correlation matrix estimate from parameter relationships."""
+def _build_covariance_corr_mat(
+    labels: List[str], conditions: Optional[List[Optional[str]]] = None
+) -> np.ndarray:
+    """Construct covariance correlation matrix estimate from parameter relationships.
+
+    Parameters at different ``conditions`` are taken as not coupled.
+    """
+    sets = [set(c.split(", ")) if c else set() for c in conditions or [None] * len(labels)]
     n_p = len(labels)
     corr_mat = np.eye(n_p)
     for i in range(n_p):
         for j in range(n_p):
             if i == j:
                 corr_mat[i, j] = 1.0
+            elif not (sets[i] <= sets[j] or sets[j] <= sets[i]):
+                corr_mat[i, j] = 0.0
             else:
                 p1 = labels[i]
                 p2 = labels[j]
@@ -679,11 +671,14 @@ def _build_covariance_corr_mat(labels: List[str]) -> np.ndarray:
     return corr_mat
 
 
-def build_statistics_data(model: Union[ReportModel, StepReportModel]) -> Optional[Dict[str, Any]]:
+def build_statistics_data(
+    model: Union[ReportModel, StepReportModel], analysis_type: str
+) -> Optional[Dict[str, Any]]:
     """Render distributions (SVG) and correlation heatmap (300 dpi base64 PNG) for statistics.
 
     Accepts either the whole-report model or a single step of a multi-step fit; both
-    carry the resampled cache and the document-level residue exclusion list.
+    carry the resampled cache and the document-level residue exclusion list. A step does
+    not know the type of its analysis, so ``analysis_type`` is given separately.
     """
     # Case A: Resampled cache available
     if model.resampled:
@@ -698,6 +693,7 @@ def build_statistics_data(model: Union[ReportModel, StepReportModel]) -> Optiona
                         p_names = [p_names[i] for i in keep_idx]
                         reps = reps[:, keep_idx]
 
+                labels = figures.format_param_labels(p_names)
                 distributions = []
                 dist_p_indices = list(range(len(p_names)))
                 if len(dist_p_indices) > 24:
@@ -712,7 +708,7 @@ def build_statistics_data(model: Union[ReportModel, StepReportModel]) -> Optiona
                 for p_idx in dist_p_indices:
                     p_raw = p_names[p_idx]
                     col_data = reps[:, p_idx]
-                    dist_svg = figures.parameter_distribution_plot(col_data, p_raw)
+                    dist_svg = figures.parameter_distribution_plot(col_data, p_raw, label=labels[p_idx])
                     distributions.append({"name": p_raw, "svg": dist_svg})
 
                 corr_img = None
@@ -723,7 +719,6 @@ def build_statistics_data(model: Union[ReportModel, StepReportModel]) -> Optiona
                     with np.errstate(divide="ignore", invalid="ignore"):
                         corr_mat = np.corrcoef(valid_reps.T)
                     corr_mat = np.nan_to_num(corr_mat, nan=0.0)
-                    labels = [figures.format_param_label(p) for p in p_names]
                     couplings = _extract_coupling_pairs(corr_mat, labels, threshold=0.40)
 
                     if len(p_names) > 20:
@@ -758,15 +753,29 @@ def build_statistics_data(model: Union[ReportModel, StepReportModel]) -> Optiona
             }
 
     # Case B: Covariance analytical distributions
-    fitted_params = _collect_fitted_params_from_model(model)
+    fitted_params = _collect_fitted_params_from_model(model, analysis_type)
     if fitted_params:
         distributions = []
         for label, p_key, p_obj in fitted_params:
             dist_svg = figures.covariance_distribution_plot(label, p_obj)
             distributions.append({"name": label, "svg": dist_svg})
 
+        if isinstance(model, StepReportModel):
+            # The matrix below holds typical values for each kind of parameter, not
+            # correlations from the covariance of this fit, so a step does not show it.
+            return {
+                "is_resampled": False,
+                "is_covariance": True,
+                "methods": [{
+                    "name": "Covariance",
+                    "distributions": distributions,
+                    "corr_img": None,
+                    "couplings": [],
+                }],
+            }
+
         labels = [p[0] for p in fitted_params]
-        corr_mat = _build_covariance_corr_mat(labels)
+        corr_mat = _build_covariance_corr_mat(labels, [p.conditions for _, _, p in fitted_params])
         corr_img = figures.correlation_matrix_plot(
             corr_mat, labels, title="Parameter Correlation Matrix (Covariance-Derived)", fmt="png", dpi=300
         )
@@ -949,8 +958,9 @@ def build_grid_1d_data(model_or_grid: Any) -> Optional[List[Dict[str, Any]]]:
         profs = list(grid_dict.values())
         if profs:
             grid_1d_plots = []
-            for prof in profs[:4]:
-                p_svg = figures.grid_1d_profile_plot(prof)
+            labels = figures.format_param_labels([prof.get("parameter", "Param") for prof in profs])
+            for prof, label in list(zip(profs, labels))[:4]:
+                p_svg = figures.grid_1d_profile_plot(prof, label=label)
                 grid_1d_plots.append({"svg": p_svg})
             return grid_1d_plots
     return None
@@ -962,60 +972,9 @@ def build_step_context(
     step_idx: int,
 ) -> Dict[str, Any]:
     """Prepare rendering context for an individual multi-step fit section."""
-    global_rows = []
+    global_rows, derived_rows = _exchange_rows(step)
 
-    # 1. Exchange rate
-    kex_res = next((p for name, p in step.global_params if name == "kex_ab"), None)
-    if kex_res:
-        kex_html = format_with_error(kex_res, style="html")
-        kex_src = kex_res.source.value if kex_res.status in FITTED_STATUSES else "—"
-        global_rows.append({
-            "name": "Exchange Rate",
-            "symbol": format_subscript_html("k_ex"),
-            "status": kex_res.status.value,
-            "value_html": kex_html,
-            "source_text": kex_src,
-        })
-
-    # 2. Excited state population
-    pb_res = next((p for name, p in step.global_params if name == "pb"), None)
-    if pb_res:
-        pb_html = format_with_error(pb_res, style="html")
-        pb_src = pb_res.source.value if pb_res.status in FITTED_STATUSES else "—"
-        global_rows.append({
-            "name": "Excited Population",
-            "symbol": format_subscript_html("p_b"),
-            "status": pb_res.status.value,
-            "value_html": pb_html,
-            "source_text": pb_src,
-        })
-
-        if pb_res.value is not None:
-            pa_val = 100.0 - pb_res.value
-            pa_html = f'<span class="v">{pa_val:.3f}</span> %'
-        else:
-            pa_html = "—"
-        global_rows.append({
-            "name": "Major State Pop.",
-            "symbol": format_subscript_html("p_a"),
-            "status": "DERIVED",
-            "value_html": pa_html,
-            "source_text": format_subscript_html("Derived (1 − p_b)"),
-        })
-
-    # 3. Correlation time
-    tauc_res = next((p for name, p in step.global_params if name == "tauc_a"), None)
-    if tauc_res and tauc_res.status != ParameterStatus.NOT_IN_MODEL:
-        tauc_html = format_with_error(tauc_res, style="html")
-        global_rows.append({
-            "name": "Correlation Time",
-            "symbol": format_subscript_html("τ_c"),
-            "status": tauc_res.status.value,
-            "value_html": tauc_html,
-            "source_text": tauc_res.source.value,
-        })
-
-    # 4. Goodness of fit statistics for this step
+    # Goodness of fit statistics for this step
     if step.dof_info:
         global_rows.append({
             "name": "Step Chi-Square",
@@ -1032,25 +991,10 @@ def build_step_context(
             "source_text": "Goodness of fit",
         })
 
-    # 5. Derived kinetics
-    derived_rows = []
-    if step.derived_kinetics:
-        for k_key in ["kab", "kba", "tau_b", "tau_a"]:
-            k_obj = step.derived_kinetics.get(k_key)
-            if k_obj and k_obj.value is not None:
-                val_html = format_with_error(k_obj.value, k_obj.err_low, k_obj.err_high, unit=k_obj.unit, source=k_obj.source.value, status="FITTED", style="html")
-                derived_rows.append({
-                    "name": k_obj.name.upper(),
-                    "symbol": format_subscript_html(k_obj.symbol),
-                    "expression": format_subscript_html(k_obj.expression),
-                    "value_html": val_html,
-                    "method": k_obj.propagation_method,
-                })
-
-    # 6. Residue index table rows
+    # Residue index table rows
     index_rows = []
     for r in step.residues:
-        dw_html = format_with_error(r.dw, style="html", include_unit=False)
+        dw_html = _rate_html(r, "dw", "dw_ab")
         r2a_html = _rate_html(r, "r2a", "r2_a")
         r2b_html = _rate_html(r, "r2b", "r2_b")
         r1a_html = _rate_html(r, "r1a", "r1_a")
@@ -1076,7 +1020,7 @@ def build_step_context(
     kinetic_data = build_kinetic_data(step)
     profile_curves = build_profile_curves(step.residues, analysis_type=model.analysis_type)
     detailed_residues = build_detailed_residues(step.residues, analysis_type=model.analysis_type)
-    statistics_data = build_statistics_data(step) if step.has_statistics else None
+    statistics_data = build_statistics_data(step, model.analysis_type) if step.has_statistics else None
     grid_1d_plots = build_grid_1d_data(step.grid_1d) if step.has_grid else None
 
     return {
@@ -1141,7 +1085,7 @@ def build_report_context(
                 sequence_rate_plot = figures.sequence_rate_plot(model.residues, analysis_type=model.analysis_type)
             profile_curves = build_profile_curves(model)
             detailed_residues = build_detailed_residues(model)
-            statistics_data = build_statistics_data(model)
+            statistics_data = build_statistics_data(model, model.analysis_type)
             grid_1d_plots = build_grid_1d_data(model)
 
         if shows_steps:

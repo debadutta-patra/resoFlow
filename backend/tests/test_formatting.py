@@ -112,6 +112,29 @@ class TestScientificFormatting:
         assert "ᵍ" in res
         assert "s⁻¹" in res
 
+    @pytest.mark.parametrize(
+        "value, err_low, err_high, expected",
+        [
+            # R2_B of 14N in the fixture two_temperatures: at its bound of zero
+            (2.44268e-18, 2.010760469e-18, 43.81819551450002, "0 (+44/-0)"),
+            (2.25985e-08, 2.2598499871902594e-08, 71.14329084290152, "0 (+71/-0)"),
+            # At an upper bound, the other error is the negligible one
+            (100.0, 12.3, 1e-12, "100 (+0/-12)"),
+            # Below one, the larger error still sets the decimal places
+            (3e-17, 3e-17, 0.0143, "0.000 (+0.014/-0.000)"),
+            # An exact zero prints the same as a negligible error
+            (0.0, 0.0, 43.81819551450002, "0 (+44/-0)"),
+            # Errors that differ much but not beyond the ratio keep the finer precision
+            (25.135, 0.736, 0.0118, "25.135 (+0.012/-0.736)"),
+            (0.3562, 0.0023, 0.0026, "0.3562 (+0.0026/-0.0023)"),
+            (5.0, 0.0101, 10.0, "5.000 (+10.000/-0.010)"),
+        ],
+    )
+    def test_negligible_asymmetric_error_does_not_set_the_precision(
+        self, value, err_low, err_high, expected
+    ):
+        assert format_with_error(value, err_low, err_high, style="ascii") == expected
+
     def test_asymmetric_error_latex(self):
         """Test asymmetric error formatting in LaTeX style."""
         res = format_value_with_error_latex(451.28, err_low=14.2, err_high=16.1, unit="s^{-1}")

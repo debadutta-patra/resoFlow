@@ -1,8 +1,9 @@
 import React from 'react';
 import type { ResultsView } from '../../hooks/useResultsView';
 import {
-  fieldRates, rateFields, type ResidueResult, residueR2, residueShifts, type ResidueSortColumn, residueValue,
+  fieldRates, rateFields, residueAt, type ResidueResult, residueR2, residuesAt, residueShifts, type ResidueSortColumn, residueValue,
 } from '../../lib/chemexResults';
+import type { ConditionSet } from '../../lib/conditions';
 import { fieldLabel, staticFieldOf } from '../../lib/fieldColors';
 import { formatUncertainty } from '../../lib/uncertaintyFormatter';
 import { type ResidueColumn, ResidueTable, SeriesColors } from '../analysis/ResidueTable';
@@ -19,6 +20,8 @@ interface ResidueResultsTableProps {
   colorsTitle: string;
   /** Every residue of the step. */
   residues: Record<string, ResidueResult>;
+  /** The temperatures or concentrations of the step, each with its own values. */
+  conditions: ConditionSet[];
   /** Whether the data give the shifts of the states and the sign of Δω: CEST does, CPMG alone does not. */
   hasShifts: boolean;
 }
@@ -38,28 +41,45 @@ const ppm = (value: number | null | undefined) => value?.toFixed(2) ?? '—';
 /** Fitted shifts, fit quality and R₂ of every residue, with search, sorting and the plot colours. */
 export const ResidueResultsTable: React.FC<ResidueResultsTableProps> = ({
   selectedResidue, onSelectResidue, fieldColors, setFieldColors, view, labelOf, resKeys,
-  colorsTitle, residues, hasShifts,
+  colorsTitle, residues, conditions, hasShifts,
 }) => {
-  const fields = rateFields(residues);
+  const fields = Array.from(new Set(conditions.flatMap(set => rateFields(residuesAt(residues, set))))).sort((a, b) => a - b);
   const colorOfField = (field: number) => Object.entries(fieldColors).find(([label]) => staticFieldOf(label) === field)?.[1];
 
+  /** One line for each set of conditions, or one for all if the value does not depend on them. */
+  const perSet = (value: (r: ResidueResult) => string) => (r: ResidueResult) => {
+    const lines = conditions.map(set => value(residueAt(r, set)!));
+    if (new Set(lines).size === 1) return lines[0];
+    return lines.map((line, i) => <div key={conditions[i].label}>{line}</div>);
+  };
+
   const columns: ResultColumn[] = [
+    ...(conditions.length > 1
+      ? [{
+          id: 'conditions' as const,
+          label: 'At',
+          title: 'The conditions of the values on the same line',
+          sortable: false,
+          className: () => 'font-sans',
+          value: () => conditions.map(set => <div key={set.label}>{set.label}</div>),
+        }]
+      : []),
     ...(hasShifts
       ? [
-          { id: 'csA' as const, label: 'CS_A', title: 'Shift of the ground state A in ppm', headerClassName: 'text-blue-700 dark:text-blue-500', value: (r: ResidueResult) => ppm(residueShifts(r, null, null).csA) },
-          { id: 'csB' as const, label: 'CS_B', title: 'Shift of the excited state B in ppm', headerClassName: 'text-red-700 dark:text-red-500', value: (r: ResidueResult) => ppm(residueShifts(r, null, null).csB) },
+          { id: 'csA' as const, label: 'CS_A', title: 'Shift of the ground state A in ppm', headerClassName: 'text-blue-700 dark:text-blue-500', value: perSet(r => ppm(residueShifts(r, null, null).csA)) },
+          { id: 'csB' as const, label: 'CS_B', title: 'Shift of the excited state B in ppm', headerClassName: 'text-red-700 dark:text-red-500', value: perSet(r => ppm(residueShifts(r, null, null).csB)) },
         ]
       : []),
     {
       id: 'dw',
       label: hasShifts ? 'Δω (ppm)' : '|Δω| (ppm)',
       title: hasShifts ? 'Chemical shift difference (DW_AB in ppm) with uncertainty' : 'Size of the chemical shift difference (DW_AB in ppm) with uncertainty',
-      value: r => {
+      value: perSet(r => {
         const { value, stderr } = residueValue(r, 'dw_ab');
         return hasShifts
           ? formatUncertainty(value, stderr, { unit: '', forceSign: true }).formatted
           : formatUncertainty(value == null ? value : Math.abs(value), stderr, { unit: '' }).formatted;
-      },
+      }),
     },
     { id: 'redchi', label: 'Red. χ²', title: 'Reduced χ² fit quality', value: r => ppm(residueValue(r, 'chi2_red').value), className: redchiColor },
     ...(fields.length > 1
@@ -72,19 +92,19 @@ export const ResidueResultsTable: React.FC<ResidueResultsTableProps> = ({
             </span>
           ),
           title: `Transverse relaxation rate without exchange at ${field} MHz (s⁻¹)`,
-          value: r => {
+          value: perSet(r => {
             const rate = fieldRates(r).find(f => f.field === field);
             return formatUncertainty(rate?.value, rate?.stderr, { unit: '' }).formatted;
-          },
+          }),
         }))
       : [{
           id: 'r2' as const,
           label: 'R₂ (s⁻¹)',
           title: 'Transverse relaxation rate R₂ (s⁻¹)',
-          value: (r: ResidueResult) => {
+          value: perSet(r => {
             const { value, stderr } = residueR2(r);
             return formatUncertainty(value, stderr, { unit: '' }).formatted;
-          },
+          }),
         }]),
   ];
 

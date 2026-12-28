@@ -1,7 +1,8 @@
 import React from 'react';
 import { AlertCircle, AlertTriangle, Info } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
-import { fieldRates, type ResidueResult, residueR2, residueValue } from '../../lib/chemexResults';
+import { fieldRates, residueAt, type ResidueResult, residueR2, residueValue } from '../../lib/chemexResults';
+import { atConditions, type ConditionSet } from '../../lib/conditions';
 import type { CpmgDiagnosticsResult, DiagnosticWarning } from '../../lib/cpmgDiagnostics';
 import { fieldColorAt, staticFieldOf } from '../../lib/fieldColors';
 import { sortSpinKeys } from '../../lib/parameterConfig';
@@ -57,33 +58,34 @@ const Diagnostics = ({ warnings }: { warnings: DiagnosticWarning[] }) => (
 interface KineticCorrelationProps {
   residues: Record<string, ResidueResult>;
   globals: Record<string, any>;
+  conditions: ConditionSet[];
   labelOf: (residue: string) => string;
 }
 
 /** k_ex against p_b: one point for a global fit, one per residue when they were fitted on their own. */
-const KineticCorrelation: React.FC<KineticCorrelationProps> = ({ residues, globals, labelOf }) => {
+const KineticCorrelation: React.FC<KineticCorrelationProps> = ({ residues, globals, conditions, labelOf }) => {
   const isDark = useTheme().theme === 'dark';
   const keys = sortSpinKeys(Object.keys(residues));
-  const kinetic = (key: string, name: 'pb' | 'kex_ab') =>
-    residueValue(residues[key], name).value ?? residueValue({ parameters: globals }, name).value;
+  const kinetic = (key: string, name: 'pb' | 'kex_ab', set: ConditionSet) =>
+    residueValue(residueAt(residues[key], set), name).value ?? residueValue({ parameters: atConditions(globals, set) }, name).value;
   return (
     <div className={sectionCls}>
       <SectionTitle accent="bg-indigo-500">Kinetic Correlation (k_ex vs p_b)</SectionTitle>
       <Plot
-        data={[{
+        data={conditions.map((set, i) => ({
           x: keys.map(k => {
-            const pb = kinetic(k, 'pb');
+            const pb = kinetic(k, 'pb', set);
             return pb == null ? null : pb * 100;
           }),
-          y: keys.map(k => kinetic(k, 'kex_ab') ?? null),
+          y: keys.map(k => kinetic(k, 'kex_ab', set) ?? null),
           text: keys.map(labelOf),
           type: 'scatter',
           mode: 'markers+text',
-          marker: { size: 11, color: PLOT_COLORS.primary, opacity: 0.65, line: { width: 1, color: 'white' } },
+          marker: { size: 11, color: i === 0 ? PLOT_COLORS.primary : fieldColorAt(i), opacity: 0.65, line: { width: 1, color: 'white' } },
           textposition: 'top center',
           textfont: { size: 9, color: isDark ? '#94a3b8' : '#64748b' },
-          name: 'Residues',
-        }]}
+          name: set.label || 'Residues',
+        }))}
         layout={{
           xaxis: { title: 'Excited Population p_b (%)' },
           yaxis: { title: 'Exchange Rate k_ex (s⁻¹)', type: 'linear' },
@@ -120,6 +122,16 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({ residueMapping, 
     });
   };
 
+  const valueChips = (residue: ResidueResult | undefined) => {
+    const dw = residueValue(residue, 'dw_ab');
+    return (
+      <>
+        {rateChips(residue)}
+        {dw.value != null && <DwChip>|Δω|: {formatUncertainty(Math.abs(dw.value), dw.stderr, { unit: 'ppm' }).formatted}</DwChip>}
+      </>
+    );
+  };
+
   return (
     <ResultsLayout
       {...tab}
@@ -130,19 +142,26 @@ export const CpmgResultsTab: React.FC<CpmgResultsTabProps> = ({ residueMapping, 
       hasShifts={false}
       isCpmg={() => true}
       notices={!!diagnostics?.warnings.length && <Diagnostics warnings={diagnostics.warnings} />}
-      renderProfile={(key, residue) => {
-        const dw = residueValue(residue, 'dw_ab');
+      renderProfile={(key, residue, conditions) => {
         return (
           <div className="space-y-2">
             <ProfileHeading title={labelOf(key)} caption="CPMG dispersion (R₂,eff vs ν_CPMG) at every field, with measured points and fitted curves">
-              {rateChips(residue)}
-              {dw.value != null && <DwChip>|Δω|: {formatUncertainty(Math.abs(dw.value), dw.stderr, { unit: 'ppm' }).formatted}</DwChip>}
+              {conditions.length === 1 ? valueChips(residueAt(residue, conditions[0])) : (
+                <div className="space-y-1">
+                  {conditions.map(set => (
+                    <div key={set.label} className="flex items-center gap-2 flex-wrap">
+                      <span className="font-sans font-semibold text-slate-900 dark:text-slate-200">{set.label}</span>
+                      {valueChips(residueAt(residue, set))}
+                    </div>
+                  ))}
+                </div>
+              )}
             </ProfileHeading>
             <DispersionPlot experiments={residue?.experiments ?? []} fieldColors={fieldColors} />
           </div>
         );
       }}
-      extraPlots={(residues, globals) => <KineticCorrelation residues={residues} globals={globals} labelOf={labelOf} />}
+      extraPlots={(residues, globals, conditions) => <KineticCorrelation residues={residues} globals={globals} conditions={conditions} labelOf={labelOf} />}
     />
   );
 };

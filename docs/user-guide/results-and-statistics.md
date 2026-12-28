@@ -12,6 +12,8 @@ For how uncertainties are computed and which one is reported, see [Uncertainty](
 
 The residue table lists each residue's **Δω** with its uncertainty, **R₂**, and **Red. χ²**.
 
+If a step has data at several temperatures or concentrations, ChemEx fits separate values at each of them. The kinetics cards, the residue table, the plots and the report then show every value with its conditions, for example `25.0 °C`.
+
 !!! example "Screenshot placeholder · `results-thumbnails`"
     Results with the thumbnails grid, one residue highlighted, and the per-residue table beside it.
     Save as `assets/screens/results-thumbnails-light.png` and `-dark.png`.
@@ -79,7 +81,7 @@ Downloads: **Download Replicates (.csv)**, **Download Archive (.npz)** and **Dow
 
 ## Grid landscape
 
-When a step ran a grid search, the χ² landscape shows the profiled χ² over each pair of grid axes, with the committed minimum. Choose the **Axis pair** to view. A landscape from a previous method is drawn dashed.
+When a step ran a grid search, the χ² landscape shows the profiled χ² over each pair of grid axes, with the committed minimum. Choose the **Axis pair** to view. If the experiments differ in temperature or concentration, each set of conditions has its own axes and landscape, such as `KEX_AB, T->25.0C`. A landscape from a previous method is drawn dashed.
 
 A minimum on the edge of the grid means the true minimum may lie outside the scanned range; the Methods tab warns about this.
 

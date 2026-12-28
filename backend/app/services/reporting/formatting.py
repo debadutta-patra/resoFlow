@@ -62,6 +62,10 @@ SOURCE_SUPERSCRIPTS_HTML = {
     "none": "<sup>*</sup>",
 }
 
+# An asymmetric error below this fraction of the other one says nothing at the precision
+# of the pair. It is typical of a value at its bound of zero, such as 2e-18 +44/-2e-18.
+NEGLIGIBLE_ERROR_RATIO = 1e-3
+
 
 def to_superscript(text: str) -> str:
     """Convert ASCII numbers/signs to unicode superscripts."""
@@ -325,6 +329,12 @@ def format_with_error(
 
     # 8. Case C: Asymmetric Uncertainty (value ⁺err_high₋err_low)
     if is_asymmetric and err_low is not None and err_high is not None:
+        # A negligible error is printed as 0 and does not set the decimal places
+        if err_low < NEGLIGIBLE_ERROR_RATIO * err_high:
+            err_low = 0.0
+        elif err_high < NEGLIGIBLE_ERROR_RATIO * err_low:
+            err_high = 0.0
+
         _, dec_low = _get_error_sig_figs_and_precision(err_low)
         _, dec_high = _get_error_sig_figs_and_precision(err_high)
         # Use the finer decimal place of the two

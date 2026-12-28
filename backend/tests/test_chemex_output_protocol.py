@@ -284,6 +284,58 @@ def test_protocol_1_5_grid_withheld_errors(tmp_path: Path):
     assert pa.error_reason == f"WITHHELD: {why}"
 
 
+def test_protocol_1_5_boundary_remark_is_not_an_expression(tmp_path: Path):
+    """ChemEx 2026.9 adds a remark to an error near a bound, before any constraint."""
+    fitted = tmp_path / "fitted.toml"
+    fitted.write_text(
+        '["R2_B, B0->600.3MHZ"]\n'
+        "14N =  1.56910e-24 # ±2.85938e+01 (boundary may make uncertainty asymmetric)\n"
+        "55N =  9.73911e+01 # ±2.58102e+01\n"
+    )
+    constrained = tmp_path / "constrained.toml"
+    constrained.write_text(
+        '["KAB, T->25.0C"]\n'
+        "65 =  2.53421e-01 # ±1.55987e-01 (boundary may make uncertainty asymmetric); "
+        "([KEX_AB, NUC->65, T->25.0C] * [PB, NUC->65, T->25.0C])\n"
+        "66 =  2.53421e-01 # ±1.55987e-01 ([KEX_AB, NUC->66] * (1.0 - [PB, NUC->66]))\n"
+    )
+
+    warnings = []
+    r2_b = parse_parameter_file(fitted, "fitted", warnings)["R2_B, B0->600.3MHZ"]
+    assert r2_b["14N"].stderr == 28.5938
+    assert r2_b["14N"].expression is None
+    assert r2_b["14N"].is_constrained is False
+    assert r2_b["14N"].near_boundary is True
+    assert r2_b["55N"].near_boundary is False
+
+    kab = parse_parameter_file(constrained, "constrained", warnings)["KAB, T->25.0C"]
+    assert kab["65"].stderr == 0.155987
+    assert kab["65"].expression == "[KEX_AB, NUC->65, T->25.0C] * [PB, NUC->65, T->25.0C]"
+    assert kab["65"].is_constrained is True
+    assert kab["65"].near_boundary is True
+    assert kab["66"].expression == "[KEX_AB, NUC->66] * (1.0 - [PB, NUC->66])"
+    assert kab["66"].near_boundary is False
+    assert warnings == []
+
+
+def test_protocol_1_5_unavailable_reason_with_brackets(tmp_path: Path):
+    """The reason "boundary limited (...)" holds brackets, which are not a constraint."""
+    why = "boundary limited (active relaxation-PSD boundary)"
+    fitted = tmp_path / "fitted.toml"
+    fitted.write_text(f"[GLOBAL]\nKEX_AB = 4.00000e+02 # (error unavailable: {why})\n")
+    constrained = tmp_path / "constrained.toml"
+    constrained.write_text(f"[GLOBAL]\nPA = 9.95466e-01 # error unavailable: {why}; (1.0 - [PB])\n")
+
+    kex = parse_parameter_file(fitted, "fitted", [])["GLOBAL"]["KEX_AB"]
+    assert kex.expression is None
+    assert kex.is_constrained is False
+    assert kex.error_reason == f"UNAVAILABLE: {why}"
+
+    pa = parse_parameter_file(constrained, "constrained", [])["GLOBAL"]["PA"]
+    assert pa.expression == "1.0 - [PB]"
+    assert pa.error_reason == f"UNAVAILABLE: {why}"
+
+
 # ==========================================
 # §1.6 Data Parser Conformance
 # ==========================================
@@ -751,3 +803,128 @@ standard_deviation = 918.0
     assert "KEX_AB, NUC->55" in mc_sum
 
 
+
+
+def test_section_with_a_concentration_is_not_joined_to_the_one_before(tmp_path):
+    """ChemEx 2026.9.2 with a residue-specific model and p_total/l_total in [conditions]."""
+    path = tmp_path / "fitted.toml"
+    path.write_text(
+        '["DW_AB, T->25.0C"]\n14N =  6.68859e+00 # ±1.56904e-01\n\n'
+        '["KEX_AB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M"]\n14N =  4.71749e+02 # ±9.67432e+01\n',
+        encoding="utf-8",
+    )
+    warnings = []
+    parsed = parse_parameter_file(path, "fitted", warnings)
+    assert {section: values["14N"].value for section, values in parsed.items()} == {
+        "DW_AB, T->25.0C": 6.68859,
+        "KEX_AB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M": 471.749,
+    }
+    assert warnings == []
+
+
+def _step_from(tmp_path, *lines):
+    """A step whose Parameters hold these lines, as ChemEx 2026.9.2 wrote them in real fits."""
+    folder = tmp_path / "Parameters"
+    folder.mkdir()
+    (folder / "fitted.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    result = parse_output_tree(tmp_path)
+    assert [w.code for w in result.warnings] == ["MISSING_RUN_TOML"]
+    return result.primary_step
+
+
+DW_AT_25 = ['["DW_AB, T->25.0C"]', "14N =  6.60814e+00 # ±5.30595e-02", "55N =  4.54986e+00 # ±5.93368e-02"]
+
+
+@pytest.mark.parametrize("conditions", ["T->25.0C", "T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M"])
+def test_kinetics_with_one_set_of_conditions(tmp_path, conditions):
+    """One value for the whole step: also found by its name without the conditions."""
+    step = _step_from(
+        tmp_path,
+        "[GLOBAL]",
+        f'"KEX_AB, {conditions}" =  3.79868e+02 # ±2.50143e+01',
+        f'"PB, {conditions}"     =  3.89161e-03 # ±1.27424e-04',
+        f'"TAUC_A, {conditions}" =  6.20000e+00 # ±1.00000e-01',
+        *DW_AT_25,
+    )
+    kba = 379.868 * (1 - 3.89161e-3)
+    expected = {"kex_ab": 379.868, "pb": 3.89161e-3, "kab": 379.868 * 3.89161e-3, "kba": kba, "tau_b": 1000 / kba}
+    for name, value in expected.items():
+        param = step.globals[name]
+        assert param.value == pytest.approx(value)
+        assert param is step.globals[name.upper()] is step.globals[f"{name.upper()}, {conditions}"]
+        assert param.key == f"{name.upper()}, {conditions}"
+        assert getattr(step.residues["55N"], name).value == pytest.approx(value)
+    assert step.globals["tauc_a"].value == pytest.approx(6.2)
+    assert step.tau_b.stderr == pytest.approx(1000 * 25.0143 * (1 - 3.89161e-3) / kba**2)
+    # Shared values are not listed among the parameters of a residue.
+    assert set(step.residues["14N"].parameters) == {"DW_AB, T->25.0C"}
+
+
+def test_kinetics_with_several_sets_of_conditions(tmp_path):
+    """One lifetime for each set, and none that would pass for the value of the step."""
+    step = _step_from(
+        tmp_path,
+        "[GLOBAL]",
+        '"KBA, T->25.0C" =  3.08564e+02 # ±5.06515e+01 ([KEX_AB, T->25.0C] * [PA, T->25.0C])',
+        '"KBA, T->35.0C" =  4.50572e+02 # ±5.36612e+01 ([KEX_AB, T->35.0C] * [PA, T->35.0C])',
+        '"KEX_AB, T->25.0C" =  3.09718e+02 # ±5.07830e+01',
+        '"KEX_AB, T->35.0C" =  4.52344e+02 # ±5.37900e+01',
+        '"PB, T->25.0C"     =  3.72590e-03 # ±2.47402e-04',
+        '"PB, T->35.0C"     =  3.91848e-03 # ±2.02497e-04',
+        *DW_AT_25,
+    )
+    assert step.globals["TAU_B, T->25.0C"].value == pytest.approx(1000 / 308.564)
+    assert step.globals["TAU_B, T->35.0C"].value == pytest.approx(1000 / 450.572)
+    assert step.globals["KAB, T->35.0C"].value == pytest.approx(452.344 * 3.91848e-3)
+    for name in ("kex_ab", "pb", "kab", "kba", "tau_b"):
+        assert name not in step.globals and name.upper() not in step.globals
+        assert getattr(step.residues["14N"], name) is None
+    assert step.kba is None and step.tau_b is None
+
+
+def test_a_parameter_that_does_not_depend_on_all_conditions(tmp_path):
+    """The binding model has one KOFF per temperature, but one KBA per concentration too."""
+    step = _step_from(
+        tmp_path,
+        "[GLOBAL]",
+        '"KBA, T->25.0C, [P]->1.000E-03M, [L]->1.000E-03M" =  8.07994e+01 # ±8.09484e+00 ([KOFF, T->25.0C])',
+        '"KBA, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M" =  8.07994e+01 # ±8.09484e+00 ([KOFF, T->25.0C])',
+        '"KOFF, T->25.0C" =  8.07994e+01 # ±8.09484e+00',
+    )
+    assert step.globals["koff"].value == pytest.approx(80.7994)
+    assert "kba" not in step.globals
+    taus = [name for name in step.globals if name.startswith("TAU_B")]
+    assert sorted(taus) == [
+        "TAU_B, T->25.0C, [P]->1.000E-03M, [L]->1.000E-03M",
+        "TAU_B, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M",
+    ]
+
+
+@pytest.mark.parametrize("temperatures", [(), ("25.0",), ("25.0", "35.0")])
+def test_kinetics_of_a_residue_specific_model(tmp_path, temperatures):
+    """2st_rs: every residue has its own, also at each temperature; the globals are the means."""
+    suffixes = [f", T->{t}C" for t in temperatures] or [""]
+    step = _step_from(tmp_path, *(
+        line
+        for n, suffix in enumerate(suffixes)
+        for line in (
+            f'["KEX_AB{suffix}"]', f"14 =  {500 + n}.0 # ±5.0e+01", f"55 =  {400 + n}.0 # ±4.0e+01",
+            f'["PB{suffix}"]', "14 =  4.0e-03 # ±2.0e-04", "55 =  2.0e-03 # ±2.0e-04",
+            f'["KEX_AC{suffix}"]', "14 =  9.0e+01 # ±2.0e+00", "55 =  9.0e+01 # ±2.0e+00",
+        )
+    ))
+    for n, suffix in enumerate(suffixes):
+        for residue, kex, pb in (("14", 500 + n, 4e-3), ("55", 400 + n, 2e-3)):
+            parameters = step.residues[residue].parameters
+            assert parameters[f"KEX_AB{suffix}"].value == pytest.approx(kex)
+            assert parameters[f"TAU_B{suffix}"].value == pytest.approx(1000 / (kex * (1 - pb)))
+            assert parameters[f"TAU_B{suffix}"].is_derived
+        assert step.globals[f"KEX_AB{suffix}"].value == pytest.approx(450 + n)
+
+    own = step.residues["14"]
+    if len(suffixes) == 1:
+        assert own.kex_ab.value == 500 and own.tau_b.value == pytest.approx(1000 / (500 * (1 - 4e-3)))
+        assert step.globals["kex_ab"].value == pytest.approx(450)
+    else:
+        assert own.kex_ab is None and own.tau_b is None
+        assert "kex_ab" not in step.globals

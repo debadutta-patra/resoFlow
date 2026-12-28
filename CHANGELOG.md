@@ -11,6 +11,7 @@
 - Peak fitting results show one row per peak for a chosen plane instead of one row per peak and plane. A slider, the arrow keys or a click on the intensity profile change the plane, which is labelled with its offset, CPMG frequency or delay.
 - A 3D view of the data and the fit of each cluster, with the residuals as a surface on the same axis. The residuals (data − fit) of each peak are listed and plotted over the planes, and a quality factor says how well each peak is fitted.
 - Peak fitting names the peaks a fit lost: those whose fitted line left its window, or became narrower than a point or wider than the window. Older fits are checked too.
+- Structure viewer: *Minimum thickness* sets how thin the model may get, so residues without data stay visible. The PyMOL and ChimeraX exports use it too.
 - Experimental, off by default (`RESOFLOW_ENABLE_PROCESSING`): process raw Bruker pseudo-3D data into spectra with NMRPipe, in the window of spex, which works like nmrDraw: its processing form, the FIDs or the spectrum, phasing, Execute and Cancel in one place. The phase of the direct dimension can be found on the spectrum or by NMRPipe while it processes. The CEST list and its carrier are filled in from the recorded data. Data can be processed again later, and the result replaces the spectrum in the project or is added beside it. The values of one run can be applied to several other experiments at once. States-TPPI data, axes recorded in reverse and experiments stopped early are recognised. Reports and archives record how each spectrum was processed. `./deploy/install.sh --with-nmrpipe` turns it on and builds the image from the official download.
 
 ### Security
@@ -48,6 +49,11 @@
 ### Fixed
 
 - Structure viewer: a step with resampling statistics in which a correlation has no value offered no metrics, because the server answered with an error.
+- In the structure viewer, sidechains as sticks, probe spheres and residue labels were never drawn, and choosing another model of an NMR ensemble still showed the first one.
+- Structure viewer: the PyMOL script drew every residue in the same grey and at the same width. It now shows the colours of the view, and a tube as wide as the magnitude of the value. Views that show the metric by colour only keep a uniform width.
+- Structure viewer: with **|abs|**, the PyMOL and ChimeraX scripts drew negative values in the lowest colour. They now use the magnitude and keep the signed metric as well. The ChimeraX tube width follows the magnitude too; the most negative value was the thinnest.
+- Structure viewer: on a logarithmic scale, the 3D view, the chart, the table, the sequence track and the scripts compared the plain value with a logarithmic range, so most residues got the highest colour. They now use the logarithm. The colour bars show the metric's own unit instead of log10 numbers, and a manual range with only one bound works.
+- Structure viewer: the scripts round the colour range to six decimals instead of three, which shifted the colours of metrics with small values such as J(0.87ω_H).
 - The installer did not notice a missing ChemEx image, so every fit failed later. It now builds it like the others.
 - Analyses that were created in 2026.12.0 but never run looked as if they were waiting, and opening the dashboard marked them as failed. The update sets them to *Not Started*, also when an old project folder is imported.
 - `--podman` with an archive and `--use-bundled-podman` stopped with an error, because a message ended up in the path of the program.
@@ -60,10 +66,28 @@
 - Residuals beyond ±3.5σ were cut off in the PDF report and the exported plots. The axis now shows every point.
 - CEST: the generated experiment files said *Offsets: 0*. They now show the number of offsets measured.
 - CEST and CPMG: opening an analysis loaded its results file twice.
+- Structure viewer: the R₁ᴬ, R₂ᴬ and R₂ᴮ rates of CEST, CPMG and combined exchange at each magnetic field were missing from the metrics, although the results hold them.
+- Structure viewer: red-χ² of CEST, CPMG and combined exchange was offered as a metric but no residue had a value.
+- Structure viewer: when an experiment file gives the sample temperature, the concentrations or D₂O, Δω, the chemical shifts, the rates, k<sub>ex</sub> and p<sub>B</sub> had no values. If a step has several temperatures or concentrations, each has its own entry in the list of metrics.
+- CEST, CPMG and combined exchange: when an experiment file gives the sample temperature or concentrations, the results, the report and *Last committed* in *Methods* showed no k<sub>ex</sub>, p<sub>B</sub>, k<sub>AB</sub>, k<sub>BA</sub> or τ<sub>B</sub>. If a step has several temperatures or concentrations, *Methods* lists k<sub>ex</sub> and p<sub>B</sub> at each of them.
+- Structure viewer: τ<sub>B</sub> is offered also for fits with a temperature or concentrations, at each of them.
+- Structure viewer: for residue-specific models (`2st_rs`), k<sub>ex</sub>, p<sub>B</sub>, k<sub>AB</sub>, k<sub>BA</sub> and τ<sub>B</sub> showed the mean of all residues on each of them. Every residue now shows its own value.
+- Inheriting parameters from a residue-specific fit with a protein or ligand concentration mixed its k<sub>ex</sub> and p<sub>B</sub> into another parameter.
+- CEST, CPMG and combined exchange: a step with several temperatures or concentrations showed no k<sub>ex</sub>, p<sub>B</sub>, k<sub>AB</sub>, k<sub>BA</sub> or τ<sub>B</sub> in the results, the report and the archive. They are now shown for each of them, with their conditions.
+- In such a step, a residue had the shifts and rates of the last temperature or concentration, and the report could give them the Monte Carlo or bootstrap errors of another one. Every value now has its own error and conditions, in the residue table, the plots, the step statistics, the report and the archive.
+- Report: k<sub>ex</sub>, p<sub>B</sub> and other parameters scanned on a grid of ChemEx 2026.9 had no error, or another one than that of the grid. They now have the error of their own grid profile, at each temperature or concentration, and the report shows the profiles. A step that fits the parameter again after the grid keeps its own errors. If the grid does not enclose the interval, for example with the minimum at its edge, it gives no error.
+- Report: with Monte Carlo or bootstrap samples at several static fields, R<sub>2</sub> had the errors of another field, and an R<sub>1</sub> without samples of its own those of R<sub>2</sub>.
+- Inheriting parameters from a fit with several temperatures or concentrations took the values of the last one. You now choose the conditions. From a residue-specific fit (`2st_rs`), k<sub>ex</sub> and p<sub>B</sub> were those of the last residue; they are now the weighted mean of all residues.
+- Residue-specific k<sub>ex</sub> and p<sub>B</sub> fitted with a protein or ligand concentration were stored as the values of another parameter, such as Δω. Earlier results are corrected when the analysis is next opened.
+- The report of a fit with several steps could not be made if a step had error estimates from the covariance only, without Monte Carlo, bootstrap or MCMC samples. Such a step now shows the error distribution of each fitted parameter.
+- A value at its bound of zero was printed with up to 20 digits, such as 0.0000000000000000024 +43.8181955145000188168, which pushed columns of the residue index off the page of the PDF report. The report now prints 0 +44/−0, and the results tables are as short.
+- Reports and exports of CEST, CPMG and combined exchange listed a fitted parameter as *DERIVED* when ChemEx noted that a bound may make its error asymmetric, such as an R₂ᴮ of zero, or that a bound left it without an error. Earlier results are corrected when the analysis is next opened.
 - *Methods*: the icon of the residue search sat below its box.
 - CPMG results no longer warn about a single magnetic field while the setup is still loading.
 - The |Δω| seeds of *Inspect Dispersion* use the p<sub>B</sub> and k<sub>ex</sub> of the setup also when the step opens before the setup has loaded; until now they could keep the default values.
 - Spectral density mapping: the CSV and report links failed with an error about signing in.
+- Structure viewer: every export asked for a metric although one was shown, until you had chosen it by hand. After a reload, the default metric was shown instead of the one you had chosen. *Reset view* and uploading a structure had the same effect on exports and saved views.
+- Structure viewer: choosing an analysis showed its first step in the list but opened none. It now opens the primary step.
 - R1 and R2 analyses: the delay axis of the decay plot said ms but showed seconds.
 - R1, R2 and hetNOE analyses: residues excluded, spectra ticked and colours chosen since the page was opened were lost from view when a run started or ended.
 - A finished analysis said *No fit results found* for a moment while its results were loading.
@@ -124,6 +148,9 @@
 - With two or more extra directories, host paths under them were not translated to container paths.
 - On macOS, Redis ran without the password its clients were given.
 - A peak fit that took longer than three minutes was shown as failed while it was still running. It is now failed only after ten minutes without progress, and only if the worker has no task left for it.
+- Grid searches of fits with a sample temperature, concentrations or D₂O: the *Methods* page did not recognise the grid axes, so it gave no warning when the minimum was at the edge of the range and showed log axes as linear. Axes now have the name of the parameter and its conditions, and each temperature or concentration has its own axis, surface and warning.
+- Methods with a single step: after a run, the *Methods* page showed no committed values, step result, grid landscape or warnings about minima at the edge of a range, and *Starting values* named no step. Earlier runs are corrected when the page is next opened.
+- Starting values that apply to one field, temperature or concentration were written to `parameters.toml` without quotes, and ChemEx refused the file.
 
 ## 2026.12.0 — 2026-12-11
 

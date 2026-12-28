@@ -1,0 +1,23 @@
+status = "complete"
+selected_chi_square = 279.4744685638488
+factor_count = 2
+
+[[selected_axes]]
+parameter_id = '__KEX_AB__25_0C'
+name = '[KEX_AB, T->25.0C]'
+value = 520.0
+
+[[selected_axes]]
+parameter_id = '__KEX_AB__35_0C'
+name = '[KEX_AB, T->35.0C]'
+value = 560.0
+
+[[selected_axes]]
+parameter_id = '__PB__25_0C'
+name = '[PB, T->25.0C]'
+value = 0.004399999999999999
+
+[[selected_axes]]
+parameter_id = '__PB__35_0C'
+name = '[PB, T->35.0C]'
+value = 0.0037999999999999996

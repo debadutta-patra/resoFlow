@@ -452,3 +452,9 @@ a.xref::after {
   margin-left: 2.5pt;
   vertical-align: 0.35em;
 }
+
+/* Several conditions, e.g. "600.3 MHz, 25.0 °C": beside the value they would not fit the page */
+.field-tag.own-line {
+  display: block;
+  margin-left: 0;
+}

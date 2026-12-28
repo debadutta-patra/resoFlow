@@ -7,6 +7,7 @@
 import type { MethodConfig, SearchAxis } from './methodConfig';
 import { dismissFix, issueKey, mapStep, type QuickFix } from './methodQuickFixes';
 import type { ValidationError } from './methodValidation';
+import { methodAxisOf } from './gridAxis';
 import { fmtValue, overviewStep, type OverviewGridAxis, type RunOverview } from './runOverview';
 import { stepTomlName } from './methodToml';
 import { kexWindowNote, type ScienceSettings } from './scienceChecks';
@@ -78,7 +79,18 @@ export function gridEdgeFix(stepId: string, axis: SearchAxis, edge: 'low' | 'hig
   };
 }
 
-/** Grid-edge warnings for every GRID axis whose last committed minimum sits on a range edge. */
+/** ' for T->35.0C' when the run had other axes of the parameter too (residues or conditions), else ''. */
+function atEdgeFor(atEdge: OverviewGridAxis[], all: OverviewGridAxis[]): string {
+  if (all.filter(a => a.param === atEdge[0].param).length < 2) return '';
+  const names = atEdge.slice(0, 3).map(a => a.qualifier);
+  const more = atEdge.length - names.length;
+  return ` for ${names.join('; ')}${more > 0 ? ` and ${more} more` : ''}`;
+}
+
+/**
+ * Grid-edge warnings for every GRID axis whose last committed minimum sits on a range edge.
+ * An axis of the method can stand for several of the run: they share one warning per edge.
+ */
 export function gridEdgeIssues(
   config: MethodConfig,
   ov: RunOverview | null | undefined,
@@ -91,21 +103,28 @@ export function gridEdgeIssues(
     const ran = overviewStep(ov, name)?.grid;
     const search = step.search;
     if (!ran || !search || search.mode !== 'grid') return;
+    const groups = new Map<string, { axis: SearchAxis; edge: 'low' | 'high'; atEdge: OverviewGridAxis[] }>();
     for (const r of ran.axes) {
       if (!r.edge || r.best === null) continue;
-      const axis = search.axes.find(a => a.param.toUpperCase() === r.param.toUpperCase() && (a.qualifier || '') === (r.qualifier || ''));
+      const axis = methodAxisOf(search.axes, r);
       if (!axis || alreadyExtended(axis, r)) continue;
-      const next = extendAxis(axis, r.edge);
-      const where = r.edge === 'high' ? 'upper' : 'lower';
-      const suggestion = next ? `; consider extending to ${fmtValue(r.edge === 'high' ? next.high : next.low)}` : '';
-      const fix = gridEdgeFix(step.id, axis, r.edge);
+      const key = `${axis.id}:${r.edge}`;
+      const group = groups.get(key) ?? { axis, edge: r.edge, atEdge: [] };
+      group.atEdge.push(r);
+      groups.set(key, group);
+    }
+    for (const { axis, edge, atEdge } of groups.values()) {
+      const next = extendAxis(axis, edge);
+      const where = edge === 'high' ? 'upper' : 'lower';
+      const suggestion = next ? `; consider extending to ${fmtValue(edge === 'high' ? next.high : next.low)}` : '';
+      const fix = gridEdgeFix(step.id, axis, edge);
       const issue: ValidationError = {
         stepId: step.id,
         stepName: name,
         paramName: axis.param.toUpperCase(),
         severity: 'warning',
         code: 'grid-edge',
-        message: `${axis.param}: last run's grid minimum is at the ${where} edge (${fmtValue(r.best)})${suggestion}.`,
+        message: `${axis.param}: last run's grid minimum is at the ${where} edge (${fmtValue(atEdge[0].best)})${atEdgeFor(atEdge, ran.axes)}${suggestion}.`,
         detail: [`Scanned ${axisRange(axis)}; the true minimum may lie outside it.`, kexWindowNote(axis.param, axis.low, axis.high, context.family ?? '', context.settings)]
           .filter(Boolean)
           .join(' '),

@@ -17,19 +17,28 @@ from .models import (
     UncertaintyValue,
 )
 
-RE_SECTION = re.compile(r"^\s*\[(?P<section>[^\]]+)\]\s*$")
+# A quoted name may hold brackets: ["KEX_AB, T->25.0C, [P]->1.000E-03M"].
+RE_SECTION = re.compile(r"^\s*\[(?P<section>\"[^\"]+\"|'[^']+'|[^\]]+)\]\s*$")
 RE_KEY_VALUE = re.compile(
     r"^\s*(?P<key>\"[^\"]+\"|'[^']+'|[^\s=]+)\s*=\s*(?P<value>[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?|nan|inf|-inf)(?:\s*#\s*(?P<comment>.*))?$",
     re.IGNORECASE,
 )
-RE_STDERR = re.compile(r"^[±\+\-]\s*(?P<stderr>[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)(?:\s*\((?P<expr>.*)\))?$")
+# ChemEx 2026.9 puts a remark after an error near a bound: "±<err> (<remark>)" in fitted.toml,
+# "±<err> (<remark>); (<expr>)" in constrained.toml. An expression has no semicolon.
+RE_STDERR = re.compile(
+    r"^[±\+\-]\s*(?P<stderr>[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)"
+    r"(?:\s*\((?P<remark>[^;]*)\)\s*;)?(?:\s*\((?P<text>.*)\))?$"
+)
+RE_BOUNDARY_REMARK = re.compile(r"^\s*boundary\b", re.IGNORECASE)
 RE_EXPR_ONLY = re.compile(r"^\s*\((?P<expr>.*)\)\s*$")
 RE_FIXED = re.compile(r"^\s*\(fixed\)\s*$", re.IGNORECASE)
 RE_NOT_CALCULATED = re.compile(r"^\s*\(error\s+not\s+calculated\)\s*$", re.IGNORECASE)
-# ChemEx 2026.9: "(error unavailable: withheld: <why>)" in fitted.toml, or
-# "error unavailable: <why>; (<expr>)" in constrained.toml.
+# ChemEx 2026.9: "(error unavailable: <why>)" in fitted.toml, or
+# "error unavailable: <why>; (<expr>)" in constrained.toml. <why> can hold brackets:
+# "boundary limited (active relaxation-PSD boundary)".
 RE_UNAVAILABLE = re.compile(
-    r"^\s*\(?\s*error\s+unavailable\s*:\s*(?P<reason>[^;()]*?)\s*\)?\s*(?:;\s*\((?P<expr>.*)\))?\s*$",
+    r"^\s*(?:\(\s*error\s+unavailable\s*:\s*(?P<reason>[^;]*?)\s*\)"
+    r"|error\s+unavailable\s*:\s*(?P<reason_bare>[^;]*?)\s*(?:;\s*(?:\((?P<expr>.*)\))?)?)\s*$",
     re.IGNORECASE,
 )
 
@@ -44,43 +53,48 @@ def _clean_token(token: str) -> str:
 def _parse_comment(
     comment_raw: Optional[str],
     status: str,
-) -> tuple[Optional[float], bool, Optional[str], Optional[str]]:
+) -> tuple[Optional[float], bool, Optional[str], Optional[str], bool]:
     """
-    Parse trailing comment into (stderr, has_stderr, error_reason, expression).
+    Parse trailing comment into (stderr, has_stderr, error_reason, expression, near_boundary).
+
+    Only constrained parameters have an expression; in fitted.toml text in brackets is a remark.
     """
     if not comment_raw:
-        return (None, False, None if status != "fitted" else "NO_COMMENT", None)
+        return (None, False, None if status != "fitted" else "NO_COMMENT", None, False)
 
     comment = comment_raw.strip()
 
     if status == "fixed" or RE_FIXED.match(comment):
-        return (None, False, "FIXED", None)
+        return (None, False, "FIXED", None, False)
 
     if RE_NOT_CALCULATED.match(comment):
-        return (None, False, "NOT_CALCULATED", None)
+        return (None, False, "NOT_CALCULATED", None, False)
 
     m_unavail = RE_UNAVAILABLE.match(comment)
     if m_unavail:
-        reason = m_unavail.group("reason").strip()
+        reason = (m_unavail.group("reason") or m_unavail.group("reason_bare") or "").strip()
         code = "WITHHELD" if reason.lower().startswith("withheld") else "UNAVAILABLE"
         expr = m_unavail.group("expr")
-        return (None, False, f"{code}: {reason}" if reason else code, expr.strip() if expr else None)
+        return (None, False, f"{code}: {reason}" if reason else code, expr.strip() if expr else None, False)
 
     m_err = RE_STDERR.match(comment)
     if m_err:
         try:
             err_val = float(m_err.group("stderr"))
-            expr = m_err.group("expr")
-            return (err_val, True, None, expr.strip() if expr else None)
+            remark, text = m_err.group("remark"), m_err.group("text")
+            if status == "fitted" and remark is None:
+                remark, text = text, None
+            near_boundary = bool(remark and RE_BOUNDARY_REMARK.match(remark))
+            return (err_val, True, None, text.strip() if text else None, near_boundary)
         except (ValueError, TypeError):
             pass
 
     m_expr = RE_EXPR_ONLY.match(comment)
-    if m_expr:
+    if m_expr and status != "fitted":
         expr = m_expr.group("expr")
-        return (None, False, "EXPRESSION_ONLY" if status == "constrained" else None, expr.strip() if expr else None)
+        return (None, False, "EXPRESSION_ONLY" if status == "constrained" else None, expr.strip() if expr else None, False)
 
-    return (None, False, f"UNRECOGNIZED: {comment}", None)
+    return (None, False, f"UNRECOGNIZED: {comment}", None, False)
 
 
 def parse_parameter_file(
@@ -146,7 +160,7 @@ def parse_parameter_file(
         except ValueError:
             val = None
 
-        stderr, has_stderr, error_reason, expr = _parse_comment(comment_str, status)
+        stderr, has_stderr, error_reason, expr, near_boundary = _parse_comment(comment_str, status)
 
         name = f"[{current_section}]/{key}" if current_section != "GLOBAL" else key
         is_fixed = (status == "fixed" or error_reason == "FIXED")
@@ -166,7 +180,7 @@ def parse_parameter_file(
             expression=expr,
             is_fixed=is_fixed,
             is_constrained=is_constrained,
-            near_boundary=False,
+            near_boundary=near_boundary,
         )
 
         # Handle B9 alias: KD_APP <-> KD_EFF
@@ -188,7 +202,7 @@ def parse_parameter_file(
                 expression=expr,
                 is_fixed=is_fixed,
                 is_constrained=is_constrained,
-                near_boundary=False,
+                near_boundary=near_boundary,
             )
 
     return result

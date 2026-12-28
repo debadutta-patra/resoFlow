@@ -32,7 +32,12 @@ from .provenance import (
     DegreeOfFreedomAccounting,
 )
 from ..fitting.sdm_runner import NOE_THRESHOLD_UNSET
-from ..fitting.statistics_engine import clean_param_name
+from ..fitting.param_canonicalizer import (
+    canonicalize,
+    conditions_sort_key,
+    parse_condition,
+    unique_names,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +47,7 @@ logger = logging.getLogger(__name__)
 #: (for example per-residue experiments written before they were serialized),
 #: and because ingest built the new bundle while the old model was still in
 #: place, the staleness could reproduce itself indefinitely.
-REPORT_MODEL_SCHEMA_VERSION = 3
+REPORT_MODEL_SCHEMA_VERSION = 5
 
 
 def natural_sort_key(s: str) -> list:
@@ -115,7 +120,7 @@ def is_param_excluded(param_name: str, excluded: Optional[Sequence[str]]) -> boo
         if part.upper().startswith("NUC->"):
             res = part[5:].strip()
             break
-        elif not part.upper().startswith("B0->"):
+        elif not parse_condition(part):
             res = part.strip()
             break
 
@@ -161,6 +166,7 @@ def resolved_param_to_dict(p: ResolvedParameter) -> dict[str, Any]:
         "flag_reason": p.flag_reason,
         "is_asymmetric": p.is_asymmetric,
         "method_name": p.method_name,
+        **({"conditions": p.conditions} if p.conditions else {}),
     }
 
 
@@ -182,6 +188,7 @@ def derived_kinetic_to_dict(k: DerivedKineticResult) -> dict[str, Any]:
         "n_samples": k.n_samples,
         "correlation_r": k.correlation_r,
         "expression": k.expression,
+        **({"conditions": k.conditions} if k.conditions else {}),
     }
 
 
@@ -265,6 +272,7 @@ def resolved_param_from_dict(d: Optional[dict[str, Any]]) -> Optional[ResolvedPa
         flag_reason=d.get("flag_reason"),
         is_asymmetric=bool(d.get("is_asymmetric", False)),
         method_name=d.get("method_name"),
+        conditions=d.get("conditions"),
     )
 
 
@@ -297,6 +305,7 @@ def derived_kinetic_from_dict(d: Optional[dict[str, Any]]) -> Optional[DerivedKi
         n_samples=d.get("n_samples"),
         correlation_r=d.get("correlation_r"),
         expression=d.get("expression", ""),
+        conditions=d.get("conditions"),
     )
 
 
@@ -466,6 +475,18 @@ def to_json_serializable(obj: Any) -> Any:
     return str(obj)
 
 
+def grid_1d_to_dict(grid_1d: dict) -> dict[str, Any]:
+    """Grid profiles by the name of their parameter, with the conditions that tell them apart."""
+    names = unique_names([str(prof.get("parameter") or key) for key, prof in grid_1d.items()])
+    return dict(zip(names, to_json_serializable(list(grid_1d.values()))))
+
+
+#: Attribute of a ResidueRecord -> its parameter in the ChemEx results.
+_RESIDUE_PARAMETERS = {
+    "dw": "dw_ab", "r1a": "r1_a", "r2a": "r2_a", "r2b": "r2_b", "csa": "cs_a", "csb": "cs_b",
+}
+
+
 @dataclass
 class ResidueRecord:
     """Residue-level resolved parameters, quality flags, and metadata."""
@@ -494,6 +515,26 @@ class ResidueRecord:
     rates_by_field: dict[str, list[tuple[str, ResolvedParameter]]] = field(
         default_factory=dict
     )
+    # Parameters fitted at several temperatures or concentrations, each value with its
+    # conditions: {"dw_ab": [("25.0 °C", ResolvedParameter), ("35.0 °C", ...)], ...}
+    # The scalar attribute of such a parameter has no value.
+    by_conditions: dict[str, list[tuple[str, ResolvedParameter]]] = field(
+        default_factory=dict
+    )
+
+    def values_of(self, attr: str) -> list[tuple[str, ResolvedParameter]]:
+        """All values of "dw", "r2a", ..., with their conditions if the fit has several sets.
+
+        With one set it is the summary value, also if there are several static fields.
+        """
+        name = _RESIDUE_PARAMETERS[attr]
+        by_field = self.rates_by_field.get(name) if self.by_conditions else None
+        return self.by_conditions.get(name) or by_field or [("", getattr(self, attr))]
+
+    @property
+    def status_text(self) -> str:
+        """Status of Δω, at every set of conditions if they differ."""
+        return ", ".join(dict.fromkeys(str(getattr(p.status, "value", p.status)) for _, p in self.values_of("dw")))
 
     @property
     def is_multi_field(self) -> bool:
@@ -555,6 +596,13 @@ class ResidueRecord:
                 ]
                 for name, entries in self.rates_by_field.items()
             }
+        if self.by_conditions:
+            d["by_conditions"] = {
+                name: [
+                    {"label": label, **resolved_param_to_dict(p)} for label, p in entries
+                ]
+                for name, entries in self.by_conditions.items()
+            }
         if self.decay_curve_data is not None:
             d["decay_curve_data"] = to_json_serializable(self.decay_curve_data)
         return d
@@ -570,6 +618,10 @@ class ResidueRecord:
                 if p is not None:
                     field_list.append((f_name, p))
             rates_by_field[name] = field_list
+        by_conditions = {
+            name: [(e.get("label", ""), p) for e in entries if (p := resolved_param_from_dict(e)) is not None]
+            for name, entries in d.get("by_conditions", {}).items()
+        }
 
         dw = resolved_param_from_dict(d.get("dw")) or ResolvedParameter("DW_AB", d.get("raw_key", ""), None)
         r1a = resolved_param_from_dict(d.get("r1a")) or ResolvedParameter("R1_A", d.get("raw_key", ""), None)
@@ -598,7 +650,166 @@ class ResidueRecord:
             res_name=d.get("res_name"),
             rmse=d.get("rmse"),
             rates_by_field=rates_by_field,
+            by_conditions=by_conditions,
         )
+
+
+@dataclass
+class KineticSet:
+    """The exchange parameters of a fit at one set of conditions."""
+    #: "35.0 °C", or None if the fit has one set only
+    conditions: Optional[str]
+    params: dict[str, ResolvedParameter]  # "kex_ab", "pb"
+    derived: dict[str, DerivedKineticResult]  # "kab", "kba", "tau_b", "tau_a"
+    #: Conditions as ChemEx writes them, "T->35.0C"
+    raw_conditions: str = ""
+
+
+def kinetic_sets(item: Any) -> list[KineticSet]:
+    """The exchange parameters of a report or of one of its steps, by their conditions.
+
+    A fit with one set has the names "kex_ab" and "kab", others "kex_ab, T->35.0C".
+    """
+    sets: dict[str, KineticSet] = {}
+    for kind, named in (("params", item.global_params), ("derived", (item.derived_kinetics or {}).items())):
+        for full_name, value in named:
+            name, _, conditions = full_name.partition(", ")
+            if kind == "derived" or name in ("kex_ab", "pb"):
+                found = sets.setdefault(conditions, KineticSet(None, {}, {}, conditions))
+                found.conditions = found.conditions or value.conditions
+                getattr(found, kind)[name] = value
+    return list(sets.values())
+
+
+def kinetic_samples(resampled: dict[str, dict], conditions: str = "") -> Optional[tuple[np.ndarray, np.ndarray]]:
+    """Samples of k_ex and p_B (as a fraction) at one set of conditions, from the first method that has both."""
+    for entry in resampled.values():
+        reps = entry.get("replicates")
+        if reps is None:
+            continue
+        keys = [canonicalize(name) for name in entry.get("parameter_names", [])]
+        columns = [
+            next((i for i, key in enumerate(keys) if key.is_global and key.name == name and key.matches_conditions(conditions)), None)
+            for name in ("KEX_AB", "PB")
+        ]
+        if None not in columns:
+            return reps[:, columns[0]], reps[:, columns[1]]
+    return None
+
+
+def kinetic_correlations(item: Any) -> list[dict[str, Any]]:
+    """What a plot of k_ex against p_B shows, one per set of conditions that has samples."""
+    plots = []
+    # Samples are shown even where the parameters themselves are not known
+    for found in kinetic_sets(item) or [KineticSet("", {}, {}, "")]:
+        samples = kinetic_samples(item.resampled or {}, found.raw_conditions)
+        if samples:
+            kex, pb = found.params.get("kex_ab"), found.params.get("pb")
+            plots.append({
+                "samples_2d": (samples[1], samples[0]),
+                "best_fit": (pb.value, kex.value) if kex and pb and kex.value and pb.value else None,
+                "conditions": found.conditions,
+            })
+    return plots
+
+
+def resolve_kinetics(
+    resolver: UncertaintyResolver,
+    use_samples: bool = True,
+) -> tuple[list[tuple[str, ResolvedParameter]], dict[str, DerivedKineticResult]]:
+    """The exchange parameters of a step and what follows from them, at each of its sets of conditions."""
+    params: list[tuple[str, ResolvedParameter]] = []
+    derived: dict[str, DerivedKineticResult] = {}
+    sets = dict.fromkeys(c for name in ("kex_ab", "pb") for c in resolver.condition_sets(name))
+    several = len(sets) > 1
+    for conditions in sorted(sets, key=conditions_sort_key) if several else [""]:
+        suffix = f", {conditions}" if several and conditions else ""
+        found = {}
+        for name in ("kex_ab", "pb"):
+            if several and conditions not in resolver.condition_sets(name):
+                continue  # it does not depend on all that the other one does
+            found[name] = resolver.resolve(name, "global", conditions=conditions if several else None)
+            params.append((name + suffix, found[name]))
+        if len(found) < 2:
+            continue
+
+        kex, pb = found["kex_ab"], found["pb"]
+        samples = kinetic_samples(resolver.resampled_cache, conditions) if use_samples else None
+        in_percent = pb.unit == "%"
+        for name, result in propagate_derived_kinetics(
+            kex_val=kex.value,
+            pb_val=pb.value / 100.0 if (pb.value and in_percent) else pb.value,
+            kex_sigma=kex.sigma,
+            pb_sigma=(pb.sigma / 100.0 if pb.sigma else None) if in_percent else pb.sigma,
+            samples={"kex": samples[0], "pb": samples[1]} if samples else None,
+        ).items():
+            result.conditions = kex.conditions
+            derived[name + suffix] = result
+
+    tauc_sets = resolver.condition_sets("tauc_a")
+    for conditions in tauc_sets if len(tauc_sets) > 1 else [None]:
+        tauc = resolver.resolve("tauc_a", "global", conditions=conditions)
+        if tauc.status != ParameterStatus.NOT_IN_MODEL:
+            params.append((f"tauc_a, {conditions}" if conditions else "tauc_a", tauc))
+    return params, derived
+
+
+def _build_residue_record(
+    resolver: UncertaintyResolver,
+    raw_key: str,
+    r_data: dict[str, Any],
+    residue_mapping: dict[str, str],
+    step_name: Optional[str] = None,
+) -> ResidueRecord:
+    """The parameters of a residue in one step, with their errors and quality flags."""
+    rates_by_field: dict[str, list[tuple[str, ResolvedParameter]]] = {}
+    by_conditions: dict[str, list[tuple[str, ResolvedParameter]]] = {}
+    for name in _RESIDUE_PARAMETERS.values():
+        sets = resolver.condition_sets(name, raw_key)
+        fields = resolver.available_fields(name, raw_key)
+        if len(sets) > 1:
+            by_conditions[name] = []
+            for conditions in sets:
+                for f in resolver.available_fields(name, raw_key, conditions) or [None]:
+                    value = resolver.resolve(name, raw_key, field=f, conditions=conditions)
+                    if len(fields) > 1:
+                        value.conditions = resolver.label_of(conditions, f)
+                    by_conditions[name].append((value.conditions or "", value))
+        elif len(fields) > 1:
+            rates_by_field[name] = [(f, resolver.resolve(name, raw_key, field=f)) for f in fields]
+    if step_name and not by_conditions:
+        rates_by_field = {}  # the tables of the steps show one value for each rate
+
+    record = ResidueRecord(
+        raw_key=raw_key,
+        display_name=residue_mapping.get(raw_key, raw_key),
+        chi2_red=r_data.get("parameters", {}).get("chi2_red"),
+        **{attr: resolver.resolve(name, raw_key) for attr, name in _RESIDUE_PARAMETERS.items()},
+        flags=[],
+        experiments=r_data.get("experiments", []),
+        step_name=step_name,
+        rates_by_field=rates_by_field,
+        by_conditions=by_conditions,
+    )
+    if record.chi2_red is None:
+        record.chi2_red = r_data.get("chi2_red")
+
+    def values(attr: str) -> list[ResolvedParameter]:
+        found = by_conditions.get(_RESIDUE_PARAMETERS[attr])
+        return [p for _, p in found] if found else [getattr(record, attr)]
+
+    if record.chi2_red is not None and (record.chi2_red < 0.5 or record.chi2_red > 2.0):
+        record.flags.append(f"χ²ᵣ={record.chi2_red:.2f}")
+    if any(p.is_near_bound for attr in ("dw", "r2a", "r2b") for p in values(attr)):
+        record.flags.append("At Bound")
+    if any(p.source == UncertaintySource.NONE and p.status == ParameterStatus.FITTED for p in values("dw")):
+        record.flags.append("No Δω err")
+    if any(
+        p.value and p.sigma and abs(p.value) > 1e-4 and p.sigma / abs(p.value) > 0.5
+        for p in values("dw")
+    ):
+        record.flags.append("High Δω err")
+    return record
 
 
 @dataclass
@@ -634,7 +845,7 @@ class StepReportModel:
             "residues": [r.to_dict() for r in self.residues],
             "dof_info": dof_accounting_to_dict(self.dof_info) if self.dof_info else None,
             "resampled": resampled_to_dict(self.resampled, include_samples),
-            "grid_1d": to_json_serializable(self.grid_1d),
+            "grid_1d": grid_1d_to_dict(self.grid_1d),
             "ledger": dict(self.ledger),
             **({"excluded_residues": list(self.excluded_residues)}
                if self.excluded_residues is not None else {}),
@@ -720,7 +931,7 @@ class ReportModel:
                 for name, param in self.global_params
             ],
             "resampled": resampled_to_dict(self.resampled, include_samples),
-            "grid_1d": to_json_serializable(self.grid_1d),
+            "grid_1d": grid_1d_to_dict(self.grid_1d),
             "ledger": dict(self.ledger),
         }
         if self.excluded_residues is not None:
@@ -1055,102 +1266,19 @@ def build_report_model(
             "uncertainty_method": results_data.get("uncertainty_method", "covariance"),
         }
     else:
-        # 4. Resolve global parameters
-        kex_res = resolver.resolve("kex_ab", "global")
-        pb_res = resolver.resolve("pb", "global")
-        tauc_res = resolver.resolve("tauc_a", "global")
-
-        global_params: list[tuple[str, ResolvedParameter]] = [
-            ("kex_ab", kex_res),
-            ("pb", pb_res),
-        ]
-        if tauc_res.status != ParameterStatus.NOT_IN_MODEL:
-            global_params.append(("tauc_a", tauc_res))
-
-        # 5. Derived Kinetics (Phase 7)
-        kex_samples = None
-        pb_samples = None
-        for sm_dict in resolver.resampled_cache.values():
-            p_names = [clean_param_name(x).upper() for x in sm_dict.get("parameter_names", [])]
-            reps = sm_dict.get("replicates")
-            if reps is not None and "KEX_AB" in p_names and "PB" in p_names:
-                kex_samples = reps[:, p_names.index("KEX_AB")]
-                pb_samples = reps[:, p_names.index("PB")]
-                break
-
-        derived_kinetics = propagate_derived_kinetics(
-            kex_val=kex_res.value,
-            pb_val=(pb_res.value / 100.0 if (pb_res.value and pb_res.unit == "%") else pb_res.value),
-            kex_sigma=kex_res.sigma,
-            pb_sigma=((pb_res.sigma / 100.0 if pb_res.sigma else None) if (pb_res.unit == "%") else pb_res.sigma),
-            samples={"kex": kex_samples, "pb": pb_samples} if (kex_samples is not None and pb_samples is not None) else None,
-        )
+        # 4., 5. Global parameters and derived kinetics (Phase 7)
+        global_params, derived_kinetics = resolve_kinetics(resolver)
 
         # 6. Index and classify all residues and flags (Phase 5c)
         raw_residues = results_data.get("residues", {})
         if not raw_residues and resolver.primary_step and resolver.primary_step.residues:
             raw_residues = {r_k: {"parameters": {}} for r_k in resolver.primary_step.residues.keys()}
 
-        sorted_keys = sorted(raw_residues.keys(), key=natural_sort_key)
-        residue_records: list[ResidueRecord] = []
-
-        for raw_key in sorted_keys:
-            if is_residue_excluded(raw_key, excluded_residues):
-                continue
-            display_name = residue_mapping.get(raw_key, raw_key)
-            r_data = raw_residues[raw_key]
-            params = r_data.get("parameters", {})
-
-            # Resolve parameters with uncertainties
-            dw_res = resolver.resolve("dw_ab", raw_key)
-            rates_by_field: dict[str, list[tuple[str, ResolvedParameter]]] = {}
-            for rate_name in ("r1_a", "r2_a", "r2_b"):
-                fields = resolver.available_fields(rate_name, raw_key)
-                if len(fields) > 1:
-                    rates_by_field[rate_name] = [
-                        (f, resolver.resolve(rate_name, raw_key, field=f))
-                        for f in fields
-                    ]
-
-            r1a_res = resolver.resolve("r1_a", raw_key)
-            r2a_res = resolver.resolve("r2_a", raw_key)
-            r2b_res = resolver.resolve("r2_b", raw_key)
-            csa_res = resolver.resolve("cs_a", raw_key)
-            csb_res = resolver.resolve("cs_b", raw_key)
-
-            chi2_red = params.get("chi2_red")
-            if chi2_red is None and r_data.get("chi2_red") is not None:
-                chi2_red = r_data.get("chi2_red")
-
-            flags: list[str] = []
-            if chi2_red is not None and (chi2_red < 0.5 or chi2_red > 2.0):
-                flags.append(f"χ²ᵣ={chi2_red:.2f}")
-
-            if dw_res.is_near_bound or r2a_res.is_near_bound or r2b_res.is_near_bound:
-                flags.append("At Bound")
-
-            if dw_res.source == UncertaintySource.NONE and dw_res.status == ParameterStatus.FITTED:
-                flags.append("No Δω err")
-
-            if dw_res.value and dw_res.sigma and abs(dw_res.value) > 1e-4:
-                if (dw_res.sigma / abs(dw_res.value)) > 0.5:
-                    flags.append("High Δω err")
-
-            record = ResidueRecord(
-                raw_key=raw_key,
-                display_name=display_name,
-                chi2_red=chi2_red,
-                dw=dw_res,
-                r1a=r1a_res,
-                r2a=r2a_res,
-                r2b=r2b_res,
-                csa=csa_res,
-                csb=csb_res,
-                flags=flags,
-                experiments=r_data.get("experiments", []),
-                rates_by_field=rates_by_field,
-            )
-            residue_records.append(record)
+        residue_records = [
+            _build_residue_record(resolver, raw_key, raw_residues[raw_key], residue_mapping)
+            for raw_key in sorted(raw_residues, key=natural_sort_key)
+            if not is_residue_excluded(raw_key, excluded_residues)
+        ]
 
     # 7. Finalize ledger and enforce loud failure guard
     ledger_summary = resolver.get_ledger_summary()
@@ -1196,35 +1324,7 @@ def build_report_model(
             s_res = resolver.run_result.steps.get(sname)
             s_resolver = UncertaintyResolver(a_dir, step_name=sname, results_data=results_data)
 
-            # Step global parameters
-            s_kex = s_resolver.resolve("kex_ab", "global")
-            s_pb = s_resolver.resolve("pb", "global")
-            s_tauc = s_resolver.resolve("tauc_a", "global")
-            s_globals: list[tuple[str, ResolvedParameter]] = [
-                ("kex_ab", s_kex),
-                ("pb", s_pb),
-            ]
-            if s_tauc.status != ParameterStatus.NOT_IN_MODEL:
-                s_globals.append(("tauc_a", s_tauc))
-
-            # Step derived kinetics
-            s_kex_samples = None
-            s_pb_samples = None
-            for sm_dict in s_resolver.resampled_cache.values():
-                p_names = [clean_param_name(x).upper() for x in sm_dict.get("parameter_names", [])]
-                reps = sm_dict.get("replicates")
-                if reps is not None and "KEX_AB" in p_names and "PB" in p_names:
-                    s_kex_samples = reps[:, p_names.index("KEX_AB")]
-                    s_pb_samples = reps[:, p_names.index("PB")]
-                    break
-
-            s_derived = propagate_derived_kinetics(
-                kex_val=s_kex.value,
-                pb_val=(s_pb.value / 100.0 if (s_pb.value and s_pb.unit == "%") else s_pb.value),
-                kex_sigma=s_kex.sigma,
-                pb_sigma=((s_pb.sigma / 100.0 if s_pb.sigma else None) if (s_pb.unit == "%") else s_pb.sigma),
-                samples={"kex": s_kex_samples, "pb": s_pb_samples} if (s_kex_samples is not None and s_pb_samples is not None) else None,
-            )
+            s_globals, s_derived = resolve_kinetics(s_resolver)
 
             # Step residues
             s_raw_residues: dict[str, Any] = {}
@@ -1240,56 +1340,11 @@ def build_report_model(
             elif results_data.get("residues"):
                 s_raw_residues = results_data["residues"]
 
-            s_sorted_keys = sorted(s_raw_residues.keys(), key=natural_sort_key)
-            s_residue_records: list[ResidueRecord] = []
-
-            for raw_key in s_sorted_keys:
-                if is_residue_excluded(raw_key, excluded_residues):
-                    continue
-                display_name = residue_mapping.get(raw_key, raw_key)
-                r_data = s_raw_residues[raw_key]
-                params = r_data.get("parameters", {})
-
-                dw_res = s_resolver.resolve("dw_ab", raw_key)
-                r1a_res = s_resolver.resolve("r1_a", raw_key)
-                r2a_res = s_resolver.resolve("r2_a", raw_key)
-                r2b_res = s_resolver.resolve("r2_b", raw_key)
-                csa_res = s_resolver.resolve("cs_a", raw_key)
-                csb_res = s_resolver.resolve("cs_b", raw_key)
-
-                chi2_red = params.get("chi2_red")
-                if chi2_red is None and r_data.get("chi2_red") is not None:
-                    chi2_red = r_data.get("chi2_red")
-
-                flags: list[str] = []
-                if chi2_red is not None and (chi2_red < 0.5 or chi2_red > 2.0):
-                    flags.append(f"χ²ᵣ={chi2_red:.2f}")
-
-                if dw_res.is_near_bound or r2a_res.is_near_bound or r2b_res.is_near_bound:
-                    flags.append("At Bound")
-
-                if dw_res.source == UncertaintySource.NONE and dw_res.status == ParameterStatus.FITTED:
-                    flags.append("No Δω err")
-
-                if dw_res.value and dw_res.sigma and abs(dw_res.value) > 1e-4:
-                    if (dw_res.sigma / abs(dw_res.value)) > 0.5:
-                        flags.append("High Δω err")
-
-                s_rec = ResidueRecord(
-                    raw_key=raw_key,
-                    display_name=display_name,
-                    chi2_red=chi2_red,
-                    dw=dw_res,
-                    r1a=r1a_res,
-                    r2a=r2a_res,
-                    r2b=r2b_res,
-                    csa=csa_res,
-                    csb=csb_res,
-                    flags=flags,
-                    experiments=r_data.get("experiments", []),
-                    step_name=sname,
-                )
-                s_residue_records.append(s_rec)
+            s_residue_records = [
+                _build_residue_record(s_resolver, raw_key, s_raw_residues[raw_key], residue_mapping, sname)
+                for raw_key in sorted(s_raw_residues, key=natural_sort_key)
+                if not is_residue_excluded(raw_key, excluded_residues)
+            ]
 
             # Degree of freedom accounting for step
             s_dof = None

@@ -29,6 +29,7 @@ from .provenance import (
 )
 from .statistics import parse_statistics_toml
 from .statistics_dir import parse_statistics_tree, merge_statistics_collections
+from ..param_canonicalizer import canonicalize
 from ..spin_system import SpinSystemKey
 
 
@@ -50,6 +51,154 @@ from .models import (
     StructuredWarning,
     UncertaintyValue,
 )
+
+
+#: Kinetic parameters that can be shared by all residues or belong to each of them.
+_KINETIC_NAMES = ("KEX_AB", "PB", "PA", "KAB", "KBA", "TAU_B")
+_KINETIC_ALIASES = {"KEX": "KEX_AB", "KEQ": "KEQ_AB"}
+
+
+def _split_conditions(name: str) -> tuple[str, str]:
+    """"KEX_AB, T->25.0C, [P]->1.000E-03M" -> ("KEX_AB", "T->25.0C, [P]->1.000E-03M").
+
+    ChemEx adds the conditions that an experiment file gives to the names of the
+    parameters, always in the same order, so equal conditions are equal strings.
+    """
+    base, _, conditions = name.strip().upper().partition(",")
+    return base.strip(), conditions.strip()
+
+
+def _join_conditions(base: str, conditions: str) -> str:
+    return f"{base}, {conditions}" if conditions else base
+
+
+def _by_conditions(params: dict[str, UncertaintyValue]) -> dict[str, dict[str, UncertaintyValue]]:
+    """Parameters by their full name -> conditions -> name -> parameter."""
+    sets: dict[str, dict[str, UncertaintyValue]] = {}
+    for full_name, param in params.items():
+        base, conditions = _split_conditions(full_name)
+        sets.setdefault(conditions, {}).setdefault(_KINETIC_ALIASES.get(base, base), param)
+    return sets
+
+
+def _only_value(sets: dict[str, dict[str, UncertaintyValue]], name: str) -> Optional[UncertaintyValue]:
+    """The parameter if only one set of conditions has it. With several there is no single value."""
+    found = [values[name] for values in sets.values() if name in values]
+    return found[0] if len(found) == 1 else None
+
+
+def _single_values(params: dict[str, UncertaintyValue]) -> dict[str, UncertaintyValue]:
+    """The parameters of a residue by their bare name, those of several static fields as the last one.
+
+    A parameter with several temperatures or concentrations is left out: none of its
+    values may pass for the one of the whole step. All are under their full names.
+    """
+    sets: dict[str, dict[str, UncertaintyValue]] = {}
+    for full_name, param in params.items():
+        key = canonicalize(full_name)
+        sets.setdefault(key.name, {})[key.conditions] = param
+    return {name: next(iter(found.values())) for name, found in sets.items() if len(found) == 1}
+
+
+def _derive_kinetics(values: dict[str, UncertaintyValue], conditions: str, section: str) -> dict[str, UncertaintyValue]:
+    """The PB, KAB, KBA and TAU_B that ChemEx did not write for one set of conditions (§1.3)."""
+    derived: dict[str, UncertaintyValue] = {}
+
+    def get(name: str) -> Optional[UncertaintyValue]:
+        param = derived.get(name) or values.get(name)
+        return param if param is not None and param.value is not None else None
+
+    def add(name: str, value: float, stderr: Optional[float], error_reason: Optional[str] = None) -> None:
+        full_name = _join_conditions(name, conditions)
+        derived[name] = UncertaintyValue(
+            name=full_name,
+            section=section,
+            key=full_name,
+            value=value,
+            stderr=stderr,
+            has_stderr=stderr is not None,
+            error_reason=error_reason,
+            is_derived=True,
+        )
+
+    def stderr_of(param: UncertaintyValue) -> Optional[float]:
+        return param.stderr if param.has_stderr else None
+
+    keq = get("KEQ_AB")
+    if "PB" not in values and keq is not None:
+        add("PB", keq.value / (1.0 + keq.value), None)
+
+    kex, pb = get("KEX_AB"), get("PB")
+    if kex is not None and pb is not None:
+        kex_err = stderr_of(kex)
+        for name, fraction in (("KAB", pb.value), ("KBA", 1.0 - pb.value)):
+            if name not in values:
+                add(name, kex.value * fraction, kex_err * fraction if kex_err is not None else None)
+
+    kba = get("KBA")
+    if "TAU_B" not in values and kba is not None and kba.value > 0:
+        kba_err = stderr_of(kba)
+        if kba_err:
+            add("TAU_B", 1000.0 / kba.value, 1000.0 * kba_err / kba.value**2)  # in milliseconds
+        else:
+            add("TAU_B", 1000.0 / kba.value, None, "Uncertainty withheld by ChemEx")
+    return derived
+
+
+def _mean_of_residues(residues: dict[str, StepResidueModel]) -> dict[str, UncertaintyValue]:
+    """Mean KEX_AB and PB at each set of conditions, for models in which every residue has its own."""
+    found: dict[str, list[UncertaintyValue]] = {}
+    for residue in residues.values():
+        for conditions, values in _by_conditions(residue.parameters).items():
+            for name in ("KEX_AB", "PB"):
+                if name in values and values[name].value is not None:
+                    found.setdefault(_join_conditions(name, conditions), []).append(values[name])
+
+    means = {}
+    for full_name, params in found.items():
+        errors = [p.stderr for p in params if p.stderr is not None]
+        stderr = sum(errors) / len(errors) if errors else None
+        means[full_name] = UncertaintyValue(
+            name=full_name,
+            section="GLOBAL",
+            key=full_name,
+            value=sum(p.value for p in params) / len(params),
+            stderr=stderr,
+            has_stderr=stderr is not None,
+            is_derived=True,
+        )
+    return means
+
+
+def _step_globals(
+    params: Optional[ParameterReportModel],
+    residues: dict[str, StepResidueModel],
+) -> dict[str, UncertaintyValue]:
+    """The global parameters of a step, by the name in the files and in lower and upper case.
+
+    Conditions are part of a name ("KEX_AB, T->25.0C"). A parameter with one set of
+    conditions is also stored without them, as the same object, so its ``key`` tells
+    such a second name from a parameter that has no conditions. With several sets the
+    bare name is left out: any one of the values would pass for that of the whole step.
+    """
+    found = dict(params.get_global_parameters()) if params is not None else {}
+    bases = {_split_conditions(name)[0] for name in found}
+    for full_name, mean in _mean_of_residues(residues).items():
+        if _split_conditions(full_name)[0] not in bases:
+            found[full_name] = mean
+
+    sets = _by_conditions(found)
+    for conditions, values in sets.items():
+        for name, param in _derive_kinetics(values, conditions, "GLOBAL").items():
+            values[name] = param
+            found[param.key] = param
+
+    for name in {name for values in sets.values() for name in values}:
+        only = _only_value(sets, name)
+        if only is not None:
+            found.setdefault(name, only)
+
+    return {spelling: param for name, param in found.items() for spelling in (name, name.lower(), name.upper())}
 
 
 _RESIDUE_REGEX = re.compile(r"^(?:[A-Za-z]{1,4})?(\d+)(?:[-_A-Za-z0-9]+)?$")
@@ -275,18 +424,8 @@ def _extract_step_residues(
         raw_spin0 = raw_parsed.spins[0] if raw_parsed.spins else ""
 
         res_params: dict[str, UncertaintyValue] = {}
-        r2_a = None
-        r2_b = None
-        r1_a = None
-        cs_a = None
-        cs_b = None
-        dw_ab = None
-        kex_ab = None
-        pb = None
-        pa = None
-        kab = None
-        kba = None
-        tau_b = None
+        single: dict[str, Optional[UncertaintyValue]] = {}
+        kinetics: dict[str, Optional[UncertaintyValue]] = {}
         nvarys = 0
 
         if params is not None:
@@ -313,96 +452,21 @@ def _extract_step_residues(
                             res_params[section] = param
                             if group_name == "fitted":
                                 nvarys += 1
-                            sec_upper = section.upper()
-                            if sec_upper.startswith("R2_A"):
-                                r2_a = param
-                            elif sec_upper.startswith("R2_B"):
-                                r2_b = param
-                            elif sec_upper.startswith("R1_A"):
-                                r1_a = param
-                            elif sec_upper.startswith("CS_A"):
-                                cs_a = param
-                            elif sec_upper.startswith("CS_B"):
-                                cs_b = param
-                            elif sec_upper.startswith("DW_AB"):
-                                dw_ab = param
-                            elif sec_upper.startswith("KEX_AB") or sec_upper.startswith("KEX"):
-                                kex_ab = param
-                            elif sec_upper.startswith("PB"):
-                                pb = param
-                            elif sec_upper.startswith("PA"):
-                                pa = param
-                            elif sec_upper.startswith("KAB"):
-                                kab = param
-                            elif sec_upper.startswith("KBA"):
-                                kba = param
-                            elif sec_upper.startswith("TAU_B"):
-                                tau_b = param
 
-            # Fallback to global parameters if not per-residue fitted
-            g_map = params.get_global_parameters()
-            if kex_ab is None:
-                kex_ab = g_map.get("KEX_AB") or g_map.get("kex_ab") or g_map.get("KEX") or g_map.get("kex")
-            if pb is None:
-                pb = g_map.get("PB") or g_map.get("pb")
-            if pb is None:
-                keq_cand = g_map.get("KEQ_AB") or g_map.get("keq_ab") or g_map.get("KEQ") or g_map.get("keq")
-                if keq_cand is not None and keq_cand.value is not None:
-                    kv = keq_cand.value
-                    derived_pb = kv / (1.0 + kv)
-                    pb = UncertaintyValue(
-                        name="PB",
-                        section="CONSTRAINED",
-                        key="PB",
-                        value=derived_pb,
-                        has_stderr=False,
-                        is_derived=True,
-                    )
-            if pa is None:
-                pa = g_map.get("PA") or g_map.get("pa")
-            if kab is None:
-                kab = g_map.get("KAB") or g_map.get("kab")
-            if kba is None:
-                kba = g_map.get("KBA") or g_map.get("kba")
+            single = _single_values(res_params)
 
-        # Derive kab, kba, tau_b per-residue if kex_ab and pb exist
-        if kex_ab is not None and pb is not None and kex_ab.value is not None and pb.value is not None:
-            if kab is None:
-                kab_val = kex_ab.value * pb.value
-                kab_err = (kex_ab.stderr * pb.value) if (kex_ab.has_stderr and kex_ab.stderr is not None) else None
-                kab = UncertaintyValue(
-                    name="KAB",
-                    section="CONSTRAINED",
-                    key="KAB",
-                    value=kab_val,
-                    stderr=kab_err,
-                    has_stderr=kab_err is not None,
-                    is_derived=True,
-                )
-            if kba is None:
-                kba_val = kex_ab.value * (1.0 - pb.value)
-                kba_err = (kex_ab.stderr * (1.0 - pb.value)) if (kex_ab.has_stderr and kex_ab.stderr is not None) else None
-                kba = UncertaintyValue(
-                    name="KBA",
-                    section="CONSTRAINED",
-                    key="KBA",
-                    value=kba_val,
-                    stderr=kba_err,
-                    has_stderr=kba_err is not None,
-                    is_derived=True,
-                )
-            if tau_b is None and kba is not None and kba.value is not None and kba.value > 0:
-                tau_val = 1000.0 / kba.value
-                tau_err = (1000.0 * kba.stderr / (kba.value ** 2)) if (kba.has_stderr and kba.stderr is not None) else None
-                tau_b = UncertaintyValue(
-                    name="TAU_B",
-                    section="DERIVED",
-                    key="TAU_B",
-                    value=tau_val,
-                    stderr=tau_err,
-                    has_stderr=tau_err is not None,
-                    is_derived=True,
-                )
+            # Kinetics at each set of conditions: those of the residue, else the shared ones
+            own = _by_conditions(res_params)
+            shared = _by_conditions(params.get_global_parameters())
+            kinetic_sets: dict[str, dict[str, UncertaintyValue]] = {}
+            for conditions in [*own, *(c for c in shared if c not in own)]:
+                own_values = own.get(conditions, {})
+                values = {**shared.get(conditions, {}), **own_values}
+                derived = _derive_kinetics(values, conditions, "DERIVED")
+                kinetic_sets[conditions] = {**values, **derived}
+                if any(name in own_values for name in ("KEX_AB", "PB", "KBA")):
+                    res_params.update({param.key: param for param in derived.values()})
+            kinetics = {name: _only_value(kinetic_sets, name) for name in _KINETIC_NAMES}
 
         # Compute per-residue chi2 from data files
         chi2_sum = 0.0
@@ -509,17 +573,17 @@ def _extract_step_residues(
             ndata=ndata,
             nvarys=nvarys,
             dof_convention=PER_RESIDUE_DOF_CONVENTION,
-            r2_a=r2_a,
-            r2_b=r2_b,
-            r1_a=r1_a,
-            cs_a=cs_a,
-            cs_b=cs_b,
-            dw_ab=dw_ab,
-            kex_ab=kex_ab,
-            pb=pb,
-            kab=kab,
-            kba=kba,
-            tau_b=tau_b,
+            r2_a=single.get("R2_A"),
+            r2_b=single.get("R2_B"),
+            r1_a=single.get("R1_A"),
+            cs_a=single.get("CS_A"),
+            cs_b=single.get("CS_B"),
+            dw_ab=single.get("DW_AB"),
+            kex_ab=kinetics.get("KEX_AB"),
+            pb=kinetics.get("PB"),
+            kab=kinetics.get("KAB"),
+            kba=kinetics.get("KBA"),
+            tau_b=kinetics.get("TAU_B"),
             parameters=res_params,
             experiments=final_experiments,
         )
@@ -637,96 +701,7 @@ def _parse_step_directory(
     else:
         status = "complete" if (stat_analyses is not None or stats is not None or residues) else "partial"
 
-    globals_dict: dict[str, UncertaintyValue] = {}
-    if params is not None:
-        for k, v in params.get_global_parameters().items():
-            globals_dict[k] = v
-            globals_dict[k.lower()] = v
-            globals_dict[k.upper()] = v
-
-    # Derive representative / mean kex_ab, pb if not in globals_dict
-    if residues:
-        kex_list = [r.kex_ab for r in residues.values() if r.kex_ab and r.kex_ab.value is not None]
-        pb_list = [r.pb for r in residues.values() if r.pb and r.pb.value is not None]
-        if ("kex_ab" not in globals_dict and "KEX_AB" not in globals_dict) and kex_list:
-            kex_mean = sum(k.value for k in kex_list if k.value is not None) / len(kex_list)
-            kex_err_vals = [k.stderr for k in kex_list if k.stderr is not None]
-            kex_err = (sum(kex_err_vals) / len(kex_err_vals)) if kex_err_vals else None
-            kex_glob = UncertaintyValue(
-                name="KEX_AB", section="GLOBAL", key="KEX_AB", value=kex_mean, stderr=kex_err, has_stderr=kex_err is not None, is_derived=True
-            )
-            globals_dict["kex_ab"] = kex_glob
-            globals_dict["KEX_AB"] = kex_glob
-        if ("pb" not in globals_dict and "PB" not in globals_dict) and pb_list:
-            pb_mean = sum(p.value for p in pb_list if p.value is not None) / len(pb_list)
-            pb_err_vals = [p.stderr for p in pb_list if p.stderr is not None]
-            pb_err = (sum(pb_err_vals) / len(pb_err_vals)) if pb_err_vals else None
-            pb_glob = UncertaintyValue(
-                name="PB", section="GLOBAL", key="PB", value=pb_mean, stderr=pb_err, has_stderr=pb_err is not None, is_derived=True
-            )
-            globals_dict["pb"] = pb_glob
-            globals_dict["PB"] = pb_glob
-
-    # Extract kinetics (KAB, KBA, PA) and derive tau_b (§1.3)
-    kab = globals_dict.get("kab") or globals_dict.get("KAB")
-    kba = globals_dict.get("kba") or globals_dict.get("KBA")
-    pa = globals_dict.get("pa") or globals_dict.get("PA")
-
-    # If kab/kba are not in globals_dict but kex_ab and pb are available in globals_dict:
-    kex_glob = globals_dict.get("kex_ab") or globals_dict.get("KEX_AB") or globals_dict.get("kex") or globals_dict.get("KEX")
-    pb_glob = globals_dict.get("pb") or globals_dict.get("PB")
-    if pb_glob is None:
-        keq_cand = globals_dict.get("keq_ab") or globals_dict.get("KEQ_AB") or globals_dict.get("keq") or globals_dict.get("KEQ")
-        if keq_cand is not None and keq_cand.value is not None:
-            kv = keq_cand.value
-            derived_pb = kv / (1.0 + kv)
-            pb_glob = UncertaintyValue(
-                name="PB", section="GLOBAL", key="PB", value=derived_pb, has_stderr=False, is_derived=True
-            )
-            globals_dict["pb"] = pb_glob
-            globals_dict["PB"] = pb_glob
-    if kex_glob is not None and pb_glob is not None and kex_glob.value is not None and pb_glob.value is not None:
-        if kab is None:
-            kab_val = kex_glob.value * pb_glob.value
-            kab_err = (kex_glob.stderr * pb_glob.value) if (kex_glob.has_stderr and kex_glob.stderr is not None) else None
-            kab = UncertaintyValue(
-                name="KAB", section="GLOBAL", key="KAB", value=kab_val, stderr=kab_err, has_stderr=kab_err is not None, is_derived=True
-            )
-            globals_dict["kab"] = kab
-            globals_dict["KAB"] = kab
-        if kba is None:
-            kba_val = kex_glob.value * (1.0 - pb_glob.value)
-            kba_err = (kex_glob.stderr * (1.0 - pb_glob.value)) if (kex_glob.has_stderr and kex_glob.stderr is not None) else None
-            kba = UncertaintyValue(
-                name="KBA", section="GLOBAL", key="KBA", value=kba_val, stderr=kba_err, has_stderr=kba_err is not None, is_derived=True
-            )
-            globals_dict["kba"] = kba
-            globals_dict["KBA"] = kba
-
-    tau_b: Optional[UncertaintyValue] = globals_dict.get("tau_b") or globals_dict.get("TAU_B")
-    if tau_b is None and kba is not None and kba.value is not None and kba.value > 0:
-        tau_val = 1000.0 / kba.value  # in milliseconds
-        if kba.has_stderr and kba.stderr is not None and kba.stderr > 0:
-            tau_err = 1000.0 * kba.stderr / (kba.value * kba.value)
-            tau_has_err = True
-            tau_err_reason = None
-        else:
-            tau_err = None
-            tau_has_err = False
-            tau_err_reason = "Uncertainty withheld by ChemEx"
-
-        tau_b = UncertaintyValue(
-            name="TAU_B",
-            section="GLOBAL",
-            key="TAU_B",
-            value=tau_val,
-            stderr=tau_err,
-            has_stderr=tau_has_err,
-            error_reason=tau_err_reason,
-            is_derived=True,
-        )
-        globals_dict["tau_b"] = tau_b
-        globals_dict["TAU_B"] = tau_b
+    globals_dict = _step_globals(params, residues)
 
     has_stats = (
         stat_analyses is not None
@@ -750,10 +725,10 @@ def _parse_step_directory(
         plots=plots,
         residues=residues,
         globals=globals_dict,
-        kab=kab,
-        kba=kba,
-        pa=pa,
-        tau_b=tau_b,
+        kab=globals_dict.get("kab"),
+        kba=globals_dict.get("kba"),
+        pa=globals_dict.get("pa"),
+        tau_b=globals_dict.get("tau_b"),
         has_statistics=has_stats,
     )
 

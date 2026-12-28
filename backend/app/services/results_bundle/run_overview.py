@@ -1,10 +1,13 @@
 """Per-step run overview for the Methods page, built once at ingest and cached in the bundle.
 
 ``results/run_overview.json`` (small, served by GET …/chemex/run-overview):
-  * method snapshot (the method.toml the run used) and per-step status / χ² / ndata / nvarys
+  * method snapshot (the method.toml the run used) and per-step status / χ² / ndata / nvarys;
+    steps have their name from the method, also the only step of a run, which is "" elsewhere
   * committed values ± errors per parameter name, as concrete copies (global or per residue)
   * GRID: per axis the actual grid values, scale (from the method snapshot), committed minimum
-    and its edge position; available 2D pairs and 1D profiles
+    and its edge position; available 2D pairs and 1D profiles. A parameter has one axis per
+    residue and set of experimental conditions: ``param`` and ``qualifier`` make its full name
+    ("KEX_AB, T->25.0C"), which is the key of pairs, profiles, minima and surfaces
   * MCMC: τ_max, ESS, tentative-burn / withheld-summary flags
   * strong correlations (|ρ| ≥ 0.5) from covariance evidence and MCMC/MC/BS/BSN
 
@@ -19,11 +22,13 @@ from __future__ import annotations
 import json
 import logging
 import math
+import re
 import tomllib
 from pathlib import Path
 from typing import Any, Optional
 
 from ..fitting.chemex_output import locate
+from ..fitting.spin_system import SpinSystemKey
 from ..fitting.chemex_output.grid_parser_v2 import (
     is_v2_grid_dir,
     list_v2_2d_pairs,
@@ -46,11 +51,39 @@ def _f(v: Any) -> Optional[float]:
     return x if math.isfinite(x) else None
 
 
-def _clean(name: str) -> str:
-    s = str(name).strip()
-    if s.startswith("[") and s.endswith("]"):
-        s = s[1:-1]
-    return s.split(",")[0].strip().strip("_").upper()
+#: How ChemEx writes each condition in a name; T and B0 are also compared after rounding.
+_CONDITION_FORMATS = {"T": ".1f", "B0": ".1f", "[P]": ".3e", "[L]": ".3e", "D2O": ".4f"}
+_NUMBER = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:E[-+]?\d+)?")
+
+
+def _qualifiers(text: str) -> dict[str, str]:
+    """"NUC->14N, T->25C" -> {"NUC": "14N", "T": "25.0"}, with numbers as ChemEx writes them."""
+    out: dict[str, str] = {}
+    for part in text.upper().split(","):
+        key, arrow, value = (s.strip() for s in part.partition("->"))
+        if not arrow:
+            continue
+        number = _NUMBER.match(value)
+        out[key] = format(float(number.group()), _CONDITION_FORMATS[key]) if key in _CONDITION_FORMATS and number else value
+    return out
+
+
+def _same_spins(selector: str, name: str) -> bool:
+    """Whether NUC->selector picks the spin system ("14" and "14N" both pick "G14N-HN")."""
+    want, have = SpinSystemKey.parse(selector), SpinSystemKey.parse(name)
+    if want.res_num and (want.res_num != have.res_num or (want.symbol and have.symbol and want.symbol != have.symbol)):
+        return False
+    whole_residue = re.fullmatch(r"[A-Z]*\d+", selector) is not None
+    return whole_residue or set(want.spins) <= set(have.spins)
+
+
+def _selects(selector: str, qualifier: str) -> bool:
+    """Whether a method axis with these qualifiers applies to the axis ChemEx made of it."""
+    have = _qualifiers(qualifier)
+    return all(
+        key in have and (_same_spins(value, have[key]) if key == "NUC" else value == have[key])
+        for key, value in _qualifiers(selector).items()
+    )
 
 
 def read_method_snapshot(output_dir: Path) -> Optional[str]:
@@ -59,30 +92,29 @@ def read_method_snapshot(output_dir: Path) -> Optional[str]:
     return "\n".join(f.read_text(encoding="utf-8") for f in files) if files else None
 
 
-def _method_axes(method_toml: Optional[str]) -> dict[str, dict[str, dict[str, Any]]]:
-    """Step name (upper) → axis param (upper) → {fn, qualifier, low, high, count} from the snapshot."""
+def _method_steps(method_toml: Optional[str]) -> list[tuple[str, Any]]:
+    """(name, step) of the snapshot in file order; empty when there is none or it cannot be read."""
     if not method_toml:
-        return {}
+        return []
     try:
         from ..fitting.method_emitter import parse_method_toml, step_display_name
 
         cfg = parse_method_toml(method_toml)
     except Exception as exc:  # the overview must never fail on an odd method file
         logger.warning("run overview: cannot parse method snapshot: %s", exc)
-        return {}
-    out: dict[str, dict[str, dict[str, Any]]] = {}
-    for i, step in enumerate(cfg.steps):
-        search = step.search
-        if not search or search.mode == "none":
-            continue
-        axes: dict[str, dict[str, Any]] = {}
-        for a in search.axes:
-            axes.setdefault(
-                a.param.upper(),
-                {"fn": a.fn, "qualifier": a.qualifier or "", "low": a.low, "high": a.high, "count": a.count, "mode": search.mode},
-            )
-        out[step_display_name(step, i).upper()] = axes
-    return out
+        return []
+    if cfg.raw_override is not None:  # malformed TOML: its only step is a placeholder
+        return []
+    return [(step_display_name(step, i), step) for i, step in enumerate(cfg.steps)]
+
+
+def _method_axes(method_steps: list[tuple[str, Any]]) -> dict[str, list[dict[str, str]]]:
+    """Step name (upper) → search axes of the snapshot, as {param, qualifier, fn} in file order."""
+    return {
+        name.upper(): [{"param": a.param.upper(), "qualifier": a.qualifier or "", "fn": a.fn} for a in step.search.axes]
+        for name, step in method_steps
+        if step.search and step.search.mode != "none"
+    }
 
 
 def _values(step: Any) -> dict[str, dict[str, Any]]:
@@ -93,12 +125,12 @@ def _values(step: Any) -> dict[str, dict[str, Any]]:
         return out
     for role, sections in (("fit", params.fitted), ("fix", params.fixed), ("constrained", params.constrained)):
         for section, entries in (sections or {}).items():
-            qualifier = section.split(",", 1)[1].strip() if "," in section else ""
             for key, val in entries.items():
-                if section.strip().upper() == "GLOBAL":
-                    name, residue = key.strip().upper(), ""
-                else:
-                    name, residue = section.split(",")[0].strip().upper(), key.strip()
+                # Conditions are in the name of a global ("KEX_AB, T->25.0C") or of a section.
+                is_global = section.strip().upper() == "GLOBAL"
+                name, _, qualifier = (key.upper() if is_global else section).partition(",")
+                name, qualifier = name.strip().upper(), qualifier.strip()
+                residue = "" if is_global else key.strip()
                 entry = out.setdefault(name, {"scope": "residue" if residue else "global", "roles": [], "copies": []})
                 if role not in entry["roles"]:
                     entry["roles"].append(role)
@@ -127,26 +159,30 @@ def edge_position(value: Optional[float], grid_values: list[float]) -> Optional[
     return None
 
 
-def _grid(step_name: str, output_dir: Path, method_axes: dict[str, dict[str, Any]]) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
-    grid_dir = locate.grid_dir(output_dir, step_name)
+def _grid(
+    step_name: str, folder: str, output_dir: Path, method_axes: list[dict[str, str]]
+) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
+    grid_dir = locate.grid_dir(output_dir, folder)
     if not grid_dir or not is_v2_grid_dir(grid_dir):
         return None, {}
     summary = parse_v2_grid_summary(grid_dir)
-    selected = {_clean(a.get("name") or a.get("parameter_id") or ""): _f(a.get("value")) for a in summary.get("selected_axes", [])}
     profiles = load_v2_1d_profiles(grid_dir)
     axes: list[dict[str, Any]] = []
+    minima: dict[str, Optional[float]] = {}
     profiles_1d: dict[str, dict[str, list]] = {}
     for prof in profiles:
-        name = _clean(prof.get("parameter", ""))
+        name = prof["parameter"]
+        param, _, qualifier = (s.strip() for s in name.partition(","))
         xs = [float(x) for x in prof.get("x", [])]
         values = sorted(set(xs))
-        best = selected.get(name, _f(prof.get("selected_val")) if prof.get("selected_val") is not None else _f(prof.get("min_x")))
-        snap = method_axes.get(name, {})
+        best = _f(prof.get("selected_val")) if prof.get("selected_val") is not None else _f(prof.get("min_x"))
+        # As in ChemEx, the last axis of the method that matches applies.
+        fn = next((a["fn"] for a in reversed(method_axes) if a["param"] == param and _selects(a["qualifier"], qualifier)), "lin")
         axes.append(
             {
-                "param": name,
-                "fn": snap.get("fn") or "lin",
-                "qualifier": snap.get("qualifier", ""),
+                "param": param,
+                "fn": fn,
+                "qualifier": qualifier,
                 "values": values,
                 "low": values[0] if values else None,
                 "high": values[-1] if values else None,
@@ -155,6 +191,7 @@ def _grid(step_name: str, output_dir: Path, method_axes: dict[str, dict[str, Any
                 "edge": edge_position(best, values),
             }
         )
+        minima[name] = best
         profiles_1d[name] = {"x": xs, "chisqr": [float(c) for c in prof.get("chisqr", [])]}
     surfaces: dict[str, Any] = {}
     pairs: list[list[str]] = []
@@ -164,7 +201,7 @@ def _grid(step_name: str, output_dir: Path, method_axes: dict[str, dict[str, Any
         except Exception as exc:
             logger.warning("run overview: 2D surface %s/%s for %s: %s", p1, p2, step_name, exc)
             continue
-        x, y = _clean(surf.get("x_param", p1)), _clean(surf.get("y_param", p2))
+        x, y = surf["x_param"], surf["y_param"]
         pairs.append([x, y])
         mp = surf.get("min_point") or {}
         surfaces[f"{step_name}|{x}|{y}"] = {
@@ -181,7 +218,7 @@ def _grid(step_name: str, output_dir: Path, method_axes: dict[str, dict[str, Any
             "status": summary.get("status"),
             "chisqr": _f(summary.get("selected_chi_square")),
             "axes": axes,
-            "best": {a["param"]: a["best"] for a in axes},
+            "best": minima,
             "pairs": pairs,
             "profiles_1d": profiles_1d,
         },
@@ -292,15 +329,23 @@ def _sampled_correlations(step: Any) -> list[dict[str, Any]]:
 def build_run_overview(output_dir: Path, run_res: Any) -> tuple[dict[str, Any], dict[str, Any]]:
     """Return (overview, grid_surfaces) for a parsed run."""
     method_toml = read_method_snapshot(output_dir)
-    axes_by_step = _method_axes(method_toml)
+    method_steps = _method_steps(method_toml)
+    axes_by_step = _method_axes(method_steps)
+    order = list(run_res.step_order or run_res.steps)
+    # ChemEx writes a method of one step straight into Output/, so the parser has no name for it
+    # (""). The page and the routes know it by its name in the method.
+    names = {folder: folder for folder in order}
+    if order == [""] and len(method_steps) == 1:
+        names[""] = method_steps[0][0]
     steps: list[dict[str, Any]] = []
     surfaces: dict[str, Any] = {}
-    for name in run_res.step_order or list(run_res.steps):
-        step = run_res.steps.get(name)
+    for folder in order:
+        name = names[folder]
+        step = run_res.steps.get(folder)
         if step is None:
             continue
         stats = step.statistics
-        grid, surf = _grid(name, output_dir, axes_by_step.get((name or "").upper(), {}))
+        grid, surf = _grid(name, folder, output_dir, axes_by_step.get(name.upper(), []))
         surfaces.update(surf)
         steps.append(
             {
@@ -313,15 +358,15 @@ def build_run_overview(output_dir: Path, run_res: Any) -> tuple[dict[str, Any], 
                 "values": _values(step),
                 "residue_redchi": {k: _f(r.chi2_red) for k, r in (step.residues or {}).items()},
                 "grid": grid,
-                "mcmc": _mcmc(step, output_dir, name),
-                "correlations": _covariance_correlations(output_dir, name) + _sampled_correlations(step),
+                "mcmc": _mcmc(step, output_dir, folder),
+                "correlations": _covariance_correlations(output_dir, folder) + _sampled_correlations(step),
             }
         )
     overview = {
         "schema": OVERVIEW_SCHEMA,
         "state": run_res.state.value if hasattr(run_res.state, "value") else str(run_res.state),
         "method_toml": method_toml,
-        "step_order": list(run_res.step_order or []),
+        "step_order": [names[folder] for folder in run_res.step_order or []],
         "steps": steps,
     }
     return overview, surfaces

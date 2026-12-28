@@ -335,6 +335,8 @@ export interface RangeSpec {
   diverging: boolean;
   /** Values are folded to |value| before normalising (magnitude metrics, log scale). */
   useAbs: boolean;
+  /** `min` and `max` are log10 of the magnitude. */
+  log: boolean;
 }
 
 export interface RangeOptions {
@@ -387,8 +389,8 @@ export function resolveColorRange(
   const signed = options.transform === 'signed' && !logScale;
 
   const fallback: RangeSpec = signed
-    ? { min: -1, max: 1, diverging: true, useAbs: false }
-    : { min: 0, max: 1, diverging: false, useAbs: true };
+    ? { min: -1, max: 1, diverging: true, useAbs: false, log: false }
+    : { min: 0, max: 1, diverging: false, useAbs: true, log: logScale };
 
   const auto = ((): RangeSpec => {
     if (values.length === 0) return fallback;
@@ -401,12 +403,13 @@ export function resolveColorRange(
         max: Math.max(...logs),
         diverging: false,
         useAbs: true,
+        log: true,
       };
     }
 
     if (signed) {
       const magnitude = Math.max(...values.map(v => Math.abs(v))) || 1;
-      return { min: -magnitude, max: magnitude, diverging: true, useAbs: false };
+      return { min: -magnitude, max: magnitude, diverging: true, useAbs: false, log: false };
     }
 
     const magnitudes = values.map(v => Math.abs(v));
@@ -415,6 +418,7 @@ export function resolveColorRange(
       max: Math.max(...magnitudes),
       diverging: false,
       useAbs: true,
+      log: false,
     };
   })();
 
@@ -422,13 +426,14 @@ export function resolveColorRange(
 
   // Manual bounds override the automatic ones. A single bound is enough: the
   // missing side keeps its automatic value (typing only a maximum used to fall
-  // back to auto silently).
-  let lo = options.manual_min ?? auto.min;
-  let hi = options.manual_max ?? auto.max;
-  if (logScale) {
-    lo = log10(lo);
-    hi = log10(hi);
-  }
+  // back to auto silently). On a log scale the automatic value already is a
+  // logarithm, and zero has none, so it counts as not given.
+  const bound = (manual: number | null, automatic: number): number => {
+    if (manual === null || (logScale && manual === 0)) return automatic;
+    return logScale ? log10(manual) : manual;
+  };
+  let lo = bound(options.manual_min, auto.min);
+  let hi = bound(options.manual_max, auto.max);
   if (lo > hi) {
     const swap = lo;
     lo = hi;
@@ -441,14 +446,32 @@ export function resolveColorRange(
     hi = magnitude;
   }
   if (!(hi > lo)) hi = lo + 1;
-  return { min: lo, max: hi, diverging: signed && lo < 0 && hi > 0, useAbs: !signed };
+  return {
+    min: lo,
+    max: hi,
+    diverging: signed && lo < 0 && hi > 0,
+    useAbs: !signed,
+    log: logScale,
+  };
+}
+
+/** The value in the units of the range: signed, |value| or log10|value|. */
+function scaleValue(value: number, spec: RangeSpec): number {
+  if (spec.log) return log10(value);
+  return spec.useAbs ? Math.abs(value) : value;
+}
+
+/** One end of a range in the unit of the metric, also when it is a logarithm. */
+export function formatRangeBound(bound: number, log: boolean): string {
+  // Three digits, not two decimals: a log scale spans orders of magnitude.
+  return log ? String(Number((10 ** bound).toPrecision(3))) : bound.toFixed(2);
 }
 
 /** Map a value into [0, 1] using an already-resolved range. */
 export function normalizeValue(value: number, spec: RangeSpec): number {
   if (!Number.isFinite(value)) return 0.5;
   if (spec.max <= spec.min) return 0.5;
-  const v = spec.useAbs ? Math.abs(value) : value;
+  const v = scaleValue(value, spec);
   return Math.max(0, Math.min(1, (v - spec.min) / (spec.max - spec.min)));
 }
 
@@ -541,6 +564,34 @@ export function normalizeMagnitude(
   }
   if (range.max <= range.min) return 0.5;
   return Math.max(0, Math.min(1, (magnitude - range.min) / (range.max - range.min)));
+}
+
+/** No-data residues stay visible as a thin trace, never as a competing tube. */
+const NO_DATA_WIDTH = 0.08;
+/** Data residues are clearly wider than the trace, even at the low end. */
+const DATA_WIDTH_MIN = 0.55;
+const DATA_WIDTH_MAX = 2.2;
+/** A hidden residue is drawn as thin as Mol* allows, whatever the minimum. */
+const HIDDEN_WIDTH = 0.02;
+
+/**
+ * Tube width of a residue, before the size factor of the representation.
+ *
+ * `t` is its normalised |value|, or null without one. `minWidth` is the thinnest
+ * width allowed, as a fraction of the thickest: the values are spread over what
+ * is left above it instead of being cut off, so low ones can still be told apart.
+ */
+export function tubeWidth(
+  t: number | null,
+  minWidth: number,
+  noDataStyle: ViewerSettings['no_data_style']
+): number {
+  const floor = minWidth * DATA_WIDTH_MAX;
+  if (t === null) {
+    return noDataStyle === 'hidden' ? HIDDEN_WIDTH : Math.max(NO_DATA_WIDTH, floor);
+  }
+  const low = Math.max(DATA_WIDTH_MIN, floor);
+  return low + t * (DATA_WIDTH_MAX - low);
 }
 
 /**

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { ResultsView } from '../../hooks/useResultsView';
-import { type ResidueResult, residueValue } from '../../lib/chemexResults';
+import { residueAt, type ResidueResult, residueValue } from '../../lib/chemexResults';
+import type { ConditionSet } from '../../lib/conditions';
 import { cpmgFitted, cpmgMeasured, type ExchangeExperiment, experimentLabel } from '../../lib/exchangeResults';
 import { fieldColorAt } from '../../lib/fieldColors';
 import Plot from '../Plot';
@@ -13,14 +14,20 @@ interface ResidueThumbnailsProps {
   labelOf: (residue: string) => string;
   residues: Record<string, ResidueResult>;
   resKeys: string[];
+  conditions: ConditionSet[];
   isCpmg: (exp: ExchangeExperiment) => boolean;
   /** False where only the size of Δω is known. */
   signedShift: boolean;
 }
 
+const shiftText = (dw: number | undefined, signed: boolean) => {
+  if (dw == null) return '—';
+  return signed ? `${dw > 0 ? '+' : ''}${dw.toFixed(2)}` : Math.abs(dw).toFixed(2);
+};
+
 /** Small CEST and CPMG curves of all residues; a click opens one. */
 export const ResidueThumbnails: React.FC<ResidueThumbnailsProps> = ({
-  onSelectResidue, fieldColors, view, labelOf, residues, resKeys, isCpmg, signedShift,
+  onSelectResidue, fieldColors, view, labelOf, residues, resKeys, conditions, isCpmg, signedShift,
 }) => {
   const open = (residue: string) => {
     onSelectResidue(residue);
@@ -37,7 +44,8 @@ export const ResidueThumbnails: React.FC<ResidueThumbnailsProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 max-h-[640px] overflow-y-auto pr-1">
         {resKeys.map(res => {
           const residue = residues[res];
-          const dw = residueValue(residue, 'dw_ab').value;
+          const shifts = conditions.map(set => residueValue(residueAt(residue, set), 'dw_ab').value);
+          const dw = shifts.every(value => value === shifts[0]) ? shifts.slice(0, 1) : shifts;
           const redchi = residueValue(residue, 'chi2_red').value;
           const series = (residue?.experiments ?? []).map((exp, i) => {
             const cpmg = isCpmg(exp);
@@ -67,9 +75,12 @@ export const ResidueThumbnails: React.FC<ResidueThumbnailsProps> = ({
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-blue-600">{labelOf(res)}</span>
                 <div className="flex items-center gap-1">
-                  {dw != null && (
-                    <span className="text-[9px] font-mono font-semibold px-1.5 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                      {signedShift ? `Δω: ${dw > 0 ? '+' : ''}${dw.toFixed(2)}` : `|Δω|: ${Math.abs(dw).toFixed(2)}`}
+                  {dw.some(value => value != null) && (
+                    <span
+                      title={dw.length > 1 ? `At ${conditions.map(set => set.label).join(' / ')}` : undefined}
+                      className="text-[9px] font-mono font-semibold px-1.5 rounded bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800"
+                    >
+                      {signedShift ? 'Δω' : '|Δω|'}: {dw.map(value => shiftText(value, signedShift)).join(' / ')}
                     </span>
                   )}
                   {redchi != null && (

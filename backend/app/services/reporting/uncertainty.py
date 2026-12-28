@@ -30,7 +30,15 @@ from ..fitting.chemex_output.grid_parser import (
     get_grid_data_for_group,
     compute_1d_profiles,
 )
-from ..fitting.statistics_engine import load_replicates_or_fallback, clean_param_name
+from ..fitting.param_canonicalizer import (
+    CanonicalParamKey,
+    canonicalize,
+    condition_label,
+    conditions_sort_key,
+    parse_field_mhz,
+    varying_conditions,
+)
+from ..fitting.statistics_engine import load_replicates_or_fallback
 from ..fitting.spin_system import SpinSystemKey
 
 logger = logging.getLogger(__name__)
@@ -107,6 +115,8 @@ class ResolvedParameter:
     flag_reason: Optional[str] = None
     is_asymmetric: bool = False
     method_name: Optional[str] = None
+    #: Conditions of the value for people ("35.0 °C"), if the parameter has several sets of them.
+    conditions: Optional[str] = None
 
     @property
     def sigma(self) -> Optional[float]:
@@ -207,6 +217,57 @@ class UncertaintyResolver:
         self.resolution_ledger: Dict[str, ResolvedParameter] = {}
         
         self._load_grid_and_resampling_data()
+
+        #: The conditions that tell the parameters of this step apart, e.g. {"T"}.
+        self.varying: set[str] = varying_conditions(
+            name
+            for scope in ("global", *(self.primary_step.residues if self.primary_step else ()))
+            for name, _ in self._named_parameters(scope)
+        )
+
+    def _named_parameters(self, scope: str) -> List[Tuple[str, Any]]:
+        """Full names and values of the globals or of a residue in this step.
+
+        The parser also stores a global under other spellings, and without its conditions
+        if it has one set of them; its ``key`` is the name that ChemEx gave.
+        """
+        step = self.primary_step
+        if step is None:
+            return []
+        if scope.lower() == "global":
+            return list({(p.key or name).upper(): p for name, p in step.globals.items()}.items())
+        return list(step.residues[scope].parameters.items()) if scope in step.residues else []
+
+    def _find(
+        self,
+        param_name: str,
+        scope: str,
+        field: Optional[str] = None,
+        conditions: Optional[str] = None,
+    ) -> List[Tuple[CanonicalParamKey, Any]]:
+        """The values that this step has for a parameter."""
+        found = []
+        for name, param in self._named_parameters(scope):
+            key = canonicalize(name)
+            if (
+                key.name == param_name.upper()
+                and (field is None or key.matches_field(field))
+                and (conditions is None or key.matches_conditions(conditions))
+            ):
+                found.append((key, param))
+        return found
+
+    def condition_sets(self, param_name: str, scope: str = "global") -> List[str]:
+        """The sets of conditions, without the static field, at which a parameter has a value.
+
+        E.g. ["T->25.0C", "T->35.0C"]; [""] if ChemEx was given none, [] if it has no value.
+        """
+        return sorted({key.conditions for key, _ in self._find(param_name, scope)}, key=conditions_sort_key)
+
+    def label_of(self, conditions: str, field: Optional[str] = None) -> str:
+        """A set of conditions for people, limited to what differs in this step."""
+        text = f"{conditions}, B0->{field}" if field else conditions
+        return condition_label(text, self.varying) or condition_label(text)
 
     @property
     def resampled_cache(self) -> Dict[str, Dict[str, Any]]:
@@ -409,16 +470,20 @@ class UncertaintyResolver:
                     seen_grid.add(resolved)
                     grid_candidates.append(gd)
 
-        from ..fitting.param_canonicalizer import canonicalize
         from ..fitting.chemex_output.grid_parser import (
             get_grid_data_for_group,
             compute_1d_profiles,
             compute_2d_surface,
             compute_grid_minimum,
         )
+        from ..fitting.chemex_output.grid_parser_v2 import is_v2_grid_dir, load_v2_1d_profiles
 
         for gd in grid_candidates:
             try:
+                if is_v2_grid_dir(gd):
+                    for prof in load_v2_1d_profiles(gd):
+                        self._1d_grid_cache[canonicalize(prof["parameter"])] = prof
+                    continue
                 pnames, agg_data, _ = get_grid_data_for_group(gd, None)
                 if pnames and agg_data is not None:
                     profs = compute_1d_profiles(pnames, agg_data)
@@ -484,14 +549,17 @@ class UncertaintyResolver:
         param_name: str,
         scope: str,
         best_val: float,
+        field: Optional[str] = None,
+        conditions: Optional[str] = None,
     ) -> Optional[Tuple[float, float, Optional[float], Optional[float]]]:
         """
         Calculate asymmetric 68% (Delta-chi2 = 1.00) and 95% (Delta-chi2 = 3.84) confidence intervals from 1D grid.
-        Returns (err_low_68, err_high_68, err_low_95, err_high_95).
+        Returns (err_low_68, err_high_68, err_low_95, err_high_95), or None if a grid of
+        ChemEx 2026.9 does not enclose the 68% interval, e.g. because its minimum is on an edge.
         """
         prof = None
         for c_key, p in self._1d_grid_cache.items():
-            if c_key.matches(param_name, scope):
+            if c_key.matches(param_name, scope, field, conditions):
                 prof = p
                 break
                 
@@ -501,12 +569,30 @@ class UncertaintyResolver:
         x_arr = np.array(prof["x"], dtype=np.float64)
         dchi_arr = np.array(prof["delta_chisqr"], dtype=np.float64)
 
+        # ChemEx 2026.9 keeps the grid point it selected as the value of the step. A later step
+        # that fits the parameter again has another value, to which the profile does not apply.
+        # The value is read from a file with six digits, the grid point is exact.
+        selected = prof.get("selected_val")
+        if selected is not None:
+            if not math.isclose(best_val, selected, rel_tol=1e-5):
+                return None
+            best_val = selected
+            finite = np.isfinite(x_arr) & np.isfinite(dchi_arr)
+            x_arr, dchi_arr = x_arr[finite], dchi_arr[finite]
+
+        # The root is linear on both sides of a quadratic minimum. Between the points of a coarse
+        # grid, a straight line through delta-chi2 itself gives errors that are far too small.
+        # Errors from grids of ChemEx 2026.6 stay as they were reported.
+        scale = np.sqrt if selected is not None else np.asarray
+        y_arr = scale(dchi_arr)
+
         if len(x_arr) < 3:
             return None
 
         # Find crossings for delta_chi2 = 1.00 and 3.84
         def find_crossings(threshold: float) -> Tuple[Optional[float], Optional[float]]:
             # Left side (x < best_val)
+            threshold = float(scale(threshold))
             left_mask = x_arr <= best_val
             right_mask = x_arr >= best_val
 
@@ -515,7 +601,7 @@ class UncertaintyResolver:
 
             if np.any(left_mask):
                 x_sub = x_arr[left_mask]
-                d_sub = dchi_arr[left_mask]
+                d_sub = y_arr[left_mask]
                 # Find interpolation crossing where d_sub crosses threshold
                 for i in range(len(x_sub) - 1):
                     if (d_sub[i] - threshold) * (d_sub[i + 1] - threshold) <= 0:
@@ -527,7 +613,7 @@ class UncertaintyResolver:
 
             if np.any(right_mask):
                 x_sub = x_arr[right_mask]
-                d_sub = dchi_arr[right_mask]
+                d_sub = y_arr[right_mask]
                 for i in range(len(x_sub) - 1):
                     if (d_sub[i] - threshold) * (d_sub[i + 1] - threshold) <= 0:
                         denom = (d_sub[i + 1] - d_sub[i])
@@ -541,26 +627,32 @@ class UncertaintyResolver:
         x_l_68, x_r_68 = find_crossings(1.00)
         x_l_95, x_r_95 = find_crossings(3.84)
 
-        if x_l_68 is not None or x_r_68 is not None:
-            err_low_68 = float(best_val - x_l_68) if x_l_68 is not None else float(x_arr[-1] - x_arr[0])
-            err_high_68 = float(x_r_68 - best_val) if x_r_68 is not None else float(x_arr[-1] - x_arr[0])
-            err_low_95 = float(best_val - x_l_95) if x_l_95 is not None else None
-            err_high_95 = float(x_r_95 - best_val) if x_r_95 is not None else None
-            return err_low_68, err_high_68, err_low_95, err_high_95
-
-        return None
+        if x_l_68 is None and x_r_68 is None:
+            return None
+        if selected is not None and (x_l_68 is None or x_r_68 is None):
+            return None
+        width = float(x_arr[-1] - x_arr[0])
+        return (
+            float(best_val - x_l_68) if x_l_68 is not None else width,
+            float(x_r_68 - best_val) if x_r_68 is not None else width,
+            float(best_val - x_l_95) if x_l_95 is not None else None,
+            float(x_r_95 - best_val) if x_r_95 is not None else None,
+        )
 
     def _resolve_resampled_uncertainty(
         self,
         param_name: str,
         scope: str,
         det_val: float,
+        field: Optional[str] = None,
+        conditions: Optional[str] = None,
     ) -> Optional[Tuple[float, float, float, float, int, str]]:
         """
         Calculate 68% (16/84%) and 95% (2.5/97.5%) percentile intervals from replicate samples.
         Returns (err_low_68, err_high_68, err_low_95, err_high_95, n_samples, method_name).
         """
-        from ..fitting.param_canonicalizer import canonicalize, match_param_in_keys
+        def column_of(name: str, keys: List[CanonicalParamKey]) -> Optional[int]:
+            return next((i for i, key in enumerate(keys) if key.matches(name, scope, field, conditions)), None)
 
         for method_name, rep_dict in self._resampled_cache.items():
             p_names = rep_dict.get("parameter_names", [])
@@ -570,22 +662,27 @@ class UncertaintyResolver:
 
             # Convert to canonical keys and find match
             c_keys = [canonicalize(pn) for pn in p_names]
-            col_idx = match_param_in_keys(param_name, scope, c_keys)
+            col_idx = column_of(param_name, c_keys)
             if col_idx is None:
                 # Try common parameter aliases for relaxation and dispersion
-                aliases = []
+                # A rate must not take the samples of another one: R1_A is often fixed beside a fitted R2_A
                 p_up = param_name.upper()
-                if p_up in ("R1", "R2", "NOE", "RATE", "R1_A", "R2_A"):
-                    aliases = ["R1", "R2", "NOE", "RATE", "R1_A", "R2_A"]
-                elif p_up in ("I0", "AMPLITUDE"):
-                    aliases = ["I0", "AMPLITUDE"]
-                elif p_up in ("I_UNSAT", "I_SAT"):
-                    aliases = ["I_UNSAT", "I_SAT"]
+                aliases = {
+                    "R1": ["RATE", "R1_A"],
+                    "R1_A": ["R1", "RATE"],
+                    "R2": ["RATE", "R2_A"],
+                    "R2_A": ["R2", "RATE"],
+                    "NOE": ["RATE"],
+                    "RATE": ["R1", "R2", "NOE", "R1_A", "R2_A"],
+                    "I0": ["AMPLITUDE"],
+                    "AMPLITUDE": ["I0"],
+                    "I_UNSAT": ["I_SAT"],
+                    "I_SAT": ["I_UNSAT"],
+                }.get(p_up, [])
                 for alias in aliases:
-                    if alias != p_up:
-                        col_idx = match_param_in_keys(alias, scope, c_keys)
-                        if col_idx is not None:
-                            break
+                    col_idx = column_of(alias, c_keys)
+                    if col_idx is not None:
+                        break
 
             if col_idx is not None:
                 col = replicates[:, col_idx]
@@ -611,7 +708,7 @@ class UncertaintyResolver:
 
         return None
 
-    def available_fields(self, param_name: str, scope: str) -> List[str]:
+    def available_fields(self, param_name: str, scope: str, conditions: Optional[str] = None) -> List[str]:
         """Static fields for which this residue parameter was fitted.
 
         ChemEx writes one section per field for the field-dependent rates
@@ -620,17 +717,8 @@ class UncertaintyResolver:
         carries no field qualifier -- which is the single-field case and
         needs no special handling.
         """
-        from ..fitting.param_canonicalizer import canonicalize, parse_field_mhz
-
-        if not self.primary_step or scope not in self.primary_step.residues:
-            return []
-        res_obj = self.primary_step.residues[scope]
-
         found: Dict[float, str] = {}
-        for section in getattr(res_obj, "parameters", {}):
-            key = canonicalize(section)
-            if key.name != param_name.upper() or key.field is None:
-                continue
+        for key, _ in self._find(param_name, scope, conditions=conditions):
             mhz = parse_field_mhz(key.field)
             if mhz is not None:
                 found[mhz] = key.field
@@ -641,18 +729,30 @@ class UncertaintyResolver:
         param_name: str,
         scope: str = "global",
         field: Optional[str] = None,
+        conditions: Optional[str] = None,
     ) -> ResolvedParameter:
         """
         Main query interface: resolve uncertainty and status for (param_name, scope).
 
         Parameters:
-          param_name: Parameter key (e.g. "kex_ab", "pb", "r1_a", "r2_a", "dw_ab", "cs_a", "tauc_a")
+          param_name: Parameter key (e.g. "kex_ab", "pb", "r1_a", "r2_a", "dw_ab", "cs_a", "tauc_a"),
+            or a full name with its field and conditions ("R2_A, T->25.0C, B0->600.3MHZ")
           scope: "global" or residue identifier (e.g. "14N", "55N")
+          field: The static field of the value, of those in available_fields
+          conditions: Its other conditions, of those in condition_sets. Without them, a
+            parameter that has several sets has no value: none of them is that of the step.
 
         Returns:
           ResolvedParameter populated strictly by precedence rules.
         """
-        p_clean = param_name.lower().strip()
+        asked = canonicalize(param_name)
+        p_clean = asked.name.lower()
+        field = field or asked.field
+        if conditions is None and asked.conditions:
+            conditions = asked.conditions
+        elif conditions is not None:
+            param_name = f"{param_name}, {conditions}" if conditions else param_name
+        label = self.label_of(conditions) if conditions else None
         scope_clean = str(scope).strip()
         is_global = (scope_clean.lower() == "global")
         unit = PARAMETER_UNITS.get(p_clean)
@@ -665,15 +765,33 @@ class UncertaintyResolver:
         expression: Optional[str] = None
         status = ParameterStatus.FITTED
 
-        if is_global:
-            if self.primary_step and self.primary_step.globals:
-                g_obj = self.primary_step.globals.get(p_clean) or self.primary_step.globals.get(p_clean.upper())
-                if g_obj:
-                    value = g_obj.value
-                    cov_stderr = g_obj.stderr if g_obj.has_stderr else None
-                    is_fixed = g_obj.is_fixed
-                    is_derived = g_obj.is_derived or getattr(g_obj, "is_constrained", False) or bool(getattr(g_obj, "expression", None))
-                    expression = g_obj.expression
+        found = self._find(p_clean, scope_clean, field, conditions)
+        #: No value at all, rather than one of other conditions
+        no_value = len({key.conditions for key, _ in found}) > 1 or bool(conditions and not found)
+        param: Any = None
+        if no_value:
+            pass
+        elif found:
+            # Without a field, the last one, as in the attributes of the parser. The errors
+            # are then those of the same field.
+            key, param = found[-1] if field is None else found[0]
+            field, conditions = key.field, key.conditions
+        elif self.primary_step and is_global:
+            param = self.primary_step.globals.get(p_clean) or self.primary_step.globals.get(p_clean.upper())
+        elif self.primary_step and scope_clean in self.primary_step.residues:
+            param = getattr(self.primary_step.residues[scope_clean], p_clean, None)
+
+        if param is not None and hasattr(param, "value"):
+            value = param.value
+            cov_stderr = param.stderr if param.has_stderr else None
+            is_fixed = param.is_fixed
+            is_derived = param.is_derived or getattr(param, "is_constrained", False) or bool(param.expression)
+            expression = param.expression
+
+        # results.json has the last set under the bare name in runs of older versions
+        if no_value:
+            pass
+        elif is_global:
             # Fallback to results_json["global"]
             if value is None and self.results_json.get("global"):
                 g_dict = self.results_json["global"]
@@ -688,48 +806,6 @@ class UncertaintyResolver:
                         is_fixed = val_entry.get("is_fixed", False)
                         is_derived = val_entry.get("is_derived", False) or bool(val_entry.get("expression"))
         else:
-            # Residue parameter lookup
-            if self.primary_step and scope_clean in self.primary_step.residues:
-                res_obj = self.primary_step.residues[scope_clean]
-
-                # When a field is requested, the full section name is the only
-                # reliable source: the convenience attributes (res_obj.r2_a
-                # and friends) hold whichever B0 block was seen last, so
-                # reading them for a multi-field fit silently picks a field.
-                attr_val = None
-                if field is not None:
-                    from ..fitting.param_canonicalizer import canonicalize
-
-                    for section, param in getattr(res_obj, "parameters", {}).items():
-                        key = canonicalize(section)
-                        if key.name == p_clean.upper() and key.matches_field(field):
-                            attr_val = param
-                            break
-
-                # Check specific attributes
-                if attr_val is None:
-                    attr_val = getattr(res_obj, p_clean, None)
-                if attr_val is not None and hasattr(attr_val, "value"):
-                    value = attr_val.value
-                    cov_stderr = attr_val.stderr if attr_val.has_stderr else None
-                    is_fixed = attr_val.is_fixed
-                    is_derived = attr_val.is_derived or getattr(attr_val, "is_constrained", False) or bool(getattr(attr_val, "expression", None))
-                    expression = attr_val.expression
-                else:
-                    # Case-insensitive search in parameters
-                    for k, p_val in res_obj.parameters.items():
-                        if k.upper() == p_clean.upper():
-                            value = p_val.value
-                            cov_stderr = p_val.stderr if p_val.has_stderr else None
-                            is_fixed = p_val.is_fixed
-                            is_derived = p_val.is_derived or getattr(p_val, "is_constrained", False) or bool(getattr(p_val, "expression", None))
-                            expression = p_val.expression
-                            break
-                    cov_stderr = p_val.stderr if p_val.has_stderr else None
-                    is_fixed = p_val.is_fixed
-                    is_derived = p_val.is_derived or getattr(p_val, "is_constrained", False) or bool(getattr(p_val, "expression", None))
-                    expression = p_val.expression
-
             # Fallback to results_json["residues"]
             if value is None and self.results_json.get("residues"):
                 res_dict = self.results_json["residues"].get(scope_clean, {})
@@ -821,7 +897,7 @@ class UncertaintyResolver:
         res = None
 
         # Priority 1: GRID
-        grid_res = self._resolve_grid_uncertainty(param_name, scope_clean, search_value)
+        grid_res = self._resolve_grid_uncertainty(p_clean, scope_clean, search_value, field, conditions)
         if grid_res is not None:
             err_l, err_h, err_l_95, err_h_95 = scaled(grid_res)
             res = ResolvedParameter(
@@ -844,7 +920,9 @@ class UncertaintyResolver:
 
         # Priority 2: RESAMPLED (Monte Carlo / Bootstrap / MCMC)
         if res is None:
-            resample_res = self._resolve_resampled_uncertainty(param_name, scope_clean, search_value)
+            resample_res = self._resolve_resampled_uncertainty(
+                p_clean, scope_clean, search_value, field, conditions,
+            )
             if resample_res is not None:
                 err_l, err_h, err_l_95, err_h_95 = scaled(resample_res[:4])
                 n_s, m_name = resample_res[4:]
@@ -910,5 +988,6 @@ class UncertaintyResolver:
         if res.is_near_bound and res.status == ParameterStatus.FITTED:
             res.status = ParameterStatus.AT_BOUND
 
-        self.resolution_ledger[f"{param_name}_{scope}"] = res
+        res.conditions = label
+        self.resolution_ledger[f"{param_name}_{scope}" + (f"_{field}" if label else "")] = res
         return res

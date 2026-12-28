@@ -85,6 +85,8 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [sourceData, setSourceData] = useState<any>(null);
+  // A fit with several temperatures or concentrations has values for each of them
+  const [conditionSet, setConditionSet] = useState(0);
 
   // Global Inherit Options
   const [inheritKex, setInheritKex] = useState(true);
@@ -116,6 +118,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
           `/api/projects/${projectUuid}/analysis/source-parameters/${sourceRun.analysis_uuid}`
         );
         setSourceData(res.data?.parameters || null);
+        setConditionSet(0);
       } catch (err: any) {
         console.error('Failed to load source parameters:', err);
         setError(err.response?.data?.detail || 'Failed to fetch source parameter values.');
@@ -127,13 +130,16 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
     fetchParameters();
   }, [isOpen, projectUuid, sourceRun]);
 
+  const conditionSets: { conditions: string; globals: any; residues: any }[] = sourceData?.condition_sets || [];
+  const sourceValues = conditionSets[conditionSet] ?? sourceData;
+
   // Build Residue Comparison Rows
   const { comparisonRows, unmatchedInSource, unmatchedInTarget } = useMemo(() => {
     if (!sourceData) {
       return { comparisonRows: [], unmatchedInSource: [], unmatchedInTarget: [] };
     }
 
-    const sourceResidues: Record<string, any> = sourceData.residues || {};
+    const sourceResidues: Record<string, any> = sourceValues?.residues || {};
     const sourceExcludedList: string[] = sourceData.excluded_residues || [];
     const sourceExcludedCanonicalSet = new Set(
       sourceExcludedList.map((r) => getCanonicalResidueKey(r, profiles))
@@ -280,10 +286,17 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
       unmatchedInSource: inSourceUnmatched,
       unmatchedInTarget: inTargetUnmatched,
     };
-  }, [sourceData, currentParamConfig, currentPicks, profiles, residueLabels]);
+  }, [sourceData, sourceValues, currentParamConfig, currentPicks, profiles, residueLabels]);
 
   useEffect(() => {
-    setResidueRows(comparisonRows);
+    // The choice of residues stays when other conditions are taken
+    setResidueRows((prev) => {
+      const chosen = new Map(prev.map((r) => [r.canonicalResidue, r.selected]));
+      return comparisonRows.map((r) => ({
+        ...r,
+        selected: r.isMatched && (chosen.get(r.canonicalResidue) ?? r.selected),
+      }));
+    });
   }, [comparisonRows]);
 
   // Conflict and match metrics
@@ -310,7 +323,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
   const handleApply = () => {
     if (!sourceData) return;
 
-    const sourceGlobals = sourceData.globals || {};
+    const sourceGlobals = sourceValues?.globals || {};
     const timestamp = new Date().toISOString();
     const sourceRunId = sourceRun.analysis_uuid;
     const sourceRunLabel = sourceRun.name;
@@ -478,7 +491,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
 
   if (!isOpen) return null;
 
-  const sourceGlobals = sourceData?.globals || {};
+  const sourceGlobals = sourceValues?.globals || {};
   const isIndividualSource = sourceRun.fit_mode === 'individual';
   const kexHighUncertainty = isHighUncertainty(
     sourceGlobals.kex_ab?.value,
@@ -543,6 +556,27 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
           </div>
         ) : (
           <>
+            {conditionSets.length > 1 && (
+              <div className="p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 flex flex-wrap items-center gap-3 text-xs text-slate-900 dark:text-slate-200">
+                <label htmlFor="inherit-conditions" className="font-bold">
+                  Take the values at
+                </label>
+                <select
+                  id="inherit-conditions"
+                  value={conditionSet}
+                  onChange={(e) => setConditionSet(Number(e.target.value))}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
+                >
+                  {conditionSets.map((set, idx) => (
+                    <option key={set.conditions} value={idx}>
+                      {set.conditions}
+                    </option>
+                  ))}
+                </select>
+                <span>This run was fitted at several conditions, each with its own values.</span>
+              </div>
+            )}
+
             {/* 1. Global Parameters Card */}
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-4">
               <div className="flex items-center justify-between">
@@ -550,7 +584,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                   <Sliders className="w-4 h-4 text-indigo-800 dark:text-indigo-500" />
                   <span>Global Kinetics (kex_ab & pb)</span>
                 </h4>
-                {isIndividualSource && (
+                {(isIndividualSource || sourceGlobals.kex_ab?.stats) && (
                   <span className="text-[11px] font-semibold text-indigo-800 dark:text-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800/60">
                     Collapsed from {sourceGlobals.kex_ab?.stats?.count || 'individual'} residues via inverse-variance weighting
                   </span>
@@ -629,7 +663,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                   </div>
 
                   {/* Spread info for individual fits */}
-                  {isIndividualSource && sourceGlobals.kex_ab?.stats && (
+                  {sourceGlobals.kex_ab?.stats && (
                     <div className="text-[11px] text-slate-900 dark:text-slate-200 space-y-0.5">
                       <div className="flex justify-between">
                         <span>Median: {sourceGlobals.kex_ab.stats.median.toFixed(1)} s⁻¹</span>
@@ -714,7 +748,7 @@ export const InheritParametersModal: React.FC<InheritParametersModalProps> = ({
                   </div>
 
                   {/* Spread info for individual fits */}
-                  {isIndividualSource && sourceGlobals.pb?.stats && (
+                  {sourceGlobals.pb?.stats && (
                     <div className="text-[11px] text-slate-900 dark:text-slate-200 space-y-0.5">
                       <div className="flex justify-between">
                         <span>Median: {sourceGlobals.pb.stats.median.toFixed(4)}</span>
