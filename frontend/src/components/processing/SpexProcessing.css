@@ -6,7 +6,6 @@
 .spex-processing [data-testid='spex-proc-panel'] button[title^='Update Script'],
 .spex-processing [data-testid='spex-proc-panel'] button[title^='Edit Script'],
 .spex-processing [data-testid='spex-proc-panel'] [title^='Output:'],
-.spex-processing [data-testid='spex-proc-panel'] option[value^='Auto'],
 .spex-processing [data-testid='spex-proc-script'],
 .spex-processing [data-testid='spex-proc-special'],
 .spex-processing [data-testid='spex-left-panel'] [aria-label='Settings…'],
@@ -18,8 +17,32 @@
   display: none !important;
 }
 
+/*
+ * The panel beside the plot, folded to a strip with its button, or gone with the phasing row
+ * beside the forms of the other steps. It is never closed in spex, which would lose its values.
+ */
+.spex-processing:not([data-panel='open']) [data-testid='spex-left-panel'] + [role='separator'],
+.spex-processing[data-panel='none'] [data-testid='spex-left-panel'],
+.spex-processing[data-panel='none'] [data-testid='spex-phasing-row'],
+.spex-processing[data-panel='folded'] [data-testid='spex-left-panel'] > div,
+.spex-processing[data-panel='folded'] [data-testid='spex-left-panel'] > header > span {
+  display: none !important;
+}
+.spex-processing[data-panel='folded'] [data-testid='spex-left-panel'] {
+  width: auto !important;
+}
+.spex-processing[data-panel='folded'] [data-testid='spex-left-panel'] > header > button {
+  transform: scaleX(-1);
+}
+
 /* The spectrum cannot be read while it is being made again. */
 .spex-processing[data-busy] [data-testid='spex-viewer'] {
   opacity: 0.4;
   pointer-events: none;
+}
+
+/* The result of Auto opens to the left: its button is near the right edge. */
+.spex-processing [data-testid='spex-autophase-result'] {
+  left: auto !important;
+  right: 0 !important;
 }

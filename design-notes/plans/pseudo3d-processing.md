@@ -178,24 +178,26 @@ Exit code 0 is not proof of a good spectrum: the wrong conversions found earlier
 
 ### 5.6 Frontend
 
-`/projects/:projectUuid/processing` lists the runs and starts new ones. `/projects/:projectUuid/processing/:runUuid` holds one run, with values on the left and the result on the right:
+`/projects/:projectUuid/processing` lists the runs and starts new ones. `/projects/:projectUuid/processing/:runUuid` holds one run:
 
 1. **Convert** (resoFlow's form, filled in by spex): sizes, modes, carriers and labels, the source of the carriers, the order of the loops.
-2. **Process** (resoFlow's form): windows, zero filling, solvent filter, region, baseline and phases, starting from spex's defaults.
+2. **Process** (spex's window, with the page to itself): its processing panel, the FIDs or the spectrum, phasing row, Execute, Cancel and job log.
 3. **Add to project**: experiment type, list and its pairing with the planes, delays and fields.
 
-The result side shows the spectrum in spex's viewer, the log, and the scripts (read-only).
+Beside the forms of steps 1 and 3 the same window shows the data without its panel. The log and the scripts (read-only) are tabs of their own.
 
-- **Phasing:** the viewer's sliders change only the slice. `formPhase` in `lib/processing.ts` turns them and the header's phase into the complete phase for the form, so spex's double count (§4) does not matter.
+Until 2026-12-28 step 2 was a form of resoFlow's, with the FIDs and the spectrum as separate views and a button that phased both axes. spex's window made all of it a second way to do the same (§8).
+
 - `lib/spexProvider.ts` holds the viewer's provider. Jobs and file writes do not exist on the server. Only this file and `lib/spexProcessing.ts` know spex's calls.
-- `components/processing/SpectrumPanel.css` hides spex's own processing panel, script dock and "Apply" button. spex has no switches for them yet.
-- **Process in spex** (added 2026-12-28) shows spex's own panel for users of nmrDraw. The forms above stay: they are where steps 1 and 3 and automatic phasing are, and what batches are set up from.
-  - `lib/spexProcessing.ts` (`ProcessingProvider`) lets the panel believe that it writes and runs `nmrproc.com`. Its "script" is the form's values as JSON, kept in the page. Execute sends the values to `POST …/process`, and the page's polling of the run and its log become the job's events. Text that did not come from the form cannot be written or run.
-  - Defaults come from the page's form, so the transform flags of §5.8 are kept.
-  - The panel takes values only when a FID is opened, so `SpexProcessing.tsx` opens the FIDs first and then the spectrum.
-  - After a run the sliders go back to 0, but only once the new header has been read. Before that, the reset would put the old phase into the form.
-  - spex accepts only a file series as the output of a pseudo-3D script. The provider answers for `ft/test%03d.ft2` with `spectrum.ft2`.
-  - `SpexProcessing.css` hides Update, Edit Script, Settings, Output, the Special section, the P0 preset Auto and the Script and 1D trial tabs, by test id and title. Check these when the viewer is updated.
+- `lib/spexProcessing.ts` (`ProcessingProvider`) lets the panel believe that it writes and runs `nmrproc.com`. Its "script" is the form's values as JSON, kept in the page. Execute sends the values to `POST …/process`, and the page's polling of the run and its log become the job's events. Text that did not come from the form cannot be written or run.
+- Defaults come from the server, so the transform flags of §5.8 are kept.
+- The panel takes values only when a FID is opened, so `SpexProcessing.tsx` opens the FIDs first and then the spectrum.
+- After a run the sliders go back to 0, but only once the new header has been read. Before that, the reset would put the old phase into the form.
+- **The panel is never closed in spex.** A closed panel comes back without its form if that had no unsaved changes (`ae71444`). `SpexProcessing.tsx` opens it again at once and folds it with styles.
+- The phasing row is open from the start. spex has no setting for it, so `SpexProcessing.tsx` presses its key once.
+- spex accepts only a file series as the output of a pseudo-3D script. The provider answers for `ft/test%03d.ft2` with `spectrum.ft2`.
+- `SpexProcessing.css` hides Update, Edit Script, Settings, Output, the Special section, the phasing row's Auto (NMRPipe) and the Script and 1D trial tabs, by test id and title. spex has no switches for them yet. Check these when the viewer is updated.
+- A finished run has no raw data, so `SpectrumPanel.tsx` shows only its spectrum.
 - The viewer is a lazy chunk, vendored in `frontend/vendor/` from the commit pinned in `containers/images.env`; `test_deploy_scripts.py` compares the two.
 - Not built: the overlay and strips workspaces.
 
@@ -220,6 +222,8 @@ All 339 local 3D sets went through the module on copies: 104 series sets end in 
 ### 5.9 Automatic phasing, FIDs and the carrier
 
 - **`phasing.py` searches P0 of both axes at once**, on the strongest plane of the finished spectrum, by the least negative intensity; missing imaginary parts come from a Hilbert transform. NMRPipe's `basicAutoPhase.com` finds the direct P0 only and assumes the indirect one is right, which a new user's spectrum is not. The API does it in well under a second; the script then gets plain numbers, so a run stays reproducible.
+- **The page no longer uses it** (2026-12-28, §8). `POST …/find-phases` is still there. spex's **Auto** finds the direct P0 on the plane shown. On the 28 Hz CEST set of the demo it gave 133° with the indirect axis 90° off, and 129° once that was in phase; the search here gives -50°, the same phase turned by 180°.
+- **P0 `Auto` in the X form is NMRPipe's own search** (`basicAutoPhase.com`, written into the script by spex and run in the container). The form and the script keep `Auto`; the phase found is read from the log and stored as `recipe.auto_p0`, so the spectrum's phase is always known. A run that prints none fails. Values taken over by another run keep `Auto`, not the number. The phasing row's **Auto (NMRPipe)** stays hidden: it runs script text.
 - **P1 is not searched.** Of 47 hand-written scripts for local sets, 45 use P1 = 0 on both axes.
 - **Only points above 20 % of the strongest one count.** The automatic baseline correction distorts a spectrum that is far out of phase; without this limit a single-peak spectrum came out 27° wrong. With it 9° are left, and a second search removes them. The limit makes the search flat for some degrees around the answer when there are few peaks, so the middle of the equally good phases is taken.
 - Compared with hand-set phases of 9 series sets: within 7° on both axes for all of them. Hand-set values of one sample differ by 7° among themselves.
@@ -267,3 +271,4 @@ Made on 2026-12-24.
 2. **A new run starts with carriers from water and the recorded sample temperature**, which is also spex's default. The user can choose `O1/BF1` in the form, for example to match earlier spectra.
 3. **Users never edit scripts.** They fill in values, and spex validates them.
 4. **TRACT is out of scope.** It is not pseudo-3D and resoFlow does not cover it.
+5. **Processing happens in spex's window only** (2026-12-28). resoFlow's own form for it, the separate views of FIDs and spectrum and the button for automatic phasing are gone. The indirect axis is phased by hand.

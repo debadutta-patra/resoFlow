@@ -194,15 +194,44 @@ class ProcessingAxis(_Form):
     ext: Optional[Region] = None
     baseline: Optional[Baseline] = None
 
-    @model_validator(mode="after")
-    def _phase_is_a_number(self) -> "ProcessingAxis":
-        if self.p0.strip().lower() == "auto":
-            raise ValueError("Automatic phasing is not available. Enter the phase in degrees.")
-        return self
+    @property
+    def is_auto_phased(self) -> bool:
+        return self.p0.strip().lower() == "auto"
+
+
+class AutoPhase(_Form):
+    """Options of NMRPipe's ``basicAutoPhase.com``; one that is not set keeps its default."""
+
+    ord: int = Field(default=0, ge=-1, le=20)
+    mode: Optional[Word] = None
+    x1: Optional[Word] = None
+    xn: Optional[Word] = None
+    y1: Optional[Word] = None
+    yn: Optional[Word] = None
+    bdx: Optional[Word] = None
+    xElb: Optional[Word] = None
+    xGlb: Optional[Word] = None
+    yElb: Optional[Word] = None
+    yGlb: Optional[Word] = None
+    window: Optional[Word] = None
+    bx1: Optional[Word] = None
+    bxn: Optional[Word] = None
+    sx1: Optional[Word] = None
+    sxn: Optional[Word] = None
+    p0First: Optional[Word] = None
+    p0Last: Optional[Word] = None
+    p0Step: Optional[Word] = None
+    # For other shapes of data.
+    xz: Literal[False] = False
+    plane: None = None
+    aPlane: None = None
 
 
 class ProcessingForm(_Form):
-    """spex's ``ProcParams`` for a pseudo-3D: two axes, one file per plane."""
+    """spex's ``ProcParams`` for a pseudo-3D: two axes, one file per plane.
+
+    With ``Auto`` as P0 of X, NMRPipe looks for the phase when the script runs.
+    """
 
     x: ProcessingAxis
     y: ProcessingAxis
@@ -212,15 +241,21 @@ class ProcessingForm(_Form):
     z: None = None
     a: None = None
     intermediate: None = None
-    autophase: None = None
+    autophase: Optional[AutoPhase] = None
     xyPlane: None = None
     extrap: None = None
     resample: None = None
     input: Any = Field(default=None, exclude=True)
     output: Any = Field(default=None, exclude=True)
 
+    @model_validator(mode="after")
+    def _only_x_is_phased_automatically(self) -> "ProcessingForm":
+        if self.y.is_auto_phased:
+            raise ValueError("NMRPipe finds only the phase of X. Enter P0 of Y in degrees.")
+        return self
+
     def to_spex(self) -> Dict[str, Any]:
         params = self.model_dump()
-        for unused in ("autophase", "xyPlane", "extrap", "resample"):
+        for unused in ("xyPlane", "extrap", "resample"):
             params.pop(unused)
         return {**params, "input": FID_TEMPLATE.removeprefix("./"), "output": FT_TEMPLATE}

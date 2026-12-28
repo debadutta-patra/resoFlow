@@ -1,6 +1,6 @@
 /*
- * Parts of the viewer that write or run scripts. The server refuses what they do; resoFlow
- * has its own forms for it, and shows the phase to use below the viewer.
+ * Parts of the viewer that write or run scripts. A finished run has no raw data to process,
+ * and the server refuses what they do.
  */
 .spex-host [data-testid='spex-left-panel'],
 .spex-host [data-testid='spex-dock'],

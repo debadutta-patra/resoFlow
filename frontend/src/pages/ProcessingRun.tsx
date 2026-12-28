@@ -1,9 +1,9 @@
 /**
  * /projects/:projectUuid/processing/:runUuid: one raw data set on its way to a spectrum.
  *
- * Forms on the left (convert, process, add to the project), the result on the right. Processing
- * can also be done in spex's own window, which then takes the whole width. Either way the forms
- * hold values only; the scripts made from them can be read, never edited.
+ * Processing is done in spex's own window, which takes the whole width. For converting and
+ * adding to the project there is a form on the left, and the same window beside it shows the
+ * data. All of them hold values only; the scripts made from them can be read, never edited.
  */
 import React, { Suspense, lazy, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -22,23 +22,19 @@ import { useChoiceInLink } from '../hooks/useStepInLink';
 import { STEP_PARAM } from '../lib/pageLink';
 import {
   apiErrorText,
-  hasFids,
   hasSpectrum,
   isActive,
   isConverted,
   processingUrl,
-  type AxisKey,
-  type Phase,
   type ProcessingForm,
   type ProcessingRunDetail,
 } from '../lib/processing';
 
 const SpectrumPanel = lazy(() => import('../components/processing/SpectrumPanel'));
-const SpexProcessing = lazy(() => import('../components/processing/SpexProcessing'));
 
 const STEPS = ['convert', 'process', 'register'] as const;
 type Step = (typeof STEPS)[number];
-const VIEWS = ['spectrum', 'fids', 'spex', 'log', 'scripts'] as const;
+const VIEWS = ['spex', 'log', 'scripts'] as const;
 type View = (typeof VIEWS)[number];
 
 const TAB =
@@ -132,11 +128,6 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
   usePageTitle(run?.name);
   const [chosenStep, setStep] = useChoiceInLink(STEP_PARAM, STEPS);
   const [chosenView, setView] = useChoiceInLink('view', VIEWS);
-  const [processing, setProcessing] = useState<ProcessingForm | null>(null);
-  // While the same data is processed again, the viewer stays with its zoom and contours.
-  const [keepViewer, setKeepViewer] = useState(false);
-  // spex's window stays open behind the log and the scripts, with its values and its job.
-  const [keepSpex, setKeepSpex] = useState(false);
   const [actionError, setActionError] = useState('');
   const [isBatching, setIsBatching] = useState(false);
   const [isCopying, setIsCopying] = useState(false);
@@ -162,7 +153,6 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
   const active = isActive(run);
   const ready = hasSpectrum(run);
   const finished = run.stage === 'registered';
-  const showViewer = ready || (active && run.stage === 'process' && keepViewer);
 
   const possible: Record<Step, boolean> = {
     convert: !finished,
@@ -171,42 +161,18 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
   };
   const step: Step =
     chosenStep && possible[chosenStep] ? chosenStep : possible.process ? 'process' : 'convert';
-  const showable: Record<View, boolean> = {
-    spectrum: showViewer,
-    fids: hasFids(run),
-    spex: possible.process,
-    log: true,
-    scripts: true,
-  };
+  // spex's window has the page to itself where its panel is the form.
+  const isProcessing = step === 'process' && possible.process;
+  const hasData = finished || possible.process;
   const view: View =
-    chosenView && showable[chosenView]
-      ? chosenView
-      : showViewer
-        ? 'spectrum'
-        : run.stage === 'convert' && showable.fids
-          ? 'fids'
-          : 'log';
-  const inSpex =
-    processing !== null &&
-    possible.process &&
-    (view === 'spex' || (keepSpex && (view === 'log' || view === 'scripts')));
+    chosenView && (chosenView !== 'spex' || hasData) ? chosenView : hasData ? 'spex' : 'log';
 
-  const openView = (next: View) => {
-    setKeepSpex(inSpex && (next === 'log' || next === 'scripts'));
-    setView(next);
-  };
-
-  /** The forms of the steps are beside the other views. */
   const openStep = (next: Step) => {
-    if (inSpex) {
-      setKeepSpex(false);
-      setView(null);
-    }
     setStep(next);
+    setView(null);
   };
 
-  const submitted = (next: ProcessingRunDetail) => {
-    setKeepViewer(next.stage === 'process' && ready);
+  const converting = (next: ProcessingRunDetail) => {
     setStep(null);
     setView(null);
     setActionError('');
@@ -223,13 +189,11 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
     await refresh();
   };
 
-  /** Execute in spex's window: the same request as the form's, and the form gets the values. */
-  const processFromSpex = async (form: ProcessingForm) => {
+  /** Execute in spex's window. */
+  const process = async (form: ProcessingForm) => {
     setActionError('');
     try {
       const { data } = await api.post<ProcessingRunDetail>(`${url}/process`, { processing: form });
-      setProcessing(form);
-      setKeepViewer(ready);
       accept(data);
     } catch (err) {
       const message = apiErrorText(err, 'The processing could not be started.');
@@ -254,17 +218,6 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
       setActionError(apiErrorText(err, 'The data could not be processed again.'));
       setIsCopying(false);
     }
-  };
-
-  const applyPhase = (axis: AxisKey, phase: Phase) => {
-    setProcessing(
-      (form) =>
-        form && {
-          ...form,
-          [axis]: { ...form[axis], p0: String(phase.p0), p1: String(phase.p1) },
-        },
-    );
-    setStep('process');
   };
 
   return (
@@ -310,17 +263,17 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
         )}
       </header>
 
-      <div className={`flex-1 min-h-0 flex flex-col ${inSpex ? '' : 'lg:flex-row'}`}>
+      <div className={`flex-1 min-h-0 flex flex-col ${isProcessing ? '' : 'lg:flex-row'}`}>
         {!finished && (
           <section
             aria-label="Values"
             className={`flex-none flex flex-col min-h-0 bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 ${
-              inSpex ? '' : 'border-b lg:border-b-0 lg:w-96 xl:w-[27rem] lg:border-r'
+              isProcessing ? '' : 'border-b lg:border-b-0 lg:w-96 xl:w-[27rem] lg:border-r'
             }`}
           >
             <Tabs
               label="Steps"
-              current={inSpex ? 'process' : step}
+              current={step}
               onSelect={openStep}
               tabs={[
                 { id: 'convert', text: '1. Convert' },
@@ -328,22 +281,11 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
                 { id: 'register', text: '3. Add to project', disabled: !possible.register },
               ]}
             />
-            <div hidden={inSpex} className="flex-1 min-h-0 overflow-y-auto p-4">
+            <div hidden={isProcessing} className="flex-1 min-h-0 overflow-y-auto p-4">
               {/* Hidden rather than removed, so that values survive a look at another step. */}
               <div hidden={step !== 'convert'}>
-                <ConvertStep projectUuid={projectUuid} run={run} onSubmitted={submitted} />
+                <ConvertStep projectUuid={projectUuid} run={run} onSubmitted={converting} />
               </div>
-              {possible.process && (
-                <div hidden={step !== 'process'}>
-                  <ProcessStep
-                    projectUuid={projectUuid}
-                    run={run}
-                    form={processing}
-                    onChange={setProcessing}
-                    onSubmitted={submitted}
-                  />
-                </div>
-              )}
               {possible.register && (
                 <div hidden={step !== 'register'}>
                   <RegisterForm
@@ -363,13 +305,13 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
           <Tabs
             label="Result"
             current={view}
-            onSelect={openView}
+            onSelect={setView}
             tabs={[
-              { id: 'fids', text: 'FIDs', disabled: !showable.fids },
-              { id: 'spectrum', text: 'Spectrum', disabled: !showViewer },
-              ...(finished
-                ? []
-                : [{ id: 'spex' as const, text: 'Process in spex', disabled: !showable.spex }]),
+              {
+                id: 'spex',
+                text: isProcessing ? 'Spex' : ready ? 'Spectrum' : 'FIDs',
+                disabled: !hasData,
+              },
               { id: 'log', text: 'Log' },
               { id: 'scripts', text: 'Scripts' },
             ]}
@@ -386,59 +328,34 @@ function Workspace({ projectUuid, runUuid }: { projectUuid: string; runUuid: str
             </div>
           )}
           <div className="relative flex-1 min-h-[70vh] lg:min-h-0">
-            {showViewer && !inSpex && (
-              // Kept at full size behind the other tabs: a canvas of size 0 loses its view.
-              <div
-                className={`absolute inset-0 ${view === 'spectrum' ? '' : 'invisible'}`}
-                inert={active || view !== 'spectrum'}
-              >
-                <Viewer>
-                  <SpectrumPanel
-                    projectUuid={projectUuid}
-                    runUuid={runUuid}
-                    version={ready ? run.completed_at : null}
-                    onUsePhase={finished ? undefined : applyPhase}
-                  />
-                </Viewer>
-              </div>
-            )}
-            {showViewer && active && view === 'spectrum' && (
-              <div className="absolute inset-0 flex items-center justify-center bg-slate-900/50">
-                <RunBadge run={run} />
-              </div>
-            )}
-            {view === 'fids' && (
-              <div className="absolute inset-0">
-                <Viewer>
-                  <SpectrumPanel projectUuid={projectUuid} runUuid={runUuid} fids version={null} />
-                </Viewer>
-              </div>
-            )}
-            {inSpex && (
+            {hasData && (
+              // Kept at full size behind the other tabs: a canvas of size 0 loses its view, and
+              // spex's window has the values typed in it and its job.
               <div
                 className={`absolute inset-0 ${view === 'spex' ? '' : 'invisible'}`}
                 inert={view !== 'spex'}
               >
                 <Viewer>
-                  <SpexProcessing
-                    projectUuid={projectUuid}
-                    run={run}
-                    form={processing}
-                    process={processFromSpex}
-                    cancel={cancel}
-                  />
+                  {finished ? (
+                    <SpectrumPanel projectUuid={projectUuid} runUuid={runUuid} />
+                  ) : (
+                    <ProcessStep
+                      projectUuid={projectUuid}
+                      run={run}
+                      withPanel={isProcessing}
+                      process={process}
+                      cancel={cancel}
+                    />
+                  )}
                 </Viewer>
               </div>
-            )}
-            {view === 'spex' && !inSpex && (
-              <p className="p-4 text-sm text-slate-900 dark:text-slate-200">Loading the values…</p>
             )}
             {view === 'log' && (
               <div className="p-4 h-full overflow-y-auto">
                 {run.stage === 'staged' ? (
                   <p className="text-sm text-slate-900 dark:text-slate-200">
-                    Check the values on the left, then convert the data. The spectrum appears here
-                    once it is processed.
+                    Check the values on the left, then convert the data. It opens in spex, where
+                    you process it.
                   </p>
                 ) : (
                   <RunLog key={run.stage} url={url} active={active} />

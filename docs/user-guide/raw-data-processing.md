@@ -19,7 +19,7 @@ Turn a raw Bruker pseudo-3D experiment (relaxation, CPMG or CEST) into a spectru
 resoFlow copies the files it needs into the project. The original folder is only read.
 
 !!! example "Screenshot placeholder · `raw-data-processing`"
-    A processed run: the **2. Process** values on the left, the spectrum with the phasing row open on the right.
+    A processed run in **2. Process**: spex's form on the left, the spectrum with the phasing row open on the right.
     Save as `assets/screens/raw-data-processing-light.png` and `-dark.png`.
 
 ## 1. Convert
@@ -37,46 +37,51 @@ Changing the source or the temperature replaces the carrier positions below it, 
 
 If the experiment came with a list (`vdlist`, `vclist` or `fq1list` to `fq8list`), the form names it. The planes are only numbered here; you choose their list in [step 3](#3-add-to-project).
 
-Choose **Convert**. When it is done, the next step opens and **FIDs** shows the converted data. **Z** chooses the plane of the series, and **Mouse ▸ 1D Horizontal** shows the FID of one increment. The FIDs stay available until you add the spectrum to the project.
+Choose **Convert**. When it is done, the next step opens with the FIDs of the converted data. **Z** chooses the plane of the series, and **Mouse ▸ 1D Horizontal** shows the FID of one increment.
 
 ## 2. Process
 
-The form starts with common values: sine bell windows, a solvent filter, and the amide half of the direct dimension. Choose **Process**; the spectrum appears on the right.
+This step is the window of [spex](https://github.com/debadutta-patra/spex), which looks and works like nmrDraw. Its processing form is on the left, the FIDs or the spectrum on the right. The form starts with common values: sine bell windows, a solvent filter, and the amide half of the direct dimension.
 
-Windows, zero filling, linear prediction, the region and baseline correction are set per dimension. Less common options are under **More for X** and **More for Y**.
-
-### Correcting the phase
-
-Choose **Phase automatically**. resoFlow searches **P0** of both dimensions in the spectrum, enters the values and processes the data again. **P1** stays as it is, which is 0 unless you changed it. The search uses the plane with the highest peak and expects most of its peaks to be positive. Look at the result: a few degrees may be left to correct, more if the spectrum has only a few peaks. Choosing **Phase automatically** again refines it, because the baseline correction works better on a spectrum that is nearly in phase.
-
-To set the phase by hand:
-
-1. In the viewer choose **Proc ▸ Phasing row**.
-2. Choose **Mouse ▸ 1D Horizontal** for the direct dimension or **1D Vertical** for the indirect one, and click a peak to see its slice.
-3. Move the **P0** and **P1** sliders until the slice looks right. For the direct dimension, **Auto** gives a starting point.
-4. Below the viewer, choose **Use for X** or **Use for Y**. The complete phase goes into the form.
-5. Choose **Process again**.
-
-The sliders change only the slice. The spectrum changes when it is processed again, and you can repeat this as often as needed. In [spex's window](#processing-in-spex) you can skip step 4: the sliders fill in the form there.
-
-!!! tip
-    Negative peaks have the other colour. If every peak is negative, add 180° to **P0** of one dimension.
-
-### Processing in spex
-
-If you know nmrDraw, choose **Process in spex** above the result. It opens the window of [spex](https://github.com/debadutta-patra/spex) with its processing form, the FIDs or the spectrum, and the phasing row side by side. It starts with the values of the form in step 2.
+Choose **Execute Script**. When the job is done, the spectrum opens. Change the values and execute again as often as needed.
 
 | In the window | What it does |
 | --- | --- |
-| **Execute Script** | Processes the data with the values on the left. When the job is done, the spectrum opens. |
+| **Execute Script** | Processes the data with the values on the left. |
 | **FID** and **FT** | Switch between the converted data and the spectrum. |
-| **Proc ▸ Phasing row** | Its sliders change **Phase** in the form at once, so you only choose **Execute Script** again. They go back to 0 after each run, because the new spectrum has the phase already. |
+| **X axis** and **Y axis** | Solvent filter, window, zero filling, phase, region and baseline correction of the direct and the indirect dimension. |
+| **Linear Prediction** | Extends the indirect dimension before its Fourier transform. |
+| Phasing row above the plot | Sliders and **Auto** for the phase, see below. **Proc ▸ Phasing row** hides and shows it. |
 | **Proc ▸ Cancel job** | Stops the job, as **Cancel** at the top of the page does. |
 | **Job log** | Shows what NMRPipe printed. |
 
-Both ways run the same jobs, and each run is recorded with its values. After **Execute Script** the form in step 2 has the values too. Choose **2. Process** to go back to it, for example for **Phase automatically**. Values you typed in spex but did not execute are lost when you leave the window; a look at **Log** or **Scripts** keeps them.
+The button at the top of the form folds it to make room for the spectrum. Values you typed stay when you look at another step, the log or the scripts. They are saved with the run when you choose **Execute Script**. Converting the data again starts the form anew.
 
-The window makes its script from the form only. Editing scripts, macros, 1D trials and automatic phasing with NMRPipe are not available.
+The window makes its script from the form only. Editing scripts, macros and 1D trials are not available.
+
+### Correcting the phase
+
+1. Choose **Auto** in the phasing row above the spectrum. It finds **P0** of the direct dimension in the spectrum on the screen.
+2. Switch the menu in the phasing row to **V-Axis** for the indirect dimension, and choose **Mouse ▸ 1D Vertical**. Click a peak and move **P0** until its slice looks right. Often it is 0°, 90°, -90° or 180°.
+3. Choose **Execute Script**.
+4. Switch back to **H-Axis** and choose **Auto** again. The result is better now that the indirect dimension is in phase, and only a few degrees should change. Execute once more.
+
+#### Letting NMRPipe find the phase
+
+The menu beside **Phase** under **X axis** also has **Auto**. With it, NMRPipe searches **P0** of the direct dimension every time the script runs, as in nmrDraw. Its settings appear in the form; empty fields keep the usual values.
+
+- NMRPipe uses the phase of the indirect dimension for its search. If you change that phase much, execute again with **Auto**: the result can differ by a few degrees.
+- After the run, the form shows the phase that was found. The run keeps it, and reports and archives name it.
+- Other experiments that take over these values get a search of their own.
+
+#### Setting the phase by hand
+
+To set the direct dimension by hand, choose **Mouse ▸ 1D Horizontal**, click a peak and move the sliders. **P1** is rarely needed.
+
+The sliders change **Phase** in the form at once, but only the slice on the screen. The spectrum changes when you execute. Afterwards the sliders are back at 0, because the new spectrum has the phase already.
+
+!!! tip
+    Negative peaks have the other colour. If every peak is negative, add 180° to **P0** of one dimension.
 
 ## 3. Add to project
 
@@ -143,11 +148,10 @@ An experiment is refused if its two dimensions were recorded with other nuclei. 
 | What you see | What to do |
 | --- | --- |
 | No **Process Raw Data** button | The feature is off. Ask your administrator. |
-| Every peak has a positive and a negative half | The phase is about 90° off. Choose **Phase automatically**, or see [Correcting the phase](#correcting-the-phase). |
-| All peaks are shifted by half the ¹⁵N width | **Swap the halves** under **More for Y** does not fit the data. resoFlow sets it from the recorded acquisition mode (`FnMODE`). Change it and process again. |
-| All peaks are mirrored about the centre of the ¹⁵N axis | **Reverse the spectrum** under **More for Y** does not fit the data. resoFlow sets it from TopSpin's `REVERSE` in `pdata/1`. Change it and process again. |
+| Every peak has a positive and a negative half | The phase is about 90° off. See [Correcting the phase](#correcting-the-phase). |
+| All peaks are shifted by half the ¹⁵N width | **Rotate** under **Y axis** does not fit the data. resoFlow sets it from the recorded acquisition mode (`FnMODE`). Change it and process again. |
+| All peaks are mirrored about the centre of the ¹⁵N axis | **Reverse** under **Y axis** does not fit the data. resoFlow sets it from TopSpin's `REVERSE` in `pdata/1`. Change it and process again. |
 | Every peak appears twice | The acquisition mode of the indirect dimension is wrong. Convert again. |
-| "There are no clear peaks to find the phases with" | Set the phase by hand, or check the conversion values as in the next row. |
 | "No plane has a clear peak" | Check the order of the loops, the acquisition mode and the carriers, then convert again. |
 | "These sizes describe … bytes, but ser has only …" | The experiment was stopped early. Reduce **Planes**, or the points of the indirect dimension if the series is the inner loop. |
 | "Planes without any signal or noise" | As above: these planes were not recorded. |

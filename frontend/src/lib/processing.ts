@@ -68,8 +68,11 @@ export interface ProcessingAxis {
   baseline: { ord: number | null } | null;
 }
 
-export type AxisKey = 'x' | 'y';
-export type ProcessingForm = Record<AxisKey, ProcessingAxis> & { pseudo3d: true };
+export type ProcessingForm = Record<'x' | 'y', ProcessingAxis> & {
+  pseudo3d: true;
+  /** Options for NMRPipe's search, used while P0 of X is `Auto`. */
+  autophase?: Record<string, unknown> | null;
+};
 
 export interface SeriesList {
   file: string;
@@ -164,10 +167,6 @@ export const isConverted = (run: ProcessingRun): boolean =>
 
 export const hasSpectrum = (run: ProcessingRun): boolean =>
   run.stage === 'registered' || (run.stage === 'process' && run.status === 'COMPLETED');
-
-/** The FIDs are kept until the spectrum is added to the project. */
-export const hasFids = (run: ProcessingRun): boolean =>
-  run.stage !== 'registered' && isConverted(run);
 
 export type RunTone = 'neutral' | 'busy' | 'good' | 'bad';
 
@@ -271,7 +270,6 @@ export function updateDim(
 export type Problems = Record<string, string>;
 
 const LABEL = /^[A-Za-z0-9_+-]{1,16}$/;
-const WORD = /^[A-Za-z0-9+\-.% ]{0,32}$/;
 
 const isCount = (value: number): boolean => Number.isInteger(value) && value > 0;
 
@@ -304,128 +302,6 @@ export function conversionProblems(form: ConversionForm): Problems {
 
 // --- processing form --------------------------------------------------------------------
 
-export const SOLVENTS = [
-  { value: 'none', label: 'None' },
-  { value: 'sol', label: 'SOL (time-domain filter)' },
-  { value: 'polyTime', label: 'POLY -time (polynomial)' },
-];
-
-export const LP_MODES = [
-  { value: 'fb', label: 'Forward-backward' },
-  { value: 'f', label: 'Forward' },
-  { value: 'b', label: 'Backward' },
-  { value: 'ps90-180', label: 'Mirror image, phase -90/180' },
-  { value: 'ps0-0', label: 'Mirror image, phase 0/0' },
-  { value: '', label: 'NMRPipe default' },
-];
-
-type Parameter = { field: 'q1' | 'q2' | 'q3'; label: string; initial: string };
-
-/** The windows, and what `q1` to `q3` mean for each. */
-export const WINDOWS: Record<string, { label: string; parameters: Parameter[] }> = {
-  SP: {
-    label: 'Sine bell (SP)',
-    parameters: [
-      { field: 'q1', label: 'Offset (×π)', initial: '0.5' },
-      { field: 'q2', label: 'End (×π)', initial: '0.95' },
-      { field: 'q3', label: 'Power', initial: '1' },
-    ],
-  },
-  EM: {
-    label: 'Exponential (EM)',
-    parameters: [{ field: 'q1', label: 'Broadening (Hz)', initial: '5.0' }],
-  },
-  GM: {
-    label: 'Lorentz-to-Gauss (GM)',
-    parameters: [
-      { field: 'q1', label: 'Inverse exponential (Hz)', initial: '-10.0' },
-      { field: 'q2', label: 'Gaussian (Hz)', initial: '15.0' },
-      { field: 'q3', label: 'Centre (0–1)', initial: '0.0' },
-    ],
-  },
-  GMB: {
-    label: 'Gaussian, Bruker style (GMB)',
-    parameters: [
-      { field: 'q1', label: 'LB (Hz)', initial: '-10.0' },
-      { field: 'q2', label: 'GB', initial: '0.1' },
-    ],
-  },
-  TM: {
-    label: 'Trapezoid (TM)',
-    parameters: [
-      { field: 'q1', label: 'Rise (points)', initial: '10.0' },
-      { field: 'q2', label: 'Fall (points)', initial: '10.0' },
-    ],
-  },
-  TRI: {
-    label: 'Triangle (TRI)',
-    parameters: [
-      { field: 'q1', label: 'Peak position', initial: '0.5' },
-      { field: 'q2', label: 'Left height', initial: '1.0' },
-      { field: 'q3', label: 'Right height', initial: '1.0' },
-    ],
-  },
-  JMOD: {
-    label: 'J modulation (JMOD)',
-    parameters: [
-      { field: 'q1', label: 'Offset (×π)', initial: '0.0' },
-      { field: 'q2', label: 'J (Hz)', initial: '7.0' },
-      { field: 'q3', label: 'Broadening (Hz)', initial: '5.0' },
-    ],
-  },
-};
-
-export const updateAxis = (
-  form: ProcessingForm,
-  key: AxisKey,
-  patch: Partial<ProcessingAxis>,
-): ProcessingForm => ({ ...form, [key]: { ...form[key], ...patch } });
-
-/** Changes the window. The old numbers mean something else, so they start anew. */
-export function setWindow(form: ProcessingForm, key: AxisKey, window: string): ProcessingForm {
-  const values = { q1: '0.0', q2: '0.0', q3: '0.0' };
-  for (const { field, initial } of WINDOWS[window]?.parameters ?? []) values[field] = initial;
-  if (window === 'SP' && key === 'x') values.q3 = '2';
-  return updateAxis(form, key, { apod: { ...form[key].apod, window, ...values } });
-}
-
-const isNumber = (text: string): boolean => text.trim() !== '' && Number.isFinite(Number(text));
-
-export function processingProblems(form: ProcessingForm): Problems {
-  const problems: Problems = {};
-  for (const key of ['x', 'y'] as const) {
-    const axis = form[key];
-    const number = (field: string, text: string) => {
-      if (!isNumber(text)) problems[`${key}.${field}`] = 'Enter a number.';
-    };
-    number('p0', axis.p0);
-    number('p1', axis.p1);
-    for (const { field } of WINDOWS[axis.apod.window]?.parameters ?? []) {
-      number(field, axis.apod[field]);
-    }
-    number('elb', axis.apod.elb);
-    number('glb', axis.apod.glb);
-    number('goff', axis.apod.goff);
-    if (axis.apod.c !== null) number('c', axis.apod.c);
-    if (!Number.isInteger(axis.zf.count) || axis.zf.count < 0) {
-      problems[`${key}.zf`] = 'Enter a whole number.';
-    }
-    for (const field of ['ord', 'pred'] as const) {
-      const value = axis.lp?.[field] ?? null;
-      if (value !== null && !(Number.isInteger(value) && value >= 0)) {
-        problems[`${key}.lp.${field}`] = 'Enter a whole number, or leave it empty.';
-      }
-    }
-    for (const field of ['x1', 'xn'] as const) {
-      const text = axis.ext?.[field];
-      if (text !== undefined && (text.trim() === '' || !WORD.test(text))) {
-        problems[`${key}.${field}`] = 'Enter a position such as 10.5ppm or 3%.';
-      }
-    }
-  }
-  return problems;
-}
-
 /** A value whatever the order of its keys; one that is not set is left out. */
 const canonical = (value: unknown): unknown =>
   value !== null && typeof value === 'object'
@@ -437,56 +313,7 @@ const canonical = (value: unknown): unknown =>
 
 /** Whether two forms process the data in the same way. */
 export const sameProcessing = (a: ProcessingForm, b: ProcessingForm): boolean =>
-  JSON.stringify(canonical([a.x, a.y])) === JSON.stringify(canonical([b.x, b.y]));
-
-// --- phasing ----------------------------------------------------------------------------
-
-export interface Phase {
-  p0: number;
-  p1: number;
-}
-
-/** What the viewer's phasing row holds: P0 at the pivot, P1 over the whole transform. */
-export interface ViewerPhase extends Phase {
-  /** ppm; null is the first point shown. */
-  pivotPpm: number | null;
-}
-
-/** What the header says about the axis being phased. */
-export interface PhasedAxis {
-  size: number;
-  swHz: number;
-  origHz: number;
-  obsMhz: number;
-  /** Points the axis had when it was phased, and the first one kept since (from 1). */
-  ftSize?: number;
-  extX1?: number;
-  /** The phase the shown data was processed with. */
-  phase?: Phase;
-}
-
-const round4 = (value: number): number => Math.round(value * 1e4) / 1e4 || 0;
-
-/**
- * The form's phase that gives the data as it looks in the viewer now: the phase it was
- * processed with plus the viewer's correction. NMRPipe's `PS` counts P1 from the first point
- * of the whole transform, so the pivot and the points a region cut off are taken out of P0.
- */
-export function formPhase(axis: PhasedAxis, row: ViewerPhase): Phase {
-  const cut = axis.ftSize !== undefined && axis.ftSize >= axis.size;
-  const total = cut ? (axis.ftSize as number) : axis.size;
-  const offset = cut ? Math.max(0, (axis.extX1 ?? 1) - 1) : 0;
-  const pivot =
-    row.pivotPpm === null
-      ? 0
-      : axis.size - 1 - ((row.pivotPpm * axis.obsMhz - axis.origHz) * axis.size) / axis.swHz;
-  return {
-    p0: round4((axis.phase?.p0 ?? 0) + row.p0 - (row.p1 * (pivot + offset)) / total),
-    p1: round4((axis.phase?.p1 ?? 0) + row.p1),
-  };
-}
-
-export const isPhased = (row: Phase): boolean => row.p0 !== 0 || row.p1 !== 0;
+  JSON.stringify(canonical([a.x, a.y, a.autophase])) === JSON.stringify(canonical([b.x, b.y, b.autophase]));
 
 // --- registration -----------------------------------------------------------------------
 
@@ -531,7 +358,6 @@ export function listsFor(lists: SeriesList[], type: ExperimentType | ''): Series
   return lists.filter((list) => list.usable && (list.kind === 'fqlist') === (type === 'CEST'));
 }
 
-/** The list to propose: the one of the usual kind, and only when there is no other. */
 /** Lists among the copied files that can be added with the spectrum. */
 export const copiedLists = (run: ProcessingRunDetail): string[] =>
   (run.recipe.source?.files ?? []).filter((name) => /^(vdlist|vclist|fq[1-8]list)$/.test(name));
@@ -542,22 +368,7 @@ export function likelyType(lists: SeriesList[]): ExperimentType | '' {
   return usable.length > 0 && usable.every((list) => list.kind === 'fqlist') ? 'CEST' : '';
 }
 
-/** Whether P0 differs by no more than the automatic search can tell apart. */
-export const samePhase = (a: number, b: number): boolean =>
-  Math.abs(((((a - b + 180) % 360) + 360) % 360) - 180) <= 2;
-
-export const phasesOf = (form: ProcessingForm): Record<AxisKey, Phase> => ({
-  x: { p0: Number(form.x.p0), p1: Number(form.x.p1) },
-  y: { p0: Number(form.y.p0), p1: Number(form.y.p1) },
-});
-
-/** `form` with these phases, the rest as it is. */
-export const withPhases = (form: ProcessingForm, phases: Record<AxisKey, Phase>): ProcessingForm => ({
-  ...form,
-  x: { ...form.x, p0: String(phases.x.p0), p1: String(phases.x.p1) },
-  y: { ...form.y, p0: String(phases.y.p0), p1: String(phases.y.p1) },
-});
-
+/** The list to propose: the one of the usual kind, and only when there is no other. */
 export function likelyList(lists: SeriesList[], type: ExperimentType | ''): string {
   const kind = EXPERIMENTS.find((experiment) => experiment.value === type)?.list;
   const fitting = listsFor(lists, type).filter((list) => list.kind === kind);

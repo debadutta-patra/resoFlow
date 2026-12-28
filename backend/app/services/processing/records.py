@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Set, Union
+from typing import Any, Dict, List, Optional, Set, Union
 
 from sqlalchemy.orm import Session
 
@@ -109,7 +109,7 @@ def _record(spectrum: models.Spectrum) -> Dict[str, Any]:
         "experiment": "/".join(Path(run.source_path).parts[-2:]),
         "planes": recipe["planes"],
         **_carriers(recipe),
-        "x": _axis(conversion["dims"][0]["label"], processing["x"]),
+        "x": _axis(conversion["dims"][0]["label"], processing["x"], recipe.get("auto_p0")),
         "y": _axis(conversion["dims"][3 - series]["label"], processing["y"]),
         "nmrpipe_version": run.nmrpipe_version,
         "spex_version": run.spex_version,
@@ -118,6 +118,7 @@ def _record(spectrum: models.Spectrum) -> Dict[str, Any]:
             "carriers": recipe["carriers"],
             "conversion": conversion,
             "processing": processing,
+            "auto_p0": recipe.get("auto_p0"),
             "series": recipe.get("series"),
         },
         "scripts": recipe.get("scripts") or {},
@@ -135,12 +136,13 @@ def _carriers(recipe: Dict[str, Any]) -> Dict[str, str]:
     return {"carrier_source": "h2o", "carriers": text}
 
 
-def _axis(label: str, axis: Dict[str, Any]) -> Dict[str, str]:
+def _axis(label: str, axis: Dict[str, Any], auto_p0: Optional[float] = None) -> Dict[str, str]:
     apod = axis["apod"]
     count = _WINDOW_VALUES.get(apod["window"], 3)
     return {
         "label": label,
-        "p0": axis["p0"],
+        "p0": axis["p0"] if auto_p0 is None else f"{auto_p0:.1f}",
+        "p0_source": "form" if auto_p0 is None else "nmrpipe",
         "p1": axis["p1"],
         "window": " ".join([apod["window"], *(apod[f"q{i}"] for i in range(1, count + 1))]),
         "linear_prediction": "yes" if axis.get("lp") else "no",

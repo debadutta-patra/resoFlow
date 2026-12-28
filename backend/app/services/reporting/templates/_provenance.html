@@ -91,7 +91,7 @@
       <td>{{ s.carriers }}</td>
       {% for axis in [s.x, s.y] %}
       <td>
-        {{ axis.label }}, phase {{ axis.p0 }}°/{{ axis.p1 }}°<br>
+        {{ axis.label }}, phase {{ axis.p0 }}°/{{ axis.p1 }}°{% if axis.p0_source == 'nmrpipe' %} (P0 found by NMRPipe){% endif %}<br>
         Window <code>{{ axis.window }}</code>
         {% if axis.linear_prediction == 'yes' %}<br>Linear prediction{% endif %}
       </td>

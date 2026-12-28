@@ -2,8 +2,8 @@
  * spex's own processing panel on top of resoFlow's jobs.
  *
  * The panel thinks it writes `nmrproc.com` and runs it. Here its "script" is only the values
- * of its form, kept in the page: Execute hands them to the page, which sends them to the same
- * route as resoFlow's form (`POST …/process`). The server has spex write the real script from
+ * of its form, kept in the page: Execute hands them to the page, which sends them to
+ * `POST …/process`. The server has spex write the real script from
  * them and runs it as a job. No script text leaves the browser, and text that did not come
  * from the form is refused.
  */
@@ -35,7 +35,7 @@ export interface ProcessingHost {
   cancel(): Promise<void>;
 }
 
-const toPanel = ({ x, y }: ProcessingForm): PanelForm =>
+const toPanel = ({ x, y, autophase }: ProcessingForm): PanelForm =>
   ({
     input: FID_FILE,
     output: FT_FILE,
@@ -44,20 +44,17 @@ const toPanel = ({ x, y }: ProcessingForm): PanelForm =>
     pseudo3d: true,
     exchangeYz: false,
     exchangeYa: false,
+    ...(autophase ? { autophase } : {}),
   }) as PanelForm;
 
 /** The panel's values as resoFlow's form; the server checks them once more. */
 function fromPanel(params: PanelForm): ProcessingForm {
-  if (params.x.p0 === 'Auto') {
-    throw new Error(
-      'X P0 "Auto" is not available here. Enter a number, or choose Phase automatically in the form.',
-    );
-  }
   const other = params.z || params.a || params.xyPlane || params.extrap || params.resample;
   if (!params.y || !params.pseudo3d || params.exchangeYz || params.exchangeYa || other) {
     throw new Error('Only a series of planes can be processed here.');
   }
-  return { x: params.x, y: params.y, pseudo3d: true } as ProcessingForm;
+  const { x, y, autophase } = params;
+  return { x, y, pseudo3d: true, ...(autophase ? { autophase } : {}) } as ProcessingForm;
 }
 
 const refused = (what: string) => new Error(`${what} is not available here.`);

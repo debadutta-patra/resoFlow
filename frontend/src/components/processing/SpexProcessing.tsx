@@ -3,7 +3,8 @@
  * beside the FIDs and the spectrum. Its jobs are resoFlow's (lib/spexProcessing.ts).
  *
  * It starts with the values given when it is mounted. A phase set with the sliders goes into
- * its form at once. Loaded lazily, as the viewer.
+ * its form at once. Beside the forms of the other steps its panel is hidden, which keeps the
+ * values in it. Loaded lazily: it brings its own WebAssembly and editor code.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SpexViewer, createSpexStore, type SpexStore, type SpexViewerHandle } from '@spex/viewer';
@@ -11,7 +12,6 @@ import { useTheme } from '../../context/ThemeContext';
 import {
   hasSpectrum,
   isActive,
-  isPhased,
   sameProcessing,
   type ProcessingForm,
   type ProcessingRunDetail,
@@ -29,17 +29,30 @@ interface Props extends ProcessingHost {
   projectUuid: string;
   run: ProcessingRunDetail;
   form: ProcessingForm;
+  withPanel: boolean;
 }
 
 /** The boxes for numbers in spex's phasing row, by their labels. */
 const PHASE_BOXES = ['P0 degrees', 'P1 degrees'];
+
+const FOLD_BUTTON = "[data-testid='spex-left-panel'] > header > button";
+
+/** The key for the phasing row in each of spex's keymaps. spex has no setting to start with it. */
+const PHASING_KEYS = { classic: '$', modern: 'p' };
 
 const shownFile = (store: SpexStore) => {
   const { activeId, spectra } = store.getState();
   return activeId ? spectra[activeId] : undefined;
 };
 
-export default function SpexProcessing({ projectUuid, run, form, process, cancel }: Props) {
+export default function SpexProcessing({
+  projectUuid,
+  run,
+  form,
+  withPanel,
+  process,
+  cancel,
+}: Props) {
   const { theme } = useTheme();
   const viewer = useRef<SpexViewerHandle>(null);
   const [store] = useState(createSpexStore);
@@ -68,6 +81,37 @@ export default function SpexProcessing({ projectUuid, run, form, process, cancel
     void provider.follow(run);
   }, [provider, run]);
 
+  // A panel that spex closes comes back without its values. So it stays open, and what would
+  // close it (its button, Proc ▸ Processing panel) folds or unfolds it here.
+  const [isFolded, setIsFolded] = useState(false);
+  useEffect(
+    () =>
+      store.subscribe(() => {
+        const { layout, actions } = store.getState();
+        if (layout.leftPanel.open) return;
+        actions.setLayout({ leftPanel: { open: true } });
+        setIsFolded((folded) => !folded);
+      }),
+    [store],
+  );
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const button = root.current?.querySelector(FOLD_BUTTON);
+    button?.setAttribute('aria-label', `${isFolded ? 'Expand' : 'Collapse'} processing panel`);
+    button?.setAttribute('title', `${isFolded ? 'Show' : 'Fold'} the processing panel`);
+  }, [isFolded]);
+
+  // The phasing row is there from the start. Closed by hand it stays closed.
+  const isPhasingShown = useRef(false);
+  useEffect(() => {
+    if (path === null || isPhasingShown.current) return;
+    isPhasingShown.current = true;
+    const key = PHASING_KEYS[store.getState().keymapMode];
+    root.current
+      ?.querySelector("[data-testid='spex-nmrdraw']")
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+  }, [store, path]);
+
   /** Reads the spectrum again. Its header then has the phase, so the sliders go back to 0. */
   const readAgain = useCallback(() => {
     const before = shownFile(store);
@@ -82,7 +126,7 @@ export default function SpexProcessing({ projectUuid, run, form, process, cancel
         focused.blur();
       }
       const { nmrdraw, actions } = store.getState();
-      if (isPhased(nmrdraw.phase)) actions.setPhase({ p0: 0, p1: 0, pivotPpm: null });
+      if (nmrdraw.phase.p0 !== 0 || nmrdraw.phase.p1 !== 0) actions.setPhase({ p0: 0, p1: 0, pivotPpm: null });
     });
     provider.spectrumChanged();
     return stop;
@@ -111,7 +155,9 @@ export default function SpexProcessing({ projectUuid, run, form, process, cancel
 
   return (
     <div
+      ref={root}
       className="spex-processing h-full min-h-0"
+      data-panel={!withPanel ? 'none' : isFolded ? 'folded' : 'open'}
       data-busy={active && path === FT_FILE ? '' : undefined}
     >
       <SpexViewer

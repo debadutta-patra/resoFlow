@@ -26,7 +26,7 @@ from pydantic import ValidationError
 from app.services.processing import checks, engine, phasing
 from app.services.processing.errors import ProcessingError
 from app.services.processing.lists import pair_with_planes, parse_list
-from app.services.processing.recipe import Carriers, ConversionForm, ProcessingForm
+from app.services.processing.recipe import AutoPhase, Carriers, ConversionForm, ProcessingForm
 from tests.processing_forms import CONVERSION, PROCESSING
 
 SHELL_TEXT = ["1`touch MARK`", "1; touch MARK", "1\ntouch MARK", "$HOME", "a|b", "'", '"', "../x"]
@@ -59,7 +59,17 @@ def _with(form: dict, path: tuple, value: object) -> dict:
     return changed
 
 
-@pytest.mark.parametrize("model, form", [(ConversionForm, CONVERSION), (ProcessingForm, PROCESSING)])
+AUTO_PHASED = {
+    **PROCESSING,
+    "x": {**PROCESSING["x"], "p0": "Auto"},
+    "autophase": AutoPhase(mode="rms").model_dump(),
+}
+
+
+@pytest.mark.parametrize(
+    "model, form",
+    [(ConversionForm, CONVERSION), (ProcessingForm, PROCESSING), (ProcessingForm, AUTO_PHASED)],
+)
 def test_no_field_lets_shell_text_through(model, form):
     """Every field of both forms, with every kind of shell text."""
     for path in _leaves(form):
@@ -84,14 +94,15 @@ def test_resoflow_sets_files_and_plane_numbers_itself():
     "change",
     [
         {"script": "rm -rf /"},
-        {"autophase": {}},
+        {"autophase": {"plane": 2}},
+        {"autophase": {"x1": "`id`"}},
         {"extrap": {"method": "ist"}},
         {"resample": {"input": "a"}},
         {"xyPlane": {}},
         {"intermediate": "x"},
         {"z": PROCESSING["y"]},
         {"pseudo3d": False},
-        {"x": {**PROCESSING["x"], "p0": "Auto"}},
+        {"y": {**PROCESSING["y"], "p0": "auto"}},
     ],
 )
 def test_unsupported_processing_is_refused_not_dropped(change):
