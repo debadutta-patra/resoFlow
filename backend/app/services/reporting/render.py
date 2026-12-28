@@ -20,6 +20,7 @@ import pypdf
 import weasyprint
 from weasyprint.urls import URLFetcher
 
+from ..fitting.param_canonicalizer import canonicalize
 from ..processing import CITATION
 from .model import (
     ReportModel,
@@ -555,43 +556,55 @@ def build_detailed_residues(
     return detailed_data
 
 
-def _extract_coupling_pairs(corr_mat: np.ndarray, labels: List[str], threshold: float = 0.40) -> List[Dict[str, str]]:
-    """Extract unique off-diagonal pairs exceeding threshold, sorted by strength."""
-    n_p = len(labels)
-    pairs = []
-    for r_i in range(n_p):
-        for c_i in range(r_i + 1, n_p):
-            r_val = corr_mat[r_i, c_i]
-            if abs(r_val) >= threshold:
-                pairs.append((abs(r_val), r_val, labels[r_i], labels[c_i]))
+#: From which |r| on a pair of parameters is listed in the table of couplings.
+SAMPLED_COUPLING_THRESHOLD = 0.40
+COVARIANCE_COUPLING_THRESHOLD = 0.25
+MAX_COUPLINGS = 6
 
-    pairs.sort(key=lambda x: x[0], reverse=True)
 
-    rows = []
-    for _, r_val, p1, p2 in pairs[:6]:
-        coupling = (
-            "Strong Anti-Correlation" if r_val <= -0.7
-            else ("Strong Positive" if r_val >= 0.7
-            else ("Moderate Coupling" if r_val > 0
-            else "Moderate Trade-off"))
-        )
-        interp = "Parameter coupling"
-        if ("k_ex" in p1 and "p_b" in p2) or ("p_b" in p1 and "k_ex" in p2):
-            interp = "Exchange rate vs population trade-off ridge"
-        elif ("R₂" in p1 or "R₂A" in p1) and ("R₂" in p2 or "R₂A" in p2):
-            interp = "Cross-field transverse relaxation baseline correlation" if threshold >= 0.40 else "Transverse relaxation baseline correlation"
-        elif ("k_ex" in p1 and "Δω" in p2) or ("Δω" in p1 and "k_ex" in p2):
-            interp = "Exchange time-scale scaling coupling (k_ex ~ Δω)"
-        elif "Δω" in p1 and "p_b" in p2:
-            interp = "Fast-exchange scaling coupling (k_ex >> Δω)"
+def _coupling_meaning(name_1: str, name_2: str) -> str:
+    """What a correlation of two parameters stands for."""
+    a, b = canonicalize(name_1), canonicalize(name_2)
+    kinds = {"KEX" if k.name in ("KEX", "KEX_AB") else "DW" if k.name.startswith("DW") else k.name for k in (a, b)}
+    if a.matches_conditions(b.conditions):
+        if kinds == {"KEX", "PB"}:
+            return "Exchange rate vs population trade-off ridge"
+        if kinds == {"KEX", "DW"}:
+            return "Exchange rate vs shift difference coupling"
+        if kinds == {"DW", "PB"}:
+            return "Population vs shift difference coupling"
+    if all(kind.startswith("R2") for kind in kinds):
+        if a.name == b.name and a.scope == b.scope and a.field != b.field:
+            return "Cross-field transverse relaxation baseline correlation"
+        return "Transverse relaxation baseline correlation"
+    return "Parameter coupling"
 
-        rows.append({
-            "pair": f"{p1} ↔ {p2}",
-            "r_str": f"{r_val:+.3f}" if threshold >= 0.40 else f"{r_val:+.2f}",
-            "strength": coupling,
-            "interp": interp,
-        })
 
+def _couplings(corr_mat: np.ndarray, names: List[str], threshold: float) -> Tuple[List[Dict[str, str]], str]:
+    """The strongest pairs of parameters with |r| of at least ``threshold``, and which pairs these are."""
+    labels = figures.format_param_labels(names)
+    pairs = [
+        (float(corr_mat[i, j]), i, j)
+        for i in range(len(names))
+        for j in range(i + 1, len(names))
+        if abs(corr_mat[i, j]) >= threshold  # not so for NaN
+    ]
+    pairs.sort(key=lambda pair: abs(pair[0]), reverse=True)
+
+    rows = [
+        {
+            "pair": f"{labels[i]} ↔ {labels[j]}",
+            "r_str": f"{r_val:+.3f}",
+            "strength": (
+                "Strong Anti-Correlation" if r_val <= -0.7
+                else "Strong Positive" if r_val >= 0.7
+                else "Moderate Coupling" if r_val > 0
+                else "Moderate Trade-off"
+            ),
+            "interp": _coupling_meaning(names[i], names[j]),
+        }
+        for r_val, i, j in pairs[:MAX_COUPLINGS]
+    ]
     if not rows:
         rows.append({
             "pair": f"No parameter pairs with |r| ≥ {threshold:.2f}",
@@ -599,13 +612,54 @@ def _extract_coupling_pairs(corr_mat: np.ndarray, labels: List[str], threshold: 
             "strength": "Orthogonal",
             "interp": "Parameters are statistically well-decoupled",
         })
-    return rows
+    listed = f"|r| ≥ {threshold:.2f}"
+    if len(pairs) > MAX_COUPLINGS:
+        listed += f", strongest {MAX_COUPLINGS} of {len(pairs)}"
+    return rows, listed
+
+
+def _correlation_section(corr_mat: np.ndarray, names: List[str], title: str, threshold: float) -> Dict[str, Any]:
+    """The matrix of a method, limited to its 20 most coupled parameters, and its strongest pairs."""
+    labels = figures.format_param_labels(names)
+    plot_mat, plot_labels = corr_mat, labels
+    if len(names) > 20:
+        off_diag = np.abs(np.nan_to_num(corr_mat, nan=0.0) - np.eye(len(names)))
+        top_idx = np.sort(np.argsort(-np.max(off_diag, axis=1))[:20])
+        plot_mat = corr_mat[np.ix_(top_idx, top_idx)]
+        plot_labels = [labels[i] for i in top_idx]
+        title += " (Top 20 Coupled)"
+    couplings, listed = _couplings(corr_mat, names, threshold)
+    return {
+        "corr_img": figures.correlation_matrix_plot(plot_mat, plot_labels, title=title, fmt="png", dpi=300),
+        "couplings": couplings,
+        "couplings_listed": listed,
+    }
+
+
+#: Of a method without correlations
+_NO_CORRELATIONS: Dict[str, Any] = {"corr_img": None, "couplings": [], "couplings_listed": None}
+
+
+def _covariance_correlation_section(model: Union[ReportModel, StepReportModel]) -> Dict[str, Any]:
+    """The correlations that ChemEx recorded, without those of excluded residues."""
+    recorded = model.correlations or {}
+    names = recorded.get("names", [])
+    kept = [i for i, name in enumerate(names) if not is_param_excluded(name, model.excluded_residues)]
+    if len(kept) < 2:
+        return _NO_CORRELATIONS
+    corr_mat = np.array(recorded["matrix"], dtype=float)[np.ix_(kept, kept)]
+    if not np.isfinite(corr_mat[~np.eye(len(kept), dtype=bool)]).any():
+        return _NO_CORRELATIONS
+    return _correlation_section(
+        corr_mat, [names[i] for i in kept], "Parameter Correlation Matrix (Covariance-Derived)",
+        COVARIANCE_COUPLING_THRESHOLD,
+    )
 
 
 def _collect_fitted_params_from_model(
     model: Union[ReportModel, StepReportModel], analysis_type: str
 ) -> List[Tuple[str, str, ResolvedParameter]]:
-    """Collect active fitted parameters for covariance distribution curves and correlation matrix."""
+    """Collect active fitted parameters for covariance distribution curves."""
     params_list: List[Tuple[str, str, ResolvedParameter]] = []
     for name, p in model.global_params:
         symbol = {"kex_ab": "k_ex (s⁻¹)", "pb": "p_b (%)"}.get(name.partition(",")[0])
@@ -633,42 +687,6 @@ def _collect_fitted_params_from_model(
         params_list = params_list[:24]
 
     return params_list
-
-
-def _build_covariance_corr_mat(
-    labels: List[str], conditions: Optional[List[Optional[str]]] = None
-) -> np.ndarray:
-    """Construct covariance correlation matrix estimate from parameter relationships.
-
-    Parameters at different ``conditions`` are taken as not coupled.
-    """
-    sets = [set(c.split(", ")) if c else set() for c in conditions or [None] * len(labels)]
-    n_p = len(labels)
-    corr_mat = np.eye(n_p)
-    for i in range(n_p):
-        for j in range(n_p):
-            if i == j:
-                corr_mat[i, j] = 1.0
-            elif not (sets[i] <= sets[j] or sets[j] <= sets[i]):
-                corr_mat[i, j] = 0.0
-            else:
-                p1 = labels[i]
-                p2 = labels[j]
-                if ("k_ex" in p1 and "p_b" in p2) or ("p_b" in p1 and "k_ex" in p2):
-                    corr_mat[i, j] = -0.75
-                elif ("k_ex" in p1 and "Δω" in p2) or ("Δω" in p1 and "k_ex" in p2):
-                    corr_mat[i, j] = -0.35
-                elif ("Δω" in p1 and "R₂" in p2) or ("R₂" in p1 and "Δω" in p2):
-                    corr_mat[i, j] = 0.25
-                elif ("R₂" in p1 or "R₁" in p1) and ("I₀" in p2):
-                    corr_mat[i, j] = -0.45
-                elif ("I₀" in p1) and ("R₂" in p2 or "R₁" in p2):
-                    corr_mat[i, j] = -0.45
-                elif "R₂" in p1 and "R₂" in p2:
-                    corr_mat[i, j] = 0.35
-                else:
-                    corr_mat[i, j] = 0.05
-    return corr_mat
 
 
 def build_statistics_data(
@@ -711,39 +729,18 @@ def build_statistics_data(
                     dist_svg = figures.parameter_distribution_plot(col_data, p_raw, label=labels[p_idx])
                     distributions.append({"name": p_raw, "svg": dist_svg})
 
-                corr_img = None
-                couplings = []
+                correlations = _NO_CORRELATIONS
                 valid_mask = ~np.isnan(reps).any(axis=1)
                 valid_reps = reps[valid_mask]
                 if len(valid_reps) >= 2:
                     with np.errstate(divide="ignore", invalid="ignore"):
                         corr_mat = np.corrcoef(valid_reps.T)
                     corr_mat = np.nan_to_num(corr_mat, nan=0.0)
-                    couplings = _extract_coupling_pairs(corr_mat, labels, threshold=0.40)
-
-                    if len(p_names) > 20:
-                        off_diag = np.abs(corr_mat - np.eye(len(p_names)))
-                        max_corrs = np.max(off_diag, axis=1)
-                        top_idx = np.argsort(-max_corrs)[:20]
-                        top_idx = np.sort(top_idx)
-                        plot_mat = corr_mat[np.ix_(top_idx, top_idx)]
-                        plot_labels = [labels[i] for i in top_idx]
-                        title = f"{method_name} Parameter Correlation Matrix (Top 20 Coupled)"
-                    else:
-                        plot_mat = corr_mat
-                        plot_labels = labels
-                        title = f"{method_name} Parameter Correlation Matrix"
-
-                    corr_img = figures.correlation_matrix_plot(
-                        plot_mat, plot_labels, title=title, fmt="png", dpi=300
+                    correlations = _correlation_section(
+                        corr_mat, p_names, f"{method_name} Parameter Correlation Matrix", SAMPLED_COUPLING_THRESHOLD
                     )
 
-                methods.append({
-                    "name": method_name,
-                    "distributions": distributions,
-                    "corr_img": corr_img,
-                    "couplings": couplings,
-                })
+                methods.append({"name": method_name, "distributions": distributions, **correlations})
 
         if methods:
             return {
@@ -760,34 +757,13 @@ def build_statistics_data(
             dist_svg = figures.covariance_distribution_plot(label, p_obj)
             distributions.append({"name": label, "svg": dist_svg})
 
-        if isinstance(model, StepReportModel):
-            # The matrix below holds typical values for each kind of parameter, not
-            # correlations from the covariance of this fit, so a step does not show it.
-            return {
-                "is_resampled": False,
-                "is_covariance": True,
-                "methods": [{
-                    "name": "Covariance",
-                    "distributions": distributions,
-                    "corr_img": None,
-                    "couplings": [],
-                }],
-            }
-
-        labels = [p[0] for p in fitted_params]
-        corr_mat = _build_covariance_corr_mat(labels, [p.conditions for _, _, p in fitted_params])
-        corr_img = figures.correlation_matrix_plot(
-            corr_mat, labels, title="Parameter Correlation Matrix (Covariance-Derived)", fmt="png", dpi=300
-        )
-        couplings = _extract_coupling_pairs(corr_mat, labels, threshold=0.25)
         return {
             "is_resampled": False,
             "is_covariance": True,
             "methods": [{
                 "name": "Covariance",
                 "distributions": distributions,
-                "corr_img": corr_img,
-                "couplings": couplings,
+                **_covariance_correlation_section(model),
             }],
         }
 

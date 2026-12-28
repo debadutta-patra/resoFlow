@@ -1,5 +1,5 @@
 {
-  "model_schema": 5,
+  "model_schema": 6,
   "analysis_dir": "single_step",
   "analysis_name": "single_step",
   "analysis_type": "CPMG",
@@ -470,5 +470,6 @@
       "raw_key": "15N"
     }
   ],
-  "results": {}
+  "results": {},
+  "correlations": null
 }

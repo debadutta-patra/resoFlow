@@ -356,7 +356,8 @@ def test_render_html_and_pdf_size_check():
     compact PDF within size budget (e.g. ~100-200 KB for single_step) using
     300 dpi base64 PNG for dense heatmaps and SVG for vector profiles.
     """
-    fixture_dir = Path(__file__).parent / "fixtures" / "chemex_trees" / "single_step"
+    # ChemEx 2026.9 records the correlations that the heatmap shows
+    fixture_dir = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "single_step"
     model = build_report_model(fixture_dir, "single_step", "CPMG")
 
     # 1. HTML rendering check
@@ -376,8 +377,8 @@ def test_render_html_and_pdf_size_check():
     assert len(reader.pages) >= 5
 
     # Size check: 7 pages with 8 embedded figures was reference ~91 KB;
-    # Ensure it is well within reasonable bounds (< 300 KB)
-    assert size_kb < 300, f"PDF file size too large: {size_kb:.1f} KB (dense artist might be emitting raw SVG)"
+    # Ensure it is well within reasonable bounds. The heatmap, with R2 at both fields, is most of it.
+    assert size_kb < 400, f"PDF file size too large: {size_kb:.1f} KB (dense artist might be emitting raw SVG)"
 
 
 def test_retire_matplotlib_assembler():
@@ -911,7 +912,6 @@ def test_statistics_of_a_step_follow_the_analysis_type():
 
     def names(analysis_type):
         method = build_statistics_data(step, analysis_type)["methods"][0]
-        assert method["corr_img"] is None and method["couplings"] == []
         return [d["name"] for d in method["distributions"]]
 
     assert names("R1") == [f"R₁ ({residue.display_name})"]
