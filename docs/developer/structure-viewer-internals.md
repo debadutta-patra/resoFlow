@@ -25,7 +25,7 @@ The flat `ViewerSettings` that components read is derived from the ViewSpec with
 | Module | Role |
 | --- | --- |
 | `services/structure/mapping.py` | Matches NMR residue keys to structure residues: numbering scheme, chain, model and offset |
-| `services/structure/metrics.py` | The metrics available for each analysis type, and their values per residue |
+| `services/structure/metrics.py` | The metrics available for each analysis type. For exchange, `expand_exchange_metrics` is the only link between a metric key and a parameter in the results: a key holds the field of a rate, and any other condition only if a step has several (`dw_ab_t25.0`) |
 
 ## Exporters
 

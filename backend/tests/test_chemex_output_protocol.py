@@ -751,3 +751,20 @@ standard_deviation = 918.0
     assert "KEX_AB, NUC->55" in mc_sum
 
 
+
+
+def test_section_with_a_concentration_is_not_joined_to_the_one_before(tmp_path):
+    """ChemEx 2026.9.2 with a residue-specific model and p_total/l_total in [conditions]."""
+    path = tmp_path / "fitted.toml"
+    path.write_text(
+        '["DW_AB, T->25.0C"]\n14N =  6.68859e+00 # ±1.56904e-01\n\n'
+        '["KEX_AB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M"]\n14N =  4.71749e+02 # ±9.67432e+01\n',
+        encoding="utf-8",
+    )
+    warnings = []
+    parsed = parse_parameter_file(path, "fitted", warnings)
+    assert {section: values["14N"].value for section, values in parsed.items()} == {
+        "DW_AB, T->25.0C": 6.68859,
+        "KEX_AB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M": 471.749,
+    }
+    assert warnings == []

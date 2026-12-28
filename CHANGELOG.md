@@ -66,6 +66,9 @@
 - CEST: the generated experiment files said *Offsets: 0*. They now show the number of offsets measured.
 - CEST and CPMG: opening an analysis loaded its results file twice.
 - Structure viewer: the R₁ᴬ, R₂ᴬ and R₂ᴮ rates of CEST, CPMG and combined exchange at each magnetic field were missing from the metrics, although the results hold them.
+- Structure viewer: red-χ² of CEST, CPMG and combined exchange was offered as a metric but no residue had a value.
+- Structure viewer: when an experiment file gives the sample temperature, the concentrations or D₂O, Δω, the chemical shifts, the rates, k<sub>ex</sub> and p<sub>B</sub> had no values. If a step has several temperatures or concentrations, each has its own entry in the list of metrics.
+- Residue-specific k<sub>ex</sub> and p<sub>B</sub> fitted with a protein or ligand concentration were stored as the values of another parameter, such as Δω. Earlier results are corrected when the analysis is next opened.
 - *Methods*: the icon of the residue search sat below its box.
 - CPMG results no longer warn about a single magnetic field while the setup is still loading.
 - The |Δω| seeds of *Inspect Dispersion* use the p<sub>B</sub> and k<sub>ex</sub> of the setup also when the step opens before the setup has loaded; until now they could keep the default values.
