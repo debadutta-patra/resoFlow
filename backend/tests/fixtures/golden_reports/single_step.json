@@ -266,7 +266,7 @@
       "has_flags": false,
       "r1a": {
         "bound_high": null,
-        "bound_low": null,
+        "bound_low": 0.0,
         "err_high": null,
         "err_high_95": null,
         "err_low": null,
@@ -287,7 +287,7 @@
       },
       "r2a": {
         "bound_high": null,
-        "bound_low": null,
+        "bound_low": 0.0,
         "err_high": 0.325464,
         "err_high_95": 0.6379094399999999,
         "err_low": 0.325464,
@@ -331,7 +331,7 @@
         "r1_a": [
           {
             "bound_high": null,
-            "bound_low": null,
+            "bound_low": 0.0,
             "err_high": null,
             "err_high_95": null,
             "err_low": null,
@@ -353,7 +353,7 @@
           },
           {
             "bound_high": null,
-            "bound_low": null,
+            "bound_low": 0.0,
             "err_high": null,
             "err_high_95": null,
             "err_low": null,
@@ -377,7 +377,7 @@
         "r2_a": [
           {
             "bound_high": null,
-            "bound_low": null,
+            "bound_low": 0.0,
             "err_high": 0.169853,
             "err_high_95": 0.33291188,
             "err_low": 0.169853,
@@ -399,7 +399,7 @@
           },
           {
             "bound_high": null,
-            "bound_low": null,
+            "bound_low": 0.0,
             "err_high": 0.325464,
             "err_high_95": 0.6379094399999999,
             "err_low": 0.325464,

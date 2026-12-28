@@ -31,7 +31,7 @@ from .model import (
     kinetic_sets,
 )
 from .formatting import format_with_error, SOURCE_SUPERSCRIPTS_HTML, format_subscript_html
-from .uncertainty import ParameterStatus, UncertaintySource, ResolvedParameter
+from .uncertainty import FITTED_STATUSES, ParameterStatus, UncertaintySource, ResolvedParameter
 from .plot_styles import apply_report_style, PALETTE_METADATA
 from . import figures
 
@@ -64,10 +64,6 @@ def create_jinja_env(template_dir: Optional[Path] = None) -> Environment:
     env.filters["srcmk"] = _srcmk_filter
     env.filters["subscript"] = _subscript_filter
     return env
-
-
-# A value stopped by a bound was still varied in the fit.
-FITTED_STATUSES = (ParameterStatus.FITTED, ParameterStatus.AT_BOUND)
 
 
 def _at(name: str, conditions: Optional[str]) -> str:
@@ -484,7 +480,7 @@ def build_detailed_residues(
 
             if r.rate is not None:
                 val_html = format_with_error(r.rate, style="html")
-                src_text = r.rate.source.value if r.rate.status == ParameterStatus.FITTED else r.rate.status.value
+                src_text = r.rate.source.value if r.rate.status in FITTED_STATUSES else r.rate.status.value
                 params.append({
                     "name": rate_name,
                     "symbol": format_subscript_html(rate_sym),
@@ -494,7 +490,7 @@ def build_detailed_residues(
                 })
             if r.amplitude is not None:
                 val_html = format_with_error(r.amplitude, style="html")
-                src_text = r.amplitude.source.value if r.amplitude.status == ParameterStatus.FITTED else r.amplitude.status.value
+                src_text = r.amplitude.source.value if r.amplitude.status in FITTED_STATUSES else r.amplitude.status.value
                 params.append({
                     "name": amp_name,
                     "symbol": format_subscript_html(amp_sym),
@@ -535,7 +531,7 @@ def build_detailed_residues(
             params = []
             for name, sym, p_res in p_items:
                 val_html = format_with_error(p_res, style="html")
-                src_text = p_res.source.value if p_res.status == ParameterStatus.FITTED else p_res.status.value
+                src_text = p_res.source.value if p_res.status in FITTED_STATUSES else p_res.status.value
                 params.append({
                     "name": name,
                     "symbol": sym,

@@ -804,7 +804,8 @@ def _build_residue_record(
         record.chi2_red = r_data.get("chi2_red")
 
     def values(attr: str) -> list[ResolvedParameter]:
-        found = by_conditions.get(_RESIDUE_PARAMETERS[attr])
+        name = _RESIDUE_PARAMETERS[attr]
+        found = by_conditions.get(name) or rates_by_field.get(name)
         return [p for _, p in found] if found else [getattr(record, attr)]
 
     if record.chi2_red is not None and (record.chi2_red < 0.5 or record.chi2_red > 2.0):

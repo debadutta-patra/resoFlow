@@ -4,8 +4,12 @@ Tests precedence hierarchy (GRID > RESAMPLED > COVARIANCE > NONE), parameter sta
 determination, bound proximity check, and fixture parsing.
 """
 
+import csv
+import io
 import json
+import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -372,10 +376,131 @@ class TestRemarkOnAnErrorNearABound:
     def test_a_fitted_rate_near_its_bound_is_not_derived(self):
         resolver = UncertaintyResolver(self.FIXTURE, step_name="STEP2")
         res = resolver.resolve("r2_b", "14N")
-        assert res.status == ParameterStatus.FITTED
+        assert res.status == ParameterStatus.AT_BOUND
+        assert res.flag_reason == "At its lower bound (0)"
+        assert (res.bound_low, res.bound_high) == (0.0, 1000.0)
         assert res.expression is None
         assert res.sigma == pytest.approx(28.5964)
         assert resolver.resolve("r2_b", "55N").status == ParameterStatus.FITTED
+
+    def test_the_remark_alone_does_not_put_a_value_at_its_bound(self):
+        """R2_B of 55N is 108 ± 104, three errors from its bound at the most."""
+        resolver = UncertaintyResolver(self.FIXTURE.parent / "grid_two_temperatures", step_name="STEP2")
+        name = "R2_B, T->25.0C, B0->600.3MHZ"
+        assert resolver.primary_step.residues["55N"].parameters[name].near_boundary is True
+        res = resolver.resolve(name, "55N")
+        assert (res.bound_low, res.bound_high) == (0.0, 1000.0)
+        assert res.status == ParameterStatus.FITTED
+
+
+class TestBoundsOfParametersWithConditions:
+    """ChemEx records bounds under the full name, e.g. "R2_B, B0->600.3MHZ" of 14N."""
+
+    TREES = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9"
+
+    def _run(self, tmp_path: Path, tree: str, *changes: tuple[str, str, str]) -> Path:
+        """A copy of a run with (file, old line, new line) changed."""
+        shutil.copytree(self.TREES / tree, tmp_path / "Output")
+        for name, old, new in changes:
+            path = tmp_path / "Output" / name
+            text = path.read_text()
+            assert text.count(old) == 1, old
+            path.write_text(text.replace(old, new))
+        return tmp_path
+
+    def _two_fields(self, tmp_path: Path) -> Path:
+        """R2_A of 15N has its own bounds at each field, and is at that of 500 MHz only."""
+        used = "run_info/parameters_used.toml"
+        return self._run(
+            tmp_path, "single_step",
+            (used, "[4.5551345598138235, 0.0, 1000.0]", "[4.0, 3.9, 50.0]"),
+            (used, "[5.274540394660508, 0.0, 1000.0]", "[5.0, 1.0, 60.0]"),
+        )
+
+    def test_each_field_has_its_own_bounds(self, tmp_path):
+        resolver = UncertaintyResolver(self._two_fields(tmp_path))
+        low, high = (resolver.resolve("r2_a", "15N", field=f) for f in ("500.0MHZ", "800"))
+        assert (low.bound_low, low.bound_high, low.status) == (3.9, 50.0, ParameterStatus.AT_BOUND)
+        assert (high.bound_low, high.bound_high, high.status) == (1.0, 60.0, ParameterStatus.FITTED)
+        # Without a field, the value and its bounds are those of the last one
+        assert resolver.resolve("r2_a", "15N").bound_low == 1.0
+        assert resolver.resolve("R2_A, B0->500.0MHZ", "15N").status == ParameterStatus.AT_BOUND
+
+    def test_bounds_of_an_unknown_field(self, tmp_path):
+        """Known only if they are the same at every field."""
+        resolver = UncertaintyResolver(self._two_fields(tmp_path))
+        assert resolver._bounds_for("r2_a", "15N") == (None, None)
+        assert resolver._bounds_for("r2_a", "15N", field="600.0MHZ") == (None, None)
+        assert resolver._bounds_for("r1_a", "15N") == (0.0, 1000.0)
+
+    def test_residue_names_are_compared_as_spin_systems(self, tmp_path):
+        resolver = UncertaintyResolver(self._two_fields(tmp_path))
+        assert resolver._bounds_for("r2_a", "G15N", field="500.0MHZ") == (3.9, 50.0)
+        assert resolver._bounds_for("r2_a", "16N", field="500.0MHZ") == (None, None)
+
+    def test_a_bound_of_the_configuration_applies_to_every_field(self, tmp_path):
+        """But those that ChemEx recorded come first."""
+        config = {"parameter_config": {"residues": {
+            "15N": {"r2_a": {"value": 4.0, "lower": 2.0, "upper": 20.0}},
+            "16N": {"r2_a": {"value": 4.0, "lower": 2.0, "upper": 20.0}},
+        }}}
+        run = self._two_fields(tmp_path)
+        (run / "config.json").write_text(json.dumps(config))
+        resolver = UncertaintyResolver(run)
+        assert resolver._bounds_for("r2_a", "15N", field="500.0MHZ") == (3.9, 50.0)
+        assert resolver._bounds_for("r2_a", "16N", field="500.0MHZ") == (2.0, 20.0)
+
+    def test_globals_have_the_bounds_of_their_temperature(self, tmp_path):
+        run = self._run(
+            tmp_path, "grid_two_temperatures",
+            ("run_info/parameters_used.toml", '"PB, T->35.0C" = [0.003, 0.0, 1.0]', '"PB, T->35.0C" = [0.003, 0.0, 0.0042]'),
+        )
+        resolver = UncertaintyResolver(run, step_name="STEP2")
+        cold, warm = (resolver.resolve("pb", conditions=c) for c in ("T->25.0C", "T->35.0C"))
+        assert (cold.bound_high, cold.status) == (100.0, ParameterStatus.FITTED)
+        assert (warm.bound_high, warm.status) == (pytest.approx(0.42), ParameterStatus.AT_BOUND)
+        assert resolver.resolve("kex_ab", conditions="T->25.0C").bound_high == 1e6
+
+    def test_report_and_archive_name_the_bound_of_one_field(self, tmp_path):
+        from app.services.export.zip_export import build_parameters_csv
+        from app.services.reporting.model import build_report_model
+
+        run = self._two_fields(tmp_path)
+        model = build_report_model(run, "demo", analysis_type="CEST", use_cache=False)
+        record = model.residues[0]
+        assert [p.status for _, p in record.rates_by_field["r2_a"]] == [
+            ParameterStatus.AT_BOUND, ParameterStatus.FITTED,
+        ]
+        assert "At Bound" in record.flags  # although R2_A at 800 MHz, shown in the index, is not
+
+        rows = {r["parameter"]: r for r in csv.DictReader(io.StringIO(build_parameters_csv(UncertaintyResolver(run))))}
+        at_bound = {name for name, r in rows.items() if r["status"] == "AT_BOUND"}
+        assert at_bound == {"R2_A, B0->500.0MHZ"}
+        assert rows["R2_A, B0->500.0MHZ"]["flag_reason"] == "At its lower bound (3.9)"
+
+    def test_a_rate_at_its_bound_keeps_the_source_of_its_error(self):
+        """The source column said AT_BOUND, which the status next to it says already."""
+        from app.services.reporting.model import build_report_model
+        from app.services.reporting.render import build_detailed_residues
+
+        model = build_report_model(
+            self.TREES / "cest_step_grid", "demo", analysis_type="CEST", use_cache=False,
+        )
+        record = next(r for r in model.residues if r.raw_key == "14N")
+        rows = {row["symbol"]: row for row in build_detailed_residues([record])[0]["params"]}
+        r2b = next(row for symbol, row in rows.items() if "2B" in symbol)
+        assert (r2b["status"], r2b["source_text"]) == ("AT_BOUND", "COVARIANCE")
+
+    def test_a_global_at_its_bound_has_an_exported_plot(self):
+        from app.services.export.plot_export import _render_statistics_plots
+
+        item = SimpleNamespace(
+            resampled={},
+            global_params=[("pb", ResolvedParameter(
+                "pb", "global", 0.42, err_low=0.02, err_high=0.02, unit="%", status=ParameterStatus.AT_BOUND,
+            ))],
+        )
+        assert list(_render_statistics_plots(item)) == ["pb_covariance_interval"]
 
 
 class TestPopulationErrorsInPercent:

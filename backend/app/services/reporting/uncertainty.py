@@ -18,7 +18,7 @@ import math
 import os
 import json
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
@@ -35,6 +35,7 @@ from ..fitting.param_canonicalizer import (
     canonicalize,
     condition_label,
     conditions_sort_key,
+    normalize_scope,
     parse_field_mhz,
     varying_conditions,
 )
@@ -42,6 +43,10 @@ from ..fitting.statistics_engine import load_replicates_or_fallback
 from ..fitting.spin_system import SpinSystemKey
 
 logger = logging.getLogger(__name__)
+
+
+#: The lower and the upper bound of a parameter
+Bounds = Tuple[Optional[float], Optional[float]]
 
 
 class UncertaintySource(StrEnum):
@@ -58,6 +63,9 @@ class ParameterStatus(StrEnum):
     AT_BOUND = "AT_BOUND"
     NOT_IN_MODEL = "NOT_IN_MODEL"
 
+
+# A value stopped by a bound was still varied in the fit.
+FITTED_STATUSES = (ParameterStatus.FITTED, ParameterStatus.AT_BOUND)
 
 PARAMETER_UNITS: Dict[str, str] = {
     "kex_ab": "s⁻¹",
@@ -137,6 +145,10 @@ def _bound_reached(p: ResolvedParameter) -> Optional[str]:
     k_ex up to 10^6 s^-1 and p_B up to 1, so every ordinary result lies within 1% of the
     lower bound. The data must also fail to tell the value from the bound: its 95% interval
     reaches the bound or, for a value without an error, it sits on the bound.
+
+    ChemEx's remark "boundary may make uncertainty asymmetric" (``near_boundary``) is no reason:
+    ChemEx adds it to every value within three errors of a bound, such as an R2_B of
+    112 ± 63 s^-1, which the data do tell from its lower bound of 0.
     """
     low, high, value = p.bound_low, p.bound_high, p.value
     if value is None or low is None or high is None:
@@ -203,12 +215,12 @@ class UncertaintyResolver:
                     pass
 
         # Cache starting parameter bounds for boundary proximity checks
-        self.starting_bounds: Dict[str, Tuple[Optional[float], Optional[float]]] = self._load_starting_bounds()
+        self.starting_bounds: Dict[CanonicalParamKey, Bounds] = self._load_starting_bounds()
         self.starting_param_names: set[str] = {
             (k if sec.upper() == "GLOBAL" else sec).upper()
             for sec, p_dict in ((self.run_result.starting_parameters or {}) if self.run_result else {}).items()
             for k in p_dict
-        } | {k.split("/")[0] for k in self.starting_bounds}
+        } | {key.name for key in self.starting_bounds}
 
         # Cache loaded grid profiles and resampled samples
         self._1d_grid_cache: Dict[Any, Dict[str, Any]] = {}
@@ -300,27 +312,30 @@ class UncertaintyResolver:
             return None
         return v if math.isfinite(v) else None
 
-    def _load_starting_bounds(self) -> Dict[str, Tuple[Optional[float], Optional[float]]]:
-        """Effective starting bounds per parameter, keyed ``NAME`` (global) or ``NAME/RESIDUE``.
+    def _load_starting_bounds(self) -> Dict[CanonicalParamKey, Bounds]:
+        """Effective starting bounds per parameter, those that ChemEx recorded first.
 
         Primary source is ChemEx's ``run_info/parameters_used.toml``, which records the
         effective ``[value, min, max]`` (user bounds from parameters.toml, else ChemEx's
         defaults). Non-finite bounds are treated as unset. ``config.json``'s structured
         ``parameter_config`` (``lower``/``upper``, legacy ``min``/``max``) fills gaps.
         """
-        bounds: Dict[str, Tuple[Optional[float], Optional[float]]] = {}
+        bounds: Dict[CanonicalParamKey, Bounds] = {}
 
-        def put(key: str, lo: Any, hi: Any) -> None:
+        def put(name: str, lo: Any, hi: Any, residue: Optional[str] = None) -> None:
             lo_f, hi_f = self._finite_or_none(lo), self._finite_or_none(hi)
             if lo_f is None and hi_f is None:
                 return
-            bounds.setdefault(key.upper(), (lo_f, hi_f))
+            key = canonicalize(name)
+            if residue is not None:
+                key = replace(key, scope=normalize_scope(residue))
+            bounds.setdefault(key, (lo_f, hi_f))
 
         if self.run_result and self.run_result.starting_parameters:
             for sec, p_dict in self.run_result.starting_parameters.items():
                 for k, p_obj in p_dict.items():
-                    key = k if sec.upper() == "GLOBAL" else f"{sec}/{k}"
-                    put(key, p_obj.min_val, p_obj.max_val)
+                    name, residue = (k, None) if sec.upper() == "GLOBAL" else (sec, k)
+                    put(name, p_obj.min_val, p_obj.max_val, residue)
 
         cfg_path = self.analysis_dir / "config.json"
         if cfg_path.is_file():
@@ -341,35 +356,37 @@ class UncertaintyResolver:
                 for res, params in (p_cfg.get("residues") or {}).items():
                     for k, v in (params or {}).items():
                         if isinstance(v, dict):
-                            put(f"{k}/{res}", *lo_hi(v))
+                            put(k, *lo_hi(v), residue=res)
             except Exception:
                 pass
 
         return bounds
 
-    def _bounds_for(self, name: str, scope: str) -> Tuple[Optional[float], Optional[float]]:
-        """Bounds for a global (``scope == 'global'``) or per-residue parameter."""
-        name_u = name.upper()
-        if scope.strip().lower() == "global":
-            return self.starting_bounds.get(name_u, (None, None))
-        exact = self.starting_bounds.get(f"{name_u}/{scope.strip().upper()}")
-        if exact is not None:
-            return exact
-        try:
-            target: Optional[SpinSystemKey] = SpinSystemKey.parse(scope)
-        except Exception:
-            target = None
-        prefix = f"{name_u}/"
-        if target is not None:
-            for key, val in self.starting_bounds.items():
-                if key.startswith(prefix):
-                    try:
-                        if SpinSystemKey.parse(key[len(prefix):]).matches(target):
-                            return val
-                    except Exception:
-                        continue
-        # A [GLOBAL] entry for a per-residue parameter applies to every residue (ChemEx semantics).
-        return self.starting_bounds.get(name_u, (None, None))
+    def _bounds_for(
+        self,
+        name: str,
+        scope: str,
+        field: Optional[str] = None,
+        conditions: Optional[str] = None,
+    ) -> Bounds:
+        """Bounds for a global (``scope == 'global'``) or per-residue parameter.
+
+        Without its field or conditions, a parameter whose bounds differ between them has none.
+        """
+        wanted, spin = normalize_scope(scope), SpinSystemKey.parse(scope)
+        keys = [key for key in self.starting_bounds if key.name == name.upper()]
+        in_scope = (
+            [key for key in keys if key.scope == wanted]
+            or [
+                key for key in keys
+                if spin.res_num and not key.is_global and SpinSystemKey.parse(key.scope).matches(spin)
+            ]
+            # A [GLOBAL] entry for a per-residue parameter applies to every residue (ChemEx semantics).
+            or [key for key in keys if key.is_global]
+        )
+        found = [key for key in in_scope if key.matches(name, key.scope, field, conditions)]
+        differing = {self.starting_bounds[key] for key in found if key.field or key.conditions}
+        return self.starting_bounds[found[0]] if found and len(differing) <= 1 else (None, None)
 
     def _discover_statistics_roots(self) -> List[Tuple[str, Path]]:
         """
@@ -869,7 +886,7 @@ class UncertaintyResolver:
             )
 
         # 3. Bounds the fit was given
-        bound_low, bound_high = self._bounds_for(p_clean, scope_clean)
+        bound_low, bound_high = self._bounds_for(p_clean, scope_clean, field, conditions)
 
         # Populations are shown in percent. The grid axes and the samples hold fractions, so
         # their errors are worked out on the fraction and scaled afterwards.
