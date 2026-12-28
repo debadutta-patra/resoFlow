@@ -6,13 +6,15 @@
  * the export resolution.
  */
 
-import { getColorForValue, resolvePalette, type PaletteName } from './structureViewer';
+import { formatRangeBound, getColorForValue, resolvePalette, type PaletteName } from './structureViewer';
 
 export interface LegendData {
   min: number;
   max: number;
   /** Centre the ramp on zero and label it. */
   signed: boolean;
+  /** `min` and `max` are log10 of the magnitude; they are labelled as values. */
+  log: boolean;
   palette: string;
   reverse: boolean;
   label: string;
@@ -51,7 +53,8 @@ export function legendLayout(canvasWidth: number, canvasHeight: number): LegendL
 /** Ticks to label: the ends, plus zero when the range straddles it. */
 export function legendTicks(data: LegendData): number[] {
   const ticks = [data.min];
-  if (data.min < 0 && data.max > 0) ticks.push(0);
+  // Zero of a log scale is the value 1, which is no midpoint.
+  if (!data.log && data.min < 0 && data.max > 0) ticks.push(0);
   ticks.push(data.max);
   return ticks;
 }
@@ -148,8 +151,12 @@ export function drawLegend(
     const ratio = (tick - data.min) / span;
     const tickX = x + ratio * layout.width;
     ctx.textAlign = index === 0 ? 'left' : index === ticks.length - 1 ? 'right' : 'center';
-    ctx.fillText(tick.toFixed(2), tickX, barY + barHeight + Math.round(fontSize * 0.25));
+    ctx.fillText(formatRangeBound(tick, data.log), tickX, barY + barHeight + Math.round(fontSize * 0.25));
   });
+  if (data.log) {
+    ctx.textAlign = 'center';
+    ctx.fillText('log scale', x + layout.width / 2, barY + barHeight + Math.round(fontSize * 0.25));
+  }
 
   ctx.restore();
   return layout;

@@ -10,6 +10,7 @@
  * is supported (the old "Use fitted" only handled PB, KEX_AB, CS_A and DW_AB).
  */
 
+import { axisFullName, parseAxisName, startingValueNames } from './gridAxis';
 import type { ParamValue, ParameterConfig } from './parameterConfig';
 import type { RunOverview } from './runOverview';
 import { SpinSystemKey } from './spinSystem';
@@ -24,7 +25,7 @@ export interface StartingValueAction {
   description: string;
 }
 
-/** One value to write: global (residue '') or per residue, optionally field-qualified. */
+/** One value to write: global (residue '') or per residue, optionally for one field or set of conditions. */
 export interface StartingValueEntry {
   name: string;
   residue: string;
@@ -62,7 +63,7 @@ export function startingValueActions(ov: RunOverview | null | undefined): Starti
         kind: 'grid',
         stepName: s.name,
         label: `Write ${s.name} grid minimum → parameters`,
-        description: `Grid axes (${s.grid.axes.map(a => a.param).join(', ')}) at the committed grid point; other parameters unchanged.`,
+        description: `Grid axes (${[...new Set(s.grid.axes.map(a => a.param))].join(', ')}) at the committed grid point; other parameters unchanged.`,
       });
     }
     if (fitted) {
@@ -83,12 +84,13 @@ export function startingValueEntries(ov: RunOverview, action: StartingValueActio
   const step = ov.steps.find(s => s.name === action.stepName);
   if (!step) return [];
   if (action.kind === 'grid') {
-    return (step.grid?.axes ?? [])
-      .filter(a => a.best !== null && Number.isFinite(a.best))
-      .map(a => {
-        const m = /NUC->\s*([^,\s]+)/i.exec(a.qualifier || '');
-        return { name: a.param.toUpperCase(), residue: m ? m[1] : '', qualifier: '', value: a.best as number };
-      });
+    const axes = (step.grid?.axes ?? []).filter(a => a.best !== null && Number.isFinite(a.best));
+    return startingValueNames(axes.map(a => parseAxisName(axisFullName(a)))).map((n, i) => ({
+      name: n.param,
+      residue: n.residue,
+      qualifier: n.conditions,
+      value: axes[i].best as number,
+    }));
   }
   const out: StartingValueEntry[] = [];
   for (const [name, param] of Object.entries(step.values)) {

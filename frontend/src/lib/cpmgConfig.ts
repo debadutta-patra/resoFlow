@@ -9,6 +9,7 @@
 
 import type { ParameterConfig, ParamValue, PickSetData, ResidueParams } from "./parameterConfig";
 import { computePickHash, withValue } from "./parameterConfig";
+import { startingCoordinates } from "./gridAxis";
 import { configToToml, tomlToConfig, type TomlParseResult, type TomlWriteOptions } from "./parameterToml";
 import { SpinSystemKey } from "./spinSystem";
 
@@ -174,7 +175,8 @@ export function applyGridCoordinatesToCpmgConfig(
 
   // Clean any erroneous residue keys from globals if they previously existed
   for (const gKey of Object.keys(nextConfig.globals)) {
-    if (gKey.includes('dw_ab') || gKey.includes('nuc->') || gKey.includes(',') || gKey.includes('(')) {
+    const hasTag = gKey.split(',').slice(1).some(q => !q.includes('->')); // "kex_ab, t->25.0c" is valid
+    if (gKey.includes('dw_ab') || gKey.includes('nuc->') || hasTag || gKey.includes('(')) {
       delete nextConfig.globals[gKey];
     }
   }
@@ -182,13 +184,14 @@ export function applyGridCoordinatesToCpmgConfig(
   let updatedCount = 0;
   const existingResKeys = Object.keys(nextConfig.residues);
 
-  for (const [rawKey, rawVal] of Object.entries(coords)) {
+  for (const { name: rawKey, conditions, value: rawVal } of startingCoordinates(coords)) {
     if (rawVal === null || rawVal === undefined || isNaN(Number(rawVal))) {
       continue;
     }
     const val = typeof rawVal === 'number' ? parseFloat(rawVal.toFixed(4)) : (Number(rawVal) || 0);
     const kTrimmed = rawKey.trim().replace(/[\[\]]/g, '');
     const kUpper = kTrimmed.toUpperCase();
+    const suffix = conditions ? `, ${conditions.toLowerCase()}` : '';
 
     // Check if this is a per-residue parameter (e.g. DW_AB, CS_A, R2_A)
     const isPerResidue = (kUpper.includes('DW') ||
@@ -241,7 +244,8 @@ export function applyGridCoordinatesToCpmgConfig(
       const existingRes = { ...nextConfig.residues[targetResKey] };
 
       if (paramSection === 'dw_ab' || paramSection === 'cs_a') {
-        existingRes[paramSection] = withValue(existingRes[paramSection], val, { kind: 'manual', at: now });
+        const section = `${paramSection}${suffix}`;
+        existingRes[section] = withValue(existingRes[section], val, { kind: 'manual', at: now });
         nextConfig.residues[targetResKey] = existingRes;
       }
 
@@ -252,6 +256,7 @@ export function applyGridCoordinatesToCpmgConfig(
       if (kUpper.includes('PB')) gKey = 'pb';
       else if (kUpper.includes('KEX')) gKey = 'kex_ab';
       else if (kUpper.includes('TAUC')) gKey = 'tauc_a';
+      gKey += suffix;
 
       nextConfig.globals[gKey] = withValue(nextConfig.globals[gKey], val, { kind: 'manual', at: now });
       updatedCount++;

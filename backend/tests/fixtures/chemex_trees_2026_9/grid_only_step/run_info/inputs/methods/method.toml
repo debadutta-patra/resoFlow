@@ -1,0 +1,10 @@
+FORMAT_VERSION = 2
+
+[STEP1]
+INCLUDE = ["14N", "55N"]
+ROLES = [
+  { CONSTRAIN = ["[R2_B] = 0.5 * [R2_A]", "[R1_B] = [R1_A]"] },
+]
+
+[STEP1.SEARCH.GRID]
+AXES = ["[KEX_AB] = lin(100, 300, 3)", "[PB] = log(0.002, 0.006, 3)"]

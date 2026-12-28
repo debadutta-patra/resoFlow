@@ -1,0 +1,33 @@
+# resoFlow Structure Export (ChimeraX)
+#
+# The attribute files next to this script carry one value per residue:
+#   resoFlow_metric = metric value, with its sign
+#   resoFlow_color = value on the colour scale (magnitude)
+#   resoFlow_width = tube width, from |value|
+#
+# Values are literal; nothing is recomputed at run time.
+
+# Analysis: CEST Figure 2 (UUID: abcdef12-3456-7890-abcd-ef1234567890)
+# Step: STEP2
+# Metric: dw_AB (dw_ab) [ppm]
+# Structure: structures/9jmt.cif
+# Numbering: auth
+# Colour range: 1.500 .. 6.523 (magnitude)
+# Palette: viridis
+# resoFlow version: 2026.12
+# Script format: 3
+
+# ---- Load structure --------------------------------------------------------
+# The structure is expected next to this script (the ZIP bundle ships it).
+open "9jmt.cif"
+
+# ---- Attribute values ------------------------------------------------------
+defattr "dw_ab.defattr"
+defattr "dw_ab_color.defattr"
+defattr "dw_ab_width.defattr"
+
+# ---- Representation --------------------------------------------------------
+# palette: viridis as explicit colour stops
+color byattribute r:resoFlow_color palette "0.000,#440154:0.250,#3b528b:0.500,#21918c:0.750,#5ec962:1.000,#fde725" range 1.500000,6.523000 noValueColor #bbbbbb
+cartoon byattribute r:resoFlow_width 0.2:0.2 1.5:1.5
+key

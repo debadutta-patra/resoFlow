@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatRangeBound,
   buildBarSeries,
   isPolymerComponentData,
   normalizeMagnitude,
@@ -8,6 +9,7 @@ import {
   resolveColorRange,
   resolveColorSpec,
   resolveMagnitudeRange,
+  tubeWidth,
   resolvePalette,
   resolveTransform,
   residuesAboveThreshold,
@@ -150,6 +152,32 @@ describe('resolveColorRange', () => {
     expect(range.useAbs).toBe(true);
   });
 
+  it('takes the logarithm of the manual bounds only', () => {
+    const range = (manual_min: number | null, manual_max: number | null) => {
+      const { min, max } = resolveColorRange(withValues([1, 10, 100]), {
+        scale: 'log',
+        transform: 'abs',
+        range_mode: 'manual',
+        manual_min,
+        manual_max,
+      });
+      return [min, max];
+    };
+
+    // The automatic bound already is a logarithm.
+    expect(range(null, 1000)).toEqual([0, 3]);
+    expect(range(0.1, null)).toEqual([-1, 2]);
+    expect(range(0.1, 1000)).toEqual([-1, 3]);
+    // Zero has no logarithm.
+    expect(range(0, 1000)).toEqual([0, 3]);
+  });
+
+  it('writes the ends of a range in the unit of the metric', () => {
+    expect(formatRangeBound(-4.232, false)).toBe('-4.23');
+    expect(formatRangeBound(2, true)).toBe('100');
+    expect(formatRangeBound(Math.log10(0.0035), true)).toBe('0.0035');
+  });
+
   it('falls back to a unit range when nothing has data', () => {
     const signed = resolveColorRange([residue({})], {
       scale: 'linear',
@@ -158,7 +186,7 @@ describe('resolveColorRange', () => {
       manual_min: null,
       manual_max: null,
     });
-    expect(signed).toEqual({ min: -1, max: 1, diverging: true, useAbs: false });
+    expect(signed).toEqual({ min: -1, max: 1, diverging: true, useAbs: false, log: false });
 
     const abs = resolveColorRange([], {
       scale: 'linear',
@@ -167,7 +195,7 @@ describe('resolveColorRange', () => {
       manual_min: null,
       manual_max: null,
     });
-    expect(abs).toEqual({ min: 0, max: 1, diverging: false, useAbs: true });
+    expect(abs).toEqual({ min: 0, max: 1, diverging: false, useAbs: true, log: false });
   });
 });
 
@@ -390,11 +418,24 @@ describe('magnitude helpers', () => {
 
 describe('normalizeValue', () => {
   it('clamps signed values into the resolved range', () => {
-    const range = { min: -4, max: 4, diverging: true, useAbs: false };
+    const range = { min: -4, max: 4, diverging: true, useAbs: false, log: false };
     expect(normalizeValue(-4, range)).toBe(0);
     expect(normalizeValue(4, range)).toBe(1);
     expect(normalizeValue(0, range)).toBeCloseTo(0.5, 6);
     expect(normalizeValue(-9, range)).toBe(0);
+  });
+
+  it('places values by the log of their magnitude on a log scale', () => {
+    // The range is in log10 units, so the value has to be too: comparing the
+    // raw value drew everything above the first decade in the last colour.
+    const spec = resolveColorSpec(
+      withValues([1, -10, 100]),
+      settings({ scale: 'log', transform: 'signed' })
+    );
+    expect(spec.normalized(1)).toBeCloseTo(0, 6);
+    expect(spec.normalized(-10)).toBeCloseTo(0.5, 6);
+    expect(spec.normalized(100)).toBeCloseTo(1, 6);
+    expect(spec.normalized(0)).toBe(0);
   });
 });
 
@@ -418,5 +459,31 @@ describe('residuesAboveThreshold', () => {
   it('highlights nothing without a threshold, and never a residue without a value', () => {
     expect(residuesAboveThreshold(residues, null, true)).toEqual([]);
     expect(residuesAboveThreshold(residues, -1, true).some(r => r.status !== 'ok')).toBe(false);
+  });
+});
+
+describe('tubeWidth', () => {
+  const widest = tubeWidth(1, 0, 'thin_grey');
+
+  it('draws residues without data as a thin trace by default', () => {
+    expect(tubeWidth(null, 0, 'thin_grey')).toBeLessThan(tubeWidth(0, 0, 'thin_grey') / 5);
+  });
+
+  it('draws nothing thinner than the minimum, with or without data', () => {
+    expect(tubeWidth(null, 0.5, 'thin_grey')).toBeCloseTo(widest / 2);
+    expect(tubeWidth(0, 0.5, 'thin_grey')).toBeCloseTo(widest / 2);
+  });
+
+  it('still separates low from high values and keeps the thickest part', () => {
+    expect(tubeWidth(0.2, 0.5, 'thin_grey')).toBeGreaterThan(tubeWidth(0.1, 0.5, 'thin_grey'));
+    expect(tubeWidth(1, 0.5, 'thin_grey')).toBeCloseTo(widest);
+  });
+
+  it('does not make data thinner for a small minimum', () => {
+    expect(tubeWidth(0, 0.05, 'thin_grey')).toBe(tubeWidth(0, 0, 'thin_grey'));
+  });
+
+  it('keeps hidden residues hidden', () => {
+    expect(tubeWidth(null, 0.5, 'hidden')).toBe(tubeWidth(null, 0, 'hidden'));
   });
 });
