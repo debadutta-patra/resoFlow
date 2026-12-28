@@ -140,6 +140,29 @@ describe('χ² landscape', () => {
     expect(props.layout.shapes[0]).toMatchObject({ x0: 0.001, x1: 0.1, y0: 20, y1: 2000 });
     expect(props.layout.xaxis.type).toBe('log');
   });
+
+  it('has a profile for each temperature of a single parameter', () => {
+    const kex = (qualifier: string, best: number) => ({
+      param: 'KEX_AB', fn: 'log' as const, qualifier, values: [100, 200, 400], low: 100, high: 400, count: 3, best, edge: null,
+    });
+    render(
+      <GridLandscape
+        stepName="STEP1"
+        grid={{
+          chisqr: 1, best: {}, pairs: [], axes: [kex('T->25.0C', 100), kex('T->35.0C', 400)],
+          profiles_1d: { 'KEX_AB, T->25.0C': { x: [100, 200, 400], chisqr: [1, 2, 3] }, 'KEX_AB, T->35.0C': { x: [100, 200, 400], chisqr: [6, 5, 4] } },
+        }}
+        axes={[{ id: '1', param: 'KEX_AB', fn: 'log', low: 50, high: 800, count: 5 }]}
+        loadSurface={vi.fn()}
+      />
+    );
+    const plot = () => plotProps.mock.calls.at(-1)![0] as { data: Array<{ y?: number[] }>; layout: { shapes: unknown[]; xaxis: { type: string } } };
+    expect(plot().data[0].y).toEqual([0, 1, 2]);
+    fireEvent.change(screen.getByLabelText('Axis'), { target: { value: '1' } });
+    expect(plot().data[0].y).toEqual([2, 1, 0]);
+    expect(plot().layout.shapes).toHaveLength(2);
+    expect(plot().layout.xaxis.type).toBe('log');
+  });
 });
 
 describe('Starting values menu', () => {

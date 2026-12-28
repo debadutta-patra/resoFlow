@@ -79,7 +79,7 @@ Downloads: **Download Replicates (.csv)**, **Download Archive (.npz)** and **Dow
 
 ## Grid landscape
 
-When a step ran a grid search, the χ² landscape shows the profiled χ² over each pair of grid axes, with the committed minimum. Choose the **Axis pair** to view. A landscape from a previous method is drawn dashed.
+When a step ran a grid search, the χ² landscape shows the profiled χ² over each pair of grid axes, with the committed minimum. Choose the **Axis pair** to view. If the experiments differ in temperature or concentration, each set of conditions has its own axes and landscape, such as `KEX_AB, T->25.0C`. A landscape from a previous method is drawn dashed.
 
 A minimum on the edge of the grid means the true minimum may lie outside the scanned range; the Methods tab warns about this.
 
