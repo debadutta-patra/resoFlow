@@ -13,6 +13,7 @@ import {
   phasesOf,
   processingProblems,
   samePhase,
+  sameProcessing,
   seriesAxis,
   setWindow,
   updateDim,
@@ -216,5 +217,18 @@ describe('lists', () => {
     expect(likelyList(lists, 'hetNOE')).toBe('');
     expect(likelyList([...lists, list('fq2list', 'fqlist')], 'CEST')).toBe('');
     expect(likelyList([list('fq3list', 'fqlist', false)], 'CEST')).toBe('');
+  });
+});
+
+describe('sameProcessing', () => {
+  it('compares values, not how they were written down', () => {
+    const form = processingForm();
+    const { x, ...rest } = form;
+    const { baseline, ...others } = x;
+    const answer = { z: null, ...rest, x: { baseline, ...others } };
+    expect(sameProcessing(form, answer)).toBe(true);
+    // A baseline correction with NMRPipe's own order is not the same as none.
+    expect(sameProcessing(form, { ...form, x: { ...x, baseline: null } })).toBe(false);
+    expect(sameProcessing(form, { ...form, y: { ...form.y, p0: '1' } })).toBe(false);
   });
 });

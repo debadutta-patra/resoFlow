@@ -1,0 +1,124 @@
+/**
+ * spex's window for processing, after nmrDraw: its form, the phasing row, Execute and Cancel
+ * beside the FIDs and the spectrum. Its jobs are resoFlow's (lib/spexProcessing.ts).
+ *
+ * It starts with the values given when it is mounted. A phase set with the sliders goes into
+ * its form at once. Loaded lazily, as the viewer.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { SpexViewer, createSpexStore, type SpexStore, type SpexViewerHandle } from '@spex/viewer';
+import { useTheme } from '../../context/ThemeContext';
+import {
+  hasSpectrum,
+  isActive,
+  isPhased,
+  sameProcessing,
+  type ProcessingForm,
+  type ProcessingRunDetail,
+} from '../../lib/processing';
+import {
+  FT_FILE,
+  HIDDEN_WHILE_PROCESSING,
+  ProcessingProvider,
+  type ProcessingHost,
+} from '../../lib/spexProcessing';
+import { FID_FILE } from '../../lib/spexProvider';
+import './SpexProcessing.css';
+
+interface Props extends ProcessingHost {
+  projectUuid: string;
+  run: ProcessingRunDetail;
+  form: ProcessingForm;
+}
+
+const shownFile = (store: SpexStore) => {
+  const { activeId, spectra } = store.getState();
+  return activeId ? spectra[activeId] : undefined;
+};
+
+export default function SpexProcessing({ projectUuid, run, form, process, cancel }: Props) {
+  const { theme } = useTheme();
+  const viewer = useRef<SpexViewerHandle>(null);
+  const [store] = useState(createSpexStore);
+  const host = useRef<ProcessingHost>({ process, cancel });
+  useEffect(() => {
+    host.current = { process, cancel };
+  });
+  const [isFormLoaded, setIsFormLoaded] = useState(false);
+  const [path, setPath] = useState<string | null>(null);
+  const [provider] = useState(
+    () =>
+      new ProcessingProvider(
+        projectUuid,
+        run.run_uuid,
+        {
+          process: (values) => host.current.process(values),
+          cancel: () => host.current.cancel(),
+        },
+        form,
+        hasSpectrum(run) && !!run.recipe.processing && sameProcessing(form, run.recipe.processing),
+        () => setIsFormLoaded(true),
+      ),
+  );
+
+  useEffect(() => {
+    void provider.follow(run);
+  }, [provider, run]);
+
+  /** Reads the spectrum again. Its header then has the phase, so the sliders go back to 0. */
+  const readAgain = useCallback(() => {
+    const before = shownFile(store);
+    const stop = store.subscribe(() => {
+      const now = shownFile(store);
+      if (now === before) return;
+      stop();
+      const { nmrdraw, actions } = store.getState();
+      if (now?.path === before?.path && isPhased(nmrdraw.phase)) {
+        actions.setPhase({ p0: 0, p1: 0, pivotPpm: null });
+      }
+    });
+    provider.spectrumChanged();
+    return stop;
+  }, [provider, store]);
+
+  // The panel takes its values when the FIDs are opened. The spectrum follows, then and after
+  // every run; without one there are only the FIDs.
+  const active = isActive(run);
+  const version = hasSpectrum(run) ? run.completed_at : null;
+  /** The result the viewer has read. */
+  const read = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isFormLoaded || active) return;
+    if (version === null) {
+      if (path === FT_FILE) viewer.current?.openFile(FID_FILE);
+    } else if (read.current !== version) {
+      if (path === FT_FILE) {
+        read.current = version;
+        return readAgain();
+      }
+      // Opened for the first time it is read anyway; later the viewer may still have old planes.
+      read.current ??= version;
+      viewer.current?.openFile(FT_FILE);
+    }
+  }, [isFormLoaded, active, version, path, readAgain]);
+
+  return (
+    <div
+      className="spex-processing h-full min-h-0"
+      data-busy={active && path === FT_FILE ? '' : undefined}
+    >
+      <SpexViewer
+        ref={viewer}
+        provider={provider}
+        store={store}
+        file={FID_FILE}
+        onFileChange={setPath}
+        workspaces={['nmrDraw']}
+        hiddenCommands={HIDDEN_WHILE_PROCESSING}
+        theme={theme}
+        documentTitle={false}
+        confirmUnload={false}
+      />
+    </div>
+  );
+}

@@ -238,8 +238,8 @@ graph TD
     app -.-> sview --> sui
     sui --> vspec & scol & sside & api
     sui -.-> molstar["molstar 5.x<br/>(lazy chunk)"]
-    app -.-> proc --> procui["components/processing/*<br/>forms · log · SpectrumPanel"] --> api
-    procui --> proclib["lib/processing · spexProvider"]
+    app -.-> proc --> procui["components/processing/*<br/>forms · log · SpectrumPanel · SpexProcessing"] --> api
+    procui --> proclib["lib/processing · spexProvider · spexProcessing"]
     procui -.-> spexv["@spex/viewer (vendored)<br/>(lazy chunk)"]
 ```
 
@@ -442,7 +442,9 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `components/processing/{ConvertStep,ProcessStep,RegisterForm}.tsx` | The three forms (values only, no script editing); `ConversionFields`/`ProcessingFields` draw them, `fields.tsx` holds the inputs | `lib/processing`, `api` | run page |
 | `components/processing/{NewRunDialog,BatchDialog}.tsx` | Start one run (optionally with another run's values) or several, one request each | `lib/processing`, `api` | runs page, run page |
 | `components/processing/SpectrumPanel.tsx` | `@spex/viewer` (vendored, lazy chunk): the spectrum or the FIDs, display and phasing only; a phase goes back into the form | `lib/spexProvider`, `lib/processing` | run page |
-| `lib/spexProvider.ts` | `RunSpectrumProvider`: the viewer's calls → `/viewer/api/v1` with resoFlow's login; jobs and file writes refused. The only file that knows spex's calls | `api`, `@spex/viewer` | `SpectrumPanel` |
+| `lib/spexProvider.ts` | `RunSpectrumProvider`: the viewer's calls → `/viewer/api/v1` with resoFlow's login; the server knows no jobs or file writes. Only this file and `spexProcessing.ts` know spex's calls | `api`, `@spex/viewer` | `SpectrumPanel`, `spexProcessing` |
+| `components/processing/SpexProcessing.tsx` | spex's own processing window (view `spex` of a run): its panel, phasing row and job log; script editing hidden in its CSS | `lib/spexProcessing`, `@spex/viewer` | run page |
+| `lib/spexProcessing.ts` | `ProcessingProvider`: the panel's "script" is the form's values; Execute → `POST …/process`, run status and log → job events; any other script text refused | `lib/spexProvider`, `api` | `SpexProcessing` |
 | `lib/viewSpec.ts` | `ViewSpec` types, `DEFAULT_VIEW_SPEC`, `normalizeViewSpec` (lenient), `settingsFromViewSpec`/`viewSpecFromSettings`, `setSection`, `cloneViewSpec`, `reconcileStructureFile`, `structureBasename` | `lib/structureViewer` | hook, components |
 | `lib/structureViewer.ts` | Types + the **single colour resolver**: `resolveTransform`, `resolveColorRange`, `resolveColorSpec`, `resolvePalette`, `resolveMagnitudeRange`, `buildBarSeries`, `statusColor`, `residuesAboveThreshold`, `typeMismatches` | — | every structure view, mirrors `exporters/colors.py` |
 | `lib/legend.ts` / `lib/sequenceTrack.ts` / `lib/structureExport.ts` | Legend layout+canvas drawing; track cells from the chain range; POST export helpers | `lib/structureViewer`, `api` | components |

@@ -57,10 +57,26 @@ To set the phase by hand:
 4. Below the viewer, choose **Use for X** or **Use for Y**. The complete phase goes into the form.
 5. Choose **Process again**.
 
-The sliders change only the slice. The spectrum changes when it is processed again, and you can repeat this as often as needed.
+The sliders change only the slice. The spectrum changes when it is processed again, and you can repeat this as often as needed. In [spex's window](#processing-in-spex) you can skip step 4: the sliders fill in the form there.
 
 !!! tip
     Negative peaks have the other colour. If every peak is negative, add 180° to **P0** of one dimension.
+
+### Processing in spex
+
+If you know nmrDraw, choose **Process in spex** above the result. It opens the window of [spex](https://github.com/debadutta-patra/spex) with its processing form, the FIDs or the spectrum, and the phasing row side by side. It starts with the values of the form in step 2.
+
+| In the window | What it does |
+| --- | --- |
+| **Execute Script** | Processes the data with the values on the left. When the job is done, the spectrum opens. |
+| **FID** and **FT** | Switch between the converted data and the spectrum. |
+| **Proc ▸ Phasing row** | Its sliders change **Phase** in the form at once, so you only choose **Execute Script** again. They go back to 0 after each run, because the new spectrum has the phase already. |
+| **Proc ▸ Cancel job** | Stops the job, as **Cancel** at the top of the page does. |
+| **Job log** | Shows what NMRPipe printed. |
+
+Both ways run the same jobs, and each run is recorded with its values. After **Execute Script** the form in step 2 has the values too. Choose **2. Process** to go back to it, for example for **Phase automatically**. Values you typed in spex but did not execute are lost when you leave the window; a look at **Log** or **Scripts** keeps them.
+
+The window makes its script from the form only. Editing scripts, macros, 1D trials and automatic phasing with NMRPipe are not available.
 
 ## 3. Add to project
 

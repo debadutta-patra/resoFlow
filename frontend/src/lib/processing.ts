@@ -426,6 +426,19 @@ export function processingProblems(form: ProcessingForm): Problems {
   return problems;
 }
 
+/** A value whatever the order of its keys; one that is not set is left out. */
+const canonical = (value: unknown): unknown =>
+  value !== null && typeof value === 'object'
+    ? Object.entries(value)
+        .filter(([, part]) => part !== null && part !== undefined)
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([key, part]) => [key, canonical(part)])
+    : value;
+
+/** Whether two forms process the data in the same way. */
+export const sameProcessing = (a: ProcessingForm, b: ProcessingForm): boolean =>
+  JSON.stringify(canonical([a.x, a.y])) === JSON.stringify(canonical([b.x, b.y]));
+
 // --- phasing ----------------------------------------------------------------------------
 
 export interface Phase {
