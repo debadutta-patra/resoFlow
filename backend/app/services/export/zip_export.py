@@ -377,8 +377,8 @@ def stream_analysis_zip(
         a_path, analysis_name, analysis_type, chemex_image_digest, fixed_timestamp=ts_iso
     )
 
-    # Derived kinetics
-    global_params, derived_dict = resolve_kinetics(resolver, use_samples=False)
+    # Derived kinetics, with the same errors as in the report
+    global_params, derived_dict = resolve_kinetics(resolver)
 
     pdf_bytes = _report_pdf(
         a_path,

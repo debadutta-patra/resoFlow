@@ -242,7 +242,7 @@ def test_derived_kinetics_have_the_errors_of_chemex(run, name, step):
     model = _model(run_dir)
     item = next(s for s in model.steps if s.step_name == step) if step else model
     constrained = parse_output_tree(str(run_dir / "Output")).steps[step or ""].parameters.constrained["GLOBAL"]
-    exported = resolve_kinetics(UncertaintyResolver(run_dir, step_name=step), use_samples=False)[1]
+    exported = resolve_kinetics(UncertaintyResolver(run_dir, step_name=step))[1]
     for derived in (item.derived_kinetics, exported):
         for rate, lifetime in (("kab", "tau_a"), ("kba", "tau_b")):
             expected = constrained[rate.upper()]
@@ -277,12 +277,14 @@ def test_derived_kinetics_without_recorded_correlations(run, evidence):
 
 
 @pytest.mark.parametrize("name, source", [("stat_fit", "RESAMPLED"), ("two_temperatures_grid", "GRID")])
-def test_the_recorded_correlation_is_not_used_with_other_errors(run, name, source):
+def test_the_recorded_correlation_is_not_used_with_other_errors(run, monkeypatch, name, source):
     run_dir = run(name)
+    # As if k_ex and p_B had samples of different methods, which cannot be combined
+    monkeypatch.setattr("app.services.reporting.model.kinetic_samples", lambda *args: None)
     if name == "two_temperatures_grid":
         names = [f"{p}, T->{t}.0C" for p in ("KEX_AB", "PB") for t in (25, 35)]
         _write_evidence(run_dir / "Output", [parameter_id(n) for n in names], lambda i, j: -0.9)
-    params, derived = resolve_kinetics(UncertaintyResolver(run_dir), use_samples=False)
+    params, derived = resolve_kinetics(UncertaintyResolver(run_dir))
     params = dict(params)
     for suffix in {name.removeprefix("kab") for name in derived if name.startswith("kab")}:
         kex, pb = params["kex_ab" + suffix], params["pb" + suffix]
