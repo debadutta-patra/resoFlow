@@ -76,7 +76,7 @@ Browser tabs that were open during the update still run the old version. Ask use
 
 ## 6. Disk reclaimed automatically
 
-`build.sh` tags every image with a git-describe version as well as `:latest`, and the multi-stage builds orphan their intermediate layers, so an update used to leave several gigabytes of superseded images behind. That cleanup now runs by itself, at each of the three points where images are replaced:
+`build.sh` tags every image with a git-describe version as well as `:latest`, and the multi-stage builds orphan their intermediate layers, so an update used to leave several gigabytes of superseded images behind. A build that changes nothing in an image reuses it and only adds a version tag. That cleanup now runs by itself, at each of the three points where images are replaced:
 
 | Step | What it sweeps |
 |---|---|
@@ -84,7 +84,7 @@ Browser tabs that were open during the update still run the old version. Ask use
 | `resoflow restart` | once the web interface answers — this is where the containers finally let go of the previous `:latest` |
 | `./deploy/install.sh` | after the health check passes |
 
-It is deliberately narrow. Only images this project built are candidates: `localhost/resoflow-*` version tags, and untagged layers carrying the `io.resoflow.managed` label. `:latest` is never removed, one superseded build per component is kept as a rollback point, and base images — postgres, redis, python, node, caddy — are never touched, since on an air-gapped workstation they cannot be pulled back. An image some container still references is skipped and reclaimed by the next sweep.
+It is deliberately narrow. Only images this project built are candidates: `localhost/resoflow-*` version tags, and untagged layers carrying the `io.resoflow.managed` label. `:latest` is never removed, one superseded build per component is kept as a rollback point, each image that stays keeps one version tag, and base images — postgres, redis, python, node, caddy — are never touched, since on an air-gapped workstation they cannot be pulled back. An image some container still references is skipped and reclaimed by the next sweep.
 
 To run it by hand, keep more history, or turn it off:
 

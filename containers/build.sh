@@ -175,7 +175,7 @@ echo "=========================================================="
 # on. Containers still holding the old `:latest` are skipped and reclaimed by
 # the cleanup that follows the restart.
 echo -e "\n--> Reclaiming disk from superseded images..."
-rf_image_cleanup --keep "${KEEP_IMAGES}" --podman "${PODMAN}" || true
+rf_image_cleanup --keep "${KEEP_IMAGES}" --current "${GIT_TAG}" --podman "${PODMAN}" || true
 
 echo ""
 "${PODMAN}" images "localhost/resoflow-*"
