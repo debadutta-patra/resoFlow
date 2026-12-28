@@ -1,0 +1,25 @@
+/*
+ * spex's processing panel without what resoFlow does not offer: writing and editing scripts
+ * (its form is all there is), their names and files, and other shapes of data. The page and
+ * the server refuse these as well.
+ */
+.spex-processing [data-testid='spex-proc-panel'] button[title^='Update Script'],
+.spex-processing [data-testid='spex-proc-panel'] button[title^='Edit Script'],
+.spex-processing [data-testid='spex-proc-panel'] [title^='Output:'],
+.spex-processing [data-testid='spex-proc-panel'] option[value^='Auto'],
+.spex-processing [data-testid='spex-proc-script'],
+.spex-processing [data-testid='spex-proc-special'],
+.spex-processing [data-testid='spex-left-panel'] [aria-label='Settings…'],
+.spex-processing [data-testid='spex-dock'] [title^='Macro Edit'],
+.spex-processing [data-testid='spex-dock'] [title^='Auto-Process 1D'],
+.spex-processing [data-testid='spex-phasing-row'] [aria-label='Auto (NMRPipe)'],
+.spex-processing [data-testid='spex-ps-text'],
+.spex-processing [data-testid='spex-ps-text'] ~ button:not([aria-label]) {
+  display: none !important;
+}
+
+/* The spectrum cannot be read while it is being made again. */
+.spex-processing[data-busy] [data-testid='spex-viewer'] {
+  opacity: 0.4;
+  pointer-events: none;
+}

@@ -16,3 +16,6 @@ To update it, in a clean checkout of spex at the new commit:
 3. Run `npm install ./vendor/spex-viewer-<version>-<commit>.tgz` in `frontend/`.
 4. Set `SPEX_COMMIT` in `containers/images.env`, then run the frontend tests and
    `backend/tests/test_processing_nmrpipe.py`.
+5. Open a run and choose **Process in spex**. `SpectrumPanel.css` and `SpexProcessing.css` hide the
+   script editor and other parts by test id and title, which may have changed. Execute, cancel and
+   phase once.

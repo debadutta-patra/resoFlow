@@ -96,7 +96,7 @@ None of these blocks the first resoFlow phases. Items 1 to 4 were raised in the 
 
 | Behaviour | Handling |
 | --- | --- |
-| Phasing sliders after a run (item 2 above) | Set them back to 0 when a run has finished and the new data is loaded (tested: the form stays at 120°). This uses the viewer's store, which is not a documented interface. |
+| Phasing sliders after a run (item 2 above) | Set them back to 0 when a run has finished and the new data is loaded (tested: the form keeps its phase over several runs). This uses the viewer's store, which is not a documented interface. |
 | spex asks "Replace fid.com?" when the folder holds a script that the open page did not write, which after a reload includes resoFlow's own | Let the provider answer that the file does not exist; resoFlow keeps the earlier scripts with the run |
 | The phasing row's **Apply to script** writes through spex and is refused | Answer that call in the provider, or leave it: the form already follows the sliders |
 | spex sorts planes by delay; 57 local sets have unordered lists, and resoFlow matches lists by position | Send 1…N as the delay list and keep the real list beside the spectrum |
@@ -187,8 +187,15 @@ Exit code 0 is not proof of a good spectrum: the wrong conversions found earlier
 The result side shows the spectrum in spex's viewer, the log, and the scripts (read-only).
 
 - **Phasing:** the viewer's sliders change only the slice. `formPhase` in `lib/processing.ts` turns them and the header's phase into the complete phase for the form, so spex's double count (§4) does not matter.
-- `lib/spexProvider.ts` holds the provider and is the only file that knows spex's calls. Jobs and file writes are refused there and do not exist on the server.
+- `lib/spexProvider.ts` holds the viewer's provider. Jobs and file writes do not exist on the server. Only this file and `lib/spexProcessing.ts` know spex's calls.
 - `components/processing/SpectrumPanel.css` hides spex's own processing panel, script dock and "Apply" button. spex has no switches for them yet.
+- **Process in spex** (added 2026-12-28) shows spex's own panel for users of nmrDraw. The forms above stay: they are where steps 1 and 3 and automatic phasing are, and what batches are set up from.
+  - `lib/spexProcessing.ts` (`ProcessingProvider`) lets the panel believe that it writes and runs `nmrproc.com`. Its "script" is the form's values as JSON, kept in the page. Execute sends the values to `POST …/process`, and the page's polling of the run and its log become the job's events. Text that did not come from the form cannot be written or run.
+  - Defaults come from the page's form, so the transform flags of §5.8 are kept.
+  - The panel takes values only when a FID is opened, so `SpexProcessing.tsx` opens the FIDs first and then the spectrum.
+  - After a run the sliders go back to 0, but only once the new header has been read. Before that, the reset would put the old phase into the form.
+  - spex accepts only a file series as the output of a pseudo-3D script. The provider answers for `ft/test%03d.ft2` with `spectrum.ft2`.
+  - `SpexProcessing.css` hides Update, Edit Script, Settings, Output, the Special section, the P0 preset Auto and the Script and 1D trial tabs, by test id and title. Check these when the viewer is updated.
 - The viewer is a lazy chunk, vendored in `frontend/vendor/` from the commit pinned in `containers/images.env`; `test_deploy_scripts.py` compares the two.
 - Not built: the overlay and strips workspaces.
 
@@ -247,7 +254,7 @@ Phase 1 can start now on spex `ae71444`. Only phase 3 needs the tag.
 | Shell text from a data set or client reaches a script | Fixed in spex; allowed fields, own paths and a regression test in resoFlow; container without network or capabilities |
 | Wrong spectrum that looks plausible | §5.5 checks, exact-match tests, the user sees the result before it is added |
 | A fault in spex's path checks exposes another user's files | One process per request, `view` only, one run folder as data root, route allow-list. For stricter separation, run it in a container. |
-| spex interfaces still changing (the conversion page was rebuilt within a day, no tag yet), and a provider of our own is not a documented use | Pin one version for package and server; keep spex types behind `services/processing/` and `lib/spexProvider.ts`; test the provider against the pinned package; ask spex for §4 item 3 |
+| spex interfaces still changing (the conversion page was rebuilt within a day, no tag yet), and a provider of our own is not a documented use | Pin one version for package and server; keep spex types behind `services/processing/`, `lib/spexProvider.ts` and `lib/spexProcessing.ts`; test the provider against the pinned package; ask spex for §4 item 3 |
 | NMRPipe version differences | Record the version with each run; repeat the exact-match tests on upgrade |
 | macOS | Containers there run Linux, so they need a Linux build of NMRPipe. Test before claiming support. |
 | Disk use | Delete staged and intermediate files after success |

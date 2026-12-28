@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AxisKey, Phase, ProcessingRunDetail } from '../lib/processing';
+import type { AxisKey, Phase, ProcessingForm, ProcessingRunDetail } from '../lib/processing';
+import type { ProcessingHost } from '../lib/spexProcessing';
 import { conversionForm, processingForm, runDetail } from '../lib/processing.fixtures';
 
 const server = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -22,6 +24,22 @@ vi.mock('../components/processing/SpectrumPanel', () => ({
       {onUsePhase && <button onClick={() => onUsePhase('y', { p0: -90, p1: 180 })}>Use</button>}
     </div>
   ),
+}));
+
+// spex's window: Execute with another phase, and what became of it.
+vi.mock('../components/processing/SpexProcessing', () => ({
+  default: function Spex({ run, form, process, cancel }: ProcessingHost & { run: ProcessingRunDetail; form: ProcessingForm }) {
+    const [start] = useState(form);
+    const [refusal, setRefusal] = useState('');
+    const next = { ...start, y: { ...start.y, p0: '12' } };
+    return (
+      <div data-testid="spex" data-status={run.status} data-p0={start.y.p0}>
+        <button onClick={() => process(next).catch((err: Error) => setRefusal(err.message))}>Execute</button>
+        <button onClick={() => void cancel()}>Cancel job</button>
+        <output>{refusal}</output>
+      </div>
+    );
+  },
 }));
 
 import ProcessingRunPage from './ProcessingRun';
@@ -65,6 +83,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
+  window.history.replaceState(null, '', '/');
 });
 
 const processed = (patch: Partial<ProcessingRunDetail> = {}) =>
@@ -203,6 +222,74 @@ describe('processing a run', () => {
     const script = await screen.findByLabelText('fid.com');
     expect(script.tagName).toBe('PRE');
     expect(script.closest('section')?.querySelector('input, textarea, [contenteditable]')).toBeNull();
+  });
+});
+
+describe("processing in spex's window", () => {
+  const spex = () => screen.getByTestId('spex');
+
+  it('runs its values as a job and keeps them in the form', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    run = processed();
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Process in spex' }));
+    expect(await screen.findByTestId('spex')).toBeTruthy();
+    // It has the page to itself; one viewer at a time.
+    expect(screen.queryByTestId('viewer')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Process again' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Execute' }));
+    await waitFor(() => expect(sent('/process')).toHaveLength(1));
+    expect(Object.keys(sent('/process')[0][1])).toEqual(['processing']);
+    expect(sent('/process')[0][1].processing.y.p0).toBe('12');
+    await waitFor(() => expect(spex().dataset.status).toBe('RUNNING'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel job' }));
+    await waitFor(() => expect(sent('/cancel')).toHaveLength(1));
+
+    run = { ...run, status: 'COMPLETED', completed_at: '2026-01-02T10:09:00' };
+    await act(() => vi.advanceTimersByTimeAsync(1600));
+    expect(spex().dataset.status).toBe('COMPLETED');
+    fireEvent.click(screen.getByRole('button', { name: '2. Process' }));
+    expect(screen.queryByTestId('spex')).toBeNull();
+    expect(field('Phase P0 (°)', 1).value).toBe('12');
+    // And back again with what the form has now.
+    fireEvent.change(field('Phase P0 (°)', 1), { target: { value: '13' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Process in spex' }));
+    expect((await screen.findByTestId('spex')).dataset.p0).toBe('13');
+  });
+
+  it('stays open behind the log, also from a link', async () => {
+    run = processed();
+    window.history.replaceState(null, '', '?view=spex');
+    open();
+    const before = await screen.findByTestId('spex');
+    fireEvent.click(screen.getByRole('button', { name: 'Log' }));
+    expect(await screen.findByLabelText('Log', { selector: 'pre' })).toBeTruthy();
+    expect(spex()).toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: 'Process in spex' }));
+    expect(spex()).toBe(before);
+    fireEvent.click(screen.getByRole('button', { name: '3. Add to project' }));
+    expect(screen.queryByTestId('spex')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add spectrum to project' })).toBeTruthy();
+  });
+
+  it('shows why the server refused the values', async () => {
+    run = processed();
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Process in spex' }));
+    server.post.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Execute' }));
+    expect(await screen.findAllByText('The processing could not be started.')).toHaveLength(2);
+  });
+
+  it('is offered once the data is converted and until the spectrum is added', async () => {
+    open();
+    const tab = (await screen.findByRole('button', { name: 'Process in spex' })) as HTMLButtonElement;
+    expect(tab.disabled).toBe(true);
+    cleanup();
+    run = processed({ stage: 'registered' });
+    open();
+    await screen.findByTestId('viewer');
+    expect(screen.queryByRole('button', { name: 'Process in spex' })).toBeNull();
   });
 });
 
