@@ -29,8 +29,8 @@ Every reported uncertainty carries a marker naming its source, in tables, report
 kAB, kBA, τA and τB are computed from kex and pB. Their errors are propagated:
 
 1. from resampled samples when they exist, by evaluating the quantity for each sample, which handles non-Gaussian distributions;
-2. otherwise from the full covariance of kex and pB, by first-order expansion;
-3. otherwise by independent quadrature, labelled as such because it ignores the correlation between kex and pB.
+2. otherwise from the full covariance of kex and pB, by first-order expansion, with the correlation that ChemEx 2026.9 records for the fit;
+3. otherwise by independent quadrature, labelled as such because it ignores the correlation between kex and pB. This is the case for fits made with older ChemEx versions, and when the errors of kex and pB come from a grid.
 
 ## Change in ChemEx 2026.9
 

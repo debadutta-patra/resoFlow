@@ -1,7 +1,7 @@
 {
   "analysis_name": "multi_step",
   "analysis_type": "CPMG",
-  "model_schema": 6,
+  "model_schema": 7,
   "analysis_dir": "multi_step",
   "results": {},
   "provenance": {
