@@ -602,7 +602,9 @@ def _extract_coupling_pairs(corr_mat: np.ndarray, labels: List[str], threshold: 
     return rows
 
 
-def _collect_fitted_params_from_model(model: ReportModel) -> List[Tuple[str, str, ResolvedParameter]]:
+def _collect_fitted_params_from_model(
+    model: Union[ReportModel, StepReportModel], analysis_type: str
+) -> List[Tuple[str, str, ResolvedParameter]]:
     """Collect active fitted parameters for covariance distribution curves and correlation matrix."""
     params_list: List[Tuple[str, str, ResolvedParameter]] = []
     for name, p in model.global_params:
@@ -610,11 +612,11 @@ def _collect_fitted_params_from_model(model: ReportModel) -> List[Tuple[str, str
         if symbol and p.value is not None and p.status in (*FITTED_STATUSES, ParameterStatus.DERIVED):
             params_list.append((_at(symbol, p.conditions), name, p))
 
-    if model.analysis_type in ("R1", "R2", "HETNOE"):
+    if analysis_type in ("R1", "R2", "HETNOE"):
         for r_rec in model.residues:
             d_name = r_rec.display_name
             if r_rec.rate and r_rec.rate.value is not None and r_rec.rate.status in FITTED_STATUSES:
-                r_lbl = f"R₁ ({d_name})" if model.analysis_type == "R1" else (f"R₂ ({d_name})" if model.analysis_type == "R2" else f"NOE ({d_name})")
+                r_lbl = f"R₁ ({d_name})" if analysis_type == "R1" else (f"R₂ ({d_name})" if analysis_type == "R2" else f"NOE ({d_name})")
                 params_list.append((r_lbl, f"rate_{d_name}", r_rec.rate))
             if r_rec.amplitude and r_rec.amplitude.value is not None and r_rec.amplitude.status in FITTED_STATUSES:
                 params_list.append((f"I₀ ({d_name})", f"amp_{d_name}", r_rec.amplitude))
@@ -669,11 +671,14 @@ def _build_covariance_corr_mat(
     return corr_mat
 
 
-def build_statistics_data(model: Union[ReportModel, StepReportModel]) -> Optional[Dict[str, Any]]:
+def build_statistics_data(
+    model: Union[ReportModel, StepReportModel], analysis_type: str
+) -> Optional[Dict[str, Any]]:
     """Render distributions (SVG) and correlation heatmap (300 dpi base64 PNG) for statistics.
 
     Accepts either the whole-report model or a single step of a multi-step fit; both
-    carry the resampled cache and the document-level residue exclusion list.
+    carry the resampled cache and the document-level residue exclusion list. A step does
+    not know the type of its analysis, so ``analysis_type`` is given separately.
     """
     # Case A: Resampled cache available
     if model.resampled:
@@ -748,12 +753,26 @@ def build_statistics_data(model: Union[ReportModel, StepReportModel]) -> Optiona
             }
 
     # Case B: Covariance analytical distributions
-    fitted_params = _collect_fitted_params_from_model(model)
+    fitted_params = _collect_fitted_params_from_model(model, analysis_type)
     if fitted_params:
         distributions = []
         for label, p_key, p_obj in fitted_params:
             dist_svg = figures.covariance_distribution_plot(label, p_obj)
             distributions.append({"name": label, "svg": dist_svg})
+
+        if isinstance(model, StepReportModel):
+            # The matrix below holds typical values for each kind of parameter, not
+            # correlations from the covariance of this fit, so a step does not show it.
+            return {
+                "is_resampled": False,
+                "is_covariance": True,
+                "methods": [{
+                    "name": "Covariance",
+                    "distributions": distributions,
+                    "corr_img": None,
+                    "couplings": [],
+                }],
+            }
 
         labels = [p[0] for p in fitted_params]
         corr_mat = _build_covariance_corr_mat(labels, [p.conditions for _, _, p in fitted_params])
@@ -1000,7 +1019,7 @@ def build_step_context(
     kinetic_data = build_kinetic_data(step)
     profile_curves = build_profile_curves(step.residues, analysis_type=model.analysis_type)
     detailed_residues = build_detailed_residues(step.residues, analysis_type=model.analysis_type)
-    statistics_data = build_statistics_data(step) if step.has_statistics else None
+    statistics_data = build_statistics_data(step, model.analysis_type) if step.has_statistics else None
     grid_1d_plots = build_grid_1d_data(step.grid_1d) if step.has_grid else None
 
     return {
@@ -1065,7 +1084,7 @@ def build_report_context(
                 sequence_rate_plot = figures.sequence_rate_plot(model.residues, analysis_type=model.analysis_type)
             profile_curves = build_profile_curves(model)
             detailed_residues = build_detailed_residues(model)
-            statistics_data = build_statistics_data(model)
+            statistics_data = build_statistics_data(model, model.analysis_type)
             grid_1d_plots = build_grid_1d_data(model)
 
         if shows_steps:

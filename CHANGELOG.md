@@ -71,6 +71,7 @@
 - Report: with Monte Carlo or bootstrap samples at several static fields, R<sub>2</sub> had the errors of another field, and an R<sub>1</sub> without samples of its own those of R<sub>2</sub>.
 - Inheriting parameters from a fit with several temperatures or concentrations took the values of the last one. You now choose the conditions. From a residue-specific fit (`2st_rs`), k<sub>ex</sub> and p<sub>B</sub> were those of the last residue; they are now the weighted mean of all residues.
 - Residue-specific k<sub>ex</sub> and p<sub>B</sub> fitted with a protein or ligand concentration were stored as the values of another parameter, such as Δω. Earlier results are corrected when the analysis is next opened.
+- The report of a fit with several steps could not be made if a step had error estimates from the covariance only, without Monte Carlo, bootstrap or MCMC samples. Such a step now shows the error distribution of each fitted parameter.
 - *Methods*: the icon of the residue search sat below its box.
 - CPMG results no longer warn about a single magnetic field while the setup is still loading.
 - The |Δω| seeds of *Inspect Dispersion* use the p<sub>B</sub> and k<sub>ex</sub> of the setup also when the step opens before the setup has loaded; until now they could keep the default values.
