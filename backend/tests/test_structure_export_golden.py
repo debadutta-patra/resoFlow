@@ -11,9 +11,13 @@ Regenerate with::
 
 from __future__ import annotations
 
+import json
+import math
 import os
+import re
 import shutil
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -118,16 +122,40 @@ def test_pymol_golden_abs_transform():
     assert text == expected
 
 
-def test_chimerax_golden():
-    files = get_exporter("chimerax").build(_export())
+@pytest.mark.parametrize(
+    ("options", "goldens"),
+    [
+        (
+            {},
+            {
+                "view.cxc": "view.cxc",
+                "dw_ab.defattr": "dw_ab.defattr",
+                "dw_ab_width.defattr": "dw_ab_width.defattr",
+            },
+        ),
+        (
+            {"palette": "viridis", "transform": "abs"},
+            {
+                "view.cxc": "view_abs.cxc",
+                "dw_ab.defattr": "dw_ab.defattr",
+                "dw_ab_color.defattr": "dw_ab_color.defattr",
+                "dw_ab_width.defattr": "dw_ab_width.defattr",
+            },
+        ),
+    ],
+    ids=["signed", "abs"],
+)
+def test_chimerax_golden(options, goldens):
+    files = get_exporter("chimerax").build(_export(**options))
+    assert set(files) == set(goldens)
 
-    for name in ("view.cxc", "dw_ab.defattr"):
+    for name, golden in goldens.items():
         text = _normalise(files[name].decode())
         if UPDATE:
             GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
-            (GOLDEN_DIR / name).write_text(text + "\n")
+            (GOLDEN_DIR / golden).write_text(text + "\n")
             continue
-        expected = _normalise((GOLDEN_DIR / name).read_text())
+        expected = _normalise((GOLDEN_DIR / golden).read_text())
         assert text == expected, f"{name} differs from the golden"
 
 
@@ -189,6 +217,225 @@ def test_csv_golden():
 
     expected = (GOLDEN_DIR / "dw_ab.csv").read_text()
     assert text == expected
+
+
+# --- PyMOL width --------------------------------------------------------------
+
+def _export_of(
+    values: dict[int, float | None],
+    transform: str = "signed",
+    palette: str = "blue_white_red",
+    **spec,
+) -> ResolvedExport:
+    """Residues of chain A with these values."""
+    from app.services.structure.view_spec import ViewSpec
+
+    export = _export(palette=palette)
+    export.spec = ViewSpec(**spec)
+    export.residues = [
+        ResolvedResidue(
+            f"{number}N", number, "A", "ALA", "A", number, number, None, "", "ALA",
+            value, None, "ok" if value is not None else "no_data", "N", "per_residue",
+        )
+        for number, value in values.items()
+    ]
+    export.color_range = resolve_color_range(
+        [v for v in values.values() if v is not None], transform, export.spec.color.scale
+    )
+    return export
+
+
+def _pml(values: dict[int, float | None], **options) -> str:
+    return get_exporter("pymol").build(_export_of(values, **options))["view.pml"].decode()
+
+
+def _cxc(values: dict[int, float | None], **options) -> dict[str, str]:
+    files = get_exporter("chimerax").build(_export_of(values, **options))
+    return {name: content.decode() for name, content in files.items()}
+
+
+def _attribute(files: dict[str, str], name: str) -> dict[int, float]:
+    """The numbers of one attribute file, by residue."""
+    return {
+        int(number): float(value)
+        for number, value in re.findall(r"^\t/A:(-?\d+)\t(\S+)$", files[name], re.MULTILINE)
+    }
+
+
+def _widths(script: str) -> dict[int, float]:
+    section = script.split("# ---- Tube width")[1]
+    return {
+        int(number.replace("\\", "")): float(width)
+        for number, width in re.findall(r'resi (\S+)", "b=([\d.]+)"', section)
+    }
+
+
+def test_pymol_width_follows_the_magnitude():
+    script = _pml({1: -6.0, 2: -3.0, 3: 0.0, 4: 3.0, 5: 6.0, 6: None})
+
+    # A value and its negative are equally wide, from 0.2 to 1.5.
+    assert _widths(script) == {1: 1.5, 2: 0.85, 3: 0.2, 4: 0.85, 5: 1.5}
+    # The colour is set from the signed value, before B is given to the width.
+    signed = script.index('resi 1", "b=-6.000000"')
+    assert signed < script.index("cmd.spectrum(") < script.index('resi 1", "b=1.500"')
+    # Residues without a value are thinner than any value.
+    assert 'cmd.alter("structure", "b=0.125")' in script
+
+
+def test_pymol_width_uses_the_log_scale_of_the_view():
+    script = _pml({1: 1.0, 2: 10.0, 3: 100.0}, color={"scale": "log"})
+
+    assert _widths(script) == {1: 0.2, 2: 0.85, 3: 1.5}
+
+
+@pytest.mark.parametrize(
+    "representation", [{"data_mode": "color_only"}, {"base": "surface"}]
+)
+def test_pymol_width_is_uniform_when_only_colour_shows_the_metric(representation):
+    script = _pml({1: -6.0, 2: 3.0}, representation=representation)
+
+    assert "putty" not in script
+    assert "partial_charge" not in script
+    assert "cmd.spectrum(" in script
+
+
+# --- Colour scale -------------------------------------------------------------
+
+#: A negative value between two positive ones, over two decades.
+_FOLDED = {1: 1.0, 2: -10.0, 3: 100.0, 4: None}
+
+_FOLDED_SCALES = pytest.mark.parametrize(
+    ("options", "colours", "limits"),
+    [
+        ({"transform": "abs"}, {1: 1.0, 2: 10.0, 3: 100.0}, (1.0, 100.0)),
+        # A log scale has no sign, whatever the transform.
+        ({"color": {"scale": "log"}}, {1: 0.0, 2: 1.0, 3: 2.0}, (0.0, 2.0)),
+    ],
+    ids=["abs", "log"],
+)
+
+
+@_FOLDED_SCALES
+def test_pymol_colours_by_the_scale_of_the_view(options, colours, limits):
+    for data_mode in ("width_and_color", "color_only"):
+        script = _pml(_FOLDED, representation={"data_mode": data_mode}, **options)
+        before_colour, after_colour = script.split("cmd.spectrum(")
+
+        written = re.findall(r'resi (\d+)", "b=(\S+)"', before_colour)
+        assert {int(n): float(v) for n, v in written} == colours
+        assert f"minimum={limits[0]:.6f}, maximum={limits[1]:.6f})" in after_colour
+        # The metric keeps its sign, and nothing writes over it.
+        assert 'resi 2", "partial_charge=-10.000000"' in before_colour
+        assert '"partial_charge=' not in after_colour
+
+
+@_FOLDED_SCALES
+def test_chimerax_colours_by_the_scale_of_the_view(options, colours, limits):
+    files = _cxc(_FOLDED, **options)
+
+    assert _attribute(files, "dw_ab_color.defattr") == colours
+    assert _attribute(files, "dw_ab.defattr") == {1: 1.0, 2: -10.0, 3: 100.0}
+    assert "color byattribute r:resoFlow_color " in files["view.cxc"]
+    assert f"range {limits[0]:.6f},{limits[1]:.6f} " in files["view.cxc"]
+
+
+def test_chimerax_width_follows_the_magnitude():
+    files = _cxc({1: -6.0, 2: -3.0, 3: 0.0, 4: 3.0, 5: 6.0, 6: None})
+
+    assert _attribute(files, "dw_ab_width.defattr") == {1: 1.5, 2: 0.85, 3: 0.2, 4: 0.85, 5: 1.5}
+    # Way points that keep the number: `min` and `max` would stretch it.
+    assert "cartoon byattribute r:resoFlow_width 0.2:0.2 1.5:1.5" in files["view.cxc"]
+    # A signed scale colours by the metric itself.
+    assert "color byattribute r:resoFlow_metric " in files["view.cxc"]
+    assert "dw_ab_color.defattr" not in files
+
+
+def test_chimerax_width_uses_the_log_scale_of_the_view():
+    files = _cxc({1: 1.0, 2: -10.0, 3: 100.0}, color={"scale": "log"})
+
+    assert _attribute(files, "dw_ab_width.defattr") == {1: 0.2, 2: 0.85, 3: 1.5}
+
+
+@pytest.mark.parametrize(
+    "representation", [{"data_mode": "color_only"}, {"base": "surface"}]
+)
+def test_chimerax_width_is_uniform_when_only_colour_shows_the_metric(representation):
+    files = _cxc({1: -6.0, 2: 3.0}, representation=representation)
+
+    assert "resoFlow_width" not in files["view.cxc"]
+    assert "dw_ab_width.defattr" not in files
+
+
+def test_every_attribute_file_holds_one_attribute_and_is_loaded():
+    files = _cxc(_FOLDED, transform="abs")
+    attribute_files = [name for name in files if name.endswith(".defattr")]
+
+    assert len(attribute_files) == 3
+    for name in attribute_files:
+        assert files[name].count("attribute: ") == 1
+        assert f'defattr "{name}"' in files["view.cxc"]
+
+
+def test_a_metric_without_negative_values_needs_no_second_number():
+    values = {1: 0.002, 2: 0.0035, 3: 0.0061}
+    script = _pml(values, transform="abs", representation={"data_mode": "color_only"})
+
+    assert "partial_charge" not in script
+    # Three decimals would move both ends of such a range.
+    assert "minimum=0.002000, maximum=0.006100)" in script
+    assert "dw_ab_color.defattr" not in _cxc(values, transform="abs")
+
+
+def test_a_manual_log_range_takes_the_logarithm_once():
+    def limits(low, high):
+        found = resolve_color_range([1.0, 10.0, 100.0], "abs", "log", "manual", low, high)
+        return (found.min, found.max)
+
+    # The automatic bound already is a logarithm.
+    assert limits(None, 1000) == pytest.approx((0, 3))
+    assert limits(0.1, None) == pytest.approx((-1, 2))
+    assert limits(0.1, 1000) == pytest.approx((-1, 3))
+    # Zero has no logarithm.
+    assert limits(0, 1000) == pytest.approx((0, 3))
+
+
+def test_legend_labels_are_in_the_unit_of_the_metric():
+    from app.services.structure.exporters.legend import legend_ticks
+
+    def labels(values, *scale):
+        return [text for _position, text in legend_ticks(resolve_color_range(values, *scale))]
+
+    assert labels([0.0035, 1000.0], "abs", "log") == ["0.0035", "log scale", "1000"]
+    assert labels([1.0, -4.232], "signed") == ["-4.23", "0.00", "4.23"]
+    assert labels([1.0, -4.232], "abs") == ["1.00", "4.23"]
+
+
+def test_pymol_selector_escapes_negative_numbers_and_blank_chains():
+    from app.services.structure.exporters.pymol import _selector
+
+    residue = replace(_residues()[0], auth_res_num=-5, chain=" ")
+    assert _selector(residue) == r"structure and chain '' and resi \\-5"
+
+
+# --- Minimum thickness --------------------------------------------------------
+
+def test_minimum_thickness_reaches_residues_with_and_without_a_value():
+    values = {1: -6.0, 2: 3.0, 3: 0.0, 4: None}
+    options = {"representation": {"min_width": 0.5}}
+
+    script = _pml(values, **options)
+    assert _widths(script) == {1: 1.5, 2: 1.125, 3: 0.75}
+    assert 'cmd.alter("structure", "b=0.750")' in script
+    files = _cxc(values, **options)
+    assert _attribute(files, "dw_ab_width.defattr") == {1: 1.5, 2: 1.125, 3: 0.75}
+    assert "0.2:0.2 1.5:1.5 noValueRadius 0.75" in files["view.cxc"]
+
+
+def test_minimum_thickness_leaves_hidden_residues_alone():
+    options = {"representation": {"min_width": 0.5}, "color": {"no_data_style": "hidden"}}
+
+    assert 'cmd.hide("cartoon", "polymer and q=0")' in _pml({1: 1.0, 2: None}, **options)
+    assert "noValueRadius" not in _cxc({1: 1.0, 2: None}, **options)["view.cxc"]
 
 
 # --- Smoke runs against the real programs (skipped when not installed) --------
@@ -282,6 +529,118 @@ def test_pymol_script_runs_without_errors(tmp_path):
     # -cq still exits 0 on script errors, so the log is the real assertion.
     problems = [line for line in output.splitlines() if "Error" in line or "Traceback" in line]
     assert not problems, "\n".join(problems[:10])
+
+
+def _helix_pdb(count: int) -> str:
+    """An ideal alpha helix of alanines, which PyMOL draws as one cartoon."""
+    # Radius, angle and height of each backbone atom within a residue.
+    backbone = {
+        "N": (1.55, -27.7, -0.87),
+        "CA": (2.29, 0.0, 0.0),
+        "C": (1.68, 26.0, 1.07),
+        "O": (2.04, 22.0, 2.28),
+    }
+    lines = []
+    for index in range(count):
+        for name, (radius, angle, height) in backbone.items():
+            phi = math.radians(100.0 * index + angle)
+            lines.append(
+                f"ATOM  {len(lines) + 1:5d}  {name:<3} ALA A{index + 1:4d}    "
+                f"{radius * math.cos(phi):8.3f}{radius * math.sin(phi):8.3f}"
+                f"{1.5 * index + height:8.3f}  1.00  0.00           {name[0]}"
+            )
+    return "\n".join([*lines, "END", ""])
+
+
+def _draw_in_pymol(tmp_path: Path, script: str) -> tuple[dict, list]:
+    """Run a script on the helix. Returns the CA atoms and the drawn vertices.
+
+    Per residue: x, y, z, colour, partial_charge.
+    """
+    (tmp_path / "9jmt.pdb").write_text(_helix_pdb(29))
+    script = script.replace("9jmt.cif", "9jmt.pdb")
+    # One statement per line. An identity view keeps the mesh in model space.
+    script += (
+        "rows = []\n"
+        "cmd.iterate_state(1, 'name CA', "
+        "'rows.append((int(resi), x, y, z, color, partial_charge))', "
+        "space={'rows': rows, 'int': int})\n"
+        "rows = [(*row[:4], cmd.get_color_tuple(row[4]), row[5]) for row in rows]\n"
+        "import json\n"
+        "open('atoms.json', 'w').write(json.dumps(rows))\n"
+        "cmd.set_view([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -200, 0, 0, 0, 100, 300, 0])\n"
+        "cmd.save('mesh.obj')\n"
+    )
+    (tmp_path / "view.pml").write_text(script)
+
+    run = subprocess.run(_pymol_argv(), cwd=tmp_path, capture_output=True, text=True, timeout=300)
+    assert (tmp_path / "mesh.obj").exists(), (run.stdout + run.stderr)[-2000:]
+
+    vertices = [
+        tuple(float(number) for number in line.split()[1:4])
+        for line in (tmp_path / "mesh.obj").read_text().splitlines()
+        if line.startswith("v ")
+    ]
+    atoms = {row[0]: row[1:] for row in json.loads((tmp_path / "atoms.json").read_text())}
+    return atoms, vertices
+
+
+@pytest.mark.skipif(_pymol_argv() is None, reason="PyMOL is not installed")
+def test_width_and_colour_drawn_in_pymol(tmp_path):
+    """Measure the tube PyMOL draws: a script can run cleanly and do nothing."""
+    values = {n: (n - 15) * 0.5 for n in range(3, 28)} | {1: None, 2: None, 28: None, 29: None}
+    atoms, vertices = _draw_in_pymol(tmp_path, _pml(values))
+    # The tube runs through the CA atoms, so the nearest vertex is one radius away.
+    radius = {
+        number: min(math.dist(atom[:3], vertex) for vertex in vertices)
+        for number, atom in atoms.items()
+    }
+
+    for number in range(3, 28):
+        expected = 0.4 * (0.2 + 1.3 * abs(values[number]) / 6.0)
+        assert radius[number] == pytest.approx(expected, abs=0.02), number
+        assert atoms[number][4] == pytest.approx(values[number], abs=1e-3)
+    assert radius[2] == pytest.approx(0.05, abs=0.01)
+
+    # The colour keeps the sign: blue below zero, red above, grey without a value.
+    red, _green, blue = atoms[3][3]
+    assert blue > red
+    red, _green, blue = atoms[27][3]
+    assert red > blue
+    assert len(set(atoms[2][3])) == 1
+
+
+@pytest.mark.skipif(_pymol_argv() is None, reason="PyMOL is not installed")
+@pytest.mark.parametrize("data_mode", ["width_and_color", "color_only"])
+@pytest.mark.parametrize(
+    ("options", "values"),
+    [
+        ({"transform": "abs"}, {n: (n - 15) * 0.5 for n in range(3, 28)}),
+        (
+            {"color": {"scale": "log"}},
+            {n: (-1) ** n * 10 ** ((n - 3) / 8) for n in range(3, 28)},
+        ),
+        # Every residue has the same |value|: the middle colour, as on screen.
+        ({"transform": "abs"}, {n: (-1) ** n * 4.2 for n in range(3, 28)}),
+    ],
+    ids=["abs", "log", "one-magnitude"],
+)
+def test_folded_colours_drawn_in_pymol(tmp_path, options, values, data_mode):
+    """|value| and log scales: every residue gets the colour it has on screen."""
+    from app.services.structure.exporters.colors import normalize_value
+    from app.services.structure.exporters.palettes import sample_hex
+
+    export = _export_of(
+        values, palette="viridis", representation={"data_mode": data_mode}, **options
+    )
+    script = get_exporter("pymol").build(export)["view.pml"].decode()
+    atoms, _vertices = _draw_in_pymol(tmp_path, script)
+
+    for number, value in values.items():
+        expected = sample_hex(export.palette, normalize_value(value, export.color_range))
+        rgb = [int(expected[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        assert atoms[number][3] == pytest.approx(rgb, abs=0.02), (number, value)
+        assert atoms[number][4] == pytest.approx(value, abs=1e-3)
 
 
 @pytest.mark.skipif(shutil.which("chimerax") is None, reason="ChimeraX is not installed")
