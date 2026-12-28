@@ -32,7 +32,6 @@ from .provenance import (
     DegreeOfFreedomAccounting,
 )
 from ..fitting.sdm_runner import NOE_THRESHOLD_UNSET
-from ..fitting.chemex_output.correlations import fitted_correlations
 from ..fitting.param_canonicalizer import (
     canonicalize,
     conditions_sort_key,
@@ -48,7 +47,7 @@ logger = logging.getLogger(__name__)
 #: (for example per-residue experiments written before they were serialized),
 #: and because ingest built the new bundle while the old model was still in
 #: place, the staleness could reproduce itself indefinitely.
-REPORT_MODEL_SCHEMA_VERSION = 6
+REPORT_MODEL_SCHEMA_VERSION = 7
 
 
 def natural_sort_key(s: str) -> list:
@@ -714,6 +713,25 @@ def kinetic_correlations(item: Any) -> list[dict[str, Any]]:
     return plots
 
 
+def _kinetic_covariance_r(
+    resolver: UncertaintyResolver, kex: ResolvedParameter, pb: ResolvedParameter, conditions: str
+) -> Optional[float]:
+    """The recorded correlation of k_ex and p_B at one set of conditions, or None.
+
+    It belongs to the errors from the covariance, not to those from a grid or from samples.
+    """
+    if not kex.source == pb.source == UncertaintySource.COVARIANCE:
+        return None
+    recorded = resolver.recorded_correlations
+    if recorded is None:
+        return None
+    keys = [canonicalize(name) for name in recorded["names"]]
+    kex_at, pb_at = (
+        [i for i, key in enumerate(keys) if key.matches(name, conditions=conditions)] for name in ("KEX_AB", "PB")
+    )
+    return recorded["matrix"][kex_at[0]][pb_at[0]] if len(kex_at) == len(pb_at) == 1 else None
+
+
 def resolve_kinetics(
     resolver: UncertaintyResolver,
     use_samples: bool = True,
@@ -742,6 +760,7 @@ def resolve_kinetics(
             pb_val=pb.value / 100.0 if (pb.value and in_percent) else pb.value,
             kex_sigma=kex.sigma,
             pb_sigma=(pb.sigma / 100.0 if pb.sigma else None) if in_percent else pb.sigma,
+            correlation_r=_kinetic_covariance_r(resolver, kex, pb, conditions),
             samples={"kex": samples[0], "pb": samples[1]} if samples else None,
         ).items():
             result.conditions = kex.conditions
@@ -753,14 +772,6 @@ def resolve_kinetics(
         if tauc.status != ParameterStatus.NOT_IN_MODEL:
             params.append((f"tauc_a, {conditions}" if conditions else "tauc_a", tauc))
     return params, derived
-
-
-def _recorded_correlations(resolver: UncertaintyResolver) -> Optional[dict[str, Any]]:
-    """The correlations that ChemEx recorded for the step of ``resolver``."""
-    step = resolver.primary_step
-    if step is None or step.parameters is None:
-        return None
-    return fitted_correlations(resolver.output_dir / step.name, step.parameters.fitted)
 
 
 def _build_residue_record(
@@ -1402,7 +1413,7 @@ def build_report_model(
                     grid_2d=s_resolver.grid_2d_cache,
                     ledger=s_ledger,
                     excluded_residues=list(excluded_residues) if excluded_residues else None,
-                    correlations=_recorded_correlations(s_resolver),
+                    correlations=s_resolver.recorded_correlations,
                 )
             )
 
@@ -1426,5 +1437,5 @@ def build_report_model(
         excluded_residues=list(excluded_residues) if excluded_residues else None,
         spectral_density=spectral_density,
         residue_review=load_residue_review(a_dir),
-        correlations=None if is_multi_step else _recorded_correlations(resolver),
+        correlations=None if is_multi_step else resolver.recorded_correlations,
     )

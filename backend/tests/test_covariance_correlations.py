@@ -1,4 +1,4 @@
-"""The correlations in a report are those that ChemEx recorded, and there are none without them."""
+"""The correlations in a report, and in its derived kinetics, are those that ChemEx recorded."""
 
 import json
 import shutil
@@ -8,14 +8,17 @@ import numpy as np
 import pytest
 from chemex.parameters.name import ParamName
 
+from app.services.export.zip_export import build_derived_kinetics_csv
+from app.services.fitting.chemex_output import parse_output_tree
 from app.services.fitting.chemex_output.correlations import fitted_correlations, full_name, parameter_id
 from app.services.reporting import figures
-from app.services.reporting.model import ReportModel, build_report_model
+from app.services.reporting.model import ReportModel, build_report_model, resolve_kinetics
 from app.services.reporting.render import (
     COVARIANCE_COUPLING_THRESHOLD,
     build_statistics_data,
     render_html,
 )
+from app.services.reporting.uncertainty import UncertaintyResolver, UncertaintySource
 from app.services.results_bundle.ingest import ingest_results
 
 TREES = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9"
@@ -228,3 +231,75 @@ def test_parameters_that_were_not_fitted_are_not_named(tmp_path):
     fitted = {"GLOBAL": {"KEX_AB": 1, "PB": 1}}
     assert fitted_correlations(tmp_path, fitted) == {"names": ["KEX_AB", "PB"], "matrix": [[1.0, 0.5], [0.5, 1.0]]}
     assert fitted_correlations(tmp_path, {"GLOBAL": {"PB": 1}}) is None
+
+
+# --- errors of k_AB, k_BA, tau_A and tau_B -----------------------------------
+
+
+@pytest.mark.parametrize("name, step", [("single_step", None), ("multi_step", "STEP1"), ("cest_grid_edge", "STEP2")])
+def test_derived_kinetics_have_the_errors_of_chemex(run, name, step):
+    run_dir = run(name)
+    model = _model(run_dir)
+    item = next(s for s in model.steps if s.step_name == step) if step else model
+    constrained = parse_output_tree(str(run_dir / "Output")).steps[step or ""].parameters.constrained["GLOBAL"]
+    exported = resolve_kinetics(UncertaintyResolver(run_dir, step_name=step), use_samples=False)[1]
+    for derived in (item.derived_kinetics, exported):
+        for rate, lifetime in (("kab", "tau_a"), ("kba", "tau_b")):
+            expected = constrained[rate.upper()]
+            assert derived[rate].value == pytest.approx(expected.value, rel=1e-5)
+            assert derived[rate].sigma == pytest.approx(expected.stderr, rel=1e-4)
+            assert derived[lifetime].sigma == pytest.approx(1000 * expected.stderr / expected.value**2, rel=1e-4)
+        for result in derived.values():
+            assert (result.propagation_method, result.source) == ("COVARIANCE", UncertaintySource.COVARIANCE)
+            assert -1 < result.correlation_r < 0
+    assert ",COVARIANCE," in build_derived_kinetics_csv(exported)
+
+
+def _check_independent(derived, kex, pb):
+    """The errors ignore the correlation, and say so."""
+    assert derived["kab"].sigma == pytest.approx(np.hypot(pb.value * kex.sigma, kex.value * pb.sigma) / 100)
+    for result in derived.values():
+        assert (result.propagation_method, result.correlation_r) == ("INDEPENDENT_QUADRATURE", None)
+
+
+@pytest.mark.parametrize("evidence", ["missing", "unavailable"])
+def test_derived_kinetics_without_recorded_correlations(run, evidence):
+    run_dir = run("single_step")
+    if evidence == "missing":
+        (run_dir / "Output" / EVIDENCE).unlink()
+    else:  # for this pair only
+        ids, _ = _evidence(run_dir / "Output")
+        pair = {ids.index("__KEX_AB"), ids.index("__PB")}
+        _write_evidence(run_dir / "Output", ids, lambda i, j: None if {i, j} == pair else 0.5)
+    model = _model(run_dir)
+    params = dict(model.global_params)
+    _check_independent(model.derived_kinetics, params["kex_ab"], params["pb"])
+
+
+@pytest.mark.parametrize("name, source", [("stat_fit", "RESAMPLED"), ("two_temperatures_grid", "GRID")])
+def test_the_recorded_correlation_is_not_used_with_other_errors(run, name, source):
+    run_dir = run(name)
+    if name == "two_temperatures_grid":
+        names = [f"{p}, T->{t}.0C" for p in ("KEX_AB", "PB") for t in (25, 35)]
+        _write_evidence(run_dir / "Output", [parameter_id(n) for n in names], lambda i, j: -0.9)
+    params, derived = resolve_kinetics(UncertaintyResolver(run_dir), use_samples=False)
+    params = dict(params)
+    for suffix in {name.removeprefix("kab") for name in derived if name.startswith("kab")}:
+        kex, pb = params["kex_ab" + suffix], params["pb" + suffix]
+        assert kex.source == pb.source == source
+        of_set = {key: derived[key + suffix] for key in ("kab", "kba", "tau_a", "tau_b")}
+        _check_independent(of_set, kex, pb)
+
+
+def test_each_temperature_has_its_own_correlation(run):
+    step_dir = run("grid_two_temperatures") / "Output" / "STEP2"
+    names = ["PB, T->35.0C", "KEX_AB, T->25.0C", "KEX_AB, T->35.0C", "PB, T->25.0C"]
+    recorded = {(0, 2): -0.8, (1, 3): -0.6}
+    _write_evidence(step_dir, [parameter_id(n) for n in names], lambda i, j: recorded.get((min(i, j), max(i, j)), 0.3))
+    params, derived = resolve_kinetics(UncertaintyResolver(step_dir.parents[1], step_name="STEP2"))
+    params = dict(params)
+    for suffix, r in ((", T->25.0C", -0.6), (", T->35.0C", -0.8)):
+        kex, pb, kab = params["kex_ab" + suffix], params["pb" + suffix], derived["kab" + suffix]
+        a, b = pb.value * kex.sigma / 100, kex.value * pb.sigma / 100
+        assert kab.correlation_r == r
+        assert kab.sigma == pytest.approx(np.sqrt(a**2 + b**2 + 2 * r * a * b))
