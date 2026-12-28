@@ -68,7 +68,11 @@ export interface ProcessingAxis {
   baseline: { ord: number | null } | null;
 }
 
-export type ProcessingForm = Record<'x' | 'y', ProcessingAxis> & { pseudo3d: true };
+export type ProcessingForm = Record<'x' | 'y', ProcessingAxis> & {
+  pseudo3d: true;
+  /** Options for NMRPipe's search, used while P0 of X is `Auto`. */
+  autophase?: Record<string, unknown> | null;
+};
 
 export interface SeriesList {
   file: string;
@@ -309,7 +313,7 @@ const canonical = (value: unknown): unknown =>
 
 /** Whether two forms process the data in the same way. */
 export const sameProcessing = (a: ProcessingForm, b: ProcessingForm): boolean =>
-  JSON.stringify(canonical([a.x, a.y])) === JSON.stringify(canonical([b.x, b.y]));
+  JSON.stringify(canonical([a.x, a.y, a.autophase])) === JSON.stringify(canonical([b.x, b.y, b.autophase]));
 
 // --- registration -----------------------------------------------------------------------
 

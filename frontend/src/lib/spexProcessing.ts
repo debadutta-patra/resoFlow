@@ -35,7 +35,7 @@ export interface ProcessingHost {
   cancel(): Promise<void>;
 }
 
-const toPanel = ({ x, y }: ProcessingForm): PanelForm =>
+const toPanel = ({ x, y, autophase }: ProcessingForm): PanelForm =>
   ({
     input: FID_FILE,
     output: FT_FILE,
@@ -44,20 +44,17 @@ const toPanel = ({ x, y }: ProcessingForm): PanelForm =>
     pseudo3d: true,
     exchangeYz: false,
     exchangeYa: false,
+    ...(autophase ? { autophase } : {}),
   }) as PanelForm;
 
 /** The panel's values as resoFlow's form; the server checks them once more. */
 function fromPanel(params: PanelForm): ProcessingForm {
-  if (params.x.p0 === 'Auto') {
-    throw new Error(
-      'X P0 "Auto" is not available here. Enter a number, or use Auto in the phasing row.',
-    );
-  }
   const other = params.z || params.a || params.xyPlane || params.extrap || params.resample;
   if (!params.y || !params.pseudo3d || params.exchangeYz || params.exchangeYa || other) {
     throw new Error('Only a series of planes can be processed here.');
   }
-  return { x: params.x, y: params.y, pseudo3d: true } as ProcessingForm;
+  const { x, y, autophase } = params;
+  return { x, y, pseudo3d: true, ...(autophase ? { autophase } : {}) } as ProcessingForm;
 }
 
 const refused = (what: string) => new Error(`${what} is not available here.`);

@@ -5,17 +5,21 @@ import type { SpexStore } from '@spex/viewer';
 import { processingForm, runDetail } from '../../lib/processing.fixtures';
 
 let store: SpexStore;
+let showFile: (path: string) => void;
+const onKey = vi.fn();
 // The viewer needs WebGL; its store, and where its panel's button is, are enough here.
 vi.mock('@spex/viewer', async (original) => ({
   ...(await original<typeof import('@spex/viewer')>()),
-  SpexViewer: (props: { store: SpexStore }) => {
-    store = props.store;
+  SpexViewer: (props: { store: SpexStore; onFileChange: (path: string) => void }) => {
+    ({ store, onFileChange: showFile } = props);
     return (
-      <aside data-testid="spex-left-panel">
-        <header>
-          <button aria-label="Collapse processing panel" />
-        </header>
-      </aside>
+      <main data-testid="spex-nmrdraw" ref={(plot) => plot?.addEventListener('keydown', onKey)}>
+        <aside data-testid="spex-left-panel">
+          <header>
+            <button aria-label="Collapse processing panel" />
+          </header>
+        </aside>
+      </main>
     );
   },
 }));
@@ -25,17 +29,18 @@ import SpexProcessing from './SpexProcessing';
 
 afterEach(cleanup);
 
+const window = (withPanel: boolean) => (
+  <SpexProcessing
+    projectUuid="p1"
+    run={runDetail({ stage: 'convert', status: 'COMPLETED' })}
+    form={processingForm()}
+    withPanel={withPanel}
+    process={vi.fn()}
+    cancel={vi.fn()}
+  />
+);
+
 it('folds the panel without letting spex close it, which would lose its values', () => {
-  const window = (withPanel: boolean) => (
-    <SpexProcessing
-      projectUuid="p1"
-      run={runDetail({ stage: 'convert', status: 'COMPLETED' })}
-      form={processingForm()}
-      withPanel={withPanel}
-      process={vi.fn()}
-      cancel={vi.fn()}
-    />
-  );
   const { container, rerender } = render(window(true));
   const shown = () => (container.firstChild as HTMLElement).dataset.panel;
   const press = () => act(() => store.getState().actions.setLayout({ leftPanel: { open: false } }));
@@ -51,4 +56,13 @@ it('folds the panel without letting spex close it, which would lose its values',
   press();
   expect(shown()).toBe('open');
   expect(screen.getByRole('button', { name: 'Collapse processing panel' })).toBeTruthy();
+});
+
+it('opens the phasing row once, with the first data', () => {
+  render(window(true));
+  expect(onKey).not.toHaveBeenCalled();
+  act(() => showFile('fid/test%03d.fid'));
+  act(() => showFile('ft/test%03d.ft2'));
+  expect(onKey).toHaveBeenCalledTimes(1);
+  expect(onKey.mock.calls[0][0].key).toBe('$');
 });

@@ -599,6 +599,269 @@
         "title": "AutoOffsetResponse",
         "type": "object"
       },
+      "AutoPhase": {
+        "additionalProperties": false,
+        "description": "Options of NMRPipe's ``basicAutoPhase.com``; one that is not set keeps its default.",
+        "properties": {
+          "aPlane": {
+            "title": "Aplane",
+            "type": "null"
+          },
+          "bdx": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bdx"
+          },
+          "bx1": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bx1"
+          },
+          "bxn": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bxn"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "ord": {
+            "default": 0,
+            "maximum": 20.0,
+            "minimum": -1.0,
+            "title": "Ord",
+            "type": "integer"
+          },
+          "p0First": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P0First"
+          },
+          "p0Last": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P0Last"
+          },
+          "p0Step": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P0Step"
+          },
+          "plane": {
+            "title": "Plane",
+            "type": "null"
+          },
+          "sx1": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sx1"
+          },
+          "sxn": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sxn"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window"
+          },
+          "x1": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "X1"
+          },
+          "xElb": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Xelb"
+          },
+          "xGlb": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Xglb"
+          },
+          "xn": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Xn"
+          },
+          "xz": {
+            "const": false,
+            "default": false,
+            "title": "Xz",
+            "type": "boolean"
+          },
+          "y1": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Y1"
+          },
+          "yElb": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yelb"
+          },
+          "yGlb": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yglb"
+          },
+          "yn": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "pattern": "^[A-Za-z0-9+\\-.% ]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yn"
+          }
+        },
+        "title": "AutoPhase",
+        "type": "object"
+      },
       "Baseline": {
         "additionalProperties": false,
         "properties": {
@@ -4189,15 +4452,21 @@
       },
       "ProcessingForm": {
         "additionalProperties": false,
-        "description": "spex's ``ProcParams`` for a pseudo-3D: two axes, one file per plane.",
+        "description": "spex's ``ProcParams`` for a pseudo-3D: two axes, one file per plane.\n\nWith ``Auto`` as P0 of X, NMRPipe looks for the phase when the script runs.",
         "properties": {
           "a": {
             "title": "A",
             "type": "null"
           },
           "autophase": {
-            "title": "Autophase",
-            "type": "null"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoPhase"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "exchangeYa": {
             "const": false,

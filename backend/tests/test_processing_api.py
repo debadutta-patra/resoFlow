@@ -81,6 +81,9 @@ class FakeSpex:
 
 def fake_script(stage, run_dir, run_uuid, task_id, log, should_stop):
     log.write(b"NMRPipe installation 1.2.3\nworking\n")
+    script = run_dir / "nmrproc.com"
+    if stage == "process" and "p0 Auto" in script.read_text():
+        log.write(b"Auto-Phase ...\n\nAuto-Phase xP0: -98.0\n\n")
     log.flush()
     if stage == "convert":
         for i in range(1, PLANES + 1):
@@ -405,6 +408,36 @@ def test_phases_found_include_those_already_applied(env):
     assert env.call("GET", f"/{run}")["recipe"]["processing"]["x"]["p0"] == "35.0"
     env.call("POST", f"/{run}/register", 201, name="x")
     env.call("POST", f"/{run}/find-phases", 409)
+
+
+def test_the_phase_nmrpipe_finds_is_kept_with_the_run(env, monkeypatch):
+    run = env.create()
+    env.convert(run)
+    env.work()
+    auto = {"x": {**PROCESSING["x"], "p0": "Auto"}, "autophase": {"mode": "rms"}}
+    env.process(run, **auto)
+    assert env.call("GET", f"/{run}")["recipe"]["auto_p0"] is None
+    env.work()
+    recipe = env.call("GET", f"/{run}")["recipe"]
+    assert (recipe["processing"]["x"]["p0"], recipe["auto_p0"]) == ("Auto", -98.0)
+    assert recipe["processing"]["autophase"]["mode"] == "rms"
+    assert json.loads((env.folder(run) / "recipe.json").read_text())["auto_p0"] == -98.0
+    applied = env.call("POST", f"/{run}/find-phases", 200)["x"]["p0"]
+
+    env.process(run, x={**PROCESSING["x"], "p0": "-98"})
+    env.work()
+    assert env.call("GET", f"/{run}")["recipe"]["auto_p0"] is None
+    assert env.call("POST", f"/{run}/find-phases", 200)["x"]["p0"] == pytest.approx(applied)
+
+    def silent(stage, run_dir, *args):
+        (run_dir / "nmrproc.com").write_text("")
+        return fake_script(stage, run_dir, *args)
+
+    monkeypatch.setattr(engine, "run_script", silent)
+    env.process(run, **auto)
+    env.work()
+    detail = env.call("GET", f"/{run}")
+    assert detail["status"] == "FAILED" and "did not find a phase" in detail["error_message"]
 
 
 def test_viewer_shows_the_fids_until_the_spectrum_is_added(env):

@@ -37,6 +37,9 @@ const PHASE_BOXES = ['P0 degrees', 'P1 degrees'];
 
 const FOLD_BUTTON = "[data-testid='spex-left-panel'] > header > button";
 
+/** The key for the phasing row in each of spex's keymaps. spex has no setting to start with it. */
+const PHASING_KEYS = { classic: '$', modern: 'p' };
+
 const shownFile = (store: SpexStore) => {
   const { activeId, spectra } = store.getState();
   return activeId ? spectra[activeId] : undefined;
@@ -97,6 +100,17 @@ export default function SpexProcessing({
     button?.setAttribute('aria-label', `${isFolded ? 'Expand' : 'Collapse'} processing panel`);
     button?.setAttribute('title', `${isFolded ? 'Show' : 'Fold'} the processing panel`);
   }, [isFolded]);
+
+  // The phasing row is there from the start. Closed by hand it stays closed.
+  const isPhasingShown = useRef(false);
+  useEffect(() => {
+    if (path === null || isPhasingShown.current) return;
+    isPhasingShown.current = true;
+    const key = PHASING_KEYS[store.getState().keymapMode];
+    root.current
+      ?.querySelector("[data-testid='spex-nmrdraw']")
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+  }, [store, path]);
 
   /** Reads the spectrum again. Its header then has the phase, so the sliders go back to 0. */
   const readAgain = useCallback(() => {

@@ -51,21 +51,30 @@ Choose **Execute Script**. When the job is done, the spectrum opens. Change the 
 | **FID** and **FT** | Switch between the converted data and the spectrum. |
 | **X axis** and **Y axis** | Solvent filter, window, zero filling, phase, region and baseline correction of the direct and the indirect dimension. |
 | **Linear Prediction** | Extends the indirect dimension before its Fourier transform. |
-| **Proc ▸ Phasing row** | Sliders for the phase, see below. |
+| Phasing row above the plot | Sliders and **Auto** for the phase, see below. **Proc ▸ Phasing row** hides and shows it. |
 | **Proc ▸ Cancel job** | Stops the job, as **Cancel** at the top of the page does. |
 | **Job log** | Shows what NMRPipe printed. |
 
 The button at the top of the form folds it to make room for the spectrum. Values you typed stay when you look at another step, the log or the scripts. They are saved with the run when you choose **Execute Script**. Converting the data again starts the form anew.
 
-The window makes its script from the form only. Editing scripts, macros, 1D trials and automatic phasing with NMRPipe are not available.
+The window makes its script from the form only. Editing scripts, macros and 1D trials are not available.
 
 ### Correcting the phase
 
-1. Choose **Proc ▸ Phasing row**.
-2. Choose **Auto**. It finds **P0** of the direct dimension in the spectrum on the screen.
-3. Switch the menu in the phasing row to **V-Axis** for the indirect dimension, and choose **Mouse ▸ 1D Vertical**. Click a peak and move **P0** until its slice looks right. Often it is 0°, 90°, -90° or 180°.
-4. Choose **Execute Script**.
-5. Switch back to **H-Axis** and choose **Auto** again. The result is better now that the indirect dimension is in phase, and only a few degrees should change. Execute once more.
+1. Choose **Auto** in the phasing row above the spectrum. It finds **P0** of the direct dimension in the spectrum on the screen.
+2. Switch the menu in the phasing row to **V-Axis** for the indirect dimension, and choose **Mouse ▸ 1D Vertical**. Click a peak and move **P0** until its slice looks right. Often it is 0°, 90°, -90° or 180°.
+3. Choose **Execute Script**.
+4. Switch back to **H-Axis** and choose **Auto** again. The result is better now that the indirect dimension is in phase, and only a few degrees should change. Execute once more.
+
+#### Letting NMRPipe find the phase
+
+The menu beside **Phase** under **X axis** also has **Auto**. With it, NMRPipe searches **P0** of the direct dimension every time the script runs, as in nmrDraw. Its settings appear in the form; empty fields keep the usual values.
+
+- NMRPipe uses the phase of the indirect dimension for its search. If you change that phase much, execute again with **Auto**: the result can differ by a few degrees.
+- After the run, the form shows the phase that was found. The run keeps it, and reports and archives name it.
+- Other experiments that take over these values get a search of their own.
+
+#### Setting the phase by hand
 
 To set the direct dimension by hand, choose **Mouse ▸ 1D Horizontal**, click a peak and move the sliders. **P1** is rarely needed.
 

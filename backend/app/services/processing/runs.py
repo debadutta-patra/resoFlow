@@ -289,8 +289,11 @@ def find_phases(run: models.ProcessingRun, ctx: PathAuthContext) -> Dict[str, Di
     phases = {}
     for key, turn in zip(("x", "y"), phasing.find_phases(plane)):
         axis = run.recipe["processing"][key]
+        p0 = axis["p0"]
+        if key == "x" and run.recipe.get("auto_p0") is not None:
+            p0 = run.recipe["auto_p0"]
         phases[key] = {
-            "p0": phasing.normalised(float(axis["p0"]) + turn),
+            "p0": phasing.normalised(float(p0) + turn),
             "p1": float(axis["p1"]),
         }
     return phases
@@ -341,6 +344,7 @@ def prepare_conversion(
         planes=form.planes,
         reuse=reuse.reusable_values(read, form, flags),
         processing=None,
+        auto_p0=None,
         scripts={"fid.com": script},
     )
     if form.ser_bytes < recorded:
@@ -367,6 +371,7 @@ def _set_processing(run: models.ProcessingRun, ctx: PathAuthContext, form: Proce
     _update_recipe(
         run,
         processing=form.model_dump(),
+        auto_p0=None,
         scripts={**run.recipe["scripts"], "nmrproc.com": script, "join.com": JOIN_SCRIPT},
     )
 

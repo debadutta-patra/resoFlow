@@ -172,6 +172,28 @@ def test_phases_found_put_the_spectrum_in_phase(real):
 
 
 @needs_image
+def test_nmrpipe_finds_the_phase_of_the_direct_axis(real):
+    """With the indirect axis in phase, its search and ours agree."""
+    run = real.create()
+    form = real.call("POST", f"/{run}/conversion-defaults", calibration="h2o")
+    real.call("POST", f"/{run}/convert", 202, conversion=form)
+    _finished(real, run)
+    form = real.call("GET", f"/{run}/processing-defaults", 200)
+    for _ in range(2):
+        real.call("POST", f"/{run}/process", 202, processing=form)
+        _finished(real, run)
+        found = real.call("POST", f"/{run}/find-phases", 200)
+        form["x"]["p0"], form["y"]["p0"] = (str(found[key]["p0"]) for key in ("x", "y"))
+    form["x"]["p0"] = "Auto"
+    form["autophase"] = {"mode": "sumNeg", "y1": "0%", "yn": "100%"}
+    real.call("POST", f"/{run}/process", 202, processing=form)
+    recipe = _finished(real, run)["recipe"]
+    turn = abs(recipe["auto_p0"] - found["x"]["p0"]) % 180
+    assert min(turn, 180 - turn) <= 8, (recipe["auto_p0"], found)
+    assert not list(real.folder(run).glob("tmp_*"))
+
+
+@needs_image
 def test_the_peak_does_not_depend_on_how_the_axis_was_recorded(real):
     """States-TPPI needs ``FT -alt`` and a mirrored axis ``-neg``; spex sets neither."""
 

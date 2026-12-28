@@ -18,4 +18,5 @@ To update it, in a clean checkout of spex at the new commit:
    `backend/tests/test_processing_nmrpipe.py`.
 5. Open a run at **2. Process**. `SpectrumPanel.css` and `SpexProcessing.css` hide the
    script editor and other parts by test id and title, which may have changed. Execute, cancel and
-   phase once, fold the panel, and look at the other steps and back.
+   phase once, with the phasing row (it must be open from the start: `PHASING_KEYS` in
+   `SpexProcessing.tsx` presses its key) and with **Auto** in the X phase menu, fold the panel, and look at the other steps and back.

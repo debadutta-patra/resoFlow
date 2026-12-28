@@ -81,6 +81,18 @@ describe("spex's processing panel", () => {
     expect(await spex.listJobs()).toEqual([]);
   });
 
+  it("hands over NMRPipe's Auto with its options, and the panel reads them back", async () => {
+    const spex = provider();
+    await execute(spex, (form) => {
+      form.x.p0 = 'Auto';
+      form.autophase = { ord: 0, xz: false, mode: 'rms' };
+    });
+    const sent = host.process.mock.calls[0][0];
+    expect(sent).toMatchObject({ x: { p0: 'Auto' }, autophase: { mode: 'rms' } });
+    const { text } = await spex.readComScript(SCRIPT);
+    expect(await spex.parseProcScript(text)).toMatchObject({ x: { p0: 'Auto' }, autophase: { mode: 'rms' } });
+  });
+
   it('cancels through the page, without the log of an earlier job', async () => {
     log = 'the stage before\n';
     const spex = provider();
@@ -117,9 +129,6 @@ describe("spex's processing panel", () => {
     const { params } = await spex.processingDefaults();
     await expect(spex.emitProcScript({ ...params, exchangeYz: true })).rejects.toThrow('series');
     await expect(spex.emitProcScript({ ...params, pseudo3d: false })).rejects.toThrow('series');
-    await expect(
-      spex.emitProcScript({ ...params, x: { ...params.x, p0: 'Auto' } }),
-    ).rejects.toThrow('Auto');
     expect(host.process).not.toHaveBeenCalled();
   });
 

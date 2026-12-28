@@ -27,10 +27,13 @@ from ...celery_app import celery_app
 from ..path_auth import PathAuthError, PathCapability, build_worker_auth_context, open_beneath
 from . import checks, engine, runs
 from .errors import ProcessingError
+from .recipe import ProcessingForm
 
 logger = logging.getLogger(__name__)
 
 _NMRPIPE_VERSION = re.compile(rb"^NMRPipe installation ([0-9.]+)$", re.MULTILINE)
+# What a script with ``-xP0 Auto`` prints before it processes the planes.
+_AUTO_P0 = re.compile(rb"^\s*Auto-Phase xP0: *(-?[0-9.]+)\s*$", re.MULTILINE)
 
 
 def _prepare_folder(stage: str, run_dir: Path, scripts: dict[str, str]) -> None:
@@ -120,8 +123,15 @@ def _run_stage(db, run: models.ProcessingRun, stage: str, task_id: str) -> None:
         warnings += checks.check_spectrum(run_dir / runs.SPECTRUM_FILE, planes)
         shutil.rmtree(run_dir / "ft", ignore_errors=True)
     with open_beneath(run_dir, log_path, "rb") as log:
-        version = _NMRPIPE_VERSION.search(log.read(4096))
+        printed = log.read(1024 * 1024)
+    version = _NMRPIPE_VERSION.search(printed)
     values = {"warnings": warnings}
+    if stage == "process" and ProcessingForm(**run.recipe["processing"]).x.is_auto_phased:
+        found = _AUTO_P0.search(printed)
+        if not found:
+            raise ProcessingError("NMRPipe did not find a phase. Enter P0 of X in degrees.")
+        # The form keeps "Auto", as the script does; this is the phase the spectrum has.
+        values["recipe"] = {**run.recipe, "auto_p0": float(found[1])}
     if version:
         values["nmrpipe_version"] = version[1].decode()
     # Set together with the conversion when both were asked for at once.

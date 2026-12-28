@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 from app import models
-from app.services.processing.records import spectra_processing
+from app.services.processing.records import _record, spectra_processing
 from app.services.results_bundle.artifacts import render_key
 from tests.processing_forms import CONVERSION, PROCESSING
 from tests.test_path_scoping_matrix import multi_user_env  # noqa: F401
@@ -91,6 +91,20 @@ def test_records_cover_what_resoflow_processed(env, analysis):  # noqa: F811
     # Without a list of its own, the analysis is asked for its spectra.
     (run_dir / "config.json").write_text("not json")
     assert _records(env, uuid, run_dir) == []
+
+
+def test_a_phase_found_by_nmrpipe_is_reported_as_a_number(env):  # noqa: F811
+    run = env.create()
+    env.convert(run)
+    env.work()
+    env.process(run, x={**PROCESSING["x"], "p0": "Auto"})
+    env.work()
+    spectrum = env.call("POST", f"/{run}/register", 201, name="Auto")
+    with env.session() as db:
+        record = _record(db.get(models.Spectrum, spectrum["id"]))
+    assert (record["x"]["p0"], record["x"]["p0_source"]) == ("-98.0", "nmrpipe")
+    assert record["y"]["p0_source"] == "form"
+    assert record["values"]["auto_p0"] == -98.0
 
 
 def test_spectral_density_mapping_reports_its_sources(env):  # noqa: F811
