@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 BUNDLE_SCHEMA_VERSION = 1
-PARSER_VERSION = "2026.9.2-p8"  # p8: with several sets of conditions, no value of a residue without them
+PARSER_VERSION = "2026.9.2-p9"  # p9: grid axes have the names of their parameters, with conditions and residue
 
 SQLITE_INIT_DDL = """
 PRAGMA journal_mode = DELETE;

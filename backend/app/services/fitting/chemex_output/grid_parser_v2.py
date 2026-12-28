@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from ..param_canonicalizer import unique_names
 from .models import (
     GridGroupInfo,
     GridPointModel,
@@ -76,9 +77,28 @@ def _clean_token_name(token: str) -> str:
     """Turn token filename stem e.g. 'kex_ab' or '[KEX_AB]' or '__KEX_AB' into uppercase clean name."""
     s = token.strip()
     if s.startswith("[") and s.endswith("]"):
-        s = s[1:-1].strip()
-    s = s.replace("__", "").strip()
-    return s.upper()
+        s = s[1:-1]
+    return s.strip("_ ").upper()
+
+
+def _token_key(token: str) -> str:
+    """Equal for a parameter in a file name ('kex_ab__25.0c') and in its id ('__KEX_AB__25_0C')."""
+    return re.sub(r"[^A-Z0-9]+", "_", token.upper()).strip("_")
+
+
+def _axis_names(summary_info: dict[str, Any]) -> dict[str, str]:
+    """The name ChemEx gives each grid axis, '[KEX_AB, T->25.0C]', by its _token_key.
+
+    File names and column headers have the conditions and the residue without saying what
+    they are, so that they cannot be turned back into the name of a parameter.
+    """
+    names: dict[str, str] = {}
+    for ax in summary_info.get("selected_axes", []):
+        name = str(ax.get("name") or ax.get("parameter_id") or "")
+        for token in (ax.get("parameter_id"), name):
+            if token:
+                names[_token_key(str(token))] = name
+    return names
 
 
 def load_v2_1d_profiles(
@@ -108,22 +128,20 @@ def load_v2_1d_profiles(
         return []
 
     summary_info = parse_v2_grid_summary(p)
-    selected_map: dict[str, float] = {}
-    name_map: dict[str, str] = {}
-    for ax in summary_info.get("selected_axes", []):
-        raw_name = str(ax.get("name") or ax.get("parameter_id") or "")
-        clean_k = _clean_token_name(raw_name)
-        if ax.get("value") is not None:
-            selected_map[clean_k] = float(ax["value"])
-            name_map[clean_k] = raw_name
+    name_map = _axis_names(summary_info)
+    selected_map: dict[str, float] = {
+        str(ax.get("name") or ax.get("parameter_id") or ""): float(ax["value"])
+        for ax in summary_info.get("selected_axes", [])
+        if ax.get("value") is not None
+    }
 
     profiles: list[dict[str, Any]] = []
     tsv_files = sorted(prof_1d_dir.glob("*.tsv"))
 
     for f in tsv_files:
         stem = f.stem
-        param_clean = _clean_token_name(stem)
-        display_name = name_map.get(param_clean, stem)
+        axis_name = name_map.get(_token_key(stem))
+        param_clean = _clean_token_name(axis_name or stem)
 
         if target_param:
             t_clean = _clean_token_name(target_param)
@@ -136,7 +154,7 @@ def load_v2_1d_profiles(
                 continue
             headers = [h.strip() for h in lines[0].split("\t")]
             param_col_name = headers[0] if headers else stem
-            display_name = name_map.get(param_clean, param_col_name)
+            display_name = axis_name or param_col_name
 
             x_vals: list[float] = []
             chi2_vals: list[float] = []
@@ -178,7 +196,7 @@ def load_v2_1d_profiles(
                 "min_val": best_x,
                 "min_x": best_x,
                 "min_chisqr": min_chi2,
-                "selected_val": selected_val if selected_val is not None else selected_map.get(param_clean),
+                "selected_val": selected_val if selected_val is not None else selected_map.get(display_name),
             })
         except Exception:
             pass
@@ -187,18 +205,28 @@ def load_v2_1d_profiles(
 
 
 def list_v2_2d_pairs(grid_dir: Path | str) -> list[tuple[str, str, Path]]:
-    """List available 2D parameter pairs in Grid/Profiles/2D/*.tsv."""
+    """List available 2D parameter pairs in Grid/Profiles/2D/*.tsv.
+
+    The names have their conditions only if these tell the axes of the grid apart.
+    """
     p = Path(grid_dir)
     prof_2d_dir = p / "Profiles" / "2D"
     if not prof_2d_dir.is_dir():
         return []
 
-    pairs: list[tuple[str, str, Path]] = []
+    name_map = _axis_names(parse_v2_grid_summary(p))
+    files: list[Path] = []
+    names: list[str] = []
     for f in sorted(prof_2d_dir.glob("*.tsv")):
-        if "__" in f.stem:
-            p1, p2 = f.stem.split("__", 1)
-            pairs.append((_clean_token_name(p1), _clean_token_name(p2), f))
-    return pairs
+        # The conditions of an axis are also set off by "__" in the file name
+        with f.open(encoding="utf-8") as lines:
+            headers = lines.readline().rstrip("\n").split("\t")
+        if len(headers) < 3:
+            continue
+        files.append(f)
+        names += [name_map.get(_token_key(h), _clean_token_name(h)) for h in headers[:2]]
+    unique = unique_names(names)
+    return list(zip(unique[::2], unique[1::2], files))
 
 
 def load_v2_2d_surface(
@@ -237,8 +265,9 @@ def load_v2_2d_surface(
         raise ValueError(f"Empty 2D grid profile in {target_file}")
 
     headers = [h.strip() for h in lines[0].split("\t")]
-    actual_x_name = headers[0] if len(headers) > 0 else target_p1
-    actual_y_name = headers[1] if len(headers) > 1 else target_p2
+    # A header is the name unless it has a residue or conditions
+    actual_x_name = headers[0] if headers[0].upper() == target_p1 else target_p1
+    actual_y_name = headers[1] if headers[1].upper() == target_p2 else target_p2
 
     x_list: list[float] = []
     y_list: list[float] = []
@@ -349,11 +378,10 @@ def parse_v2_grid_directory(
     summary_info = parse_v2_grid_summary(p)
     profiles_1d = load_v2_1d_profiles(p)
 
-    param_names = [_clean_token_name(prof["parameter"]) for prof in profiles_1d]
+    param_names = unique_names([prof["parameter"] for prof in profiles_1d])
     specs: dict[str, GridSpecModel] = {}
 
-    for prof in profiles_1d:
-        pname = _clean_token_name(prof["parameter"])
+    for pname, prof in zip(param_names, profiles_1d):
         x_vals = prof["values"]
         if x_vals:
             specs[pname] = GridSpecModel(
@@ -366,8 +394,7 @@ def parse_v2_grid_directory(
 
     # Extract best point from summary or profiles
     best_coords: dict[str, float] = {}
-    for prof in profiles_1d:
-        pname = _clean_token_name(prof["parameter"])
+    for pname, prof in zip(param_names, profiles_1d):
         if prof.get("selected_val") is not None:
             best_coords[pname] = prof["selected_val"]
         elif prof.get("min_val") is not None:
@@ -385,30 +412,24 @@ def parse_v2_grid_directory(
 
     # Parse points from 2D profile if available, else 1D
     points: list[GridPointModel] = []
-    prof_2d_dir = p / "Profiles" / "2D"
-    if prof_2d_dir.is_dir():
-        for tsv_f in sorted(prof_2d_dir.glob("*.tsv")):
+    if (p / "Profiles" / "2D").is_dir():
+        for p1, p2, tsv_f in list_v2_2d_pairs(p):
             lines = tsv_f.read_text(encoding="utf-8").splitlines()
             if len(lines) > 1:
-                headers = [_clean_token_name(h) for h in lines[0].split("\t")]
-                if len(headers) >= 3:
-                    p1 = headers[0]
-                    p2 = headers[1]
-                    for line in lines[1:]:
-                        parts = line.strip().split("\t")
-                        if len(parts) >= 3:
-                            try:
-                                v1 = float(parts[0])
-                                v2 = float(parts[1])
-                                c = float(parts[2])
-                                points.append(GridPointModel(values={p1: v1, p2: v2}, chisqr=c))
-                            except ValueError:
-                                continue
-                    break
+                for line in lines[1:]:
+                    parts = line.strip().split("\t")
+                    if len(parts) >= 3:
+                        try:
+                            v1 = float(parts[0])
+                            v2 = float(parts[1])
+                            c = float(parts[2])
+                            points.append(GridPointModel(values={p1: v1, p2: v2}, chisqr=c))
+                        except ValueError:
+                            continue
+                break
     elif profiles_1d:
-        for prof in profiles_1d:
-            pname = _clean_token_name(prof["parameter"])
-            for xv, cv in zip(prof["values"], prof["chisqr_values"]):
+        for pname, prof in zip(param_names, profiles_1d):
+            for xv, cv in zip(prof["values"], prof["chisqr"]):
                 points.append(GridPointModel(values={pname: xv}, chisqr=cv))
 
     grid_1d_pdf = p / "grid_1d.pdf"

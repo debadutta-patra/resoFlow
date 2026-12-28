@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from ..fitting.chemex_output import locate
+from ..fitting.param_canonicalizer import unique_names
 from ..fitting.chemex_output.grid_parser_v2 import (
     is_v2_grid_dir,
     list_v2_2d_pairs,
@@ -132,16 +133,14 @@ def _grid(step_name: str, output_dir: Path, method_axes: dict[str, dict[str, Any
     if not grid_dir or not is_v2_grid_dir(grid_dir):
         return None, {}
     summary = parse_v2_grid_summary(grid_dir)
-    selected = {_clean(a.get("name") or a.get("parameter_id") or ""): _f(a.get("value")) for a in summary.get("selected_axes", [])}
     profiles = load_v2_1d_profiles(grid_dir)
     axes: list[dict[str, Any]] = []
     profiles_1d: dict[str, dict[str, list]] = {}
-    for prof in profiles:
-        name = _clean(prof.get("parameter", ""))
+    for name, prof in zip(unique_names([p["parameter"] for p in profiles]), profiles):
         xs = [float(x) for x in prof.get("x", [])]
         values = sorted(set(xs))
-        best = selected.get(name, _f(prof.get("selected_val")) if prof.get("selected_val") is not None else _f(prof.get("min_x")))
-        snap = method_axes.get(name, {})
+        best = _f(prof["selected_val"] if prof.get("selected_val") is not None else prof.get("min_x"))
+        snap = method_axes.get(_clean(name), {})
         axes.append(
             {
                 "param": name,
@@ -158,13 +157,12 @@ def _grid(step_name: str, output_dir: Path, method_axes: dict[str, dict[str, Any
         profiles_1d[name] = {"x": xs, "chisqr": [float(c) for c in prof.get("chisqr", [])]}
     surfaces: dict[str, Any] = {}
     pairs: list[list[str]] = []
-    for p1, p2, _ in list_v2_2d_pairs(grid_dir):
+    for x, y, _ in list_v2_2d_pairs(grid_dir):
         try:
-            surf = load_v2_2d_surface(grid_dir, x_param=p1, y_param=p2)
+            surf = load_v2_2d_surface(grid_dir, x_param=x, y_param=y)
         except Exception as exc:
-            logger.warning("run overview: 2D surface %s/%s for %s: %s", p1, p2, step_name, exc)
+            logger.warning("run overview: 2D surface %s/%s for %s: %s", x, y, step_name, exc)
             continue
-        x, y = _clean(surf.get("x_param", p1)), _clean(surf.get("y_param", p2))
         pairs.append([x, y])
         mp = surf.get("min_point") or {}
         surfaces[f"{step_name}|{x}|{y}"] = {

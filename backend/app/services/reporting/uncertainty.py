@@ -476,9 +476,14 @@ class UncertaintyResolver:
             compute_2d_surface,
             compute_grid_minimum,
         )
+        from ..fitting.chemex_output.grid_parser_v2 import is_v2_grid_dir, load_v2_1d_profiles
 
         for gd in grid_candidates:
             try:
+                if is_v2_grid_dir(gd):
+                    for prof in load_v2_1d_profiles(gd):
+                        self._1d_grid_cache[canonicalize(prof["parameter"])] = prof
+                    continue
                 pnames, agg_data, _ = get_grid_data_for_group(gd, None)
                 if pnames and agg_data is not None:
                     profs = compute_1d_profiles(pnames, agg_data)
@@ -549,7 +554,8 @@ class UncertaintyResolver:
     ) -> Optional[Tuple[float, float, Optional[float], Optional[float]]]:
         """
         Calculate asymmetric 68% (Delta-chi2 = 1.00) and 95% (Delta-chi2 = 3.84) confidence intervals from 1D grid.
-        Returns (err_low_68, err_high_68, err_low_95, err_high_95).
+        Returns (err_low_68, err_high_68, err_low_95, err_high_95), or None if the grid does not
+        enclose the 68% interval, e.g. because its minimum is on an edge.
         """
         prof = None
         for c_key, p in self._1d_grid_cache.items():
@@ -560,8 +566,21 @@ class UncertaintyResolver:
         if not prof or not prof.get("x") or not prof.get("delta_chisqr"):
             return None
 
+        # ChemEx 2026.9 keeps the grid point it selected as the value of the step. A later step
+        # that fits the parameter again has another value, to which the profile does not apply.
+        # The value is read from a file with six digits, the grid point is exact.
+        selected = prof.get("selected_val")
+        if selected is not None:
+            if not math.isclose(best_val, selected, rel_tol=1e-5):
+                return None
+            best_val = selected
+
         x_arr = np.array(prof["x"], dtype=np.float64)
         dchi_arr = np.array(prof["delta_chisqr"], dtype=np.float64)
+        finite = np.isfinite(x_arr) & np.isfinite(dchi_arr)
+        # The root is linear on both sides of a quadratic minimum. Between the points of a coarse
+        # grid, a straight line through delta-chi2 itself gives errors that are far too small.
+        x_arr, root_arr = x_arr[finite], np.sqrt(dchi_arr[finite])
 
         if len(x_arr) < 3:
             return None
@@ -569,6 +588,7 @@ class UncertaintyResolver:
         # Find crossings for delta_chi2 = 1.00 and 3.84
         def find_crossings(threshold: float) -> Tuple[Optional[float], Optional[float]]:
             # Left side (x < best_val)
+            threshold = math.sqrt(threshold)
             left_mask = x_arr <= best_val
             right_mask = x_arr >= best_val
 
@@ -577,7 +597,7 @@ class UncertaintyResolver:
 
             if np.any(left_mask):
                 x_sub = x_arr[left_mask]
-                d_sub = dchi_arr[left_mask]
+                d_sub = root_arr[left_mask]
                 # Find interpolation crossing where d_sub crosses threshold
                 for i in range(len(x_sub) - 1):
                     if (d_sub[i] - threshold) * (d_sub[i + 1] - threshold) <= 0:
@@ -589,7 +609,7 @@ class UncertaintyResolver:
 
             if np.any(right_mask):
                 x_sub = x_arr[right_mask]
-                d_sub = dchi_arr[right_mask]
+                d_sub = root_arr[right_mask]
                 for i in range(len(x_sub) - 1):
                     if (d_sub[i] - threshold) * (d_sub[i + 1] - threshold) <= 0:
                         denom = (d_sub[i + 1] - d_sub[i])
@@ -603,14 +623,14 @@ class UncertaintyResolver:
         x_l_68, x_r_68 = find_crossings(1.00)
         x_l_95, x_r_95 = find_crossings(3.84)
 
-        if x_l_68 is not None or x_r_68 is not None:
-            err_low_68 = float(best_val - x_l_68) if x_l_68 is not None else float(x_arr[-1] - x_arr[0])
-            err_high_68 = float(x_r_68 - best_val) if x_r_68 is not None else float(x_arr[-1] - x_arr[0])
-            err_low_95 = float(best_val - x_l_95) if x_l_95 is not None else None
-            err_high_95 = float(x_r_95 - best_val) if x_r_95 is not None else None
-            return err_low_68, err_high_68, err_low_95, err_high_95
-
-        return None
+        if x_l_68 is None or x_r_68 is None:
+            return None
+        return (
+            float(best_val - x_l_68),
+            float(x_r_68 - best_val),
+            float(best_val - x_l_95) if x_l_95 is not None else None,
+            float(x_r_95 - best_val) if x_r_95 is not None else None,
+        )
 
     def _resolve_resampled_uncertainty(
         self,
