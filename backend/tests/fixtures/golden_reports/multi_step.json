@@ -1,7 +1,7 @@
 {
   "analysis_name": "multi_step",
   "analysis_type": "CPMG",
-  "model_schema": 5,
+  "model_schema": 6,
   "analysis_dir": "multi_step",
   "results": {},
   "provenance": {
@@ -1457,7 +1457,8 @@
         "RESAMPLED": 0,
         "COVARIANCE": 6,
         "NONE": 2
-      }
+      },
+      "correlations": null
     },
     {
       "step_name": "STEP2",
@@ -2741,7 +2742,9 @@
         "RESAMPLED": 0,
         "COVARIANCE": 8,
         "NONE": 6
-      }
+      },
+      "correlations": null
     }
-  ]
+  ],
+  "correlations": null
 }

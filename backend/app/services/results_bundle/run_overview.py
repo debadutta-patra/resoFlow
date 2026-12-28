@@ -29,6 +29,7 @@ from typing import Any, Optional
 
 from ..fitting.chemex_output import locate
 from ..fitting.spin_system import SpinSystemKey
+from ..fitting.chemex_output.correlations import read_covariance_correlations
 from ..fitting.chemex_output.grid_parser_v2 import (
     is_v2_grid_dir,
     list_v2_2d_pairs,
@@ -274,34 +275,17 @@ def _mcmc(step: Any, output_dir: Path, step_name: str) -> Optional[dict[str, Any
     }
 
 
-def _hex_or_float(v: Any) -> Optional[float]:
-    if isinstance(v, dict) and "binary64" in v:
-        try:
-            return float.fromhex(v["binary64"])
-        except (TypeError, ValueError):
-            return None
-    return _f(v)
-
-
 def _covariance_correlations(output_dir: Path, step_name: str) -> list[dict[str, Any]]:
-    path = (output_dir / step_name if step_name else output_dir) / "Statistics" / "Covariance" / "evidence.json"
-    if not path.is_file():
+    recorded = read_covariance_correlations(output_dir / step_name if step_name else output_dir)
+    if recorded is None:
         return []
-    try:
-        corr = json.loads(path.read_text(encoding="utf-8")).get("correlations") or {}
-    except Exception:
-        return []
-    ids = corr.get("output_ids") or []
-    out: list[dict[str, Any]] = []
-    for i, row in enumerate(corr.get("entries") or []):
-        for j in range(i + 1, min(len(row), len(ids))):
-            cell = row[j] or {}
-            if cell.get("outcome") != "AVAILABLE":
-                continue
-            rho = _hex_or_float(cell.get("value"))
-            if rho is not None and abs(rho) >= CORRELATION_FLOOR:
-                out.append({"a": ids[i], "b": ids[j], "rho": rho, "method": "Covariance"})
-    return out
+    ids, matrix = recorded
+    return [
+        {"a": ids[i], "b": ids[j], "rho": rho, "method": "Covariance"}
+        for i, row in enumerate(matrix)
+        for j, rho in enumerate(row)
+        if j > i and rho is not None and abs(rho) >= CORRELATION_FLOOR
+    ]
 
 
 def _sampled_correlations(step: Any) -> list[dict[str, Any]]:

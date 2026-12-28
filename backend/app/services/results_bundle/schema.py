@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 BUNDLE_SCHEMA_VERSION = 1
-PARSER_VERSION = "2026.9.2-p10"  # p10: grid axes and values with several sets of conditions, grid errors of ChemEx 2026.9
+PARSER_VERSION = "2026.9.2-p11"  # p11: the report model has the correlations that ChemEx recorded
 
 SQLITE_INIT_DDL = """
 PRAGMA journal_mode = DELETE;

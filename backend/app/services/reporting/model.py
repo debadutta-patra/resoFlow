@@ -32,6 +32,7 @@ from .provenance import (
     DegreeOfFreedomAccounting,
 )
 from ..fitting.sdm_runner import NOE_THRESHOLD_UNSET
+from ..fitting.chemex_output.correlations import fitted_correlations
 from ..fitting.param_canonicalizer import (
     canonicalize,
     conditions_sort_key,
@@ -47,7 +48,7 @@ logger = logging.getLogger(__name__)
 #: (for example per-residue experiments written before they were serialized),
 #: and because ingest built the new bundle while the old model was still in
 #: place, the staleness could reproduce itself indefinitely.
-REPORT_MODEL_SCHEMA_VERSION = 5
+REPORT_MODEL_SCHEMA_VERSION = 6
 
 
 def natural_sort_key(s: str) -> list:
@@ -754,6 +755,14 @@ def resolve_kinetics(
     return params, derived
 
 
+def _recorded_correlations(resolver: UncertaintyResolver) -> Optional[dict[str, Any]]:
+    """The correlations that ChemEx recorded for the step of ``resolver``."""
+    step = resolver.primary_step
+    if step is None or step.parameters is None:
+        return None
+    return fitted_correlations(resolver.output_dir / step.name, step.parameters.fitted)
+
+
 def _build_residue_record(
     resolver: UncertaintyResolver,
     raw_key: str,
@@ -829,6 +838,8 @@ class StepReportModel:
     grid_2d: Optional[Any] = None
     ledger: dict[str, int] = field(default_factory=dict)
     excluded_residues: Optional[list[str]] = None
+    #: As ReportModel.correlations
+    correlations: Optional[dict[str, Any]] = None
 
     def to_dict(self, include_samples: bool = True) -> dict[str, Any]:
         return {
@@ -847,6 +858,7 @@ class StepReportModel:
             "resampled": resampled_to_dict(self.resampled, include_samples),
             "grid_1d": grid_1d_to_dict(self.grid_1d),
             "ledger": dict(self.ledger),
+            "correlations": self.correlations,
             **({"excluded_residues": list(self.excluded_residues)}
                if self.excluded_residues is not None else {}),
         }
@@ -886,6 +898,7 @@ class StepReportModel:
             grid_2d=d.get("grid_2d"),
             ledger=d.get("ledger", {}),
             excluded_residues=d.get("excluded_residues"),
+            correlations=d.get("correlations"),
         )
 
 
@@ -911,6 +924,9 @@ class ReportModel:
     excluded_residues: Optional[list[str]] = None
     spectral_density: Optional[Dict[str, Any]] = None
     residue_review: Optional[list[dict[str, Any]]] = None
+    #: {"names": [...], "matrix": [[...]]} as ChemEx recorded them from the covariance of the fit,
+    #: or None. Those of a fit with several steps are in its steps.
+    correlations: Optional[dict[str, Any]] = None
 
     def to_dict(self, include_samples: bool = True) -> dict[str, Any]:
         """Convert model to plain JSON-serializable types for API and golden tests.
@@ -933,6 +949,7 @@ class ReportModel:
             "resampled": resampled_to_dict(self.resampled, include_samples),
             "grid_1d": grid_1d_to_dict(self.grid_1d),
             "ledger": dict(self.ledger),
+            "correlations": self.correlations,
         }
         if self.excluded_residues is not None:
             d["excluded_residues"] = list(self.excluded_residues)
@@ -986,6 +1003,7 @@ class ReportModel:
             excluded_residues=d.get("excluded_residues"),
             spectral_density=d.get("spectral_density"),
             residue_review=d.get("residue_review"),
+            correlations=d.get("correlations"),
         )
 
 
@@ -1384,6 +1402,7 @@ def build_report_model(
                     grid_2d=s_resolver.grid_2d_cache,
                     ledger=s_ledger,
                     excluded_residues=list(excluded_residues) if excluded_residues else None,
+                    correlations=_recorded_correlations(s_resolver),
                 )
             )
 
@@ -1407,4 +1426,5 @@ def build_report_model(
         excluded_residues=list(excluded_residues) if excluded_residues else None,
         spectral_density=spectral_density,
         residue_review=load_residue_review(a_dir),
+        correlations=None if is_multi_step else _recorded_correlations(resolver),
     )

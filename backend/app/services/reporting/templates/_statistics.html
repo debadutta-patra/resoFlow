@@ -28,7 +28,7 @@
         <img src="{{ sm.corr_img }}" alt="{{ sm.name }} Correlation Matrix">
       </div>
 
-      <h3>Significant Parameter Couplings &amp; Trade-Offs ({% if statistics_data.is_resampled %}|r| &ge; 0.40{% else %}|r| &ge; 0.25{% endif %})</h3>
+      <h3>Significant Parameter Couplings &amp; Trade-Offs ({{ sm.couplings_listed }})</h3>
       <table>
         <thead>
           <tr>

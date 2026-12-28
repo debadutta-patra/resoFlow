@@ -19,6 +19,7 @@ The PDF report for an exchange analysis includes:
 - fitted parameters per step, with the source of each uncertainty marked;
 - derived kinetics with their propagation method;
 - statistics, grid scans and spectral density pages where they exist;
+- the correlations of the fitted parameters, from the samples or, without any, as ChemEx recorded them from the covariance of the fit. ChemEx before 2026.9 recorded none, so such fits have no correlation matrix;
 - residue review notes and flags from Pick CEST and Inspect Dispersion;
 - provenance: ChemEx version, command, dates, seeds and the resoFlow commit;
 - for spectra [processed from raw data](raw-data-processing.md) in resoFlow: source of the carrier positions, phases, windows, the NMRPipe version and its citation. A warning appears if the spectra do not all take their carriers from the same source.

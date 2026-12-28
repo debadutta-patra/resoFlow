@@ -1,5 +1,5 @@
 {
-  "model_schema": 5,
+  "model_schema": 6,
   "analysis_name": "stat_fit",
   "analysis_type": "CPMG",
   "analysis_dir": "stat_fit",
@@ -1441,5 +1441,6 @@
     "RESAMPLED": 4,
     "COVARIANCE": 2,
     "NONE": 2
-  }
+  },
+  "correlations": null
 }

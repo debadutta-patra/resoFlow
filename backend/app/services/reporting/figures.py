@@ -603,6 +603,9 @@ def _draw_correlation_matrix(
     for r_i in range(n_p):
         for c_i in range(n_p):
             val = corr_mat[r_i, c_i]
+            if not np.isfinite(val):  # ChemEx could not work it out
+                ax.text(c_i, r_i, "–", ha="center", va="center", color="black", fontsize=8.0)
+                continue
             txt_color = "white" if abs(val) >= 0.55 else "black"
             ax.text(
                 c_i, r_i, f"{val:.2f}",
