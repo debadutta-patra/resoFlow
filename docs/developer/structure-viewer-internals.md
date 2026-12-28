@@ -35,7 +35,7 @@ The flat `ViewerSettings` that components read is derived from the ViewSpec with
 | --- | --- |
 | `payload.py`, `model.py` | The resolved data every exporter uses |
 | `pymol.py`, `templates/pymol.pml.j2` | PyMOL script |
-| `chimerax.py`, `templates/chimerax.cxc.j2` | ChimeraX script and `.defattr` |
+| `chimerax.py`, `templates/chimerax.cxc.j2` | ChimeraX script and its `.defattr` files, one per attribute |
 | `bfactor.py` | Structure file with the metric in the B-factor column |
 | `csv.py` | The mapping table |
 | `legend.py` | Colour-bar legend |

@@ -16,19 +16,26 @@ import { StructureProperties, StructureElement, Unit } from 'molstar/lib/mol-mod
 import { OrderedSet } from 'molstar/lib/mol-data/int.js';
 import { Color } from 'molstar/lib/mol-util/color/index.js';
 import type { Location } from 'molstar/lib/mol-model/location.js';
-import { MolScriptBuilder as MS } from 'molstar/lib/mol-script/language/builder.js';
 import {
   isPolymerComponentData,
   residuesAboveThreshold,
   normalizeMagnitude,
   resolveColorSpec,
   resolveMagnitudeRange,
+  tubeWidth,
   type ColorSpec,
   type MappedResidue,
   type ViewerSettings,
 } from '../../lib/structureViewer';
 import type { CameraSpec, ViewSpec } from '../../lib/viewSpec';
 import { drawLegend } from '../../lib/legend';
+import {
+  polymerQuery,
+  probeQuery,
+  residuesQuery,
+  showModel,
+  sidechainQuery,
+} from '../../lib/structureQueries';
 import { ColorBarLegend } from './ColorBarLegend';
 import api from '../../services/api';
 import { ThemeContext } from '../../context/ThemeContext';
@@ -104,30 +111,6 @@ function baseRepresentationProps(base: string) {
     default:
       return { type: 'putty', typeParams: { sizeFactor: 0.45, visuals: 'polymer-tube' } };
   }
-}
-
-/** No-data residues stay visible as a thin trace, never as a competing tube. */
-const NO_DATA_SIZE = 0.08;
-/** Data residues are always clearly wider than the trace, even at the low end. */
-const DATA_SIZE_MIN = 0.55;
-const DATA_SIZE_SPAN = 1.65;
-
-/** Mol* expression: atoms of one model only (0-based, file order). */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function modelTest(modelIndex: number): any {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return MS.core.rel.eq([(MS.struct.atomProperty as any).core.modelIndex(), modelIndex]);
-}
-
-/** The polymer of one model: what the viewer draws. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function polymerQuery(modelIndex: number): any {
-  return MS.struct.generator.atomGroups({
-    'atom-test': MS.core.logic.and([
-      MS.core.set.has([MS.ammp('entityType'), 'polymer']),
-      modelTest(modelIndex),
-    ]),
-  });
 }
 
 function structureFormat(url: string): 'pdb' | 'mmcif' {
@@ -224,6 +207,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const pluginRef = useRef<PluginContext | null>(null);
   const loadedUrlRef = useRef<string | null>(null);
+  const rebuildQueueRef = useRef<{ running: Promise<void> | null; next: PluginContext | null }>({
+    running: null,
+    next: null,
+  });
   const latestRef = useRef({ mappedResidues, settings, viewSpec, onResidueHover, onResidueClick });
   const lastReprRef = useRef<{ components: unknown[] } | null>(null);
   // Serialised pose last applied, so a spec change does not fight the user.
@@ -355,6 +342,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
             min: spec.range.min,
             max: spec.range.max,
             signed: spec.range.diverging,
+            log: spec.range.log,
             palette: spec.palette,
             reverse: settings.reverse,
             label: metricLabel || viewSpec.metric.name || 'metric',
@@ -557,7 +545,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
         if (cancelled) return;
 
-        await rebuildRepresentation(plugin);
+        await requestRebuild(plugin);
         if (cancelled) return;
 
         // Restore the saved pose if there is one; otherwise frame the scene
@@ -609,7 +597,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   useEffect(() => {
     const plugin = pluginRef.current;
     if (!ready || !plugin || !loadedUrlRef.current) return;
-    void rebuildRepresentation(plugin);
+    void requestRebuild(plugin);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     ready,
@@ -628,6 +616,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     // representation changes rebuild the geometry, not just its colours
     viewSpec.representation.base,
     viewSpec.representation.data_mode,
+    viewSpec.representation.min_width,
     viewSpec.representation.show_sidechains,
     viewSpec.representation.probe_spheres,
     viewSpec.structure.model,
@@ -734,6 +723,32 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     mappedResidues,
   ]);
 
+  /**
+   * Rebuild now, or once more after the rebuild in progress. A slider asks many
+   * times a second, and two rebuilds at once would each draw the model.
+   */
+  const requestRebuild = (plugin: PluginContext): Promise<void> => {
+    const queue = rebuildQueueRef.current;
+    queue.next = plugin;
+    queue.running ??= (async () => {
+      try {
+        while (queue.next) {
+          const target = queue.next;
+          queue.next = null;
+          try {
+            await rebuildRepresentation(target);
+          } catch (err) {
+            // A newer request replaces the one that failed.
+            if (!queue.next) throw err;
+          }
+        }
+      } finally {
+        queue.running = null;
+      }
+    })();
+    return queue.running;
+  };
+
   /** Register the metric-driven themes and swap the polymer representation to putty. */
   const rebuildRepresentation = async (plugin: PluginContext) => {
     const {
@@ -745,6 +760,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const modelIndex = currentViewSpec.structure.model ?? 0;
     const builder = plugin.builders.structure.representation;
     const hierarchy = plugin.managers.structure.hierarchy;
+    await showModel(plugin, modelIndex);
     const structures = hierarchy.current?.structures ?? [];
     if (structures.length === 0) return;
 
@@ -802,13 +818,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
           const residue = residueIndex.get(key);
           if (residue?.status === 'ok' && residue.value !== null) {
             const t = normalizedFor(residue, currentSettings, widthRange);
-            // Every data residue is at least ~7x wider than the no-data trace,
-            // so mapped residues read immediately even at the bottom of the
-            // value range; the span still separates low from high values.
-            return DATA_SIZE_MIN + t * DATA_SIZE_SPAN;
+            return tubeWidth(t, representationSpec.min_width, currentSettings.no_data_style);
           }
         }
-        return currentSettings.no_data_style === 'hidden' ? 0.02 : NO_DATA_SIZE;
+        return tubeWidth(null, representationSpec.min_width, currentSettings.no_data_style);
       },
       props: {},
       description: 'Scales putty tube width by the selected NMR metric.',
@@ -861,9 +874,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       await hierarchy.remove(presetRepresentations);
     }
 
-    // Draw the polymer of the selected model only. Building our own component
-    // is what makes the model selector work: the preset gives one component
-    // containing every model of an ensemble.
+    // Draw the polymer only, in a component of our own.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const structureRef = hierarchy.current?.structures[0] as any;
     const components: { cell: unknown }[] = [];
@@ -871,7 +882,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       try {
         const created = await plugin.builders.structure.tryCreateComponentFromExpression(
           structureRef.cell,
-          polymerQuery(modelIndex),
+          polymerQuery(),
           'resoflow-polymer',
           { label: POLYMER_LABEL }
         );
@@ -972,17 +983,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
     if (!structureRef?.cell) return;
 
-    // Mol* matches on the structure's own (auth) numbering.
-    const numbers = residues.map(r => r.struct_auth_res_num ?? r.struct_res_num);
-    const query = MS.struct.generator.atomGroups({
-      'residue-test': MS.core.set.has([MS.ammp('auth_seq_id'), ...numbers]),
-      'atom-test': modelTest(latestRef.current.viewSpec.structure.model ?? 0),
-    });
-
     try {
       const created = await plugin.builders.structure.tryCreateComponentFromExpression(
         structureRef.cell,
-        query,
+        residuesQuery(residues),
         'resoflow-labels',
         { label: LABEL_COMPONENT_LABEL }
       );
@@ -1015,18 +1019,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
     if (!structureRef?.cell) return;
 
-    const sidechainQuery = MS.struct.generator.atomGroups({
-      'atom-test': MS.core.logic.and([
-        MS.core.set.has([MS.ammp('entityType'), 'polymer']),
-        MS.core.logic.not([MS.core.set.has([MS.ammp('label_atom_id'), 'N', 'CA', 'C', 'O'])]),
-        modelTest(latestRef.current.viewSpec.structure.model ?? 0),
-      ]),
-    });
-
     try {
       const created = await plugin.builders.structure.tryCreateComponentFromExpression(
         structureRef.cell,
-        sidechainQuery,
+        sidechainQuery(),
         'resoflow-sidechains',
         { label: SIDECHAIN_LABEL }
       );
@@ -1088,19 +1084,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
     if (!structureRef?.cell) return;
 
-    const numbers = dataResidues.map(r => r.struct_auth_res_num ?? r.struct_res_num);
-    const query = MS.struct.generator.atomGroups({
-      'residue-test': MS.core.set.has([MS.ammp('auth_seq_id'), ...numbers]),
-      'atom-test': MS.core.logic.and([
-        MS.core.set.has([MS.ammp('label_atom_id'), 'N']),
-        modelTest(latestRef.current.viewSpec.structure.model ?? 0),
-      ]),
-    });
-
     try {
       const created = await plugin.builders.structure.tryCreateComponentFromExpression(
         structureRef.cell,
-        query,
+        probeQuery(dataResidues),
         'resoflow-probes',
         { label: PROBE_COMPONENT_LABEL }
       );

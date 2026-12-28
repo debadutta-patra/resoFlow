@@ -1,9 +1,9 @@
 # resoFlow Structure Export (ChimeraX)
 #
-# The attribute file next to this script carries one value per residue:
-#   attribute: resoFlow_metric
-#   recipient: residues
-#   match mode: 1-to-1
+# The attribute files next to this script carry one value per residue:
+{% for item in attributes %}
+#   {{ item.attribute }} = {{ item.meaning }}
+{% endfor %}
 #
 # Values are literal; nothing is recomputed at run time.
 
@@ -14,7 +14,9 @@
 open "{{ structure_file }}"
 
 # ---- Attribute values ------------------------------------------------------
-defattr "{{ defattr_file }}"
+{% for item in attributes %}
+defattr "{{ item.file }}"
+{% endfor %}
 
 # ---- Representation --------------------------------------------------------
 {{ representation }}

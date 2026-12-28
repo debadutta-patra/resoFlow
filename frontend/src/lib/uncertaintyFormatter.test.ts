@@ -46,6 +46,14 @@ describe('formatUncertainty', () => {
     expect(res.isAsymmetric).toBe(true);
   });
 
+  it('keeps a value at its bound of zero short', () => {
+    expect(formatUncertainty(2.44268e-18, 21.9, { unit: 's⁻¹' }).formatted).toBe('0.0 ± 21.9 s⁻¹');
+    expect(formatUncertainty(2.44268e-18, 2.5e-9).formatted).toBe('(0.0 ± 2.5) × 10⁻⁹');
+    expect(formatAsymmetricInterval(2.44268e-18, 2.01e-18, 43.818).formatted).toBe('0 +44 / -0');
+    // Small values that are not negligible beside their error keep their own exponent
+    expect(formatUncertainty(0.0005, 0.002).formatted).toBe('(5.0 ± 20.0) × 10⁻⁴');
+  });
+
   it('handles absent or withheld error gracefully', () => {
     const res = formatUncertainty(464.396, null, { unit: 's⁻¹' });
     expect(res.formatted).toBe('464.4 s⁻¹');

@@ -102,6 +102,16 @@ export function overviewStep(ov: RunOverview | null | undefined, name: string | 
   return ov.steps.find(s => s.name.toUpperCase() === upper);
 }
 
+/** Name in the method of the only step of a run; undefined for a run of several steps. */
+export function onlyStepName(ov: RunOverview | null | undefined): string | undefined {
+  return ov?.steps.length === 1 ? ov.steps[0].name || undefined : undefined;
+}
+
+/** The results summary keeps the only step of a run under '': the same record under its name. */
+export function nameOnlyStep<T>(steps: Record<string, T> | undefined, name: string | undefined): Record<string, T> | undefined {
+  return steps && name && '' in steps ? { [name]: steps[''] } : steps;
+}
+
 /** Canonical comparison of two method.toml texts (comments, blank lines and trailing spaces ignored). */
 export function normalizeMethodText(text: string | null | undefined): string {
   return (text ?? '')

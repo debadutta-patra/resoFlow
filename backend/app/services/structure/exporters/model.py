@@ -8,17 +8,24 @@ the range is, or which palette applies.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from ..view_spec import ViewSpec
 from .camera import CameraPose
-from .colors import ColorRange
+from .colors import ColorRange, normalize_magnitude, scale_value
 from .palettes import Palette, get_palette, stops_for
 
+#: Tube width at the smallest and largest |value|, as a multiple of the radius.
+MIN_WIDTH = 0.2
+MAX_WIDTH = 1.5
+#: The same for residues without a value: a trace thinner than any value.
+TRACE_WIDTH = 0.125
+
 #: Bump when the emitted script shape changes (goldens depend on it).
-SCRIPT_FORMAT_VERSION = 2
+SCRIPT_FORMAT_VERSION = 3
 
 
 @dataclass(frozen=True)
@@ -112,9 +119,72 @@ class ResolvedExport:
         return self.palette.diverging
 
     @property
-    def putty_range(self) -> float:
-        """B-range for putty width: |value| spans 0..putty_range."""
-        return self.color_range.magnitude or 1.0
+    def color_folded(self) -> bool:
+        """The colour needs a number of its own: |value| or its log.
+
+        False for a magnitude scale without negative values, such as a rate.
+        """
+        return any(self.color_value(r.value) != r.value for r in self.data_residues)
+
+    def color_value(self, value: float) -> float:
+        """The number to colour a residue by, in the units of the colour range."""
+        return scale_value(value, self.color_range)
+
+    @property
+    def color_limits(self) -> Tuple[float, float]:
+        """The ends of the colour range, as the scripts need them.
+
+        When every residue has the same |value| the range has no width. The view
+        draws them in the middle colour, so the value goes to the middle here.
+        """
+        low, high = self.color_range.min, self.color_range.max
+        return (low, high) if high > low else (low - 0.5, low + 0.5)
+
+    @property
+    def color_scale_label(self) -> str:
+        if self.color_range.log:
+            return "log10 of the magnitude"
+        return "signed" if self.signed else "magnitude"
+
+    @property
+    def width_encodes_metric(self) -> bool:
+        """False for a colour-only view, and for a surface, which has no width."""
+        representation = self.spec.representation
+        return (
+            representation.data_mode == "width_and_color"
+            and representation.base != "surface"
+        )
+
+    @property
+    def magnitude_range(self) -> Tuple[float, float]:
+        """Smallest and largest |value|: the ends of the width scale."""
+        magnitudes = [
+            abs(r.value)
+            for r in self.data_residues
+            if r.value is not None and math.isfinite(r.value)
+        ]
+        return (min(magnitudes), max(magnitudes)) if magnitudes else (0.0, 1.0)
+
+    def width_for(self, value: float) -> float:
+        """Tube width of a value. It follows |value|: a width has no sign."""
+        t = normalize_magnitude(value, self.spec.color.scale, self.magnitude_range)
+        low = self.data_min_width
+        return low + t * (MAX_WIDTH - low)
+
+    @property
+    def width_floor(self) -> float:
+        """Thinnest width the view asks for, on the MAX_WIDTH scale (0 = none)."""
+        return self.spec.representation.min_width * MAX_WIDTH
+
+    @property
+    def data_min_width(self) -> float:
+        """Width of the lowest value: a floor raises it, never lowers it."""
+        return max(MIN_WIDTH, self.width_floor)
+
+    @property
+    def no_value_width(self) -> float:
+        """Width of a residue without a value."""
+        return max(TRACE_WIDTH, self.width_floor)
 
     @property
     def provenance(self) -> str:
@@ -125,7 +195,7 @@ class ResolvedExport:
             f"Structure: {self.structure_filename}\n"
             f"Numbering: {self.numbering}\n"
             f"Colour range: {self.color_range.min:.3f} .. {self.color_range.max:.3f}"
-            f" ({'signed' if self.signed else 'magnitude'})\n"
+            f" ({self.color_scale_label})\n"
             f"Palette: {self.palette.key}{' (reversed)' if self.reverse else ''}\n"
             f"resoFlow version: {self.resoflow_version}\n"
             f"Script format: {SCRIPT_FORMAT_VERSION}\n"

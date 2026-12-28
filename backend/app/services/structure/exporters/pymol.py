@@ -14,9 +14,12 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from .base import ScriptExporter
 from .camera import pymol_set_view_command
-from .model import ResolvedExport, ResolvedResidue
+from .model import MAX_WIDTH, ResolvedExport, ResolvedResidue
 
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
+
+#: Radius in Angstrom of a tube of width 1 (PyMOL's own default).
+_PUTTY_RADIUS = 0.4
 
 _env = Environment(
     loader=FileSystemLoader(str(_TEMPLATE_DIR)),
@@ -28,7 +31,16 @@ _env = Environment(
 
 
 def _selector(residue: ResolvedResidue) -> str:
-    return f"/{residue.chain}/{residue.export_res_num}{residue.ins_code or ''}"
+    """Select one residue of the loaded object.
+
+    Spelled out, because the short form is easy to get wrong without an error:
+    ``/A/14`` reads as object A, segment 14 and matches nothing. A negative
+    number is escaped, or PyMOL reads it as a range (the backslash is doubled
+    for the Python string it is written into).
+    """
+    number = str(residue.export_res_num).replace("-", "\\\\-")
+    chain = (residue.chain or "").strip() or "''"
+    return f"structure and chain {chain} and resi {number}{residue.ins_code or ''}"
 
 
 def _hex_to_rgb(value: str):
@@ -59,7 +71,6 @@ class PyMOLExporter(ScriptExporter):
         # `spectrum` accepts a space-separated list of colour names; a named
         # ramp does not work (PyMOL splits unknown palette names on "_").
         colour_list = " ".join(stop["name"] for stop in stops)
-        no_value_radius = 0.05 if resolved.spec.color.no_data_style == "thin_grey" else 0.0
 
         context = {
             "provenance": "# " + "\n# ".join(resolved.provenance.splitlines()),
@@ -69,6 +80,8 @@ class PyMOLExporter(ScriptExporter):
                     "nmr_key": r.nmr_key,
                     "selector": _selector(r),
                     "value": self._fmt(r.value),
+                    "color_value": self._fmt(resolved.color_value(r.value)),
+                    "width": f"{resolved.width_for(r.value):.3f}",
                 }
                 for r in resolved.data_residues
             ],
@@ -84,13 +97,15 @@ class PyMOLExporter(ScriptExporter):
             ],
             "stops": stops,
             "colour_list": colour_list,
-            "range_min": f"{resolved.color_range.min:.3f}",
-            "range_max": f"{resolved.color_range.max:.3f}",
-            "putty_min_radius": 0.2,
-            "putty_max_radius": 1.5,
-            "putty_range": f"{resolved.putty_range:.3f}",
+            "color_folded": resolved.color_folded,
+            "color_scale_label": resolved.color_scale_label,
+            "range_min": self._fmt(resolved.color_limits[0]),
+            "range_max": self._fmt(resolved.color_limits[1]),
+            "width_encodes_metric": resolved.width_encodes_metric,
+            "putty_radius": _PUTTY_RADIUS,
+            "max_width": MAX_WIDTH,
+            "no_value_width": f"{resolved.no_value_width:.3f}",
             "hide_no_value": resolved.spec.color.no_data_style == "hidden",
-            "no_value_radius": no_value_radius,
             "camera": (
                 pymol_set_view_command(resolved.camera) if resolved.camera else None
             ),

@@ -7,6 +7,8 @@ import type { ParameterConfig } from './parameterConfig';
 import {
   committedSummary,
   isPreviousMethod,
+  nameOnlyStep,
+  onlyStepName,
   parameterNameOfId,
   stepResultBadge,
   strongCorrelationsByName,
@@ -137,6 +139,19 @@ describe('run overview views', () => {
     });
     expect(stepResultBadge(overview, 'STEP9').state).toBe('not-run');
     expect(stepResultBadge({ ...overview, steps: [step({ name: 'X', status: 'missing' })] }, 'x').state).toBe('failed');
+  });
+
+  it('names the only step of a run in the results, which keep it under an empty name', () => {
+    const results = { '': { redchi: 1 } };
+    expect(onlyStepName({ ...overview, steps: [gridStep] })).toBe('STEP1');
+    expect(onlyStepName({ ...overview, steps: [step({ name: '' })] })).toBeUndefined();
+    expect(onlyStepName(overview)).toBeUndefined();
+    expect(onlyStepName(null)).toBeUndefined();
+    expect(nameOnlyStep(results, 'STEP1')).toEqual({ STEP1: { redchi: 1 } });
+    expect(nameOnlyStep(results, undefined)).toBe(results);
+    const several = { STEP1: { redchi: 1 }, STEP2: { redchi: 2 } };
+    expect(nameOnlyStep(several, 'STEP1')).toBe(several);
+    expect(nameOnlyStep(undefined, 'STEP1')).toBeUndefined();
   });
 
   it('maps ChemEx ids to names and keeps only |ρ| above the threshold', () => {
