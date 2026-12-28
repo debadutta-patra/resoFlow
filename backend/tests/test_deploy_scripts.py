@@ -273,7 +273,7 @@ if [ "$multi" = true ]; then printf '%s\\n' "$@"; else echo "$1"; fi > "$out"
 """
 
 
-def test_offline_bundle_holds_every_image(machine, tmp_path):
+def test_offline_bundle_holds_every_image_and_the_redis_licence(machine, tmp_path):
     (tmp_path / "bin/podman").write_text(SAVES_IMAGES)
     shutil.copytree(DEPLOY, tmp_path / "repo/deploy")  # the bundle goes to repo/dist
     (tmp_path / "repo/containers").mkdir()
@@ -282,6 +282,11 @@ def test_offline_bundle_holds_every_image(machine, tmp_path):
     name = "resoflow-v1-offline-bundle"
     with tarfile.open(tmp_path / f"repo/dist/{name}.tar.gz") as bundle:
         packed = bundle.extractfile(f"{name}/images/resoflow-images.tar.gz").read()
+        # Passing Redis on requires passing its terms on.
+        for path in (DEPLOY / "licenses/redis").iterdir():
+            text = bundle.extractfile(f"{name}/licenses/redis/{path.name}").read()
+            assert text == path.read_bytes()
+        assert b"licenses/redis/" in bundle.extractfile(f"{name}/INSTALL.md").read()
     images = gzip.decompress(packed).decode()
     assert images.split() == [
         *(f"localhost/resoflow-{name}:latest" for name in ("api", "worker", "chemex", "web")),
