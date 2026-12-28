@@ -263,6 +263,97 @@ def test_build_script_builds_the_other_images_without_nmrpipe(machine, tmp_path)
     assert len(built) == 6 and not any("nmrpipe" in line for line in built)
 
 
+# An image store: images.txt holds "created|repository|tag|id" lines. As in podman, a template
+# with the image ID fails at the pod's infra container, which has no image.
+IMAGE_STORE = r"""
+store="$HOME/images.txt"
+last() { for last; do :; done; }
+case "$1" in
+    images)
+        for arg; do case "$arg" in reference=*) ref="${arg#reference=}" ;; esac; done
+        case "$*" in
+            *dangling=true*) ;;
+            *.Repository*) cut -d'|' -f2 "$store" ;;
+            *.CreatedAt*) awk -F'|' -v r="$ref" '$2 == r { print $1 "|" $3 "|" $4 }' "$store" ;;
+            *) awk -F'|' -v r="$ref" '$2 ":" $3 == r { print $4 }' "$store" ;;
+        esac ;;
+    ps)
+        case "$*" in
+            *json*) printf '[{"ImageID": ""},\n{"ImageID": "%s"}]\n' "$(cat "$HOME/in_use")" ;;
+            *) exit 125 ;;
+        esac ;;
+    untag|rmi)
+        last "$@"
+        echo "$1 $last" >> "$HOME/podman.log"
+        awk -F'|' -v r="$last" '$2 ":" $3 != r' "$store" > "$store.new" && mv "$store.new" "$store" ;;
+esac
+"""
+
+
+@pytest.fixture()
+def clean_images(machine, tmp_path):
+    """Sweep a store with the given images and return what is left and what podman was told."""
+    (tmp_path / "bin/podman").write_text(f"#!/bin/sh\n{IMAGE_STORE}\n")
+
+    def clean(images: dict[str, tuple[str, list[str]]], *options: str, in_use: str = "none"):
+        store, log = machine.home / "images.txt", machine.home / "podman.log"
+        store.write_text(
+            "".join(
+                f"2026-12-{day} 10:00:00 +0000 UTC|localhost/resoflow-base|{tag}|{image}\n"
+                for image, (day, tags) in images.items()
+                for tag in tags
+            )
+        )
+        (machine.home / "in_use").write_text(f"{in_use}000000")  # ps has longer IDs
+        log.write_text("")
+        script = f'set -euo pipefail; . "{DEPLOY}/lib/image_cleanup.sh"; rf_image_cleanup "$@"'
+        out = machine("-c", script, "cleanup", *options).stdout
+        left: dict[str, list[str]] = {}
+        for line in store.read_text().splitlines():
+            _, _, tag, image = line.split("|")
+            left.setdefault(image, []).append(tag)
+        return left, log.read_text().split(), out
+
+    return clean
+
+
+def test_an_unchanged_image_keeps_one_version_name(clean_images):
+    names = ["v0.1.0-99-gaaa", "v0.1.0-270-gbbb", "v0.1.0-101-gccc-dirty"]
+    images = {"a1": ("25", ["latest", *names])}
+    # In use, as after a restart: it loses names all the same, and never through rmi.
+    left, told, out = clean_images(images, in_use="a1")
+    assert left == {"a1": ["latest", "v0.1.0-270-gbbb"]}
+    assert "rmi" not in told and "Nothing to reclaim" not in out
+
+    # The version just built stays, though another branch had a higher number.
+    left, _, _ = clean_images(images, "--current", "v0.1.0-99-gaaa")
+    assert left == {"a1": ["latest", "v0.1.0-99-gaaa"]}
+    # An image that this build did not make has no such name.
+    left, _, _ = clean_images(images, "--current", "v0.1.0-300-gddd")
+    assert left == {"a1": ["latest", "v0.1.0-270-gbbb"]}
+
+    left, told, out = clean_images(images, "--dry-run")
+    assert len(left["a1"]) == 4 and not told and out.count("would drop") == 2
+    assert "Nothing to reclaim" in clean_images({"a1": ("25", ["latest", "v1"])})[2]
+
+
+def test_superseded_images_are_counted_not_their_names(clean_images):
+    images = {
+        "a1": ("25", ["latest", "v5"]),
+        "b2": ("24", ["v4", "v3"]),
+        "c3": ("23", ["v2"]),
+        "d4": ("22", ["v1", "v0"]),
+    }
+    assert clean_images(images)[0] == {"a1": ["latest", "v5"], "b2": ["v4"]}
+    left, _, _ = clean_images(images, "--keep", "2")
+    assert left == {"a1": ["latest", "v5"], "b2": ["v4"], "c3": ["v2"]}
+    left, _, out = clean_images(images, "--keep", "0", in_use="c3")
+    assert left == {"a1": ["latest", "v5"], "c3": ["v2"]} and "1 still in use" in out
+    # Without `:latest` the newest image is what a restart would fall back on.
+    del images["a1"]
+    assert clean_images(images, "--keep", "0")[0] == {"b2": ["v4"]}
+
+
 def test_image_builds_outlast_a_short_network_problem():
     """uv gives up after three quick tries by default, which ended whole builds."""
     for path in (REPO_ROOT / "containers").glob("Containerfile.*"):

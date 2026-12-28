@@ -47,6 +47,7 @@
 
 ### Fixed
 
+- Image cleanup left every old version name on an image that a build had not changed, so `podman images` listed the same image dozens of times. Each image now keeps one version name besides `latest`.
 - Reports: p<sub>B</sub> with errors from resampling, MCMC or a grid was printed with wrong errors, such as 0.4 +0.0/−0.4 % instead of 0.3562 +0.0026/−0.0023 %. Reports of earlier runs are corrected when the analysis is next opened.
 - Reports marked nearly every k<sub>ex</sub> and p<sub>B</sub> as at its bound, because ChemEx's default range is so wide, and then listed the fitted globals of a step as *None (Fixed)*. A parameter is now at its bound only when its 95% interval reaches the bound.
 - PDF reports had blank pages and pages with only a heading before the grids of plots. The plots now start below their heading.

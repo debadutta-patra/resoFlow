@@ -7,11 +7,15 @@
 # their intermediate layers on top of that. A few updates in, that is several
 # gigabytes doing nothing.
 #
+# A build that changes nothing in an image reuses it and only adds one more
+# version tag, so one image can collect dozens of names.
+#
 # What this removes is deliberately narrow:
 #
-#   1. superseded `localhost/resoflow-*:<version>` tags, keeping the newest
-#      KEEP of them so there is still something to roll back to, and
-#   2. untagged images carrying the io.resoflow.managed label -- layers this
+#   1. superseded `localhost/resoflow-*` images, keeping the newest KEEP of
+#      them so there is still something to roll back to,
+#   2. all version tags but one of the images that stay, and
+#   3. untagged images carrying the io.resoflow.managed label -- layers this
 #      project's own builds orphaned.
 #
 # Base images (postgres, redis, python, node, caddy) are never touched: on an
@@ -34,7 +38,9 @@ RF_IC_PODMAN="podman"
 RF_IC_DRY_RUN=false
 RF_IC_QUIET=false
 RF_IC_IN_USE=""
+RF_IC_CURRENT=""
 RF_IC_REMOVED=0
+RF_IC_UNTAGGED=0
 RF_IC_SKIPPED=0
 
 rf_ic_say() {
@@ -62,9 +68,26 @@ rf_ic_store_bytes() {
 # Image IDs some container still references. podman refuses to remove those
 # anyway; filtering them out first keeps the output free of errors nobody can
 # act on. ps prints full IDs, `podman images` short ones, hence the prefix
-# match in rf_ic_remove.
+# match in rf_ic_remove. JSON, because '{{.ImageID}}' ends with an error at a
+# container without an image, which the pod's infra container is.
 rf_ic_in_use_ids() {
-    "${RF_IC_PODMAN}" ps -a --format '{{.ImageID}}' 2>/dev/null | sort -u || true
+    "${RF_IC_PODMAN}" ps -a --format json 2>/dev/null \
+        | grep -o '"ImageID": *"[0-9a-f]*"' | cut -d'"' -f4 | sort -u || true
+}
+
+# Drop one of several names of an image. Unlike rmi, untag never deletes the
+# image, so this is safe for one that is in use.
+rf_ic_untag() {
+    local ref="$1"
+
+    if [ "${RF_IC_DRY_RUN}" = true ]; then
+        rf_ic_say "  would drop the extra name ${ref}"
+    elif "${RF_IC_PODMAN}" untag "${ref}" "${ref}" > /dev/null 2>&1; then
+        rf_ic_say "  dropped the extra name ${ref}"
+    else
+        return 0
+    fi
+    RF_IC_UNTAGGED=$((RF_IC_UNTAGGED + 1))
 }
 
 rf_ic_remove() {
@@ -90,36 +113,52 @@ rf_ic_remove() {
     fi
 }
 
-# Drop this repository's version tags beyond the newest KEEP, never touching
-# `:latest` or whatever `:latest` currently points at.
+# Drop this repository's superseded images beyond the newest KEEP, and all
+# version tags but one of the images that stay. `:latest` and the image it
+# points at are never removed.
 rf_ic_sweep_repo() {
     local repo="$1" keep="$2"
-    local latest_id rows created tag id protected=false
+    local latest_id rows created tag id latest_name="" kept=" "
 
     latest_id="$("${RF_IC_PODMAN}" images --filter "reference=${repo}:latest" \
         --format '{{.ID}}' 2>/dev/null | head -1 || true)"
 
     # CreatedAt is a fixed-width UTC stamp, so a reverse string sort is a
     # newest-first sort, without depending on `podman images --sort`
-    # ordering, which has flipped between releases.
+    # ordering, which has flipped between releases. Names of one image share
+    # the stamp; of those the highest version comes first.
     rows="$("${RF_IC_PODMAN}" images --filter "reference=${repo}" \
-        --format '{{.CreatedAt}}|{{.Tag}}|{{.ID}}' 2>/dev/null | sort -r || true)"
+        --format '{{.CreatedAt}}|{{.Tag}}|{{.ID}}' 2>/dev/null \
+        | sort -t '|' -k1,1r -k2,2Vr || true)"
+
+    # The version just built is the name to keep, whatever its number: a build
+    # of another branch can have a lower one.
+    if [ -n "${RF_IC_CURRENT}" ] && [ -n "${latest_id}" ] \
+        && printf '%s\n' "${rows}" | grep -qF "|${RF_IC_CURRENT}|${latest_id}"; then
+        latest_name="${RF_IC_CURRENT}"
+    fi
+
+    # With no `:latest` to anchor it, keep the newest image regardless: it is
+    # what the next restart would have to fall back on.
+    [ -n "${latest_id}" ] || keep=$((keep + 1))
 
     while IFS='|' read -r created tag id; do
         [ -n "${tag}" ] || continue
         [ "${tag}" = "latest" ] && continue
         [ "${tag}" = "<none>" ] && continue
-        [ -n "${latest_id}" ] && [ "${id}" = "${latest_id}" ] && continue
 
-        # With no `:latest` to anchor it, keep the newest version tag
-        # regardless: it is what the next restart would have to fall back on.
-        if [ -z "${latest_id}" ] && [ "${protected}" = false ]; then
-            protected=true
+        if [ -n "${latest_id}" ] && [ "${id}" = "${latest_id}" ]; then
+            [ -n "${latest_name}" ] || latest_name="${tag}"
+            [ "${tag}" = "${latest_name}" ] || rf_ic_untag "${repo}:${tag}"
             continue
         fi
 
+        case "${kept}" in
+            *" ${id} "*) rf_ic_untag "${repo}:${tag}"; continue ;;
+        esac
         if [ "${keep}" -gt 0 ]; then
             keep=$((keep - 1))
+            kept="${kept}${id} "
             continue
         fi
 
@@ -127,9 +166,12 @@ rf_ic_sweep_repo() {
     done <<< "${rows}"
 }
 
-# rf_image_cleanup [--keep N] [--dry-run] [--all-dangling] [--podman BIN] [--quiet]
+# rf_image_cleanup [--keep N] [--dry-run] [--all-dangling] [--podman BIN]
+#                  [--current TAG] [--quiet]
 #
 #   --keep N         superseded builds to retain per image (default 1)
+#   --current TAG    version just built: the name its images keep. Without it,
+#                    the highest version stays
 #   --dry-run        report what would go, remove nothing
 #   --all-dangling   also sweep untagged images without the resoFlow label --
 #                    images built before labelling existed, and other
@@ -141,13 +183,16 @@ rf_image_cleanup() {
     RF_IC_PODMAN="${PODMAN_BIN:-podman}"
     RF_IC_DRY_RUN=false
     RF_IC_QUIET=false
+    RF_IC_CURRENT=""
     RF_IC_REMOVED=0
+    RF_IC_UNTAGGED=0
     RF_IC_SKIPPED=0
 
     while [ $# -gt 0 ]; do
         case "$1" in
             --keep)          keep="${2:-1}"; shift 2 ;;
             --podman)        RF_IC_PODMAN="${2:-podman}"; shift 2 ;;
+            --current)       RF_IC_CURRENT="${2:-}"; shift 2 ;;
             --dry-run)       RF_IC_DRY_RUN=true; shift ;;
             --quiet)         RF_IC_QUIET=true; shift ;;
             --all-dangling)  all_dangling=true; shift ;;
@@ -191,7 +236,7 @@ rf_image_cleanup() {
     done <<< "${ids}"
 
     if [ "${RF_IC_REMOVED}" -eq 0 ]; then
-        rf_ic_say "  Nothing to reclaim."
+        [ "${RF_IC_UNTAGGED}" -gt 0 ] || rf_ic_say "  Nothing to reclaim."
     elif [ "${RF_IC_DRY_RUN}" = true ]; then
         rf_ic_say "  ${RF_IC_REMOVED} image(s) would be removed."
     else
