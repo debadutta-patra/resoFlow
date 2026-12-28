@@ -50,7 +50,7 @@ cmd.alter("structure and chain A and resi 150A", "q=1.0")
 cmd.set_color("rw_bwr_0", [0.216, 0.306, 0.722])
 cmd.set_color("rw_bwr_1", [1.000, 1.000, 1.000])
 cmd.set_color("rw_bwr_2", [0.875, 0.231, 0.231])
-cmd.spectrum("b", "rw_bwr_0 rw_bwr_1 rw_bwr_2", "polymer and q>0", minimum=-6.523, maximum=6.523)
+cmd.spectrum("b", "rw_bwr_0 rw_bwr_1 rw_bwr_2", "polymer and q>0", minimum=-6.523000, maximum=6.523000)
 
 # ---- Residues without a value ---------------------------------------------
 cmd.set_color("rw_no_data", [0.733, 0.733, 0.733])

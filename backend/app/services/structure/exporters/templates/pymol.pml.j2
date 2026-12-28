@@ -10,6 +10,10 @@
 #   Q  = 1 for residues with a value, 0 for residues without one
 #
 # To colour by the metric again, use partial_charge in place of b.
+{% elif color_folded %}
+#   partial_charge = metric value, with its sign
+#   B  = value on the colour scale ({{ color_scale_label }})
+#   Q  = 1 for residues with a value, 0 for residues without one
 {% else %}
 #   B  = metric value, with its sign
 #   Q  = 1 for residues with a value, 0 for residues without one
@@ -29,10 +33,20 @@ cmd.color("grey70", "structure")
 # ---- Reset the value columns ----------------------------------------------
 cmd.alter("structure", "b=0.0")
 cmd.alter("structure", "q=0.0")
+{% if color_folded %}
+cmd.alter("structure", "partial_charge=0.0")
+{% endif %}
 
 # ---- Metric values ---------------------------------------------------------
+{% if color_folded %}
+# The colour follows the {{ color_scale_label }}, which goes into B. The metric
+# itself keeps its sign in partial_charge.
+{% endif %}
 {% for residue in data_residues %}
-cmd.alter("{{ residue.selector }}", "b={{ residue.value }}")
+{% if color_folded %}
+cmd.alter("{{ residue.selector }}", "partial_charge={{ residue.value }}")
+{% endif %}
+cmd.alter("{{ residue.selector }}", "b={{ residue.color_value }}")
 cmd.alter("{{ residue.selector }}", "q=1.0")
 {% endfor %}
 {% if failed_residues %}
@@ -61,9 +75,13 @@ cmd.color("rw_no_data", "polymer and q=0")
 
 {% if width_encodes_metric %}
 # ---- Tube width ------------------------------------------------------------
+{% if color_folded %}
+# The colours are set, so B is free to carry the width.
+{% else %}
 # The colours are set, so B is free to carry the width. The metric moves to
 # partial_charge first.
 cmd.alter("structure", "partial_charge=b")
+{% endif %}
 cmd.alter("structure", "b={{ no_value_width }}")
 {% for residue in data_residues %}
 cmd.alter("{{ residue.selector }}", "b={{ residue.width }}")

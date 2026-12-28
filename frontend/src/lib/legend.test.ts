@@ -5,6 +5,7 @@ const DATA: LegendData = {
   min: -6.52,
   max: 6.52,
   signed: true,
+  log: false,
   palette: 'blue_white_red',
   reverse: false,
   label: 'Δω_AB',
@@ -37,6 +38,7 @@ describe('legendTicks', () => {
 
   it('omits zero when the range does not straddle it', () => {
     expect(legendTicks({ ...DATA, min: 0, max: 6 })).toEqual([0, 6]);
+    expect(legendTicks({ ...DATA, min: -2, max: 3, signed: false, log: true })).toEqual([-2, 3]);
   });
 });
 
@@ -95,6 +97,14 @@ describe('drawLegend', () => {
     expect((ctx.save as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(
       (ctx.restore as unknown as { mock: { calls: unknown[] } }).mock.calls.length
     );
+  });
+
+  it('labels a log scale in the unit of the metric', () => {
+    const ctx = stubContext();
+    drawLegend(ctx, { ...DATA, min: -2.5, max: 2, signed: false, log: true }, 800, 600);
+    const texts = (ctx.fillText as unknown as { mock: { calls: unknown[][] } }).mock.calls.map(c => c[0]);
+    expect(texts).toEqual(expect.arrayContaining(['0.00316', 'log scale', '100']));
+    expect(texts).not.toContain('0.00');
   });
 
   it('notes a reversed palette in the label', () => {

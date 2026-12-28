@@ -6,6 +6,7 @@ import React, { useMemo, useState } from 'react';
 import type { MappedResidue, ViewerSettings } from '../../lib/structureViewer';
 import {
   getColorForValue,
+  formatRangeBound,
   resolveColorSpec,
   STATUS_LABELS,
   type ResidueStatus,
@@ -316,7 +317,7 @@ export const ResidueTable: React.FC<ResidueTableProps> = ({
             {colorSpec.diverging ? ' (diverging)' : ''}
           </span>
           <span className="ml-auto font-mono">
-            Min: {colorSpec.range.min.toFixed(2)} | Max: {colorSpec.range.max.toFixed(2)}
+            Min: {formatRangeBound(colorSpec.range.min, colorSpec.range.log)} | Max: {formatRangeBound(colorSpec.range.max, colorSpec.range.log)}
           </span>
         </div>
         <StatusLegend className="mt-2" />

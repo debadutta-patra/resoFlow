@@ -10,6 +10,7 @@ Rules (same as the app):
   * ``log`` scale          - range over ``log10|value|``, always sequential.
   * ``manual``             - the given bound(s) win; a missing bound keeps its
                              automatic value; signed bounds are read as ±max.
+                             On a log scale they are still plain values.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ class ColorRange:
     diverging: bool
     #: Values are folded to |value| before normalising.
     use_abs: bool
+    #: ``min`` and ``max`` are log10 of the magnitude.
+    log: bool = False
 
 
 def _log10(value: float) -> float:
@@ -49,7 +52,7 @@ def resolve_color_range(
     fallback = (
         ColorRange(-1.0, 1.0, diverging=True, use_abs=False)
         if signed
-        else ColorRange(0.0, 1.0, diverging=False, use_abs=True)
+        else ColorRange(0.0, 1.0, diverging=False, use_abs=True, log=log_scale)
     )
 
     def auto_range() -> ColorRange:
@@ -60,7 +63,9 @@ def resolve_color_range(
             logs = [_log10(v) for v in clean if abs(v) > 0]
             if not logs:
                 return fallback
-            return ColorRange(min(logs), max(logs), diverging=False, use_abs=True)
+            return ColorRange(
+                min(logs), max(logs), diverging=False, use_abs=True, log=True
+            )
 
         if signed:
             magnitude = max(abs(v) for v in clean) or 1.0
@@ -73,11 +78,15 @@ def resolve_color_range(
     if mode != "manual":
         return auto
 
-    lo = auto.min if manual_min is None else float(manual_min)
-    hi = auto.max if manual_max is None else float(manual_max)
-    if log_scale:
-        lo = _log10(lo)
-        hi = _log10(hi)
+    def bound(manual: Optional[float], automatic: float) -> float:
+        # On a log scale the automatic value already is a logarithm, and zero
+        # has none, so it counts as not given.
+        if manual is None or (log_scale and manual == 0):
+            return automatic
+        return _log10(manual) if log_scale else float(manual)
+
+    lo = bound(manual_min, auto.min)
+    hi = bound(manual_max, auto.max)
     if lo > hi:
         lo, hi = hi, lo
     if signed:
@@ -85,7 +94,16 @@ def resolve_color_range(
         lo, hi = -magnitude, magnitude
     if not hi > lo:
         hi = lo + 1.0
-    return ColorRange(lo, hi, diverging=signed and lo < 0 < hi, use_abs=not signed)
+    return ColorRange(
+        lo, hi, diverging=signed and lo < 0 < hi, use_abs=not signed, log=log_scale
+    )
+
+
+def scale_value(value: float, color_range: ColorRange) -> float:
+    """The value in the units of the range: signed, |value| or log10|value|."""
+    if color_range.log:
+        return _log10(value)
+    return abs(value) if color_range.use_abs else value
 
 
 def normalize_magnitude(
@@ -115,5 +133,5 @@ def normalize_value(value: float, color_range: ColorRange) -> float:
         return 0.5
     if color_range.max <= color_range.min:
         return 0.5
-    v = abs(value) if color_range.use_abs else value
+    v = scale_value(value, color_range)
     return max(0.0, min(1.0, (v - color_range.min) / (color_range.max - color_range.min)))
