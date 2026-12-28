@@ -77,7 +77,7 @@ const h = vi.hoisted(() => {
     step_specific: false,
   };
 
-  return { focusResidue, residues, source, metric, comparisonKey: null as string | null };
+  return { focusResidue, residues, source, metric, comparisonKey: null as string | null, settingsError: null as string | null, loadSettings: vi.fn() };
 });
 
 vi.mock('./Structure3D', () => ({
@@ -239,7 +239,8 @@ vi.mock('../../hooks/useStructureViewer', () => ({
     applySavedView: vi.fn(),
     deleteSavedView: vi.fn(),
     resetViewSpec: vi.fn(),
-    loadSettings: vi.fn(),
+    settingsError: h.settingsError,
+    loadSettings: h.loadSettings,
     saveSettings: vi.fn(),
     exportPyMOL: vi.fn(),
     exportChimeraX: vi.fn(),
@@ -334,5 +335,26 @@ describe('comparison pane', () => {
       'Δω_AB',
       'pB',
     ]);
+  });
+});
+
+describe('a view that could not be loaded', () => {
+  afterEach(() => {
+    h.settingsError = null;
+  });
+
+  it('is reported with a button that loads it again', () => {
+    h.settingsError = 'The saved view could not be loaded.';
+    renderViewer();
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('The saved view could not be loaded.');
+    expect(screen.queryByText(/No saved views yet/)).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Load again' }));
+    expect(h.loadSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no message otherwise', () => {
+    renderViewer();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

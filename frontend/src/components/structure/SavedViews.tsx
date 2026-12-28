@@ -13,6 +13,8 @@ import { isComposing } from '../../lib/composing';
 
 interface SavedViewsProps {
   savedViews: SavedView[];
+  /** The stored views are unknown, so an empty list does not mean there are none. */
+  loadFailed?: boolean;
   onSave: (name: string) => void;
   onApply: (id: string) => void;
   onDelete: (id: string) => void;
@@ -21,6 +23,7 @@ interface SavedViewsProps {
 
 export const SavedViews: React.FC<SavedViewsProps> = ({
   savedViews,
+  loadFailed = false,
   onSave,
   onApply,
   onDelete,
@@ -70,8 +73,9 @@ export const SavedViews: React.FC<SavedViewsProps> = ({
 
       {savedViews.length === 0 ? (
         <p className="text-xs text-slate-900 dark:text-slate-200">
-          No saved views yet. A saved view keeps the metric, colours, representation and camera
-          together.
+          {loadFailed
+            ? 'The saved views could not be loaded.'
+            : 'No saved views yet. A saved view keeps the metric, colours, representation and camera together.'}
         </p>
       ) : (
         <ul className="divide-y divide-slate-200 dark:divide-slate-700">

@@ -22,6 +22,7 @@ import type {
 import {
   cloneViewSpec,
   DEFAULT_VIEW_SPEC,
+  mergeViewSpec,
   newViewId,
   normalizeViewSpec,
   setSection,
@@ -74,7 +75,10 @@ export interface UseStructureViewerState {
   /** Canonical view state; `settings` is derived from it. */
   viewSpec: ViewSpec;
   savedViews: SavedView[];
+  /** True once the stored view is shown; nothing is saved before. */
   isSettingsLoaded: boolean;
+  /** Why the stored view could not be loaded; `loadSettings` tries again. */
+  settingsError: string | null;
 }
 
 export interface UseStructureViewerActions {
@@ -179,7 +183,10 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   // components consume is derived from it, so they can never drift apart.
   const [viewSpec, setViewSpec] = useState<ViewSpec>(DEFAULT_VIEW_SPEC);
   const [savedViews, setSavedViews] = useState<SavedView[]>([]);
+  // Set only by a successful load: autosave replaces everything the project has
+  // stored, so it must not run while that is unknown.
   const [isSettingsLoaded, setIsSettingsLoaded] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
   // Structure file we have already tried to auto-detect an offset for, so a
   // failed detection does not retry in a loop.
   const autoOffsetTriedFor = useRef<string | null>(null);
@@ -201,19 +208,30 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     [viewSpec, selectedMetric]
   );
 
-  // Load viewer settings from backend
+  // Keep the latest spec and saved views in a ref so loadSettings and
+  // saveSettings never go stale and do not change identity with every edit (an
+  // unstable callback would retrigger the effects that call them in a loop).
+  const viewStateRef = useRef({ viewSpec, savedViews });
+  viewStateRef.current = { viewSpec, savedViews };
+
+  // Load viewer settings from backend. Also the action behind "Load again"
+  // after a failure, so it keeps what was chosen in the meantime.
   const loadSettings = useCallback(async () => {
     if (didLoadSettings.current) return;
     // Wait until the analysis list is known so the saved source can be resolved.
     if (sources.length === 0) return;
 
     didLoadSettings.current = true;
+    setSettingsError(null);
     try {
       const response = await api.get(`/api/projects/${projectUuid}/structure/settings`);
       const body = response.data ?? {};
+      // Without either shape this is not an answer of the server; reading it as
+      // an empty view would save the defaults over the stored one.
+      if (!body.view_spec && !body.settings) throw new Error('unexpected response');
       // Prefer the canonical spec; fall back to the flat shape from an older
       // server so a version skew still opens the saved view.
-      const loaded: ViewSpec = body.view_spec
+      const stored: ViewSpec = body.view_spec
         ? normalizeViewSpec(body.view_spec)
         : normalizeViewSpec({
             structure: {
@@ -242,36 +260,42 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
             },
           });
 
+      const current = viewStateRef.current;
+      const loaded = mergeViewSpec(stored, current.viewSpec);
+
       // An older view can lack the step, or name one that no longer exists.
       const src = sources.find(s => s.analysis_uuid === loaded.metric.analysis_uuid);
       const step = src ? reconcileStep(src, loaded.metric.step) : loaded.metric.step;
 
       setViewSpec(setSection(loaded, 'metric', { step }));
-      setSavedViews(Array.isArray(body.saved_views) ? body.saved_views : []);
+      setSavedViews([
+        ...(Array.isArray(body.saved_views) ? body.saved_views : []),
+        ...current.savedViews,
+      ]);
 
       // Sync local selections with the loaded view.
       if (loaded.structure.file) setSelectedStructureFile(loaded.structure.file);
       // The metric follows from the view once its list has loaded.
       if (src) setSelectedSource(src);
       if (step) setSelectedStep(step);
+      setIsSettingsLoaded(true);
     } catch (err) {
       didLoadSettings.current = false;
+      const detail = (err as { response?: { data?: { detail?: unknown } } })?.response
+        ?.data?.detail;
+      setSettingsError(
+        typeof detail === 'string' && detail
+          ? `The saved view could not be loaded: ${detail}`
+          : 'The saved view could not be loaded.'
+      );
       console.warn('Failed to load viewer settings:', err);
-    } finally {
-      setIsSettingsLoaded(true);
     }
   }, [projectUuid, sources]);
   
-  // Keep the latest spec and saved views in a ref so saveSettings never goes
-  // stale and can stay stable (an unstable callback would retrigger the
-  // autosave effect in a loop).
-  const saveStateRef = useRef({ viewSpec, savedViews });
-  saveStateRef.current = { viewSpec, savedViews };
-
   // Save the view to the backend. The full spec is sent, so the stored view is
   // exactly what is on screen.
   const saveSettings = useCallback(async () => {
-    const current = saveStateRef.current;
+    const current = viewStateRef.current;
     try {
       await api.patch(`/api/projects/${projectUuid}/structure/settings`, {
         view_spec: current.viewSpec,
@@ -285,7 +309,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     }
   }, [projectUuid]);
 
-  // Auto-save settings when they change (debounced)
+  // Auto-save settings when they change (debounced), once they are loaded
   useEffect(() => {
     if (isSettingsLoaded) {
       const timer = setTimeout(() => {
@@ -843,6 +867,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setViewSpec(DEFAULT_VIEW_SPEC);
     setSavedViews([]);
     setIsSettingsLoaded(false);
+    setSettingsError(null);
     setError(null);
   }, []);
   
@@ -899,6 +924,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     viewSpec,
     savedViews,
     isSettingsLoaded,
+    settingsError,
     
     // Actions
     loadStructureFiles,
