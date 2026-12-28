@@ -10,10 +10,19 @@ ChemEx writes plain text and TOML files. Re-reading them on every visit to the R
 | --- | --- |
 | `layout.py`, `locate.py` | Where steps, groups and files are, for both the 2026.6 and 2026.9 layouts |
 | `parameters.py` | Fitted parameters per step |
+| `correlations.py` | Correlations that ChemEx recorded from the covariance (`Statistics/Covariance/evidence.json`) |
 | `data.py` | Per-residue profiles, fits and residuals |
 | `grid.py`, `grid_parser.py`, `grid_parser_v2.py` | Grid search results |
 | `statistics.py`, `statistics_dir.py` | Monte Carlo, bootstrap and MCMC outputs |
 | `provenance.py` | `run_info/`, including `parameters_used.toml` |
+
+### Parameters with conditions
+
+ChemEx adds the conditions an experiment file gives to the names of the parameters that depend on them: `KEX_AB, T->25.0C` or `R2_A, T->25.0C, B0->600.3MHZ`. The conditions are `T`, `B0`, `[P]`, `[L]` and `D2O`. Three rules keep values from being mixed up:
+
+- Split names with `services/fitting/param_canonicalizer.py` (frontend: `lib/conditions.ts` and `lib/gridAxis.ts`), never with a text search for `KEX_AB`.
+- A parameter with one set of conditions is also stored under its bare name. With several sets the bare name is left out, because no single value stands for the step.
+- Grid axes take their names from `Grid/summary.toml`, not from the names of the profile files.
 
 The parser is tested against recorded output trees kept with the test suite, for both the 2026.6 and 2026.9 layouts, and against baselines comparing it with plain ChemEx. Those trees are test data, not documentation material: never copy them into `docs/`.
 
@@ -36,7 +45,7 @@ Ingestion is atomic: a bundle is written to a temporary location and moved into 
 bundle_fingerprint = sha256(parser_version, bundle_schema, sorted((relpath, size, mtime_ns)))
 ```
 
-The fingerprint changes when the output files change or when a new resoFlow version changes the parser or the schema. A stale bundle is rebuilt; fingerprints are cached in-process for 60 seconds to avoid repeated directory scans.
+The fingerprint changes when the output files change or when a new resoFlow version changes the parser or the schema. So `PARSER_VERSION` in `schema.py` must be raised with every change in how a value is read: that is what corrects the results of earlier runs. A stale bundle is rebuilt; fingerprints are cached in-process for 60 seconds to avoid repeated directory scans.
 
 Rebuild in bulk with the admin CLI:
 

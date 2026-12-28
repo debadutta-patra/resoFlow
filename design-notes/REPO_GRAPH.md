@@ -322,12 +322,12 @@ Feature-flagged by `RESOFLOW_ENABLE_STRUCTURE_VIEWER` (`features.py`); every rou
 | Module | Exports | Depends on | Consumed by |
 |---|---|---|---|
 | `mapping.py` | `parse_structure_file` (model-aware), `list_structure_models`, `map_nmr_to_structure`, `auto_detect_offset`, `get_nmr_residues_from_analysis`, `get_metric_values`, `residue_number`, `sequence_residue_type`, `has_label_numbering`, `MappedResidue` (incl. `status`, `type_match`) | `spin_system`, `results_bundle.store`, `routers.analysis._get_analysis_run_dir` | `routers/structure`, `exporters/payload` |
-| `metrics.py` | `build_metric_catalogue`, `EXCHANGE_METRICS` (each with `signed`/`sign_defined`), `determine_metric_scope` | `chemex_output.models` | `routers/structure`, `exporters/payload` |
+| `metrics.py` | `build_metric_catalogue`, `EXCHANGE_METRICS` (each with `signed`/`sign_defined`), `expand_exchange_metrics` + `find_exchange_metric` (the only link between a metric key and a parameter), `determine_metric_scope` | `chemex_output.models`, `param_canonicalizer` | `routers/structure`, `mapping`, `exporters/payload` |
 | `view_spec.py` | `ViewSpec` (+ section models, `SavedView`, `CameraSpec`), `VIEW_SPEC_VERSION`, `load_view_spec`, `load_saved_views`, `migrate_legacy_settings`, `to_legacy_settings`, `format_view_spec_dict` | pydantic | `routers/structure`, `exporters/*` |
 | `exporters/__init__.py` | `EXPORTERS` (`pymol` · `chimerax` · `csv` · `bfactor` · `bundle`), `get_exporter`, `resolve_export_payload` | the modules below | `routers/structure` |
 | `exporters/payload.py` | `resolve_export_payload(spec, project, db)` — the only reader of the bundle for exports | `mapping`, `metrics`, `view_spec` | exporters |
 | `exporters/model.py` | `ResolvedExport`, `ResolvedResidue` (auth + label ids, `status`), `SCRIPT_FORMAT_VERSION` | `view_spec` | every exporter |
-| `exporters/colors.py` | `resolve_color_range`, `normalize_value`, `ColorRange` — **Python mirror of the frontend resolver** | — | `payload`, `legend` |
+| `exporters/colors.py` | `resolve_color_range`, `scale_value`, `normalize_value`, `normalize_magnitude`, `ColorRange` — **Python mirror of the frontend resolver** | — | `payload`, `legend` |
 | `exporters/palettes.py` | `Palette`, `get_palette`, `stops_for`, `reverse_stops`, `sample_hex` | — | exporters, `legend` |
 | `exporters/camera.py` | `CameraPose`, `pymol_view`, `chimerax_view_matrix`, `pymol_set_view_command`, `chimerax_view_command` | — | `pymol`, `chimerax` |
 | `exporters/{pymol,chimerax,csv,bfactor,bundle}.py` | `PyMOLExporter`, `ChimeraXExporter`, `CsvExporter`, `BfactorExporter`, `BundleExporter` (`ScriptExporter.build() -> {filename: bytes}`) | `model`, templates | `EXPORTERS` |
@@ -355,10 +355,10 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 
 | Module | Exports | Depends on | Consumed by |
 |---|---|---|---|
-| `reporting/uncertainty.py` | `UncertaintyResolver`, `UncertaintySource`, `ParameterStatus`, `ResolvedParameter` | `chemex_output`, `statistics_engine` | `model`, `render`, `kinetics`, `export/*` |
-| `reporting/kinetics.py` | `propagate_derived_kinetics`, `DerivedKineticResult` | `uncertainty` | `model`, `zip_export` |
+| `reporting/uncertainty.py` | `UncertaintyResolver` (by parameter, residue, field and conditions), `UncertaintySource`, `ParameterStatus`, `ResolvedParameter` | `chemex_output` (incl. `correlations.py`: what ChemEx recorded from the covariance), `param_canonicalizer`, `statistics_engine` | `model`, `render`, `kinetics`, `export/*` |
+| `reporting/kinetics.py` | `propagate_derived_kinetics`, `DerivedKineticResult` | `uncertainty` | `model` |
 | `reporting/provenance.py` | `extract_report_provenance`, `ReportProvenance` | — | `model`, `zip_export` |
-| `reporting/model.py` | `build_report_model`, `ReportModel`, `ResidueRecord`, `StepReportModel`, `is_param_excluded` | `uncertainty`, `kinetics`, `provenance`, `statistics_engine` | `render`, `report_generator`, `plot_export`, `routers/analysis` |
+| `reporting/model.py` | `build_report_model`, `resolve_kinetics` (derived kinetics of the report and the archive), `ReportModel`, `ResidueRecord`, `StepReportModel`, `is_param_excluded` | `uncertainty`, `kinetics`, `provenance`, `statistics_engine` | `render`, `report_generator`, `plot_export`, `zip_export`, `routers/analysis` |
 | `reporting/render.py` | `render_html`, `render_pdf`, `_make_safe_url_fetcher`, `build_*_data` builders | `model`, `figures`, `plot_styles`, HTML-escaped formatting, Jinja2 + WeasyPrint 70 `URLFetcher` subclass | `report_generator`, `routers/analysis` |
 | `reporting/figures.py` / `plot_styles.py` | figure builders, `PALETTE_METADATA`, `OKABE_ITO`, `apply_report_style` | matplotlib, `statistics_engine` | `render`, `plot_export` |
 | `reporting/report_generator.py` | `generate_modern_pdf_report`, `ReportBuilder` | `model`, `render` | `tasks`, `zip_export`, `cest_report`, `routers/analysis` |
@@ -401,6 +401,7 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `lib/cpmgConfig.ts` / `cpmgReduction.ts` / `cpmgDiagnostics.ts` | CPMG wrappers over the shared codec (canonical `<num>N` keys), `migrateLegacyCpmgParameterConfig`, `peakFitPicks`, `seedCpmgResiduesFromProfiles`, grid apply; `computeR2effProfile`, `evaluateCpmgDiagnostics` | `parameterToml` | `cpmgPlugin`, `CpmgAnalysisManager`, `cpmg/*` |
 | `lib/spinSystem.ts` | `SpinSystemKey`, `parseSpinKey`, `sortSpinKeys`, `normalizeResidueKey` | — | residue tables, selectors (mirrors backend `spin_system.py`) |
 | `lib/uncertaintyFormatter.ts` / `unitRegistry.ts` / `parameterSymbols.ts` | `formatUncertainty` (PDG rounding), `getUnitDef`, `parseParameterLabel` | — | all results/parameter tables |
+| `lib/conditions.ts` / `gridAxis.ts` | `conditionSets`, `atConditions` (values at each temperature or concentration of a step; mirrors `param_canonicalizer.py`); names of grid axes and the method axis behind each | `methodConfig`, `spinSystem` | `lib/{chemexResults,startingValues,parameterConfig,runChecks}`, `chemex/*`, `CpmgResultsTab`, `grid/*`, `methods/GridLandscape` |
 | `lib/residueExclusion.ts` / `compatibility.ts` / `fileBrowser.ts` | `isResidueExcluded`, `evaluateRunCompatibility`, browse helpers | — | managers, `InheritParametersModal`, `FileBrowserModal` |
 | `components/CestAnalysisManager.tsx` | State, requests and tab switching of a CEST analysis | `hooks/{useCestSetup,useResultsView}`, `methods/*`, `parameters/*`, `chemex/*`, `cest/{CestSetupTab,CestResultsTab,PickCestPanel}` | `AnalysisDetails` |
 | `components/CpmgAnalysisManager.tsx` | CPMG equivalent | `hooks/useCpmgSetup`, `cpmg*` libs, `cpmg/{CpmgSetupTab,CpmgDispersionTab,CpmgResultsTab}`, `chemex/*`, shared ChemEx editors | `AnalysisDetails` |
@@ -429,7 +430,7 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `components/Plot.tsx` / `lib/plotTitles.ts` | themed `Plot` wrapper, `PLOT_COLORS`; titles given as plain text become `{ text }`, which Plotly 3 needs; `offsetTitle` for CEST axes | react-plotly, `useTheme` | every chart |
 | `pages/StructureViewer.tsx` | Structure page (`/projects/:p/structure`), sized to the space below the two navbars | `components/structure/StructureViewer` | `App.tsx` |
 | `components/structure/StructureViewer.tsx` | Orchestrator: file/analysis/step/metric pickers, comparison pane, two-way selection, hover card, sequence track, chart, table, control stack | all `components/structure/*`, `hooks/useStructureViewer` | page |
-| `components/structure/Structure3D.tsx` | Mol\* 5.x headless plugin (lazy chunk): model-filtered polymer component, metric colour/size themes, sidechain/probe/label components, camera capture, offscreen PNG with legend | molstar, `lib/structureViewer`, `lib/viewSpec`, `lib/legend` | orchestrator |
+| `components/structure/Structure3D.tsx` | Mol\* 5.x headless plugin (lazy chunk): model-filtered polymer component, metric colour/size themes, sidechain/probe/label components, camera capture, offscreen PNG with legend | molstar, `lib/structureQueries` (every Mol\* selection, `showModel`), `lib/structureViewer`, `lib/viewSpec`, `lib/legend` | orchestrator |
 | `components/structure/{MetricBarChart,ResidueTable,SequenceTrack}.tsx` | Linked views; all colour through `resolveColorSpec` | `lib/structureViewer`, `lib/sequenceTrack`, `Plot` | orchestrator |
 | `components/structure/{MappingControls,ColorControls,ViewControls,SavedViews,ExportMenu}.tsx` | Mapping (numbering/chain/model/offset), colour, representation/scene, saved views, exports | `lib/viewSpec`, `lib/structureExport`, `api` | orchestrator |
 | `components/structure/{ColorBarLegend,StatusLegend,ResidueHoverCard}.tsx` | Colour bar (also composited into PNG exports), state legend, hover/selection card | `lib/legend`, `lib/structureViewer` | orchestrator / 3D |
@@ -482,7 +483,7 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | ChemEx I/O | `test_chemex_integration`, `test_chemex_output_protocol`, `test_chemex_parser`, `test_chemex_registry`, `test_chemex_runner`, `test_grid_parser`, `test_method_emitter` (fixtures: `backend/tests/fixtures/chemex_trees/`) |
 | Experiment coverage | `test_cest_all_modules`, `test_cpmg_all_modules`, `test_cpmg_reduction` |
 | Relaxation | `test_relaxation_pipeline`, `test_relaxation_noise_model`, `test_relaxation_sampling` |
-| Statistics / uncertainty | `test_statistics_engine`, `test_statistics_parser`, `test_statistics_endpoints`, `test_uncertainty_resolver`, `test_kinetics_propagation` |
+| Statistics / uncertainty | `test_statistics_engine`, `test_statistics_parser`, `test_statistics_endpoints`, `test_uncertainty_resolver`, `test_grid_uncertainty`, `test_covariance_correlations`, `test_condition_sets`, `test_kinetics_propagation` |
 | Reporting / export | `test_report_model`, `test_weasyprint_reporting`, `test_figures`, `test_plot_export`, `test_zip_export`, `test_formatting` (golden: `fixtures/golden_reports/`) |
 | Security / scoping | `test_fs_security`, `test_dashboard_scoping`, `test_concurrency_pg`, `test_project_import`, `test_path_scoping_matrix`, `test_path_scoping_enforcement`, `test_path_scoping_worker`, `test_webserver_hardening` (accounts, limits, audit), `test_chemex_config_paths` |
 | Raw spectrum processing | `test_processing_values` (forms, lists, checks), `test_processing_api` (flow, reuse and batch with stand-ins, both scoping modes), `test_processing_records` (reports, archive), `test_processing_nmrpipe` (marker `nmrpipe`: real spex and NMRPipe, crafted data files; skipped when they are missing) |
@@ -491,6 +492,6 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | Results bundle | `test_ingest_atomic`, `test_bundle_equivalence`, `test_lazy_migration`, `test_no_reparse_on_get`, `test_report_bundle_cache` |
 | Docs in step with code | `test_docs_*` |
 | ChemEx config schema | `test_config_normalizer` (legacy key aliases, merge, shared parameter catalogue, cross-experiment inheritance, run dirs) |
-| Structure viewer | `test_structure_api` (flag gating, file CRUD), `test_structure_mapping` (numbering auth/label, statuses, ±1000 offsets, models, bundles), `test_structure_view_spec` (migration, leniency, persistence), `test_structure_export_golden` (goldens + live PyMOL/ChimeraX smoke), `test_structure_camera_export`, `test_structure_bfactor_export` |
+| Structure viewer | `test_structure_api` (flag gating, file CRUD), `test_structure_mapping` (numbering auth/label, statuses, ±1000 offsets, models, bundles), `test_structure_view_spec` (migration, leniency, persistence), `test_structure_export_golden` (goldens; colours and widths measured in the real PyMOL, ChimeraX where installed), `test_structure_camera_export`, `test_structure_bfactor_export` |
 | Frontend | colocated `src/**/*.test.ts(x)`; DOM tests opt in per file with `@vitest-environment jsdom`; structure viewer has `viewSpec`, `structureViewer`, `legend`, `sequenceTrack` unit tests plus component tests for the orchestrator, saved views, sequence track, mapping controls and hover card |
 | CI | `.github/workflows/ci.yml` — non-slow backend suite (blocking) + slow tests (informational), `pip-audit` + `npm audit` (also weekly), frontend lint/test/build, apt-PyMOL export smoke tests, docs build + generated-file check, Pages deploy on `main` |

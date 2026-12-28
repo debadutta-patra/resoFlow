@@ -28,7 +28,7 @@ Pick an **Analysis**, **Step**, and **Metric**. An analysis opens at its primary
 
 | Analysis | Example metrics |
 |---|---|
-| CEST / CPMG / Exchange | Δω_AB, kex, pB, R₂ᴬ/R₁ᴬ per field, CS_A/CS_B, red-χ² |
+| CEST / CPMG / Exchange | Δω_AB, kex, pB, k_AB, k_BA, τ_B, CS_A/CS_B, red-χ², and R₁ᴬ, R₂ᴬ and R₂ᴮ at each static field |
 | R1 / R2 / hetNOE | fitted rate (hetNOE: ratio) |
 | Spectral density mapping | J(0), J(ω_N), J(0.87ω_H), τ_c, R₁, R₂, hetNOE, σ_NH, R_ex |
 
@@ -58,7 +58,7 @@ Every mapped residue is in exactly one of four states, shown with the same colou
 | **No data** | grey, thin | the metric was never computed for this residue |
 | **Missing from structure** | not drawn | the NMR residue has no counterpart in the structure (red in the chart and table) |
 
-Residues with values are always at least several times thicker than the grey trace, so their colour and width are readable against the rest of the chain. The table's **status filter** isolates, for example, every residue whose fit failed.
+By default, residues with values are at least several times thicker than the grey trace, so their colour and width are readable against the rest of the chain. **Minimum thickness** (below) makes the trace thicker. The table's **status filter** isolates, for example, every residue whose fit failed.
 
 ## The linked views
 
@@ -152,6 +152,9 @@ In both scripts the colour and the width are those of the 3D view: the width fol
     The export menu open, listing Everything (.zip), PyMOL, ChimeraX, Structure with values, CSV, PNG and Copy script.
     Save as `assets/screens/structure-export-menu-light.png` and `-dark.png`.
 
+!!! warning "Export scripts from resoFlow 2026.12.0 again"
+    The PyMOL scripts of 2026.12.0 drew every residue in the same grey and at the same width, and the ChimeraX scripts drew the most negative values thinnest. With **|abs|** or a log scale, the colours of the ChimeraX scripts were wrong too, and on a log scale also those of the app and its PNG images. If you made a figure with that version, open the view again and export it once more.
+
 ## Verifying a mapping
 
 After choosing an analysis, step, and metric, check the **residues** counter next to the table and the **Match report** under **Residue Mapping**:
@@ -170,5 +173,7 @@ Then hover a table row: the same residue should highlight in the 3D view. Downlo
 | 3D view says "Failed to load 3D viewer" | The structure file could not be read. Check that the file is intact PDB/mmCIF and under the size limit. |
 | Table shows 0 / 0 residues | No analysis, step, or metric selected, or the analysis has no completed results bundle. |
 | Every row shows `-` | The offset is wrong (residues did not match) or the metric has no per-residue values in this step. |
+| No steps or metrics for an analysis that has results, after an update of resoFlow | Its results have not been read again yet. Open the analysis once, wait until its results are shown, then reload the Structure tab. |
+| A red message says the view could not be loaded | The server did not answer with the stored view. Nothing is saved until you press **Load again**, so the stored view is safe. |
 | **PNG Snapshot** falls back to an error | The 3D view is not mounted (no structure or residues selected). Select both, then export again. |
 

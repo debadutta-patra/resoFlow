@@ -74,6 +74,12 @@ Check the API logs specifically: if a migration fails, uvicorn never starts and 
 
 Browser tabs that were open during the update still run the old version. Ask users to reload them: a page they had not opened before may otherwise say `This page could not be loaded`, with a **Reload** button.
 
+### Results of earlier runs
+
+If a release changes how ChemEx results are read, resoFlow reads each earlier run again when its analysis is next opened, and makes its report again. No fit is repeated. The first visit to such an analysis takes a little longer, and until then the structure viewer offers no steps or metrics for it. To do it for all analyses at once, run [`rebuild-bundles --all`](../reference/cli.md#rebuilding-results-bundles).
+
+Reports, archives and structure scripts that users have already downloaded are not corrected. If the [changelog](../reference/changelog.md) lists a correction to them, tell your users to download them again.
+
 ## 6. Disk reclaimed automatically
 
 `build.sh` tags every image with a git-describe version as well as `:latest`, and the multi-stage builds orphan their intermediate layers, so an update used to leave several gigabytes of superseded images behind. A build that changes nothing in an image reuses it and only adds a version tag. That cleanup now runs by itself, at each of the three points where images are replaced:

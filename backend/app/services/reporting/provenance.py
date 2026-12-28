@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..fitting.chemex_output.provenance import parse_run_toml
 from ..fitting.param_canonicalizer import condition_label, varying_conditions
 
 RESOFLOW_VERSION = "2026.12.0"
@@ -119,12 +120,8 @@ def extract_report_provenance(
 
     chemex_version = None
     if run_toml_path.is_file():
-        try:
-            import tomllib
-            run_data = tomllib.loads(run_toml_path.read_text(encoding="utf-8"))
-            chemex_version = run_data.get("chemex", {}).get("version")
-        except Exception:
-            pass
+        run_record = parse_run_toml(run_toml_path.parent.parent, [])
+        chemex_version = run_record.chemex_version if run_record else None
 
     if not chemex_version:
         try:

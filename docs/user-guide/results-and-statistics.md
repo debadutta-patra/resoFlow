@@ -12,7 +12,7 @@ For how uncertainties are computed and which one is reported, see [Uncertainty](
 
 The residue table lists each residue's **Δω** with its uncertainty, **R₂**, and **Red. χ²**.
 
-If a step has data at several temperatures or concentrations, ChemEx fits separate values at each of them. The kinetics cards, the residue table, the plots and the report then show every value with its conditions, for example `25.0 °C`.
+If a step has data at several temperatures or concentrations, ChemEx fits separate values at each of them. The kinetics cards, the residue table, the plots and the report then show every value with its conditions, for example `25.0 °C`. The reduced χ² belongs to all conditions together.
 
 !!! example "Screenshot placeholder · `results-thumbnails`"
     Results with the thumbnails grid, one residue highlighted, and the per-residue table beside it.
@@ -36,7 +36,7 @@ If a step has data at several temperatures or concentrations, ChemEx fits separa
 
 ## Derived kinetics
 
-The kinetics cards turn `KEX_AB` and `PB` into rates and lifetimes:
+`KEX_AB` and `PB` give the rates and lifetimes. The kinetics cards show the first three; the report and the archive have all four:
 
 | Quantity | Definition |
 | --- | --- |
@@ -45,15 +45,12 @@ The kinetics cards turn `KEX_AB` and `PB` into rates and lifetimes:
 | Minor-state lifetime τB | 1 / kBA |
 | Major-state lifetime τA | 1 / kAB |
 
-Errors are propagated from Monte Carlo, bootstrap or MCMC samples when they exist, otherwise from the full covariance of kex and pB, and only as a last resort by independent quadrature (labelled as such). The last applies to fits made with ChemEx before 2026.9, which did not record the correlation of kex and pB, and to errors from a grid.
+The errors on the cards and in the residue table are those from the covariance of the fit. For asymmetric errors, open **Step Statistics** or the report.
 
-The **Exchange Regime** badge compares kex with |Δω| using α = kex / |Δω|: below 0.5 is slow exchange, 0.5–2.0 intermediate, above 2.0 fast.
-
-!!! note "Regime badge assumptions"
-    The badge converts Δω from ppm to Hz assuming 15N at 600 MHz, whatever your data. Treat it as a rough guide; see [Chemical exchange in NMR](../concepts/chemical-exchange.md#exchange-regimes) for the definitions.
+In the report and the archive, errors are propagated from Monte Carlo, bootstrap or MCMC samples when they exist, otherwise from the full covariance of kex and pB, and only as a last resort by independent quadrature (labelled as such). The last applies to fits made with ChemEx before 2026.9, which did not record the correlation of kex and pB, and to errors from a grid.
 
 !!! example "Screenshot placeholder · `results-kinetics`"
-    The derived kinetics cards with kex, pB, kAB, kBA, τB and the exchange regime badge.
+    The derived kinetics cards with kex, pB, kAB, kBA and τB.
     Save as `assets/screens/results-kinetics-light.png` and `-dark.png`.
 
 ## Step statistics
@@ -62,9 +59,15 @@ The **Exchange Regime** badge compares kex with |Δω| using α = kex / |Δω|: 
 
 - Each parameter shows its deterministic value and the distribution summary: median and percentile intervals.
 - **Joint** and **marginal** distribution plots open from the parameter table, for any pair of parameters.
+- Cards show kex, pB, kAB, kBA and τB with their errors from the samples.
 - If only some replicates succeeded, the summary is withheld and marked **Partial Replicates Retained — Summary Withheld**.
 
 Downloads: **Download Replicates (.csv)**, **Download Archive (.npz)** and **Download ChemEx Report (.pdf)**.
+
+The **Exchange Regime** badge beside the cards compares kex with |Δω| using α = kex / |Δω|: below 0.5 is slow exchange, 0.5–2.0 intermediate, above 2.0 fast.
+
+!!! note "Regime badge assumptions"
+    The badge converts Δω from ppm to Hz assuming 15N at 600 MHz, whatever your data, and uses the first residue that has a Δω. Treat it as a rough guide; see [Chemical exchange in NMR](../concepts/chemical-exchange.md#exchange-regimes) for the definitions.
 
 ### MCMC diagnostics
 
@@ -91,4 +94,4 @@ The method comparison view lists each residue's results across steps, so you can
 
 ## Run provenance
 
-**Run Provenance & Execution Details** records the ChemEx version, the command, the execution date, the resoFlow git commit and the root random seed. The same information goes into reports and the archive. See [Reproducibility and provenance](../concepts/reproducibility.md).
+**Run Provenance & Execution Details** shows the ChemEx version, the date and the command of the run, and the seed of each random step. ChemEx's own record, which also lists the input files, is `Output/run_info/run.toml` in the run folder, and `chemex_output/run_info/run.toml` in the [reproducible archive](reports-and-export.md#the-reproducible-archive). See [Reproducibility and provenance](../concepts/reproducibility.md).

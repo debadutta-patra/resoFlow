@@ -56,6 +56,9 @@ A selector names a parameter, optionally narrowed by qualifiers:
 | `DW_AB, NUC->G24N-H` | `DW_AB` of residue G24 only |
 | `R1_A, B0->800.13MHz` | `R1_A` at 800.13 MHz only |
 | `R2_A, NUC->G23N, B0->800.13MHz, T->23C` | `R2_A` for one residue, field and temperature |
+| `KEX_AB, [L]->1.0E-04M` | `KEX_AB` at one ligand concentration |
+
+All qualifiers are listed in [Method TOML](../reference/method-toml.md#selectors-and-constraints).
 
 Build selectors with the selector builder, or switch to raw text.
 

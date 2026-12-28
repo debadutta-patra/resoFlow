@@ -39,7 +39,17 @@ A broad rule followed by exceptions: fix `DW_AB` everywhere, fit it for one resi
 
 ## Selectors and constraints
 
-A selector is a parameter name followed by qualifiers: `NUC->` (residue and nucleus), `B0->` (field) and `T->` (temperature). A constraint is an equation with parameters in square brackets.
+A selector is a parameter name followed by qualifiers, each at most once. A constraint is an equation with parameters in square brackets.
+
+| Qualifier | Selects by | Example |
+| --- | --- | --- |
+| `NUC->` | Residue and nucleus | `NUC->G23N` |
+| `B0->` | Static field in MHz | `B0->800.13MHz` |
+| `T->` | Temperature in °C | `T->25.0C` |
+| `[P]->`, `[L]->` | Total protein or ligand concentration in M | `[L]->1.0E-04M` |
+| `D2O->` | D₂O fraction, between 0 and 1 | `D2O->0.1` |
+
+A condition other than the field works only if the experiment files give it. ChemEx then fits separate values for each temperature or concentration of the parameters that depend on it.
 
 ```toml
 --8<-- "docs/examples/method/04_selectors_constraints.toml"

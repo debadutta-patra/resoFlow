@@ -68,6 +68,15 @@ export interface StepResult {
   has_grid?: boolean;
 }
 
+/** What ChemEx recorded about the run in `run_info/run.toml`. */
+export interface RunProvenanceRecord {
+  created_at_utc?: string | null;
+  chemex_version?: string | null;
+  arguments?: string[];
+  /** Seed of each random step, by step and method, such as `STEP1 MC`. */
+  root_seeds?: Record<string, string>;
+}
+
 export interface ChemexResults {
   global: {
     pb?: number;
@@ -96,7 +105,7 @@ export interface ChemexResults {
   can_continue_fit?: boolean;
   continue_explanation?: string;
   restart_file_path?: string;
-  provenance?: any;
+  provenance?: RunProvenanceRecord | null;
   outcome?: any;
   warnings?: Array<{ code: string; message: string; path?: string }>;
   fit_mode: string;
