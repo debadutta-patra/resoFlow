@@ -1,6 +1,6 @@
 # ChemEx integration
 
-resoFlow calls ChemEx as a Python library, not through its command line, but always in a separate process. The design is recorded in `docs/plans/chemex-2026.9-library.md`; this page summarises how it works today.
+resoFlow calls ChemEx as a Python library, not through its command line, but always in a separate process. The design is recorded in `design-notes/plans/chemex-2026.9-library.md`; this page summarises how it works today.
 
 ## Why a separate process
 

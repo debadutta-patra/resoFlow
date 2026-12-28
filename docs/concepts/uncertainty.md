@@ -15,14 +15,16 @@ A fitted value is only useful with an honest uncertainty. resoFlow can compute u
 
 ## Which uncertainty resoFlow reports
 
-When more than one estimate exists for a parameter, resoFlow reports the first available in this order:
+When more than one estimate exists for a parameter, the report and the archive use the first available in this order:
 
 1. **GRID**: the Δχ² interval from a one-dimensional grid profile. It can be asymmetric. With ChemEx 2026.9 it is used only if the grid encloses the interval on both sides, and only for the value found on the grid: a later step that fits the parameter again has its own error.
 2. **RESAMPLED**: percentile intervals from Monte Carlo, bootstrap or MCMC samples (16th–84th and 2.5th–97.5th percentiles).
 3. **COVARIANCE**: the symmetric standard error from the fit's covariance matrix.
 4. **NONE**: shown explicitly as unavailable.
 
-Every reported uncertainty carries a marker naming its source, in tables, reports and exports.
+Every uncertainty in them carries a marker naming its source. The cards and the residue table on the Results page show the covariance errors of the fit; **Step Statistics** there shows those from samples.
+
+A parameter can have several values in one step, one for each static field, temperature or concentration. Each has its own error, taken from the samples, grid profile or covariance of that same value.
 
 ## Derived quantities
 

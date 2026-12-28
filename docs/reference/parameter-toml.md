@@ -19,6 +19,8 @@ The values below are illustrative, not from a real dataset. The file itself is i
 
 Residue keys follow the experiment's residue-key format, for example `10N` or `G10N`. resoFlow compares residues by meaning, not text, so `G10N`, `10N` and `GLY10N` are the same residue.
 
+If the experiments differ in temperature or concentration, a name can carry the condition: `"KEX_AB, T->25.0C"`. TOML requires quotes around such a name. The bare name applies to all conditions. The qualifiers are those of the [method file](method-toml.md#selectors-and-constraints).
+
 ## Value forms
 
 | Form | Meaning |
