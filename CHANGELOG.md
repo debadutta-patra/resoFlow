@@ -63,6 +63,8 @@
 - CPMG results no longer warn about a single magnetic field while the setup is still loading.
 - The |Δω| seeds of *Inspect Dispersion* use the p<sub>B</sub> and k<sub>ex</sub> of the setup also when the step opens before the setup has loaded; until now they could keep the default values.
 - Spectral density mapping: the CSV and report links failed with an error about signing in.
+- Structure viewer: every export asked for a metric although one was shown, until you had chosen it by hand. After a reload, the default metric was shown instead of the one you had chosen. *Reset view* and uploading a structure had the same effect on exports and saved views.
+- Structure viewer: choosing an analysis showed its first step in the list but opened none. It now opens the primary step.
 - R1 and R2 analyses: the delay axis of the decay plot said ms but showed seconds.
 - R1, R2 and hetNOE analyses: residues excluded, spectra ticked and colours chosen since the page was opened were lost from view when a run started or ended.
 - A finished analysis said *No fit results found* for a moment while its results were loading.

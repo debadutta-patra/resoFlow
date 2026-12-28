@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_VIEW_SPEC,
   cloneViewSpec,
+  reconcileMetricName,
+  reconcileStep,
   reconcileStructureFile,
   structureBasename,
   normalizeViewSpec,
@@ -222,5 +224,39 @@ describe('reconcileStructureFile', () => {
 
   it('leaves an empty selection alone', () => {
     expect(reconcileStructureFile(files, null)).toEqual({ file: null, changed: false });
+  });
+});
+
+describe('reconcileStep', () => {
+  const steps = [
+    { name: 'STEP1', is_primary: false, residue_count: 1 },
+    { name: 'STEP2', is_primary: true, residue_count: 1 },
+    { name: 'STEP3', is_primary: false, residue_count: 1 },
+  ];
+
+  it('keeps a step the analysis has', () => {
+    expect(reconcileStep({ steps }, 'STEP1')).toBe('STEP1');
+  });
+
+  it('takes the primary step otherwise, and the last one when none is marked', () => {
+    expect(reconcileStep({ steps }, null)).toBe('STEP2');
+    expect(reconcileStep({ steps }, 'GONE')).toBe('STEP2');
+    expect(reconcileStep({ steps: steps.map(s => ({ ...s, is_primary: false })) }, null)).toBe('STEP3');
+    expect(reconcileStep({ steps: [] }, 'STEP1')).toBeNull();
+  });
+});
+
+describe('reconcileMetricName', () => {
+  const metrics = [{ key: 'pb', is_default: false }, { key: 'dw_ab', is_default: true }];
+
+  it('keeps a metric the step has, and any name while there is no list', () => {
+    expect(reconcileMetricName(metrics, 'pb')).toBe('pb');
+    expect(reconcileMetricName([], 'kex')).toBe('kex');
+  });
+
+  it('takes the default metric otherwise, and the first one when none is marked', () => {
+    expect(reconcileMetricName(metrics, null)).toBe('dw_ab');
+    expect(reconcileMetricName(metrics, 'gone')).toBe('dw_ab');
+    expect(reconcileMetricName([metrics[0]], null)).toBe('pb');
   });
 });
