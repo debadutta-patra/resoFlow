@@ -47,6 +47,7 @@
 
 ### Fixed
 
+- In the structure viewer, sidechains as sticks, probe spheres and residue labels were never drawn, and choosing another model of an NMR ensemble still showed the first one.
 - The installer did not notice a missing ChemEx image, so every fit failed later. It now builds it like the others.
 - Analyses that were created in 2026.12.0 but never run looked as if they were waiting, and opening the dashboard marked them as failed. The update sets them to *Not Started*, also when an old project folder is imported.
 - `--podman` with an archive and `--use-bundled-podman` stopped with an error, because a message ended up in the path of the program.
