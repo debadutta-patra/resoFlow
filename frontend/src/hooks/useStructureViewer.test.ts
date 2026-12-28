@@ -23,7 +23,13 @@ const metric = (key: string, is_default = false) => ({
 const METRICS = [metric('pb'), metric('dw_ab', true), metric('kex')];
 
 /** Answers of the server; a test replaces what it needs. */
-let server: { view: ViewSpec; saved: unknown[]; metrics: (analysis: string, step: string) => unknown };
+let server: {
+  view: ViewSpec;
+  saved: unknown[];
+  metrics: (analysis: string, step: string) => unknown;
+  /** Answers instead of the stored view, e.g. with a failure. */
+  settings?: () => unknown;
+};
 
 const viewOf = (selection: Partial<ViewSpec['metric']>) =>
   setSection(setSection(DEFAULT_VIEW_SPEC, 'structure', { file: FILE }), 'metric', selection);
@@ -44,6 +50,7 @@ beforeEach(() => {
     if (url.endsWith('/files')) return { data: { files: [{ filename: '9jmt.cif', path: FILE }] } };
     if (url.endsWith('/sources')) return { data: { sources: [CEST, CPMG] } };
     if (url.endsWith('/chains')) return { data: { chains: [{ id: 'A' }], has_label_numbering: false, models: [] } };
+    if (url.endsWith('/settings') && server.settings) return server.settings();
     if (url.endsWith('/settings')) return { data: { view_spec: server.view, saved_views: server.saved } };
     if (url.endsWith('/metrics')) {
       return { data: { metrics: await server.metrics(config!.params.analysis_uuid, config!.params.step) } };
@@ -170,5 +177,92 @@ describe('saved views and reset', () => {
     act(() => viewer.current.resetViewSpec());
     expect(viewer.current.viewSpec).toEqual(viewOf({ analysis_uuid: 'cest', step: 'STEP1', name: 'kex' }));
     expect(viewer.current.selectedMetric?.key).toBe('kex');
+  });
+});
+
+describe('when the stored view cannot be loaded', () => {
+  const saved = { id: 'mine', name: 'mine', created_at: null, spec: viewOf({ analysis_uuid: 'cest' }) };
+  /** Longer than the delay of the autosave. */
+  const pastAutosave = () => act(() => new Promise(resolve => setTimeout(resolve, 700)));
+
+  async function openFailing(settings: () => unknown = () => Promise.reject(new Error('offline'))) {
+    server.view = setSection(
+      viewOf({ analysis_uuid: 'cest', step: 'STEP1', name: 'kex' }), 'color', { palette: 'magma', reverse: true });
+    server.view = setSection(server.view, 'structure', { offset: 86 });
+    server.saved = [saved];
+    server.settings = settings;
+    const { result } = renderHook(() => useStructureViewer('p1'));
+    await waitFor(() => expect(result.current.settingsError).not.toBeNull());
+    return result;
+  }
+  async function loadAgain(viewer: { current: ReturnType<typeof useStructureViewer> }) {
+    server.settings = undefined;
+    await act(() => viewer.current.loadSettings());
+    expect(viewer.current.settingsError).toBeNull();
+    expect(viewer.current.isSettingsLoaded).toBe(true);
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('saves nothing, also after a change, and asks only once', async () => {
+    const viewer = await openFailing();
+    await pastAutosave();
+    act(() => viewer.current.setPalette('plasma'));
+    act(() => viewer.current.saveCurrentView('new'));
+    await pastAutosave();
+    expect(api.patch).not.toHaveBeenCalled();
+    expect(viewer.current.isSettingsLoaded).toBe(false);
+    expect(requests('/settings')).toHaveLength(1);
+  });
+
+  it('takes an answer without a view as a failure', async () => {
+    await openFailing(() => ({ data: '<!doctype html>' }));
+    await pastAutosave();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('gives the reason of the server, and can fail again', async () => {
+    const viewer = await openFailing(() => Promise.reject({ response: { data: { detail: 'Database is down' } } }));
+    expect(viewer.current.settingsError).toContain('Database is down');
+    await act(() => viewer.current.loadSettings());
+    expect(viewer.current.settingsError).toContain('Database is down');
+    expect(requests('/settings')).toHaveLength(2);
+    await pastAutosave();
+    expect(api.patch).not.toHaveBeenCalled();
+  });
+
+  it('shows and keeps the stored view and saved views after loading again', async () => {
+    const viewer = await openFailing();
+    await loadAgain(viewer);
+    expect(viewer.current.viewSpec).toEqual(server.view);
+    expect(viewer.current.savedViews).toEqual([saved]);
+    expect(viewer.current.selectedStructureFile).toBe(FILE);
+    expect(viewer.current.selectedSource).toEqual(CEST);
+    await waitFor(() => expect(viewer.current.selectedMetric?.key).toBe('kex'));
+    await waitFor(() => expect(api.patch).toHaveBeenCalled(), { timeout: 2000 });
+    for (const [, body] of api.patch.mock.calls) {
+      expect(body).toEqual({ view_spec: server.view, saved_views: [saved] });
+    }
+    expect(requests('/settings')).toHaveLength(2);
+  });
+
+  it('keeps what was chosen before loading again', async () => {
+    const viewer = await openFailing();
+    act(() => viewer.current.setPalette('plasma'));
+    act(() => viewer.current.setSelectedSource(CPMG));
+    await waitFor(() => expect(viewer.current.selectedMetric?.key).toBe('dw_ab'));
+    act(() => viewer.current.saveCurrentView('new'));
+
+    await loadAgain(viewer);
+    const { viewSpec, savedViews } = viewer.current;
+    expect(viewSpec.color).toMatchObject({ palette: 'plasma', reverse: true });
+    expect(viewSpec.metric).toMatchObject({ analysis_uuid: 'cpmg', step: 'FIT', name: 'dw_ab' });
+    expect(viewSpec.structure).toMatchObject({ file: FILE, offset: 86 });
+    expect(savedViews.map(v => v.name)).toEqual(['mine', 'new']);
+    expect(viewer.current.selectedSource).toEqual(CPMG);
+    expect(viewer.current.selectedStep).toBe('FIT');
+    await waitFor(() => expect(lastStored()?.saved_views).toHaveLength(2), { timeout: 2000 });
   });
 });

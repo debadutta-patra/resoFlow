@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_VIEW_SPEC,
   cloneViewSpec,
+  mergeViewSpec,
   reconcileMetricName,
   reconcileStep,
   reconcileStructureFile,
@@ -269,5 +270,30 @@ describe('reconcileMetricName', () => {
     expect(reconcileMetricName(metrics, null)).toBe('dw_ab');
     expect(reconcileMetricName(metrics, 'gone')).toBe('dw_ab');
     expect(reconcileMetricName([metrics[0]], null)).toBe('pb');
+  });
+});
+
+describe('mergeViewSpec', () => {
+  let stored = setSection(DEFAULT_VIEW_SPEC, 'structure', { file: 'a.cif', offset: 86, chains: ['B'] });
+  stored = setSection(stored, 'metric', { analysis_uuid: 'cest', step: 'STEP1', name: 'kex' });
+  stored = setSection(stored, 'color', { palette: 'magma', range: { mode: 'manual', min: 0, max: 5 } });
+
+  it('is the stored view when nothing was chosen', () => {
+    expect(mergeViewSpec(stored, DEFAULT_VIEW_SPEC)).toEqual(stored);
+  });
+
+  it('puts the chosen fields on top', () => {
+    const current = setSection(DEFAULT_VIEW_SPEC, 'color', { reverse: true });
+    const merged = mergeViewSpec(stored, setSection(current, 'structure', { file: 'a.cif' }));
+    expect(merged).toEqual(setSection(stored, 'color', { reverse: true }));
+  });
+
+  it('does not apply the stored offset, chain or step to another structure or analysis', () => {
+    let current = setSection(DEFAULT_VIEW_SPEC, 'structure', { file: 'b.cif' });
+    current = setSection(current, 'metric', { analysis_uuid: 'cpmg' });
+    const merged = mergeViewSpec(stored, current);
+    expect(merged.structure).toEqual(current.structure);
+    expect(merged.metric).toEqual(current.metric);
+    expect(merged.color).toEqual(stored.color);
   });
 });

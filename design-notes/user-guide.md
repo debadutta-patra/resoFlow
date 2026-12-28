@@ -412,6 +412,8 @@ Everything above — structure, metric, colours, representation, scene and camer
 - **Saved views** keeps named copies. Type a name and press **Save**, then **Apply** any entry to restore that whole view, including the camera. A saved view is a full snapshot, so it is safe to experiment.
 - **Reset view** restores every setting to its default. The structure, analysis, step and metric stay as chosen.
 
+If the view cannot be loaded, the page says so and saves nothing, so the stored view and the saved views stay as they are. **Load again** brings them back and keeps what you have chosen or saved in the meantime.
+
 ### Exporting
 
 | Export | What you get |

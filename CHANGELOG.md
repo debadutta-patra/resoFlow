@@ -89,6 +89,7 @@
 - Spectral density mapping: the CSV and report links failed with an error about signing in.
 - Structure viewer: every export asked for a metric although one was shown, until you had chosen it by hand. After a reload, the default metric was shown instead of the one you had chosen. *Reset view* and uploading a structure had the same effect on exports and saved views.
 - Structure viewer: choosing an analysis showed its first step in the list but opened none. It now opens the primary step.
+- Structure viewer: when the stored view could not be loaded, the default settings and an empty list of saved views were saved over it half a second later. Nothing is saved now until the view is loaded, and the page says so and offers *Load again*, which keeps what you have chosen in the meantime.
 - R1 and R2 analyses: the delay axis of the decay plot said ms but showed seconds.
 - R1, R2 and hetNOE analyses: residues excluded, spectra ticked and colours chosen since the page was opened were lost from view when a run started or ended.
 - A finished analysis said *No fit results found* for a moment while its results were loading.

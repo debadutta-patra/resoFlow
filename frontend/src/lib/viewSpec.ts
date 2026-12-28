@@ -434,6 +434,38 @@ export function cloneViewSpec(spec: ViewSpec): ViewSpec {
   return normalizeViewSpec(JSON.parse(JSON.stringify(spec)));
 }
 
+/**
+ * The stored view, with what was chosen before it could be loaded on top.
+ *
+ * A field counts as chosen when it differs from its default. Another structure
+ * or analysis than the stored one takes its whole section along: the stored
+ * offset, chain or step belong to the stored one.
+ */
+export function mergeViewSpec(stored: ViewSpec, current: ViewSpec): ViewSpec {
+  const chosen = <K extends keyof ViewSpec>(section: K): Partial<ViewSpec[K]> => {
+    const defaults = DEFAULT_VIEW_SPEC[section];
+    return Object.fromEntries(
+      Object.entries(current[section]).filter(
+        ([key, value]) => JSON.stringify(value) !== JSON.stringify(defaults[key as keyof ViewSpec[K]])
+      )
+    ) as Partial<ViewSpec[K]>;
+  };
+
+  const { file } = current.structure;
+  const { analysis_uuid } = current.metric;
+  let merged = stored;
+  merged = setSection(merged, 'structure',
+    file && file !== stored.structure.file ? current.structure : chosen('structure'));
+  merged = setSection(merged, 'metric',
+    analysis_uuid && analysis_uuid !== stored.metric.analysis_uuid
+      ? current.metric
+      : chosen('metric'));
+  merged = setSection(merged, 'color', chosen('color'));
+  merged = setSection(merged, 'representation', chosen('representation'));
+  merged = setSection(merged, 'highlight', chosen('highlight'));
+  return setSection(merged, 'scene', chosen('scene'));
+}
+
 /** A short, human label for a saved view row. */
 export function describeView(spec: ViewSpec): string {
   const metric = spec.metric.name ?? 'no metric';

@@ -61,6 +61,8 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
     // State
     isAutoOffsetting,
     error,
+    settingsError,
+    loadSettings,
     
     // Settings
     settings,
@@ -434,6 +436,28 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
             {error}
           </div>
         )}
+
+        {settingsError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-900/30 rounded-lg"
+          >
+            <div className="space-y-1">
+              <p>{settingsError}</p>
+              <p>
+                Changes are not saved until it is loaded. Loading it again keeps what you have
+                chosen since.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadSettings()}
+              className="px-3 py-1.5 text-sm font-medium text-red-700 dark:text-red-400 bg-white dark:bg-slate-900 border border-red-300 dark:border-red-800 rounded-lg hover:bg-red-100 dark:hover:bg-slate-800"
+            >
+              Load again
+            </button>
+          </div>
+        )}
       </div>
       
       {/* File Upload Modal */}
@@ -751,6 +775,7 @@ export const StructureViewer: React.FC<{ projectUuid: string }> = ({ projectUuid
 
               <SavedViews
                 savedViews={savedViews}
+                loadFailed={settingsError !== null}
                 onSave={saveCurrentView}
                 onApply={applySavedView}
                 onDelete={deleteSavedView}

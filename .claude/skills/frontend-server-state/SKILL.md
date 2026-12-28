@@ -45,14 +45,14 @@ description: |
 
 ## Add a fetched resource
 
-1. State for the data, plus a `loaded` flag set in `finally` — nothing may react before the first answer.
+1. State for the data, plus a `loaded` flag — nothing may react before the first answer. Set it in `finally` for data that is only read. If an autosave waits for it, set it **only after a successful load**: otherwise a failed request saves the defaults over the stored state. Show the failure with a way to load again (`settingsError` and `mergeViewSpec` in `useStructureViewer`).
 2. Fetch in a `useCallback` whose deps are **stable ids only** (`projectUuid`), not arrays/callbacks from other data.
 3. Call it from a mount effect with that stable dependency list.
 4. Any effect that consumes the data must guard on the `loaded` flag, so an empty list during loading never wipes a valid selection.
 
 ## Persist a change
 
-1. Build the payload from a **ref** (`saveStateRef`) so the debounce never closes over stale state.
+1. Build the payload from a **ref** (`viewStateRef`) so the debounce never closes over stale state.
 2. Debounce (~500 ms) and skip the state write-back on success — writing the response back changes identity and retriggers the save.
 3. Backend: validate on read (`load_*`), store a fresh dict, `flag_modified`.
 4. Test the **storage**, not just the response: re-read the row in a new session (see `test_structure_view_spec.py::test_patch_persists_when_the_project_already_has_settings`).
