@@ -167,6 +167,26 @@ def test_metrics_endpoint(test_project_with_structure):
     assert dw_metric["sign_defined"] is True
 
 
+def test_metrics_and_mapping_of_a_step_with_correlations_without_a_value(test_project_with_structure):
+    """STEP2 has NaN bootstrap correlations, which the bundle stores as null."""
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+    base = f"/api/projects/{proj_uuid}/structure"
+    query = f"analysis_uuid={an_uuid}&step=STEP2"
+
+    resp = client.get(f"{base}/metrics?{query}", headers=headers)
+    assert resp.status_code == 200, resp.text
+    keys = {m["key"] for m in resp.json()["metrics"]}
+    assert {"dw_ab", "cs_b", "kex_ab", "pb", "redchi"} <= keys
+
+    # Offset -13 puts residue 14 on residue 1 of the structure.
+    resp = client.get(f"{base}/mapping?{query}&metric_key=dw_ab&chain=A&offset=-13", headers=headers)
+    assert resp.status_code == 200, resp.text
+    by_key = {r["nmr_key"]: r for r in resp.json()["residues"]}
+    assert set(by_key) == {"14N", "55N", "65N"}
+    assert by_key["14N"]["status"] == "ok"
+    assert by_key["14N"]["value"] == pytest.approx(6.60813)
+
+
 def test_mapping_endpoint(test_project_with_structure):
     """Test GET /mapping returns mapped residues with match report."""
     client, headers, proj_uuid, an_uuid = test_project_with_structure
