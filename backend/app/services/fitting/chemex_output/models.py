@@ -1,6 +1,9 @@
 """
 Data models for the ChemEx output parsing protocol conforming to docs/chemex-output-protocol.md.
 All models are pure, serializable Pydantic / dataclass definitions with optional-with-reason error tracking.
+
+Every float is ``Optional``: a results bundle stores NaN and infinity as null, and a stored step
+must validate again as ``StepResult`` (test_step_result_round_trip.py).
 """
 
 from __future__ import annotations
@@ -185,15 +188,15 @@ class GridSpecModel(BaseModel):
     model_config = ConfigDict(extra="ignore")
     parameter: str
     scale: str = "lin"
-    min_val: float
-    max_val: float
+    min_val: Optional[float] = None
+    max_val: Optional[float] = None
     num_points: int
 
 
 class GridPointModel(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    values: dict[str, float] = Field(default_factory=dict)
-    chisqr: float
+    values: dict[str, Optional[float]] = Field(default_factory=dict)
+    chisqr: Optional[float] = None
 
 
 class GridResultModel(BaseModel):
@@ -314,7 +317,7 @@ class McmcDiagnostics(BaseModel):
     unbounded_parameters: list[str] = Field(default_factory=list)
     burn_in_warning: Optional[str] = None
     autocorrelation_warning: Optional[str] = None
-    timings: dict[str, float] = Field(default_factory=dict)
+    timings: dict[str, Optional[float]] = Field(default_factory=dict)
     extra: dict[str, Any] = Field(default_factory=dict)
     experiment_stats: dict[str, 'GoodnessOfFitModel'] = Field(default_factory=dict)
 
@@ -326,7 +329,7 @@ class ResamplingResultModel(BaseModel):
     summary: dict[str, ResamplingParameterSummary] = Field(default_factory=dict)
     sample_parameters: list[str] = Field(default_factory=list)
     sample_count: int = 0  # the rows stay in samples.tsv and the .npz: an MCMC run has gigabytes of them
-    correlations: dict[str, dict[str, float]] = Field(default_factory=dict)
+    correlations: dict[str, dict[str, Optional[float]]] = Field(default_factory=dict)
     diagnostics: Optional[ResamplingDiagnostics] = None
     plots_pdf: Optional[str] = None
     failures: list[dict[str, Any]] = Field(default_factory=list)
@@ -338,7 +341,7 @@ class McmcResultModel(BaseModel):
     summary: dict[str, McmcParameterSummary] = Field(default_factory=dict)
     sample_parameters: list[str] = Field(default_factory=list)
     sample_count: int = 0  # the rows stay in samples.tsv and the .npz: an MCMC run has gigabytes of them
-    correlations: dict[str, dict[str, float]] = Field(default_factory=dict)
+    correlations: dict[str, dict[str, Optional[float]]] = Field(default_factory=dict)
     diagnostics: Optional[McmcDiagnostics] = None
     plots_pdf: Optional[str] = None
     failures: list[dict[str, Any]] = Field(default_factory=list)

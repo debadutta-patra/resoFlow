@@ -48,6 +48,7 @@
 
 ### Fixed
 
+- Structure viewer: a step with resampling statistics in which a correlation has no value offered no metrics, because the server answered with an error.
 - In the structure viewer, sidechains as sticks, probe spheres and residue labels were never drawn, and choosing another model of an NMR ensemble still showed the first one.
 - Structure viewer: the PyMOL script drew every residue in the same grey and at the same width. It now shows the colours of the view, and a tube as wide as the magnitude of the value. Views that show the metric by colour only keep a uniform width.
 - Structure viewer: with **|abs|**, the PyMOL and ChimeraX scripts drew negative values in the lowest colour. They now use the magnitude and keep the signed metric as well. The ChimeraX tube width follows the magnitude too; the most negative value was the thinnest.
