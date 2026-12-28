@@ -9,7 +9,8 @@ A fitted exchange rate is only as trustworthy as your ability to show how it was
 | Inputs | The run directory, and `inputs/` in the archive | The experiment, parameter and method files exactly as ChemEx received them |
 | Effective starting values | ChemEx's `run_info/parameters_used.toml` | Every parameter's starting value and bounds as ChemEx applied them, including its own defaults |
 | ChemEx output | The run's `Output` folder, and `chemex_output/` in the archive | ChemEx's unmodified output tree |
-| Provenance | **Run Provenance & Execution Details** on the Results page; reports; archive | ChemEx version, the equivalent command, execution date, resoFlow git commit, root random seed |
+| Run record | **Run Provenance & Execution Details** on the Results page; ChemEx's `run_info/run.toml`, in the run's `Output` folder and in `chemex_output/` in the archive | ChemEx version, the command, the execution date and the random seeds; the file also has the Python version and the input files |
+| Versions | Reports; archive | resoFlow and ChemEx versions; reports also have the resoFlow commit, if known, and the SHA-256 hashes of the input files |
 | Seeds | The method file | Every differential-evolution, Monte Carlo, bootstrap and MCMC seed, as a 64-bit integer |
 | Review state | The analysis configuration; reports | CEST picks, residue statuses, masks, notes and flags |
 | Seeding | The run header | **Seeded from `<run>`** when starting values were inherited |
@@ -18,7 +19,7 @@ A fitted exchange rate is only as trustworthy as your ability to show how it was
 
 When a run finishes, resoFlow reads ChemEx's output once and writes a **results bundle** beside it: `summary.json`, `results.sqlite` and `report_model.json`, described by `results/manifest.json`. The Results page, reports and exports read the bundle instead of re-parsing ChemEx's text files.
 
-Each bundle carries a fingerprint: a SHA-256 hash of the parser version, the bundle schema and the size and modification time of every output file. If the output changes, or a newer resoFlow reads it differently, the fingerprint no longer matches and the bundle is rebuilt. Administrators can rebuild bundles in bulk; see [Command-line reference](../reference/cli.md#rebuilding-results-bundles).
+Each bundle carries a fingerprint: a SHA-256 hash of the parser version, the bundle schema and the size and modification time of every output file. If the output changes, or a newer resoFlow reads it differently, the fingerprint no longer matches and the bundle is rebuilt. An update can therefore correct a value, an error or a status that an older version showed, without running the fit again. ChemEx's own output stays as it is. Administrators can rebuild bundles in bulk; see [Command-line reference](../reference/cli.md#rebuilding-results-bundles).
 
 ## The reproducible archive
 
@@ -26,7 +27,7 @@ The archive described in [Reports and export](../user-guide/reports-and-export.m
 
 ## Fidelity to ChemEx
 
-resoFlow runs ChemEx as a library, but it aims to give the same numbers as the same files run with the `chemex` command. The run provenance includes the equivalent command line for that reason. resoFlow's own additions, such as derived kinetics, uncertainty resolution and regime badges, are labelled as resoFlow-derived.
+resoFlow runs ChemEx as a library, but it aims to give the same numbers as the same files run with the `chemex` command. The run record includes the command line for that reason. resoFlow's own additions, such as derived kinetics, uncertainty resolution and regime badges, are labelled as resoFlow-derived.
 
 ## ChemEx versions
 

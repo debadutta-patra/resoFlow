@@ -70,7 +70,8 @@ class ProvenanceModel(BaseModel):
     arguments: list[str] = Field(default_factory=list)
     inputs: list[InputFileRef] = Field(default_factory=list)
     git: Optional[GitMetadata] = None
-    root_seeds: dict[str, int] = Field(default_factory=dict)
+    # By step and method; text, because 64-bit seeds lose digits as JavaScript numbers
+    root_seeds: dict[str, str] = Field(default_factory=dict)
 
 
 class StartingParameter(BaseModel):

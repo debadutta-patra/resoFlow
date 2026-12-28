@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import shutil
+import subprocess
 import time
 import zipfile
 from pathlib import Path
@@ -22,6 +23,7 @@ from app.services.export.zip_export import (
     stream_analysis_zip,
 )
 from app.services.reporting.model import build_report_model
+from app.services.reporting.provenance import RESOFLOW_VERSION, extract_report_provenance
 
 FIXTURES_ROOT = Path(__file__).parent / "fixtures" / "chemex_trees"
 TREES_2026_9 = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9"
@@ -128,6 +130,22 @@ class TestZipExport:
             actual_sha = hashlib.sha256(file_bytes).hexdigest()
             assert actual_sha == expected_sha, f"SHA-256 mismatch for {rel_path}"
 
+    def test_readme_names_the_version_and_a_check_that_works(self, archive_bytes, tmp_path):
+        with zipfile.ZipFile(io.BytesIO(archive_bytes)) as archive:
+            archive.extractall(tmp_path)
+        folder = next(tmp_path.iterdir())
+        readme = (folder / "README.txt").read_text(encoding="utf-8")
+        assert f"resoFlow {RESOFLOW_VERSION}\n" in readme
+        command = next(line.strip() for line in readme.splitlines() if line.strip().startswith("python3 -c"))
+
+        def check() -> str:
+            return subprocess.run(["sh", "-c", command], cwd=folder, capture_output=True, text=True, check=True).stdout.strip()
+
+        assert check() == "OK"
+        (folder / "derived_kinetics.csv").write_text("changed", encoding="utf-8")
+        (folder / "report.pdf").unlink()
+        assert sorted(check().splitlines()) == ["derived_kinetics.csv", "report.pdf"]
+
     def test_deterministic_reproducibility(self, archive_bytes):
         """
         Verify that streaming the ZIP archive twice over unchanged inputs produces
@@ -140,6 +158,16 @@ class TestZipExport:
         assert len(zip1) == len(zip2)
         assert zip1 == zip2
         assert hashlib.sha256(zip1).hexdigest() == hashlib.sha256(zip2).hexdigest()
+
+
+def test_reports_name_the_chemex_that_made_the_fit(tmp_path):
+    """Not the one installed now, which may be newer."""
+    shutil.copytree(TREES_2026_9 / "single_step", tmp_path / "Output")
+    record = tmp_path / "Output" / "run_info" / "run.toml"
+    text = record.read_text(encoding="utf-8")
+    assert 'chemex = "2026.9.2"' in text
+    record.write_text(text.replace('chemex = "2026.9.2"', 'chemex = "2026.9.1"'), encoding="utf-8")
+    assert extract_report_provenance(tmp_path).chemex_version == "2026.9.1"
 
 
 @pytest.mark.parametrize("name, sets", [("stat_fit", 1), ("two_temperatures", 2)])

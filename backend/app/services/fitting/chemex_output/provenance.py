@@ -213,20 +213,29 @@ def parse_run_toml(
     run_table = data.get("run", {}) if isinstance(data.get("run"), dict) else {}
     chemex_table = data.get("chemex", {}) if isinstance(data.get("chemex"), dict) else {}
     python_table = data.get("python", {}) if isinstance(data.get("python"), dict) else {}
+    # ChemEx 2026.9 lists all versions in one table
+    software = data.get("software", {}) if isinstance(data.get("software"), dict) else {}
+
+    operations = data.get("stochastic_operations", [])
+    root_seeds = {
+        f"{op.get('step', '')} {str(op.get('kind', '')).upper()}".strip(): str(op["seed"])
+        for op in (operations if isinstance(operations, list) else [])
+        if isinstance(op, dict) and "seed" in op
+    }
 
     return ProvenanceModel(
         schema_version=int(data.get("schema_version", 1)),
         created_at_utc=created_at,
         kind=str(run_table.get("kind", "fit")),
         working_directory=run_table.get("working_directory"),
-        output_directory=run_table.get("output_directory"),
-        chemex_version=chemex_table.get("version"),
-        python_version=python_table.get("version"),
+        output_directory=run_table.get("output_directory") or run_table.get("resolved_output_path"),
+        chemex_version=chemex_table.get("version") or software.get("chemex"),
+        python_version=python_table.get("version") or software.get("python"),
         python_platform=python_table.get("platform"),
         arguments=arguments,
         inputs=inputs_list,
         git=git_meta,
-        root_seeds=data.get("seeds", {}),
+        root_seeds=root_seeds,
     )
 
 

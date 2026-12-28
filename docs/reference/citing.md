@@ -25,10 +25,11 @@ The current release is **2026.12.0**. GitHub reads the repository's [CITATION.cf
 
 ### Find the exact version and commit
 
-Two places record what ran:
+Three places record what ran:
 
-- **Run Provenance & Execution Details** on the analysis's Results page — resoFlow commit, ChemEx version, execution date and root random seed.
-- The PDF report and the reproducible archive — the same fields, plus the ChemEx equivalent command.
+- The PDF report, under *Provenance & Acquisition Metadata* — resoFlow version and commit, if known, and ChemEx version.
+- **Run Provenance & Execution Details** on the analysis's Results page — ChemEx version, execution date, command and random seeds.
+- `chemex_output/run_info/run.toml` in the reproducible archive — the same, as ChemEx recorded it.
 
 Quote the resoFlow commit alongside the version when a fit was made from a build that is not a tagged release.
 

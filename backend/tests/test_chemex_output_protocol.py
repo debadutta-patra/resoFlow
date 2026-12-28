@@ -200,6 +200,14 @@ def test_protocol_1_4_provenance_and_restart():
     assert res.provenance.python_version is not None
     assert len(res.provenance.inputs) >= 3
 
+    # ChemEx 2026.9 records the same in other tables
+    newer = parse_output_tree(FIXTURES_ROOT.parent / "chemex_trees_2026_9" / "stat_fit").provenance
+    assert newer.chemex_version == "2026.9.2"
+    assert newer.python_version and newer.output_directory and newer.arguments and newer.created_at_utc
+    assert newer.root_seeds == {
+        "STEP1 MC": "0", "STEP1 BS": "0", "STEP1 BSN": "0", "STEP1 MCMC": "13547592868536359589",
+    }
+
     # Starting parameters
     assert "GLOBAL" in res.starting_parameters
     assert "KEX_AB" in res.starting_parameters["GLOBAL"]

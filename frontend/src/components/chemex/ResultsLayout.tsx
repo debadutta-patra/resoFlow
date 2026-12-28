@@ -150,7 +150,7 @@ export const ResultsLayout: React.FC<ResultsLayoutProps> = ({
 
           <DiagnosticPlots labelOf={labelOf} residues={residues} conditions={conditions} signedShift={hasShifts} />
           {extraPlots?.(residues, step.globals, conditions)}
-          {results.provenance && <RunProvenance analysisResults={results} view={view} />}
+          {results.provenance && <RunProvenance provenance={results.provenance} view={view} />}
         </>
       )}
     </div>
