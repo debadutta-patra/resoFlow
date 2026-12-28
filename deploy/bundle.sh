@@ -169,7 +169,8 @@ IMAGES_TO_SAVE=(
 )
 
 echo "  Saving images: ${IMAGES_TO_SAVE[*]}"
-podman save -o "${BUNDLE_DIR}/images/resoflow-images.tar" "${IMAGES_TO_SAVE[@]}"
+# Without --multi-image-archive podman saves only the first image, under all these names.
+podman save --multi-image-archive -o "${BUNDLE_DIR}/images/resoflow-images.tar" "${IMAGES_TO_SAVE[@]}"
 
 echo -e "  Compressing container images archive..."
 gzip -1 "${BUNDLE_DIR}/images/resoflow-images.tar"
