@@ -48,6 +48,7 @@
 ### Fixed
 
 - The installer did not notice a missing ChemEx image, so every fit failed later. It now builds it like the others.
+- Analyses that were created in 2026.12.0 but never run looked as if they were waiting, and opening the dashboard marked them as failed. The update sets them to *Not Started*, also when an old project folder is imported.
 - `--podman` with an archive and `--use-bundled-podman` stopped with an error, because a message ended up in the path of the program.
 - The offline bundle held only one of its six images, under all six names, so resoFlow could not be installed from it. Bundles made before this need to be made again.
 - The offline bundle contained other programs without their licences. The texts, and the source address of every package, are now in its `licenses/` folder. The web app has the licences of its packages in `/third-party-licenses.txt`.
