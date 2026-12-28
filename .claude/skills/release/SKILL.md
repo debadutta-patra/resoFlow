@@ -186,6 +186,8 @@ first and let it tell you what you missed.
 - [ ] `docs/reference/citing.md` — the current release and the BibTeX entry
 - [ ] `CHANGELOG.md` — dated section at top
 - [ ] `containers/images.env` — base image digests current?
+- [ ] `backend/tests/test_upgrade.py` — after the release, set `LAST_RELEASE` to its
+      newest migration, so the next upgrade is tested from there
 
 ---
 

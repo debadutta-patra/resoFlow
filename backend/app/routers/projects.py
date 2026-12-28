@@ -705,6 +705,10 @@ def import_project(
         if not a_uuid:
             continue
 
+        # Up to 2026.12.0 an analysis that was never run was saved as waiting in the queue.
+        if a_data.get("status") == "PENDING" and not (a_data.get("log_path") or a_data.get("results_path")):
+            a_data = {**a_data, "status": "NOT_STARTED"}
+
         existing_analysis = (
             db.query(models.Analysis)
             .join(models.Project)

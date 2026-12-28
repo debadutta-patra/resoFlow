@@ -125,6 +125,19 @@ def test_importing_again_changes_nothing(folder, new_db):
     assert (db.query(models.Project).count(), db.query(models.Spectrum).count(), db.query(models.Analysis).count()) == (1, 2, 4)
 
 
+def test_a_never_run_analysis_of_an_old_folder_is_not_waiting(folder, new_db):
+    index = folder / "project.json"
+    data = json.loads(index.read_text())
+    never_run, queued, *_ = data["analyses"]
+    never_run.update(status="PENDING", log_path=None, log_file=None, results_path=None, results_file=None)
+    queued.update(status="PENDING")
+    index.write_text(json.dumps(data))
+    project = _import(new_db(), folder)
+    assert {a.analysis_type: a.status for a in project.analyses} == {
+        "15N-CEST": "NOT_STARTED", "CPMG": "PENDING", "R1": "COMPLETED", "hetNOE": "COMPLETED",
+    }
+
+
 def test_deleting_an_imported_project_leaves_no_rows(folder, new_db):
     db = new_db()
     db.delete(_import(db, folder))
