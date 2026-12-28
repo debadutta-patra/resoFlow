@@ -10,6 +10,7 @@ Validates:
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import shutil
 from pathlib import Path
@@ -916,3 +917,82 @@ def test_statistics_of_a_step_follow_the_analysis_type():
 
     assert names("R1") == [f"R₁ ({residue.display_name})"]
     assert names("CEST")[0] == f"Δω ({residue.display_name})"
+
+
+@pytest.mark.parametrize("resampled", [False, True])
+def test_no_fitted_residue_is_left_out(resampled, monkeypatch):
+    """Detailed fits were of flagged residues only, and longer lists were cut after 24 entries or 4 grid scans."""
+    from app.services.reporting import figures, render
+
+    for name in (
+        "detailed_residue_plot", "parameter_distribution_plot", "covariance_distribution_plot",
+        "correlation_matrix_plot", "grid_1d_profile_plot",
+    ):
+        monkeypatch.setattr(figures, name, lambda *args, **kwargs: "")
+
+    run = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "multi_step"
+    model = build_report_model(run, "Test", "CEST", use_cache=False)
+    names = [f"{i}N" for i in range(1, 31)]
+    fitted = dict(value=2.0, err_low=0.1, err_high=0.1, status=ParameterStatus.FITTED, source=UncertaintySource.COVARIANCE)
+    model.residues = [
+        dataclasses.replace(
+            model.residues[0], raw_key=name, display_name=name, flags=[], rates_by_field={}, by_conditions={},
+            dw=ResolvedParameter(name="dw_ab", scope=name, **fitted),
+        )
+        for name in names
+    ]
+    model.resampled = {"MCMC": {
+        "parameter_names": [*(f"DW_AB, NUC->{name}" for name in names), "KEX_AB", "lnprob"],
+        "replicates": np.random.default_rng(0).normal(size=(50, len(names) + 2)),
+    }} if resampled else {}
+    model.grid_1d = {name: {"parameter": f"DW_AB, NUC->{name}"} for name in names}
+    model.provenance.dof_accounting.residue_dofs = {name: {"ndata": 10} for name in names}
+
+    assert [r["display_name"] for r in render.build_detailed_residues(model)] == names
+    assert [r["name"] for r in build_provenance_data(model)["residue_dofs"]] == names
+    assert len(render.build_grid_1d_data(model)) == len(names)
+    distributions = [d["name"] for d in build_statistics_data(model, "CEST")["methods"][0]["distributions"]]
+    expected = [f"DW_AB, NUC->{name}" if resampled else f"Δω ({name})" for name in names]
+    assert [name for name in distributions if name in expected] == expected
+    if resampled:
+        assert distributions == ["KEX_AB", *expected, "lnprob"]
+
+
+def test_the_covariance_warning_names_the_fitted_parameters():
+    """It said "COVARIANCE" instead, also when only derived values had an error from the covariance."""
+    def value(name, scope, source, status=ParameterStatus.FITTED):
+        return ResolvedParameter(name=name, scope=scope, value=2.0, err_low=0.1, err_high=0.1, source=source, status=status)
+
+    resampled, covariance = UncertaintySource.RESAMPLED, UncertaintySource.COVARIANCE
+    run = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "multi_step"
+    model = build_report_model(run, "Test", "CEST", use_cache=False)
+    model.provenance.uncertainty_sources_used = ["RESAMPLED", "COVARIANCE"]
+    model.global_params = [(name, value(name, "global", resampled)) for name in ("kex_ab", "pb")]
+    model.residues = [
+        dataclasses.replace(
+            model.residues[0], raw_key=name, display_name=name, rates_by_field={}, by_conditions={},
+            **{attr: value(attr, name, resampled) for attr in ("dw", "r1a", "r2a")},
+            csa=value("cs_a", name, UncertaintySource.NONE, ParameterStatus.FIXED),
+            **{attr: value(attr, name, covariance, ParameterStatus.DERIVED) for attr in ("r2b", "csb")},
+        )
+        for name in ("3N", "14N", "15N")
+    ]
+    warning = "Partial Resolution Warning"
+    assert build_provenance_data(model)["fallback_params"] == []
+    assert warning not in render_html(model)
+
+    model.global_params[0] = ("kex_ab", value("kex_ab", "global", covariance))
+    for residue in model.residues:
+        residue.r1a = value("r1_a", residue.raw_key, covariance)
+    for residue in model.residues[:2]:
+        residue.dw = value("dw_ab", residue.raw_key, covariance)
+    model.residues[2].rates_by_field = {"r2_a": [
+        ("500.0MHZ", value("r2_a", "15N", resampled)), ("800.0MHZ", value("r2_a", "15N", covariance)),
+    ]}
+    expected = ["k_ex", "Δω: 3N, 14N", "R₁A: all residues", "R₂A, 800.0 MHz: 15N"]
+    assert build_provenance_data(model)["fallback_params"] == expected
+    html = render_html(model)
+    assert warning in html and "; ".join(expected) in html
+
+    model.provenance.uncertainty_sources_used = ["COVARIANCE"]  # a fit without resampling
+    assert build_provenance_data(model)["fallback_params"] == []

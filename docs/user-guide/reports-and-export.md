@@ -15,7 +15,7 @@ The report page shows the same content as the PDF in the browser, and is availab
 The PDF report for an exchange analysis includes:
 
 - a summary of the analysis and its fitted global parameters;
-- per-residue profiles with fits and residuals;
+- profiles with fits and residuals of every fitted residue, first side by side and then one by one with the parameters;
 - fitted parameters per step, with the source of each uncertainty marked;
 - derived kinetics with their propagation method;
 - statistics, grid scans and spectral density pages where they exist;
