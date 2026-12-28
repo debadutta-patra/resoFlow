@@ -99,6 +99,17 @@ describe('run overview views', () => {
     expect(committedSummary(refineStep, 'KEX_AB')).toBeNull();
   });
 
+  it('lists a global value at each set of conditions', () => {
+    const copy = (qualifier: string, value: number) => ({ residue: '', qualifier, role: 'fit' as const, value, stderr: 50 });
+    const at = (...copies: ReturnType<typeof copy>[]) => step({ values: { KEX_AB: { scope: 'global', roles: ['fit'], copies } } });
+    expect(committedSummary(at(copy('T->25.0C', 310)), 'KEX_AB')?.text).toBe('310 ± 50');
+    expect(committedSummary(at(copy('T->25.0C', 310), copy('T->35.0C', 452)), 'KEX_AB')).toEqual({
+      text: '310 ± 50 (T->25.0C) · 452 ± 50 (T->35.0C)',
+      scope: 'global',
+      perResidue: [],
+    });
+  });
+
   it('flags results from a previous method, ignoring comments and blank lines', () => {
     expect(isPreviousMethod(overview, '# note\nFORMAT_VERSION = 2\n[STEP1]\nINCLUDE = ["13N"]   \n')).toBe(false);
     expect(isPreviousMethod(overview, 'FORMAT_VERSION = 2\n[STEP1]\nINCLUDE = ["14N"]\n')).toBe(true);

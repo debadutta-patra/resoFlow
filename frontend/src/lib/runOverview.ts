@@ -142,9 +142,11 @@ export function committedSummary(step: OverviewStep | undefined, name: string): 
   if (!param) return null;
   const copies = param.copies.filter(c => c.value !== null);
   if (copies.length === 0) return null;
-  if (param.scope === 'global' && copies.length === 1) {
-    const c = copies[0];
-    return { text: c.stderr !== null ? `${fmtValue(c.value)} ± ${fmtValue(c.stderr)}` : fmtValue(c.value), scope: 'global', perResidue: [] };
+  if (param.scope === 'global') {
+    const texts = copies.map(c => (c.stderr !== null ? `${fmtValue(c.value)} ± ${fmtValue(c.stderr)}` : fmtValue(c.value)));
+    // Several values: one per set of experimental conditions, such as "T->25.0C".
+    const text = copies.length === 1 ? texts[0] : copies.map((c, i) => `${texts[i]} (${c.qualifier})`).join(' · ');
+    return { text, scope: 'global', perResidue: [] };
   }
   const vals = copies.map(c => c.value as number);
   const residues = new Set(copies.map(c => c.residue).filter(Boolean));

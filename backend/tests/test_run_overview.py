@@ -156,3 +156,19 @@ def test_endpoint_hides_results_while_running(api):
     client, puuid, analyses, headers, _ = api
     r = client.get(f"/api/projects/{puuid}/analysis/{analyses['RUNNING']}/chemex/run-overview", headers=headers)
     assert r.status_code == 200 and r.json() == {"available": False, "completed_at": None, "overview": None}
+
+
+def test_conditions_of_a_global_are_its_qualifier(tmp_path: Path):
+    """The page looks values up by the name alone, with or without a temperature in the experiments."""
+    run_dir = tmp_path / "run"
+    shutil.copytree(TREES / "cest_grid_edge", run_dir / "Output")
+    path = run_dir / "Output" / "STEP2" / "Parameters" / "fitted.toml"
+    text = path.read_text(encoding="utf-8")
+    line = next(li for li in text.splitlines() if li.startswith("PB "))
+    rest = line.split("=", 1)[1]
+    path.write_text(text.replace(line, f'"PB, T->25.0C" ={rest}\n"PB, T->35.0C" ={rest}'), encoding="utf-8")
+    ingest_results(run_dir, analysis_uuid="conditions", analysis_type="15N-CEST")
+
+    pb = _step(store.get_run_overview(run_dir), "STEP2")["values"]["PB"]
+    assert pb["scope"] == "global"
+    assert [(c["residue"], c["qualifier"]) for c in pb["copies"]] == [("", "T->25.0C"), ("", "T->35.0C")]

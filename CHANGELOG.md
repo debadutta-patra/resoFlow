@@ -62,6 +62,10 @@
 - Structure viewer: the R₁ᴬ, R₂ᴬ and R₂ᴮ rates of CEST, CPMG and combined exchange at each magnetic field were missing from the metrics, although the results hold them.
 - Structure viewer: red-χ² of CEST, CPMG and combined exchange was offered as a metric but no residue had a value.
 - Structure viewer: when an experiment file gives the sample temperature, the concentrations or D₂O, Δω, the chemical shifts, the rates, k<sub>ex</sub> and p<sub>B</sub> had no values. If a step has several temperatures or concentrations, each has its own entry in the list of metrics.
+- CEST, CPMG and combined exchange: when an experiment file gives the sample temperature or concentrations, the results, the report and *Last committed* in *Methods* showed no k<sub>ex</sub>, p<sub>B</sub>, k<sub>AB</sub>, k<sub>BA</sub> or τ<sub>B</sub>. If a step has several temperatures or concentrations, *Methods* lists k<sub>ex</sub> and p<sub>B</sub> at each of them.
+- Structure viewer: τ<sub>B</sub> is offered also for fits with a temperature or concentrations, at each of them.
+- Structure viewer: for residue-specific models (`2st_rs`), k<sub>ex</sub>, p<sub>B</sub>, k<sub>AB</sub>, k<sub>BA</sub> and τ<sub>B</sub> showed the mean of all residues on each of them. Every residue now shows its own value.
+- Inheriting parameters from a residue-specific fit with a protein or ligand concentration mixed its k<sub>ex</sub> and p<sub>B</sub> into another parameter.
 - Residue-specific k<sub>ex</sub> and p<sub>B</sub> fitted with a protein or ligand concentration were stored as the values of another parameter, such as Δω. Earlier results are corrected when the analysis is next opened.
 - *Methods*: the icon of the residue search sat below its box.
 - CPMG results no longer warn about a single magnetic field while the setup is still loading.
