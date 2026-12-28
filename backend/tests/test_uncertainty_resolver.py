@@ -364,6 +364,20 @@ class TestBoundReached:
         assert f"{side} bound" in res.flag_reason
 
 
+class TestRemarkOnAnErrorNearABound:
+    """"±28.6 (boundary may make uncertainty asymmetric)" was read as a constraint."""
+
+    FIXTURE = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "cest_step_grid"
+
+    def test_a_fitted_rate_near_its_bound_is_not_derived(self):
+        resolver = UncertaintyResolver(self.FIXTURE, step_name="STEP2")
+        res = resolver.resolve("r2_b", "14N")
+        assert res.status == ParameterStatus.FITTED
+        assert res.expression is None
+        assert res.sigma == pytest.approx(28.5964)
+        assert resolver.resolve("r2_b", "55N").status == ParameterStatus.FITTED
+
+
 class TestPopulationErrorsInPercent:
     """p_B is shown in percent, while samples and grids hold fractions."""
 

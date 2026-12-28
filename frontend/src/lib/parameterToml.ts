@@ -19,6 +19,9 @@ export interface TomlWriteOptions {
   defaults?: ParamDefaultsLookup;
 }
 
+/** A TOML key; names with conditions, such as "KEX_AB, T->25.0C", are only valid in quotes. */
+const tomlKey = (name: string): string => (/^[A-Za-z0-9_-]+$/.test(name) ? name : JSON.stringify(name));
+
 /** One TOML float token (`1_000.5`, `1e-3`, `inf`, `-inf`, `nan`), or null if not a number. */
 export function parseTomlFloat(token: string): number | null {
   const t = token.trim().replace(/(?<=\d)_(?=\d)/g, '');
@@ -139,7 +142,7 @@ export function configToToml(config: ParameterConfig, opts: TomlWriteOptions = {
         const unitDef = getUnitDef(key);
         const chemexVal = unitDef.toChemEx(param.value);
         const valStr = formatChemexValue(key, param, unitDef, chemexVal.toString(), defaults);
-        globalLines.push(`${key.toUpperCase()} = ${valStr}`);
+        globalLines.push(`${tomlKey(key.toUpperCase())} = ${valStr}`);
       }
     }
     if (globalLines.length > 1) {
@@ -179,7 +182,7 @@ export function configToToml(config: ParameterConfig, opts: TomlWriteOptions = {
   const residueKeys = sortSpinKeys(Object.keys(config.residues || {}));
 
   for (const paramKey of sortedSections) {
-    const sectionLines: string[] = [`[${paramKey.toUpperCase()}]`];
+    const sectionLines: string[] = [`[${tomlKey(paramKey.toUpperCase())}]`];
     const unitDef = getUnitDef(paramKey);
 
     for (const resKey of residueKeys) {

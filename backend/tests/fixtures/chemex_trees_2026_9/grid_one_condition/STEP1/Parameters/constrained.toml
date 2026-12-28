@@ -1,0 +1,16 @@
+[GLOBAL]
+"KAB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M" =  2.07846e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([KEX_AB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M] * [PB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M])
+"KBA, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M" =  5.97922e+02 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([KEX_AB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M] * [PA, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M])
+"PA, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M"  =  9.96536e-01 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; (1.0 - [PB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M])
+
+["CS_B, T->25.0C"]
+14N =  1.21589e+02 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([CS_A, NUC->14N, T->25.0C] + [DW_AB, NUC->14N, T->25.0C])
+55N =  1.21590e+02 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([CS_A, NUC->55N, T->25.0C] + [DW_AB, NUC->55N, T->25.0C])
+
+["R1_B, T->25.0C, B0->600.3MHZ"]
+14N =  1.95005e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([R1_A])
+55N =  1.59922e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; ([R1_A])
+
+["R2_B, T->25.0C, B0->600.3MHZ"]
+14N =  5.20907e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; (0.5 * [R2_A])
+55N =  4.72143e+00 # error unavailable: withheld: GRID coordinates were selected on a discrete profiled surface, not by a full continuous Direct TRF; (0.5 * [R2_A])

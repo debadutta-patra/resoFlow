@@ -22,7 +22,7 @@ import { errorsForStep, resolvedCountsByName, ruleDomId, rulesByTargetName, step
 import MethodTomlPanel from './MethodTomlPanel';
 import MethodIssueBanner from './MethodIssueBanner';
 import SequenceImportModal from './SequenceImportModal';
-import { overviewStep, stepResultBadge, type StepResultBadge } from '../../lib/runOverview';
+import { nameOnlyStep, onlyStepName, overviewStep, stepResultBadge, type StepResultBadge } from '../../lib/runOverview';
 import McmcDiagnosticsTab from './McmcDiagnosticsTab';
 import { toMcmcMethodData } from './StatisticsResultsSection';
 import GridLandscape from './GridLandscape';
@@ -87,12 +87,16 @@ export const MethodsTab: React.FC<MethodsTabProps> = ({
   onNavigateToParameters,
   notify,
   startingProvenance,
-  committedByStep,
+  committedByStep: committedByResultsStep,
   readOnly = false,
-  resultsSteps,
+  resultsSteps: rawResultsSteps,
   profiles,
   picks,
 }) => {
+  // The results have no name for the only step of a run; this page finds steps by name.
+  const onlyStep = onlyStepName(editor.runOverview.overview);
+  const committedByStep = useMemo(() => nameOnlyStep(committedByResultsStep, onlyStep?.toUpperCase()), [committedByResultsStep, onlyStep]);
+  const resultsSteps = useMemo(() => nameOnlyStep(rawResultsSteps, onlyStep), [rawResultsSteps, onlyStep]);
   // Protected model constants (e.g. .tc TREF) cannot be FIT/FIX/CONSTRAIN/GRID/DE targets.
   const methodTargets = useMemo(() => editor.availableParamsMeta.filter(p => !p.protected), [editor.availableParamsMeta]);
   const [showTemplates, setShowTemplates] = useState(false);

@@ -1,4 +1,8 @@
-"""ChimeraX exporter: a ``<metric>.defattr`` attribute file plus ``view.cxc``.
+"""ChimeraX exporter: ``.defattr`` attribute files plus ``view.cxc``.
+
+``<metric>.defattr`` always holds the metric as it is. What the view derives
+from it has a file of its own: the value on the colour scale when the colour
+follows |value| or its log, and the tube width when width shows the metric.
 
 ChimeraX cannot take arbitrary colour stops in ``color byattribute``, so the
 chosen palette is translated to its named equivalent; where ChimeraX has no
@@ -8,13 +12,13 @@ such palette the script falls back to viridis and says so in a comment.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List
+from typing import Callable, Dict, List
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from .base import ScriptExporter
 from .camera import chimerax_view_command
-from .model import ResolvedExport, ResolvedResidue
+from .model import MAX_WIDTH, MIN_WIDTH, ResolvedExport
 
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
 
@@ -27,6 +31,11 @@ _env = Environment(
 )
 
 ATTRIBUTE_NAME = "resoFlow_metric"
+COLOR_ATTRIBUTE_NAME = "resoFlow_color"
+WIDTH_ATTRIBUTE_NAME = "resoFlow_width"
+
+#: ChimeraX's own ``noValueRadius``, used when the script does not set one.
+_NO_VALUE_RADIUS = 0.1
 
 
 def _colormap_argument(resolved: ResolvedExport) -> str:
@@ -43,9 +52,16 @@ def _colormap_argument(resolved: ResolvedExport) -> str:
     return ":".join(parts)
 
 
-def _attribute_lines(resolved: ResolvedExport) -> List[str]:
+def _attribute_file(
+    resolved: ResolvedExport, attribute: str, number: Callable[[float], float]
+) -> bytes:
+    """One attribute per file.
+
+    ChimeraX's reader keeps a single set of control lines for the whole file, so
+    several attributes in one would all be read under the last name.
+    """
     lines = [
-        f"attribute: {ATTRIBUTE_NAME}",
+        f"attribute: {attribute}",
         "recipient: residues",
         "match mode: 1-to-1",
     ]
@@ -63,8 +79,8 @@ def _attribute_lines(resolved: ResolvedExport) -> List[str]:
         spec = f"/{residue.chain}:{residue.export_res_num}"
         # ChimeraX requires "<tab> atomspec <tab> value" for a data line: the
         # leading tab is what marks the line as data rather than a control.
-        lines.append(f"\t{spec}\t{residue.value:.6f}")
-    return lines
+        lines.append(f"\t{spec}\t{number(residue.value):.6f}")
+    return ("\n".join(lines) + "\n").encode("utf-8")
 
 
 class ChimeraXExporter(ScriptExporter):
@@ -80,17 +96,36 @@ class ChimeraXExporter(ScriptExporter):
         palette_arg = _colormap_argument(resolved)
         chimerax_palette = palette_arg
 
-        attribute_name = f"{resolved.metric_key}.defattr"
+        # file name -> (attribute, what it holds, number to write)
+        attributes = {
+            f"{resolved.metric_key}.defattr": (
+                ATTRIBUTE_NAME, "metric value, with its sign", lambda value: value
+            )
+        }
+        colour_attribute = ATTRIBUTE_NAME
+        if resolved.color_folded:
+            colour_attribute = COLOR_ATTRIBUTE_NAME
+            attributes[f"{resolved.metric_key}_color.defattr"] = (
+                COLOR_ATTRIBUTE_NAME,
+                f"value on the colour scale ({resolved.color_scale_label})",
+                resolved.color_value,
+            )
+        if resolved.width_encodes_metric:
+            attributes[f"{resolved.metric_key}_width.defattr"] = (
+                WIDTH_ATTRIBUTE_NAME, "tube width, from |value|", resolved.width_for
+            )
+
         commands: List[str] = [
             f"# palette: {palette.key}{' (reversed)' if resolved.reverse else ''} "
             "as explicit colour stops"
         ]
 
-        # Colour: always by attribute, centred on zero for a signed metric.
+        # Colour: always by attribute, on the scale of the view.
         # `range` (not minColorValue/maxColorValue) is the documented keyword.
         colour = (
-            f"color byattribute r:{ATTRIBUTE_NAME} palette \"{chimerax_palette}\" "
-            f"range {resolved.color_range.min:.3f},{resolved.color_range.max:.3f} "
+            f"color byattribute r:{colour_attribute} palette \"{chimerax_palette}\" "
+            f"range {self._fmt(resolved.color_limits[0])},"
+            f"{self._fmt(resolved.color_limits[1])} "
             f"noValueColor {resolved.no_data_color}"
         )
         # No `midColorValue`: the range is already symmetric for a signed
@@ -99,11 +134,22 @@ class ChimeraXExporter(ScriptExporter):
 
         # Width: only when the spec asks for it.
         # `worm` is an alias for `cartoon byattribute` (it expands to the same
-        # command), and that command needs two attr:radius way points.
-        if resolved.spec.representation.data_mode == "width_and_color":
-            commands.append(
-                f"cartoon byattribute r:{ATTRIBUTE_NAME} min:0.2 max:1.5"
+        # command), and that command needs two attr:radius way points. The
+        # attribute already is the width, so they map it to itself: `min` and
+        # `max` would stretch it to the data instead.
+        if resolved.width_encodes_metric:
+            worm = (
+                f"cartoon byattribute r:{WIDTH_ATTRIBUTE_NAME} "
+                f"{MIN_WIDTH}:{MIN_WIDTH} {MAX_WIDTH}:{MAX_WIDTH}"
             )
+            # Residues without a value have a radius of their own, which the
+            # way points do not reach.
+            if (
+                resolved.width_floor > _NO_VALUE_RADIUS
+                and resolved.spec.color.no_data_style == "thin_grey"
+            ):
+                worm += f" noValueRadius {round(resolved.width_floor, 3)}"
+            commands.append(worm)
         else:
             commands.append("cartoon")
         # A key/legend for the attribute colours, so the figure is readable
@@ -113,7 +159,10 @@ class ChimeraXExporter(ScriptExporter):
         context = {
             "provenance": "# " + "\n# ".join(resolved.provenance.splitlines()),
             "structure_file": resolved.structure_filename.split("/")[-1],
-            "defattr_file": attribute_name,
+            "attributes": [
+                {"file": name, "attribute": attribute, "meaning": meaning}
+                for name, (attribute, meaning, _number) in attributes.items()
+            ],
             "representation": "\n".join(commands),
             "camera": (
                 chimerax_view_command(resolved.camera) if resolved.camera else None
@@ -121,12 +170,10 @@ class ChimeraXExporter(ScriptExporter):
         }
 
         cxc = _env.get_template("chimerax.cxc.j2").render(**context)
-        defattr = "\n".join(_attribute_lines(resolved)) + "\n"
 
-        files = {
-            "view.cxc": cxc.encode("utf-8"),
-            attribute_name: defattr.encode("utf-8"),
-        }
+        files = {"view.cxc": cxc.encode("utf-8")}
+        for name, (attribute, _meaning, number) in attributes.items():
+            files[name] = _attribute_file(resolved, attribute, number)
         # The script opens the structure by name, so ship it alongside: a zip
         # that references a file it does not contain cannot be run.
         if resolved.structure_path:
