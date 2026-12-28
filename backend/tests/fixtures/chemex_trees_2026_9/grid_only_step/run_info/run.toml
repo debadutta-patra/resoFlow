@@ -1,0 +1,50 @@
+# ChemEx run information.
+# Archived inputs are verbatim copies of the invocation TOML files.
+
+schema_version = 2
+created_at_utc = "2026-12-28T13:02:53.967441+00:00"
+
+[run]
+kind = "fit"
+working_directory = "/tmp/grid_run"
+requested_output_path = "Output"
+resolved_output_path = "/tmp/grid_run/Output"
+model = "2st"
+
+[command]
+arguments = ["chemex", "fit", "-e", "Experiments/cest_15n_28hz.toml", "Experiments/cest_15n_67hz.toml", "-p", "Parameters/parameters.toml", "-m", "Methods/method.toml", "-d", "2st", "-o", "Output"]
+
+[selection]
+include = []
+exclude = []
+
+[execution]
+workers = 8
+native_threads = "automatic"
+
+[software]
+chemex = "2026.9.2"
+python = "3.13.12"
+numpy = "2.5.3"
+scipy = "1.18.1"
+emcee = "3.1.6"
+
+[[inputs.experiments]]
+provided_path = "Experiments/cest_15n_28hz.toml"
+resolved_path = "/tmp/grid_run/Experiments/cest_15n_28hz.toml"
+copied_path = "inputs/experiments/cest_15n_28hz.toml"
+
+[[inputs.experiments]]
+provided_path = "Experiments/cest_15n_67hz.toml"
+resolved_path = "/tmp/grid_run/Experiments/cest_15n_67hz.toml"
+copied_path = "inputs/experiments/cest_15n_67hz.toml"
+
+[[inputs.parameters]]
+provided_path = "Parameters/parameters.toml"
+resolved_path = "/tmp/grid_run/Parameters/parameters.toml"
+copied_path = "inputs/parameters/parameters.toml"
+
+[[inputs.methods]]
+provided_path = "Methods/method.toml"
+resolved_path = "/tmp/grid_run/Methods/method.toml"
+copied_path = "inputs/methods/method.toml"
