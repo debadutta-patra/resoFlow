@@ -45,7 +45,7 @@ The kinetics cards turn `KEX_AB` and `PB` into rates and lifetimes:
 | Minor-state lifetime τB | 1 / kBA |
 | Major-state lifetime τA | 1 / kAB |
 
-Errors are propagated from Monte Carlo, bootstrap or MCMC samples when they exist, otherwise from the full covariance of kex and pB, and only as a last resort by independent quadrature (labelled as such).
+Errors are propagated from Monte Carlo, bootstrap or MCMC samples when they exist, otherwise from the full covariance of kex and pB, and only as a last resort by independent quadrature (labelled as such). The last applies to fits made with ChemEx before 2026.9, which did not record the correlation of kex and pB, and to errors from a grid.
 
 The **Exchange Regime** badge compares kex with |Δω| using α = kex / |Δω|: below 0.5 is slow exchange, 0.5–2.0 intermediate, above 2.0 fast.
 

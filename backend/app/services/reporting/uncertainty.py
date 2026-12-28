@@ -20,12 +20,14 @@ import json
 import logging
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from functools import cached_property
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import numpy as np
 
 from ..fitting.chemex_output import parse_output_tree, RunResult, StepResult
+from ..fitting.chemex_output.correlations import fitted_correlations
 from ..fitting.chemex_output.grid_parser import (
     get_grid_data_for_group,
     compute_1d_profiles,
@@ -295,6 +297,14 @@ class UncertaintyResolver:
     def grid_2d_cache(self) -> Optional[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]]:
         """Access loaded 2D grid likelihood surface cache."""
         return self._2d_grid_cache
+
+    @cached_property
+    def recorded_correlations(self) -> Optional[Dict[str, Any]]:
+        """The correlations that ChemEx recorded for this step, as {"names", "matrix"}, or None."""
+        step = self.primary_step
+        if step is None or step.parameters is None:
+            return None
+        return fitted_correlations(self.output_dir / step.name, step.parameters.fitted)
 
     def get_ledger_summary(self) -> Dict[str, int]:
         """Summarize how many parameters resolved to each UncertaintySource."""

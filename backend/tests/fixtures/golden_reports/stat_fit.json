@@ -1,5 +1,5 @@
 {
-  "model_schema": 6,
+  "model_schema": 7,
   "analysis_name": "stat_fit",
   "analysis_type": "CPMG",
   "analysis_dir": "stat_fit",
