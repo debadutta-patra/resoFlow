@@ -8,6 +8,7 @@ based on the actual data present in the results bundle.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Dict, List, Optional
 
 from ..fitting.chemex_output.models import StepResult, StepResidueModel
@@ -297,6 +298,10 @@ SDM_METRICS = [
 ]
 
 
+#: What follows "R2_A, B0->" in a section name such as "R2_A, B0->600.3MHZ".
+_FIELD_SECTION = re.compile(r"(\d+(?:\.\d+)?)MHZ")
+
+
 def get_base_metrics_for_analysis_type(analysis_type: str) -> List[Dict[str, Any]]:
     """Get base metric definitions for an analysis type."""
     atype = (analysis_type or "").upper()
@@ -326,37 +331,30 @@ def get_step_specific_metrics(step: StepResult, base_metrics: List[Dict[str, Any
             metrics.append(base)
             continue
         
-        # Check both step.parameters and step.residues for matching sections
-        sections_found = set()
-        
-        # From step.parameters (fitted/fixed/constrained)
+        # Section names come from step.parameters (fitted/fixed/constrained) and
+        # from the parameters of each residue.
+        section_names = set()
         if step.parameters:
             for group in (step.parameters.fitted, step.parameters.fixed, step.parameters.constrained):
-                for section in group.keys():
-                    if section.startswith(prefix):
-                        # Extract B0 value from section like "R2_A, B0->800.0MHZ"
-                        import re
-                        match = re.search(r'B0->([\d.]+)MHZ', section)
-                        if match:
-                            b0 = match.group(1)
-                            sections_found.add(b0)
-        
-        # From step.residues (per-residue parameters)
+                section_names.update(group)
         for res_model in step.residues.values():
-            for section in res_model.parameters.keys():
-                if section.startswith(prefix):
-                    import re
-                    match = re.search(r'B0->([\d.]+)MHZ', section)
-                    if match:
-                        b0 = match.group(1)
-                        sections_found.add(b0)
-        
+            section_names.update(res_model.parameters)
+
+        # Field as written in the section -> the section itself. The name is kept
+        # as found, never rebuilt: the field may have decimals ("600.3") or not.
+        # get_metric_values finds the section again from the field in the key.
+        sections_found: Dict[str, str] = {}
+        for section in section_names:
+            match = _FIELD_SECTION.fullmatch(section[len(prefix):]) if section.startswith(prefix) else None
+            if match:
+                sections_found[match.group(1)] = section
+
         # Create a metric for each B0 field found
         for b0 in sorted(sections_found, key=float):
             m = base.copy()
             m["key"] = f"{base['key']}_{b0}"
             m["label"] = f"{base['label']} @ {b0} MHz"
-            m["section"] = f"{prefix}{b0}.0MHZ"
+            m["section"] = sections_found[b0]
             m["b0_field"] = float(b0)
             metrics.append(m)
         
@@ -436,8 +434,9 @@ def build_metric_catalogue(
     # Determine scope for each metric and filter to those with data
     result = []
     for metric in step_metrics:
-        scope = determine_metric_scope(analysis, step, metric, fit_mode)
-        metric["scope"] = scope
+        # A new dict: ``metric`` may be one of the module-level definitions, which
+        # every analysis shares.
+        metric = {**metric, "scope": determine_metric_scope(analysis, step, metric, fit_mode)}
         
         # Check if this metric has any data in the step
         has_data = _metric_has_data(step, metric)

@@ -1,8 +1,10 @@
 """Tests for Structure Viewer mapping and export endpoints."""
 
+import io
 import os
 import shutil
 import json
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -14,8 +16,16 @@ from sqlalchemy.pool import StaticPool
 from app import database, models, security
 from app.main import app
 from app.services.results_bundle.ingest import ingest_results
+from app.services.structure.metrics import (
+    EXCHANGE_METRICS,
+    determine_metric_scope,
+    get_step_specific_metrics,
+)
+from app.services.fitting.chemex_output.models import StepResult
+from app.services.results_bundle import store
 from app.services.structure.mapping import (
     StructureResidue,
+    _get_exchange_metric_values,
     map_nmr_to_structure,
     auto_detect_offset as mapping_auto_detect_offset,
     parse_structure_file,
@@ -165,6 +175,124 @@ def test_metrics_endpoint(test_project_with_structure):
     assert dw_metric["scope"] == "per_residue"
     assert dw_metric["signed"] is True
     assert dw_metric["sign_defined"] is True
+
+
+def _exchange_step(parameters, fixed=()):
+    """A step with one residue, "14N", that has these sections and values."""
+    entries = {
+        section: {
+            "name": section, "section": section, "key": "14N",
+            "value": value, "is_fixed": section in fixed,
+        }
+        for section, value in parameters.items()
+    }
+    return StepResult.model_validate({
+        "parameters": {},
+        "residues": {
+            "14N": {
+                "residue": "14N", "raw_key": "14N", "display_name": "14N",
+                "parameters": entries,
+            }
+        },
+    })
+
+
+@pytest.mark.parametrize("step_name", ["STEP1", "STEP2"])
+def test_rates_per_field_are_offered_with_values(tmp_path, step_name):
+    """R1_A, R2_A and R2_B at 600.3 MHz were dropped: their section was rebuilt wrongly."""
+    fixture = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "cest_step_grid"
+    run_dir = tmp_path / "run"
+    shutil.copytree(fixture, run_dir)
+    ingest_results(run_dir, analysis_uuid="fields", analysis_type="CEST")
+    step_data = dict(store.get_summary(run_dir)["steps"][step_name])
+    step_data.pop("statistical_analyses", None)  # not needed here
+    step = StepResult.model_validate(step_data)
+
+    metrics = {m["key"]: m for m in get_step_specific_metrics(step, EXCHANGE_METRICS)}
+
+    for name in ("R1_A", "R2_A", "R2_B"):
+        section = f"{name}, B0->600.3MHZ"
+        metric = metrics[f"{name.lower()}_600.3"]
+        assert metric["section"] == section
+        assert metric["label"].endswith("@ 600.3 MHz")
+        values = _get_exchange_metric_values(step_data, metric["key"])
+        assert set(values) == {"14N", "55N", "65N"}
+        for residue, (value, _, _) in values.items():
+            assert value is not None
+            assert value == step_data["residues"][residue]["parameters"][section]["value"]
+
+
+def test_rates_per_field_keep_the_field_as_written():
+    """Fields with and without decimals both lead from the key back to the value."""
+    step = _exchange_step({
+        "R2_A, B0->1000MHZ": 3.0, "R2_A, B0->800.0MHZ": 2.0, "R2_A, B0->499.2MHZ": 1.0,
+    })
+    metrics = [
+        m for m in get_step_specific_metrics(step, EXCHANGE_METRICS)
+        if m["key"].startswith("r2_a")
+    ]
+
+    assert [m["key"] for m in metrics] == ["r2_a_499.2", "r2_a_800.0", "r2_a_1000"]
+    assert [m["section"] for m in metrics] == [
+        "R2_A, B0->499.2MHZ", "R2_A, B0->800.0MHZ", "R2_A, B0->1000MHZ",
+    ]
+    values = [
+        _get_exchange_metric_values(step.model_dump(), m["key"])["14N"][0] for m in metrics
+    ]
+    assert values == [1.0, 2.0, 3.0]
+
+
+def test_scope_of_a_rate_is_decided_per_field():
+    step = _exchange_step(
+        {"R1_A, B0->499.2MHZ": 1.0, "R1_A, B0->800.0MHZ": 2.0},
+        fixed=("R1_A, B0->499.2MHZ",),
+    )
+    scopes = {
+        m["key"]: determine_metric_scope(None, step, m, "global")
+        for m in get_step_specific_metrics(step, EXCHANGE_METRICS)
+        if m["key"].startswith("r1_a")
+    }
+    assert scopes == {"r1_a_499.2": "fixed", "r1_a_800.0": "per_residue"}
+
+
+def test_rates_per_field_in_the_api_and_the_exports(test_project_with_structure):
+    client, headers, proj_uuid, an_uuid = test_project_with_structure
+    base = f"/api/projects/{proj_uuid}/structure"
+    before = [dict(m) for m in EXCHANGE_METRICS]
+
+    response = client.get(
+        f"{base}/metrics?analysis_uuid={an_uuid}&step=STEP1", headers=headers
+    )
+    assert response.status_code == 200, response.text
+    metrics = {m["key"]: m for m in response.json()["metrics"]}
+    assert {"r1_a_600.3", "r2_a_600.3", "r2_b_600.3"} <= set(metrics)
+    assert metrics["r2_a_600.3"]["scope"] == "per_residue"
+    # CS_A is fixed in this step, but the definition every analysis shares is untouched.
+    assert metrics["cs_a"]["scope"] == "fixed"
+    assert EXCHANGE_METRICS == before
+
+    response = client.get(
+        f"{base}/mapping?analysis_uuid={an_uuid}&step=STEP1&metric_key=r2_a_600.3"
+        "&chain=A&offset=-13",
+        headers=headers,
+    )
+    assert response.status_code == 200, response.text
+    mapped = {r["nmr_key"]: r for r in response.json()["residues"]}
+    assert mapped["14N"]["status"] == "ok"
+    assert mapped["14N"]["value"] == pytest.approx(10.2357)
+
+    spec = _export_spec(an_uuid)
+    spec["metric"]["name"] = "r2_a_600.3"
+    spec["structure"]["offset"] = -13
+    response = client.post(
+        f"{base}/export/bundle", headers=headers, json={"view_spec": spec}
+    )
+    assert response.status_code == 200, response.text
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        names = set(archive.namelist())
+        assert {"r2_a_600.3.csv", "r2_a_600.3.defattr", "r2_a_600.3_bfactor.pdb"} <= names
+        assert "r2_a_600.3.defattr" in archive.read("view.cxc").decode()
+        assert "/A:1\t10.235700" in archive.read("r2_a_600.3.defattr").decode()
 
 
 def test_mapping_endpoint(test_project_with_structure):
