@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 BUNDLE_SCHEMA_VERSION = 1
-PARSER_VERSION = "2026.9.2-p8"  # p8: grid axes of fits with conditions, remarks on errors near a bound
+PARSER_VERSION = "2026.9.2-p9"  # p9: the run overview names the step of a one-step run
 
 SQLITE_INIT_DDL = """
 PRAGMA journal_mode = DELETE;

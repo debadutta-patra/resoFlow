@@ -1,7 +1,8 @@
 """Per-step run overview for the Methods page, built once at ingest and cached in the bundle.
 
 ``results/run_overview.json`` (small, served by GET …/chemex/run-overview):
-  * method snapshot (the method.toml the run used) and per-step status / χ² / ndata / nvarys
+  * method snapshot (the method.toml the run used) and per-step status / χ² / ndata / nvarys;
+    steps have their name from the method, also the only step of a run, which is "" elsewhere
   * committed values ± errors per parameter name, as concrete copies (global or per residue)
   * GRID: per axis the actual grid values, scale (from the method snapshot), committed minimum
     and its edge position; available 2D pairs and 1D profiles. A parameter has one axis per
@@ -91,26 +92,29 @@ def read_method_snapshot(output_dir: Path) -> Optional[str]:
     return "\n".join(f.read_text(encoding="utf-8") for f in files) if files else None
 
 
-def _method_axes(method_toml: Optional[str]) -> dict[str, list[dict[str, str]]]:
-    """Step name (upper) → search axes of the snapshot, as {param, qualifier, fn} in file order."""
+def _method_steps(method_toml: Optional[str]) -> list[tuple[str, Any]]:
+    """(name, step) of the snapshot in file order; empty when there is none or it cannot be read."""
     if not method_toml:
-        return {}
+        return []
     try:
         from ..fitting.method_emitter import parse_method_toml, step_display_name
 
         cfg = parse_method_toml(method_toml)
     except Exception as exc:  # the overview must never fail on an odd method file
         logger.warning("run overview: cannot parse method snapshot: %s", exc)
-        return {}
-    out: dict[str, list[dict[str, str]]] = {}
-    for i, step in enumerate(cfg.steps):
-        search = step.search
-        if not search or search.mode == "none":
-            continue
-        out[step_display_name(step, i).upper()] = [
-            {"param": a.param.upper(), "qualifier": a.qualifier or "", "fn": a.fn} for a in search.axes
-        ]
-    return out
+        return []
+    if cfg.raw_override is not None:  # malformed TOML: its only step is a placeholder
+        return []
+    return [(step_display_name(step, i), step) for i, step in enumerate(cfg.steps)]
+
+
+def _method_axes(method_steps: list[tuple[str, Any]]) -> dict[str, list[dict[str, str]]]:
+    """Step name (upper) → search axes of the snapshot, as {param, qualifier, fn} in file order."""
+    return {
+        name.upper(): [{"param": a.param.upper(), "qualifier": a.qualifier or "", "fn": a.fn} for a in step.search.axes]
+        for name, step in method_steps
+        if step.search and step.search.mode != "none"
+    }
 
 
 def _values(step: Any) -> dict[str, dict[str, Any]]:
@@ -155,8 +159,10 @@ def edge_position(value: Optional[float], grid_values: list[float]) -> Optional[
     return None
 
 
-def _grid(step_name: str, output_dir: Path, method_axes: list[dict[str, str]]) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
-    grid_dir = locate.grid_dir(output_dir, step_name)
+def _grid(
+    step_name: str, folder: str, output_dir: Path, method_axes: list[dict[str, str]]
+) -> tuple[Optional[dict[str, Any]], dict[str, Any]]:
+    grid_dir = locate.grid_dir(output_dir, folder)
     if not grid_dir or not is_v2_grid_dir(grid_dir):
         return None, {}
     summary = parse_v2_grid_summary(grid_dir)
@@ -323,15 +329,23 @@ def _sampled_correlations(step: Any) -> list[dict[str, Any]]:
 def build_run_overview(output_dir: Path, run_res: Any) -> tuple[dict[str, Any], dict[str, Any]]:
     """Return (overview, grid_surfaces) for a parsed run."""
     method_toml = read_method_snapshot(output_dir)
-    axes_by_step = _method_axes(method_toml)
+    method_steps = _method_steps(method_toml)
+    axes_by_step = _method_axes(method_steps)
+    order = list(run_res.step_order or run_res.steps)
+    # ChemEx writes a method of one step straight into Output/, so the parser has no name for it
+    # (""). The page and the routes know it by its name in the method.
+    names = {folder: folder for folder in order}
+    if order == [""] and len(method_steps) == 1:
+        names[""] = method_steps[0][0]
     steps: list[dict[str, Any]] = []
     surfaces: dict[str, Any] = {}
-    for name in run_res.step_order or list(run_res.steps):
-        step = run_res.steps.get(name)
+    for folder in order:
+        name = names[folder]
+        step = run_res.steps.get(folder)
         if step is None:
             continue
         stats = step.statistics
-        grid, surf = _grid(name, output_dir, axes_by_step.get((name or "").upper(), []))
+        grid, surf = _grid(name, folder, output_dir, axes_by_step.get(name.upper(), []))
         surfaces.update(surf)
         steps.append(
             {
@@ -344,15 +358,15 @@ def build_run_overview(output_dir: Path, run_res: Any) -> tuple[dict[str, Any], 
                 "values": _values(step),
                 "residue_redchi": {k: _f(r.chi2_red) for k, r in (step.residues or {}).items()},
                 "grid": grid,
-                "mcmc": _mcmc(step, output_dir, name),
-                "correlations": _covariance_correlations(output_dir, name) + _sampled_correlations(step),
+                "mcmc": _mcmc(step, output_dir, folder),
+                "correlations": _covariance_correlations(output_dir, folder) + _sampled_correlations(step),
             }
         )
     overview = {
         "schema": OVERVIEW_SCHEMA,
         "state": run_res.state.value if hasattr(run_res.state, "value") else str(run_res.state),
         "method_toml": method_toml,
-        "step_order": list(run_res.step_order or []),
+        "step_order": [names[folder] for folder in run_res.step_order or []],
         "steps": steps,
     }
     return overview, surfaces
