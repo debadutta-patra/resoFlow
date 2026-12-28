@@ -326,9 +326,33 @@ def _add_conditions(run_dir, *temperatures, qualifiers="", step_name="STEP1"):
         path.write_text("\n".join(lines) + "\n")
 
 
-def _ingested_step(tmp_path, *temperatures, **kwargs):
+def _make_residue_specific(run_dir, step_name="STEP1"):
+    """Kinetics as ChemEx writes them with 2st_rs: a section each, with a value per residue.
+
+    A section names the residue without its nucleus. The values of 55 and 65 are 1 and 2 higher.
+    """
+    for path in (run_dir / step_name / "Parameters").glob("*.toml"):
+        lines, in_global = [], False
+        for line in path.read_text().splitlines():
+            if line.startswith("["):
+                in_global = line == "[GLOBAL]"
+                if in_global:
+                    continue
+            elif in_global and "=" in line:
+                key, rest = line.split("=", 1)
+                value, comment = rest.split("#", 1)
+                lines.append(f"[{key.strip()}]")
+                lines += [f"{r} = {float(value) + n:.5e} #{comment}" for n, r in enumerate(("14", "55", "65"))]
+                continue
+            lines.append(line)
+        path.write_text("\n".join(lines) + "\n")
+
+
+def _ingested_step(tmp_path, *temperatures, residue_specific=False, **kwargs):
     run_dir = tmp_path / "run"
     shutil.copytree(CEST_FIXTURE, run_dir)
+    if residue_specific:
+        _make_residue_specific(run_dir)
     if temperatures:
         _add_conditions(run_dir, *temperatures, **kwargs)
     ingest_results(run_dir, analysis_uuid="conditions", analysis_type="CEST")
@@ -367,8 +391,7 @@ def test_one_set_of_conditions_keeps_the_keys(tmp_path):
     given = _values_of_all_metrics(_ingested_step(
         tmp_path / "given", "25.0", qualifiers=", [P]->1.000E-03M, [L]->5.000E-04M"
     ))
-    assert {"dw_ab", "cs_a", "cs_b", "kex_ab", "pb", "r2_a_600.3", "redchi"} <= set(given)
-    plain.pop("tau_b")  # the parser derives it only from globals without conditions
+    assert {"dw_ab", "cs_a", "cs_b", "kex_ab", "pb", "tau_b", "r2_a_600.3", "redchi"} <= set(given)
     assert given == pytest.approx(plain)
 
 
@@ -382,7 +405,9 @@ def test_each_temperature_of_a_step_has_its_metrics(tmp_path):
     assert values["r2_a_600.3_t-5.0"] == pytest.approx(11.2357)
     assert values["kex_ab_t35.0"] == pytest.approx(300)
     assert values["kex_ab_t-5.0"] == pytest.approx(301)
-    assert not {"dw_ab", "r2_a_600.3", "kex_ab"} & set(values)
+    assert values["tau_b_t35.0"] == pytest.approx(1000 / 298.35)
+    assert values["tau_b_t-5.0"] == pytest.approx(1000 / 299.35)
+    assert not {"dw_ab", "r2_a_600.3", "kex_ab", "tau_b"} & set(values)
 
     metrics = get_step_specific_metrics(StepResult.model_validate(step_data), EXCHANGE_METRICS)
     labels = {m["key"]: m["label"] for m in metrics}
@@ -391,6 +416,30 @@ def test_each_temperature_of_a_step_has_its_metrics(tmp_path):
     # Sorted by temperature, and only the first is the default.
     assert [m["key"] for m in metrics if m["key"].startswith("dw_ab")] == ["dw_ab_t-5.0", "dw_ab_t35.0"]
     assert [m["key"] for m in metrics if m["is_default"]] == ["dw_ab_t-5.0"]
+
+
+@pytest.mark.parametrize("temperatures", [(), ("25.0",), ("25.0", "35.0")])
+def test_residue_specific_kinetics_show_the_value_of_each_residue(tmp_path, temperatures):
+    """Not the mean of all residues, which the parser stores as the global value."""
+    step_data = _ingested_step(tmp_path, *temperatures, residue_specific=True)
+    step = StepResult.model_validate(step_data)
+    metrics = {m["key"]: m for m in get_step_specific_metrics(step, EXCHANGE_METRICS)}
+
+    ends = [f"_t{t}" for t in temperatures] if len(temperatures) > 1 else [""]
+    for n, end in enumerate(ends):
+        expected = {
+            "kex_ab": [300 + n, 301 + n, 302 + n],
+            "pb": [0.0055 + n, 1.0055 + n, 2.0055 + n],
+            "kba": [298.35 + n, 299.35 + n, 300.35 + n],
+            "tau_b": [1000 / (298.35 + n + i) for i in range(3)],
+        }
+        for key, values in expected.items():
+            metric = metrics[key + end]
+            found = _get_exchange_metric_values(step_data, key + end)
+            assert [found[r][0] for r in ("14N", "55N", "65N")] == pytest.approx(values)
+            assert {scope for _, _, scope in found.values()} == {"per_residue"}
+            assert _metric_has_data(step, metric)
+            assert determine_metric_scope(None, step, metric, "global") == "per_residue"
 
 
 def test_conditions_that_differ_are_in_the_key():

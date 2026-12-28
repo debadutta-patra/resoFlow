@@ -93,12 +93,12 @@ def _values(step: Any) -> dict[str, dict[str, Any]]:
         return out
     for role, sections in (("fit", params.fitted), ("fix", params.fixed), ("constrained", params.constrained)):
         for section, entries in (sections or {}).items():
-            qualifier = section.split(",", 1)[1].strip() if "," in section else ""
             for key, val in entries.items():
-                if section.strip().upper() == "GLOBAL":
-                    name, residue = key.strip().upper(), ""
-                else:
-                    name, residue = section.split(",")[0].strip().upper(), key.strip()
+                # Conditions are in the name of a global ("KEX_AB, T->25.0C") or of a section.
+                is_global = section.strip().upper() == "GLOBAL"
+                name, _, qualifier = (key.upper() if is_global else section).partition(",")
+                name, qualifier = name.strip().upper(), qualifier.strip()
+                residue = "" if is_global else key.strip()
                 entry = out.setdefault(name, {"scope": "residue" if residue else "global", "roles": [], "copies": []})
                 if role not in entry["roles"]:
                     entry["roles"].append(role)

@@ -13,8 +13,9 @@ from .spin_system import SpinSystemKey
 from .config_normalizer import normalize_chemex_config
 
 
-# Regex for section headers, e.g. [GLOBAL], [CS_A], ["R1_A, B0->600.3MHZ"]
-SECTION_REGEX = re.compile(r'^\s*\["?([^"\]]+)"?\]\s*$')
+# Regex for section headers, e.g. [GLOBAL], [CS_A], ["R1_A, B0->600.3MHZ"]. A quoted
+# name may hold brackets: ["KEX_AB, T->25.0C, [P]->1.000E-03M"].
+SECTION_REGEX = re.compile(r'^\s*\[(?:"([^"]+)"|([^"\]]+))\]\s*$')
 
 # Regex for key = value # comment
 # Supports:
@@ -64,7 +65,7 @@ def parse_fitted_toml_content(content: str) -> Dict[str, Dict[str, Dict[str, Any
 
         sec_match = SECTION_REGEX.match(line_str)
         if sec_match:
-            current_section = sec_match.group(1).strip()
+            current_section = (sec_match.group(1) or sec_match.group(2)).strip()
             if current_section not in sections:
                 sections[current_section] = {}
             continue

@@ -338,6 +338,10 @@ def expand_exchange_metrics(
     ``global_key``) of a returned metric is the name as found, never one rebuilt
     from the key.
 
+    The kinetics (metrics with a ``global_key``) are taken from the residues if they
+    have their own, as in the residue-specific models, and from the globals otherwise:
+    the globals of such a model are only the mean of its residues.
+
     The field of a rate is always in its key ("r2_a_600.3"). Any other condition
     is added only when it tells two sets of the step apart ("dw_ab_t25.0" and
     "dw_ab_t35.0"): saved views store the keys without it.
@@ -353,10 +357,12 @@ def expand_exchange_metrics(
 
     per_residue, shared = by_name(sections), by_name(global_names)
 
+    def is_shared(base: Dict[str, Any]) -> bool:
+        return bool(base.get("global_key")) and base["global_key"].upper() not in per_residue
+
     def sets_of(base: Dict[str, Any]) -> List[Tuple[Dict[str, str], str]]:
-        if base.get("global_key"):
-            return shared.get(base["global_key"].upper(), [])
-        return per_residue.get(base.get("section", ""), [])
+        names = shared if is_shared(base) else per_residue
+        return names.get((base.get("global_key") or base.get("section", "")).upper(), [])
 
     # Decided for the whole step, so that the temperature is either in all the
     # keys and labels or in none.
@@ -381,7 +387,11 @@ def expand_exchange_metrics(
         found = sorted(found, key=lambda item: [float(item[0].get(c, "-inf")) for c in shown])
         for index, (conditions, name) in enumerate(found):
             metric = base.copy()
-            metric["global_key" if base.get("global_key") else "section"] = name
+            if is_shared(base):
+                metric["global_key"] = name
+            else:
+                metric.pop("global_key", None)
+                metric["section"] = name
             metric["is_default"] = base["is_default"] and index == 0
             texts = []
             for condition in shown:
@@ -399,12 +409,23 @@ def expand_exchange_metrics(
     return metrics
 
 
+def _names_as_found(step_globals: Dict[str, Any]) -> List[str]:
+    """Names of the globals, without the second names of those that have conditions.
+
+    The parser also stores "KEX_AB, T->25.0C" as "KEX_AB" if it is the only one.
+    """
+    def key_of(param: Any) -> str:
+        return (param.get("key") if isinstance(param, dict) else param.key) or ""
+
+    return [name for name, param in step_globals.items() if "," in name or "," not in key_of(param)]
+
+
 def find_exchange_metric(step_data: Dict[str, Any], metric_key: str) -> Optional[Dict[str, Any]]:
     """The metric with this key in a step as stored in the results bundle."""
     metrics = expand_exchange_metrics(
         EXCHANGE_METRICS,
         {s for res in step_data.get("residues", {}).values() for s in res.get("parameters", {})},
-        step_data.get("globals", {}),
+        _names_as_found(step_data.get("globals", {})),
     )
     return next((m for m in metrics if m["key"] == metric_key), None)
 
@@ -428,7 +449,7 @@ def get_step_specific_metrics(step: StepResult, base_metrics: List[Dict[str, Any
     return expand_exchange_metrics(
         base_metrics,
         {section for res_model in step.residues.values() for section in res_model.parameters},
-        step.globals,
+        _names_as_found(step.globals),
     )
 
 

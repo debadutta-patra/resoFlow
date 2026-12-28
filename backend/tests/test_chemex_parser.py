@@ -442,3 +442,15 @@ PB     =  7.16564e-02 # ±2.52130e-03
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_section_named_with_a_concentration():
+    """2st_rs with p_total and l_total: the values must not go to the section before."""
+    parsed = parse_fitted_toml_content(
+        '["DW_AB, T->25.0C"]\n14N =  6.61473e+00 # ±8.52968e-02\n\n'
+        '["KEX_AB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M"]\n14 =  5.10450e+02 # ±5.87345e+01\n'
+    )
+    assert {section: list(values) for section, values in parsed.items()} == {
+        "DW_AB, T->25.0C": ["14N"],
+        "KEX_AB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M": ["14"],
+    }
