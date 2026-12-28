@@ -8,17 +8,24 @@ the range is, or which palette applies.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from ..view_spec import ViewSpec
 from .camera import CameraPose
-from .colors import ColorRange
+from .colors import ColorRange, normalize_magnitude
 from .palettes import Palette, get_palette, stops_for
 
+#: Tube width at the smallest and largest |value|, as a multiple of the radius.
+MIN_WIDTH = 0.2
+MAX_WIDTH = 1.5
+#: The same for residues without a value: a trace thinner than any value.
+TRACE_WIDTH = 0.125
+
 #: Bump when the emitted script shape changes (goldens depend on it).
-SCRIPT_FORMAT_VERSION = 2
+SCRIPT_FORMAT_VERSION = 3
 
 
 @dataclass(frozen=True)
@@ -112,9 +119,28 @@ class ResolvedExport:
         return self.palette.diverging
 
     @property
-    def putty_range(self) -> float:
-        """B-range for putty width: |value| spans 0..putty_range."""
-        return self.color_range.magnitude or 1.0
+    def width_encodes_metric(self) -> bool:
+        """False for a colour-only view, and for a surface, which has no width."""
+        representation = self.spec.representation
+        return (
+            representation.data_mode == "width_and_color"
+            and representation.base != "surface"
+        )
+
+    @property
+    def magnitude_range(self) -> Tuple[float, float]:
+        """Smallest and largest |value|: the ends of the width scale."""
+        magnitudes = [
+            abs(r.value)
+            for r in self.data_residues
+            if r.value is not None and math.isfinite(r.value)
+        ]
+        return (min(magnitudes), max(magnitudes)) if magnitudes else (0.0, 1.0)
+
+    def width_for(self, value: float) -> float:
+        """Tube width of a value. It follows |value|: a width has no sign."""
+        t = normalize_magnitude(value, self.spec.color.scale, self.magnitude_range)
+        return MIN_WIDTH + t * (MAX_WIDTH - MIN_WIDTH)
 
     @property
     def provenance(self) -> str:

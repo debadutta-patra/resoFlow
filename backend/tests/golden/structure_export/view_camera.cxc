@@ -15,7 +15,7 @@
 # Colour range: -6.523 .. 6.523 (signed)
 # Palette: blue_white_red
 # resoFlow version: 2026.12
-# Script format: 2
+# Script format: 3
 
 # ---- Load structure --------------------------------------------------------
 # The structure is expected next to this script (the ZIP bundle ships it).

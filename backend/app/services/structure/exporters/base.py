@@ -31,9 +31,3 @@ class ScriptExporter(abc.ABC):
     def _fmt(value: float) -> str:
         """Fixed precision without exponent noise (goldens compare textually)."""
         return f"{value:.6f}"
-
-    @staticmethod
-    def _sel_chain_res(chain: str, res_num: int) -> str:
-        """PyMOL/ChimeraX chain+residue selector, e.g. ``/A/14`` or ``/A:14``."""
-        chain = (chain or "").strip()
-        return f"/{chain}/{res_num}" if chain else f"/{res_num}"
