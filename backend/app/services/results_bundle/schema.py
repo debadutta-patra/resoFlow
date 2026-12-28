@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 BUNDLE_SCHEMA_VERSION = 1
-PARSER_VERSION = "2026.9.2-p7"  # p7: kinetics of fits with conditions, "KEX_AB, T->25.0C"
+PARSER_VERSION = "2026.9.2-p8"  # p8: remarks on errors near a bound are not constraints
 
 SQLITE_INIT_DDL = """
 PRAGMA journal_mode = DELETE;

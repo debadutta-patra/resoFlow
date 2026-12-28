@@ -73,6 +73,7 @@
 - Structure viewer: for residue-specific models (`2st_rs`), k<sub>ex</sub>, p<sub>B</sub>, k<sub>AB</sub>, k<sub>BA</sub> and τ<sub>B</sub> showed the mean of all residues on each of them. Every residue now shows its own value.
 - Inheriting parameters from a residue-specific fit with a protein or ligand concentration mixed its k<sub>ex</sub> and p<sub>B</sub> into another parameter.
 - Residue-specific k<sub>ex</sub> and p<sub>B</sub> fitted with a protein or ligand concentration were stored as the values of another parameter, such as Δω. Earlier results are corrected when the analysis is next opened.
+- Reports and exports of CEST, CPMG and combined exchange listed a fitted parameter as *DERIVED* when ChemEx noted that a bound may make its error asymmetric, such as an R₂ᴮ of zero, or that a bound left it without an error. Earlier results are corrected when the analysis is next opened.
 - *Methods*: the icon of the residue search sat below its box.
 - CPMG results no longer warn about a single magnetic field while the setup is still loading.
 - The |Δω| seeds of *Inspect Dispersion* use the p<sub>B</sub> and k<sub>ex</sub> of the setup also when the step opens before the setup has loaded; until now they could keep the default values.
