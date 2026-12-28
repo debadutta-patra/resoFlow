@@ -31,6 +31,9 @@ interface Props extends ProcessingHost {
   form: ProcessingForm;
 }
 
+/** The boxes for numbers in spex's phasing row, by their labels. */
+const PHASE_BOXES = ['P0 degrees', 'P1 degrees'];
+
 const shownFile = (store: SpexStore) => {
   const { activeId, spectra } = store.getState();
   return activeId ? spectra[activeId] : undefined;
@@ -72,10 +75,14 @@ export default function SpexProcessing({ projectUuid, run, form, process, cancel
       const now = shownFile(store);
       if (now === before) return;
       stop();
-      const { nmrdraw, actions } = store.getState();
-      if (now?.path === before?.path && isPhased(nmrdraw.phase)) {
-        actions.setPhase({ p0: 0, p1: 0, pivotPpm: null });
+      if (now?.path !== before?.path) return;
+      // A box with the cursor in it keeps its number, and Enter would add that phase once more.
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && PHASE_BOXES.includes(focused.ariaLabel ?? '')) {
+        focused.blur();
       }
+      const { nmrdraw, actions } = store.getState();
+      if (isPhased(nmrdraw.phase)) actions.setPhase({ p0: 0, p1: 0, pivotPpm: null });
     });
     provider.spectrumChanged();
     return stop;
