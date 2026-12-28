@@ -72,6 +72,10 @@
 - Structure viewer: τ<sub>B</sub> is offered also for fits with a temperature or concentrations, at each of them.
 - Structure viewer: for residue-specific models (`2st_rs`), k<sub>ex</sub>, p<sub>B</sub>, k<sub>AB</sub>, k<sub>BA</sub> and τ<sub>B</sub> showed the mean of all residues on each of them. Every residue now shows its own value.
 - Inheriting parameters from a residue-specific fit with a protein or ligand concentration mixed its k<sub>ex</sub> and p<sub>B</sub> into another parameter.
+- CEST, CPMG and combined exchange: a step with several temperatures or concentrations showed no k<sub>ex</sub>, p<sub>B</sub>, k<sub>AB</sub>, k<sub>BA</sub> or τ<sub>B</sub> in the results, the report and the archive. They are now shown for each of them, with their conditions.
+- In such a step, a residue had the shifts and rates of the last temperature or concentration, and the report could give them the Monte Carlo or bootstrap errors of another one. Every value now has its own error and conditions, in the residue table, the plots, the step statistics, the report and the archive.
+- Report: with Monte Carlo or bootstrap samples at several static fields, R<sub>2</sub> had the errors of another field, and an R<sub>1</sub> without samples of its own those of R<sub>2</sub>.
+- Inheriting parameters from a fit with several temperatures or concentrations took the values of the last one. You now choose the conditions. From a residue-specific fit (`2st_rs`), k<sub>ex</sub> and p<sub>B</sub> were those of the last residue; they are now the weighted mean of all residues.
 - Residue-specific k<sub>ex</sub> and p<sub>B</sub> fitted with a protein or ligand concentration were stored as the values of another parameter, such as Δω. Earlier results are corrected when the analysis is next opened.
 - Reports and exports of CEST, CPMG and combined exchange listed a fitted parameter as *DERIVED* when ChemEx noted that a bound may make its error asymmetric, such as an R₂ᴮ of zero, or that a bound left it without an error. Earlier results are corrected when the analysis is next opened.
 - *Methods*: the icon of the residue search sat below its box.

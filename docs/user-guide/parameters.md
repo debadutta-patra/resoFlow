@@ -59,7 +59,7 @@ When CEST picks change after the last sync, a **Starting values out of date** ba
 
 **Inherit from run** seeds starting values from an earlier completed run, in this analysis or another compatible one.
 
-1. Choose the source run.
+1. Choose the source run. If it was fitted at several temperatures or concentrations, choose which values to take under **Take the values at**.
 2. Choose what to inherit: **Global Kinetics** (`kex_ab` and `pb`), `cs_a`, `dw_ab`, and **residue exclusions**.
 3. For kinetics, optionally **Fix in run**: write `kex_ab` or `pb` as fixed in the method instead of fitting it.
 4. Resolve any **chemical shift conflicts** between current and inherited values. **Fill Pick CEST tab** also writes the inherited shifts as picks.

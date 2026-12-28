@@ -37,7 +37,7 @@ from typing import Any, Callable, Dict, Generator, List, Optional, Sequence, Set
 from ..fitting.config_paths import check_run_inputs, project_root_of
 from ..path_auth import open_beneath
 from ..reporting.formatting import format_with_error
-from ..reporting.kinetics import propagate_derived_kinetics
+from ..reporting.model import resolve_kinetics
 from ..processing import CITATION
 from ..reporting.provenance import extract_report_provenance
 from ..reporting.report_generator import generate_modern_pdf_report
@@ -199,6 +199,17 @@ class ChunkedZipStreamer:
         return b""
 
 
+def _sets_or_none(resolver: UncertaintyResolver, name: str) -> List[Optional[str]]:
+    """The sets of conditions of a global, or [None] if it has one value only."""
+    sets = resolver.condition_sets(name)
+    return list(sets) if len(sets) > 1 else [None]
+
+
+def _plain(result: Any) -> Dict[str, Any]:
+    """A resolved or derived value for the JSON file, with its conditions only if there are several sets."""
+    return {k: v for k, v in asdict(result).items() if k != "conditions" or v}
+
+
 def build_parameters_csv(resolver: UncertaintyResolver) -> str:
     """Generate CSV of all fitted, fixed, derived, and bounded parameters."""
     output = io.StringIO()
@@ -209,8 +220,12 @@ def build_parameters_csv(resolver: UncertaintyResolver) -> str:
     ])
 
     # Globals
-    for g_param in ["kex_ab", "pb", "tauc_a", "chi2", "chi2_red"]:
-        res = resolver.resolve(g_param, "global")
+    for g_param, conditions in [
+        (name, conditions)
+        for name in ("kex_ab", "pb", "tauc_a", "chi2", "chi2_red")
+        for conditions in _sets_or_none(resolver, name)
+    ]:
+        res = resolver.resolve(g_param, "global", conditions=conditions)
         if res.status != ParameterStatus.NOT_IN_MODEL:
             writer.writerow([
                 res.name, "global", res.value, res.err_low, res.err_high,
@@ -244,11 +259,12 @@ def build_derived_kinetics_csv(derived_dict: Dict[str, Any]) -> str:
     writer = csv.writer(output)
     writer.writerow(["quantity", "symbol", "value", "err_low", "err_high", "unit", "propagation_method", "expression"])
 
-    for k_key in ["kab", "kba", "tau_b", "tau_a"]:
-        obj = derived_dict.get(k_key)
-        if obj and obj.value is not None:
+    # "kab", or "kab, T->25.0C" where the fit has several sets of conditions
+    for k_key, obj in derived_dict.items():
+        name, comma, conditions = k_key.partition(",")
+        if name in ("kab", "kba", "tau_b", "tau_a") and obj and obj.value is not None:
             writer.writerow([
-                obj.name.upper(), obj.symbol, obj.value, obj.err_low, obj.err_high,
+                obj.name.upper() + comma + conditions, obj.symbol, obj.value, obj.err_low, obj.err_high,
                 obj.unit, obj.propagation_method, obj.expression,
             ])
 
@@ -362,14 +378,7 @@ def stream_analysis_zip(
     )
 
     # Derived kinetics
-    kex_r = resolver.resolve("kex_ab", "global")
-    pb_r = resolver.resolve("pb", "global")
-    derived_dict = propagate_derived_kinetics(
-        kex_val=kex_r.value,
-        pb_val=(pb_r.value / 100.0 if (pb_r.value and pb_r.unit == "%") else pb_r.value),
-        kex_sigma=kex_r.sigma,
-        pb_sigma=((pb_r.sigma / 100.0 if pb_r.sigma else None) if (pb_r.unit == "%") else pb_r.sigma),
-    )
+    global_params, derived_dict = resolve_kinetics(resolver, use_samples=False)
 
     pdf_bytes = _report_pdf(
         a_path,
@@ -404,11 +413,8 @@ def stream_analysis_zip(
             "chi2": provenance.dof_accounting.chi2_global,
             "chi2_red": provenance.dof_accounting.chi2_red_global,
         },
-        "globals": {
-            "kex_ab": asdict(kex_r),
-            "pb": asdict(pb_r),
-        },
-        "derived_kinetics": {k: asdict(v) for k, v in derived_dict.items()},
+        "globals": {k: _plain(v) for k, v in global_params if not k.startswith("tauc_a")},
+        "derived_kinetics": {k: _plain(v) for k, v in derived_dict.items()},
     }
     json_params_str = json.dumps(json_params_dict, indent=2)
 

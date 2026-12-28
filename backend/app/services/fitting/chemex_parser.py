@@ -8,7 +8,14 @@ import os
 import re
 import math
 import json
-from typing import Dict, Any, Optional, List, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
+from .param_canonicalizer import (
+    canonicalize,
+    condition_label,
+    conditions_sort_key,
+    parse_conditions,
+    varying_conditions,
+)
 from .spin_system import SpinSystemKey
 from .config_normalizer import normalize_chemex_config
 
@@ -318,6 +325,24 @@ def _merge_field_entry(existing: Optional[Dict[str, Any]],
     }
 
 
+#: Kinetic parameters that ChemEx writes in a section of their own, with the residues
+#: as keys, if each residue has its own value (``2st_rs``).
+KINETIC_SECTIONS = ("PB", "PC", "KEX_AB", "KEX_AC", "TAUC_A")
+
+
+def _full_condition_sets(found: set) -> List[str]:
+    """The sets of conditions of a fit, without those that are only a part of another.
+
+    A shift can depend on the temperature alone while k_ex also depends on [L]:
+    {"T->25.0C", "T->25.0C, [L]->1M", "T->25.0C, [L]->2M"} are two sets.
+    """
+    parsed = {text: set(parse_conditions(text).items()) for text in found}
+    return sorted(
+        (text for text, items in parsed.items() if not any(items < other for other in parsed.values())),
+        key=conditions_sort_key,
+    )
+
+
 def parse_chemex_run_parameters(run_dir: str) -> Dict[str, Any]:
     """
     Parse a completed ChemEx analysis run directory into queryable parameter dictionaries,
@@ -358,6 +383,14 @@ def parse_chemex_run_parameters(run_dir: str) -> Dict[str, Any]:
           }
         },
         "fields_mhz": [500.0, 800.0],   # every B0 seen while parsing
+
+        # Only for a fit with several temperatures or concentrations: the values
+        # of each. "globals" and "residues" above then hold only what all of them
+        # have in common, as no single value applies to the whole fit.
+        "condition_sets": [
+          { "conditions": "25.0 °C", "globals": {...}, "residues": {...} },
+          { "conditions": "35.0 °C", "globals": {...}, "residues": {...} },
+        ],
         "statistics": {
           "chi2": float | None,
           "chi2_red": float | None
@@ -369,6 +402,9 @@ def parse_chemex_run_parameters(run_dir: str) -> Dict[str, Any]:
     taking one of them is the kind of error that produces a plausible number
     rather than an obvious failure. Previously `value` was whichever section
     appeared last in the file; it is now the lowest field, deterministically.
+
+    A residue-specific model (``2st_rs``) has k_ex and p_B in each residue; the
+    globals are then their weighted means, with "stats", as for individual fits.
     """
     # Detect output directory (handle whether run_dir or output_dir itself is passed)
     candidate_output = os.path.join(run_dir, "Output")
@@ -485,6 +521,13 @@ def parse_chemex_run_parameters(run_dir: str) -> Dict[str, Any]:
         result["fit_mode"] = "individual"
 
     observed_fields: set = set()
+    observed_conditions: set = set()
+    parsed_files: Dict[str, Dict[str, Dict[str, Any]]] = {}
+
+    def sections_of(path: str) -> Dict[str, Dict[str, Dict[str, Any]]]:
+        if path not in parsed_files:
+            parsed_files[path] = parse_fitted_toml_file(path)
+        return parsed_files[path]
 
     # Helper function to assign standard parameter keys
     def assign_parameter(target_dict: dict, section_name: str, key_name: str, item_dict: dict):
@@ -566,110 +609,158 @@ def parse_chemex_run_parameters(run_dir: str) -> Dict[str, Any]:
         run_dir,
     ])
 
-    for s_dir in search_dirs:
-        found_in_sdir = False
-        for p_type in param_file_types:
-            p_path = os.path.join(s_dir, p_type)
-            if os.path.exists(p_path) and os.path.isfile(p_path):
-                parsed_dict = parse_fitted_toml_file(p_path)
-                for sec_name, sec_items in parsed_dict.items():
-                    sec_base = extract_base_name(sec_name)
-                    if sec_base in ["GLOBAL", "POPULATIONS", "KINETICS", "PB", "PC", "KEX_AB", "KEX_AC", "TAUC_A"]:
-                        for k, v in sec_items.items():
-                            if k.lower() not in result["globals"] or result["globals"][k.lower()]["value"] is None:
-                                assign_parameter(result["globals"], sec_name, k, v)
-                    else:
-                        for res_key, res_item in sec_items.items():
-                            sp = SpinSystemKey.parse(res_key)
-                            normalized_res = sp.canonical if sp.res_num else res_key
-                            if normalized_res not in result["residues"]:
-                                result["residues"][normalized_res] = {}
-                            assign_parameter(result["residues"][normalized_res], sec_name, res_key, res_item)
-                found_in_sdir = True
-        if found_in_sdir:
-            break
+    def harvest(accepts: Callable[[str], bool]) -> Dict[str, Any]:
+        """The globals and residues, of the parameters whose conditions are accepted."""
+        found: Dict[str, Any] = {"globals": {}, "residues": {}}
+        residue_kinetics: Dict[str, Dict[str, Any]] = {}
 
-    # 4. Harvest Individual Fits (if any)
-    individual_kex_list = []
-    individual_pb_list = []
+        def wanted(section_name: str, key_name: str) -> bool:
+            conditions = canonicalize(section_name).conditions or canonicalize(key_name).conditions
+            observed_conditions.add(conditions)
+            return accepts(conditions)
 
-    for res_dir in residue_subdirs:
-        res_folder_name = os.path.basename(res_dir)
-        clean_folder_name = res_folder_name[:-3] if res_folder_name.endswith("-HN") else res_folder_name
-
-        group_parts = [part for part in clean_folder_name.split("_") if part.isdigit() or re.match(r'^[A-Za-z]?\d+[A-Z]?$', part)]
-        group_residues = []
-        for part in group_parts:
-            sp = SpinSystemKey.parse(part)
-            if sp.res_num:
-                group_residues.append(sp.canonical)
-
-        if not group_residues:
-            sp = SpinSystemKey.parse(clean_folder_name)
-            if sp.res_num:
-                group_residues.append(sp.canonical)
-
-        sub_search_dirs = [
-            os.path.join(res_dir, "Parameters"),
-            res_dir,
-        ]
-
-        for p_type in param_file_types:
-            for s_dir in sub_search_dirs:
-                st = os.path.join(s_dir, p_type)
-                if os.path.exists(st) and os.path.isfile(st):
-                    sub_parsed = parse_fitted_toml_file(st)
-                    for sec_name, sec_items in sub_parsed.items():
+        for s_dir in search_dirs:
+            found_in_sdir = False
+            for p_type in param_file_types:
+                p_path = os.path.join(s_dir, p_type)
+                if os.path.exists(p_path) and os.path.isfile(p_path):
+                    parsed_dict = sections_of(p_path)
+                    for sec_name, sec_items in parsed_dict.items():
                         sec_base = extract_base_name(sec_name)
-                        for k, v in sec_items.items():
-                            sp_k = SpinSystemKey.parse(k)
-                            res_for_key = sp_k.canonical if sp_k.res_num else (group_residues[0] if group_residues else k)
+                        if sec_base in ["GLOBAL", "POPULATIONS", "KINETICS", *KINETIC_SECTIONS]:
+                            for k, v in sec_items.items():
+                                if not wanted(sec_name, k):
+                                    continue
+                                sp = SpinSystemKey.parse(k) if sec_base in KINETIC_SECTIONS else None
+                                if sp is not None and sp.res_num:
+                                    assign_parameter(residue_kinetics.setdefault(sp.canonical, {}), sec_name, k, v)
+                                elif k.lower() not in found["globals"] or found["globals"][k.lower()]["value"] is None:
+                                    assign_parameter(found["globals"], sec_name, k, v)
+                        else:
+                            for res_key, res_item in sec_items.items():
+                                sp = SpinSystemKey.parse(res_key)
+                                normalized_res = sp.canonical if sp.res_num else res_key
+                                if normalized_res not in found["residues"]:
+                                    found["residues"][normalized_res] = {}
+                                if not wanted(sec_name, res_key):
+                                    continue
+                                assign_parameter(found["residues"][normalized_res], sec_name, res_key, res_item)
+                    found_in_sdir = True
+            if found_in_sdir:
+                break
 
-                            if res_for_key not in result["residues"]:
-                                result["residues"][res_for_key] = {}
+        # k_ex and p_B of a residue-specific model: "14" there is "14N" elsewhere
+        for key, kinetics in residue_kinetics.items():
+            number = SpinSystemKey.parse(key).res_num
+            same = [r for r in found["residues"] if SpinSystemKey.parse(r).res_num == number]
+            for res_key in same or [key]:
+                found["residues"].setdefault(res_key, {}).update(kinetics)
+        for name in dict.fromkeys(name for kinetics in residue_kinetics.values() for name in kinetics):
+            stats = compute_inverse_variance_stats([k[name] for k in residue_kinetics.values() if name in k])
+            found["globals"][name] = {"value": stats["value"], "err": stats["err"], "stats": stats}
 
-                            assign_parameter(result["residues"][res_for_key], sec_name, k, v)
+        # 4. Harvest Individual Fits (if any)
+        individual_kex_list = []
+        individual_pb_list = []
 
-                            # Collect per-residue kex and pb for individual-fit collapsing (from fitted.toml)
-                            if p_type == "fitted.toml":
-                                if sec_base in ["KEX_AB", "KEX"] or extract_base_name(k) in ["KEX_AB", "KEX"]:
-                                    individual_kex_list.append(v)
-                                elif sec_base in ["PB", "PB_AB"] or extract_base_name(k) in ["PB", "PB_AB"]:
-                                    individual_pb_list.append(v)
-                    break
+        for res_dir in residue_subdirs:
+            res_folder_name = os.path.basename(res_dir)
+            clean_folder_name = res_folder_name[:-3] if res_folder_name.endswith("-HN") else res_folder_name
 
-    # 5. Enforce derived shifts cs_b = cs_a + dw_ab and cs_c = cs_a + dw_ac if missing
-    for res_key, res_dict in result["residues"].items():
-        if "cs_a" in res_dict:
-            if "dw_ab" in res_dict and "cs_b" not in res_dict:
-                res_dict["cs_b"] = {
-                    "value": res_dict["cs_a"]["value"] + res_dict["dw_ab"]["value"],
-                    "err": res_dict["dw_ab"].get("err"),
-                    "is_fixed": False,
+            group_parts = [part for part in clean_folder_name.split("_") if part.isdigit() or re.match(r'^[A-Za-z]?\d+[A-Z]?$', part)]
+            group_residues = []
+            for part in group_parts:
+                sp = SpinSystemKey.parse(part)
+                if sp.res_num:
+                    group_residues.append(sp.canonical)
+
+            if not group_residues:
+                sp = SpinSystemKey.parse(clean_folder_name)
+                if sp.res_num:
+                    group_residues.append(sp.canonical)
+
+            sub_search_dirs = [
+                os.path.join(res_dir, "Parameters"),
+                res_dir,
+            ]
+
+            for p_type in param_file_types:
+                for s_dir in sub_search_dirs:
+                    st = os.path.join(s_dir, p_type)
+                    if os.path.exists(st) and os.path.isfile(st):
+                        sub_parsed = sections_of(st)
+                        for sec_name, sec_items in sub_parsed.items():
+                            sec_base = extract_base_name(sec_name)
+                            for k, v in sec_items.items():
+                                sp_k = SpinSystemKey.parse(k)
+                                res_for_key = sp_k.canonical if sp_k.res_num else (group_residues[0] if group_residues else k)
+
+                                if res_for_key not in found["residues"]:
+                                    found["residues"][res_for_key] = {}
+
+                                if not wanted(sec_name, k):
+                                    continue
+                                assign_parameter(found["residues"][res_for_key], sec_name, k, v)
+
+                                # Collect per-residue kex and pb for individual-fit collapsing (from fitted.toml)
+                                if p_type == "fitted.toml":
+                                    if sec_base in ["KEX_AB", "KEX"] or extract_base_name(k) in ["KEX_AB", "KEX"]:
+                                        individual_kex_list.append(v)
+                                    elif sec_base in ["PB", "PB_AB"] or extract_base_name(k) in ["PB", "PB_AB"]:
+                                        individual_pb_list.append(v)
+                        break
+
+        # 5. Enforce derived shifts cs_b = cs_a + dw_ab and cs_c = cs_a + dw_ac if missing
+        for res_key, res_dict in found["residues"].items():
+            if "cs_a" in res_dict:
+                if "dw_ab" in res_dict and "cs_b" not in res_dict:
+                    res_dict["cs_b"] = {
+                        "value": res_dict["cs_a"]["value"] + res_dict["dw_ab"]["value"],
+                        "err": res_dict["dw_ab"].get("err"),
+                        "is_fixed": False,
+                    }
+                if "dw_ac" in res_dict and "cs_c" not in res_dict:
+                    res_dict["cs_c"] = {
+                        "value": res_dict["cs_a"]["value"] + res_dict["dw_ac"]["value"],
+                        "err": res_dict["dw_ac"].get("err"),
+                        "is_fixed": False,
+                    }
+
+        # 6. If Individual mode, collapse per-residue kex_ab and pb to global seed with inverse-variance weighted stats
+        if result["fit_mode"] == "individual":
+            if individual_kex_list:
+                kex_stats = compute_inverse_variance_stats(individual_kex_list)
+                found["globals"]["kex_ab"] = {
+                    "value": kex_stats["value"],
+                    "err": kex_stats["err"],
+                    "stats": kex_stats,
                 }
-            if "dw_ac" in res_dict and "cs_c" not in res_dict:
-                res_dict["cs_c"] = {
-                    "value": res_dict["cs_a"]["value"] + res_dict["dw_ac"]["value"],
-                    "err": res_dict["dw_ac"].get("err"),
-                    "is_fixed": False,
+            if individual_pb_list:
+                pb_stats = compute_inverse_variance_stats(individual_pb_list)
+                found["globals"]["pb"] = {
+                    "value": pb_stats["value"],
+                    "err": pb_stats["err"],
+                    "stats": pb_stats,
                 }
 
-    # 6. If Individual mode, collapse per-residue kex_ab and pb to global seed with inverse-variance weighted stats
-    if result["fit_mode"] == "individual":
-        if individual_kex_list:
-            kex_stats = compute_inverse_variance_stats(individual_kex_list)
-            result["globals"]["kex_ab"] = {
-                "value": kex_stats["value"],
-                "err": kex_stats["err"],
-                "stats": kex_stats,
+        return found
+
+    result.update(harvest(lambda _: True))
+    condition_sets = _full_condition_sets(observed_conditions)
+    if len(condition_sets) > 1:
+        def agree(one: str, other: str) -> bool:
+            a, b = parse_conditions(one), parse_conditions(other)
+            return all(a[name] == b[name] for name in a.keys() & b.keys())
+
+        varying = varying_conditions(f"KEX_AB, {conditions}" for conditions in condition_sets)
+        result["condition_sets"] = [
+            {
+                "conditions": condition_label(conditions, varying),
+                **harvest(lambda found, wanted=conditions: agree(found, wanted)),
             }
-        if individual_pb_list:
-            pb_stats = compute_inverse_variance_stats(individual_pb_list)
-            result["globals"]["pb"] = {
-                "value": pb_stats["value"],
-                "err": pb_stats["err"],
-                "stats": pb_stats,
-            }
+            for conditions in condition_sets
+        ]
+        result.update(harvest(lambda found: all(agree(found, wanted) for wanted in condition_sets)))
 
     # 7. Compute reduced chi-squared fallback if not present in statistics
     if "chi2_red" not in result["statistics"] and result["globals"].get("chi2_red"):

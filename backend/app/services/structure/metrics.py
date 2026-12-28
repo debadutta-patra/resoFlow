@@ -8,10 +8,10 @@ based on the actual data present in the results bundle.
 from __future__ import annotations
 
 import os
-import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from ..fitting.chemex_output.models import StepResult
+from ..fitting.param_canonicalizer import CONDITION_TEXT, format_condition, parse_condition
 from ..results_bundle import store, is_bundle_valid
 from ..analysis_paths import get_analysis_run_dir
 from ...models import Analysis
@@ -299,30 +299,15 @@ SDM_METRICS = [
 ]
 
 
-#: One condition in a section name such as "R2_A, T->25.0C, B0->600.3MHZ". ChemEx
-#: writes T, B0, [P], [L] and D2O, in this order, and only those that were given.
-_CONDITION = re.compile(r"(T|B0|\[P\]|\[L\]|D2O)->([-+]?\d+(?:\.\d+)?(?:E[-+]?\d+)?)(?:C|MHZ|M)?")
-
-#: Condition -> its mark in a metric key and its text in a label, in label order.
-_CONDITION_TEXT = {
-    "B0": ("", "{} MHz"),
-    "T": ("t", "{} °C"),
-    "[P]": ("p", "[P] {} M"),
-    "[L]": ("l", "[L] {} M"),
-    "D2O": ("d2o", "D₂O {}"),
-}
+#: Condition -> its mark in a metric key, in label order.
+_CONDITION_MARK = {"B0": "", "T": "t", "[P]": "p", "[L]": "l", "D2O": "d2o"}
 
 
 def _parse_section(section: str) -> Optional[Tuple[str, Dict[str, str]]]:
     """Name and conditions of a section, or None if it has another qualifier."""
     name, *qualifiers = [part.strip() for part in section.upper().split(",")]
-    conditions = {}
-    for qualifier in qualifiers:
-        match = _CONDITION.fullmatch(qualifier)
-        if not match:
-            return None
-        conditions[match.group(1)] = match.group(2)
-    return name, conditions
+    conditions = [parse_condition(qualifier) for qualifier in qualifiers]
+    return (name, dict(conditions)) if all(conditions) else None
 
 
 def expand_exchange_metrics(
@@ -369,7 +354,7 @@ def expand_exchange_metrics(
     varying = {
         condition
         for base in base_metrics
-        for condition in _CONDITION_TEXT
+        for condition in CONDITION_TEXT
         if len({conditions.get(condition) for conditions, _ in sets_of(base)}) > 1
     }
 
@@ -381,7 +366,7 @@ def expand_exchange_metrics(
             continue
 
         shown = [
-            c for c in _CONDITION_TEXT
+            c for c in CONDITION_TEXT
             if c in varying or (c == "B0" and base.get("step_specific"))
         ]
         found = sorted(found, key=lambda item: [float(item[0].get(c, "-inf")) for c in shown])
@@ -398,10 +383,9 @@ def expand_exchange_metrics(
                 value = conditions.get(condition)
                 if value is None:
                     continue
-                mark, text = _CONDITION_TEXT[condition]
                 # The key is also a file name and part of a link: no "+".
-                metric["key"] += f"_{mark}{value.lower().replace('+', '')}"
-                texts.append(text.format(f"{float(value):g}" if "E" in value else value))
+                metric["key"] += f"_{_CONDITION_MARK[condition]}{value.lower().replace('+', '')}"
+                texts.append(format_condition(condition, value))
             if texts:
                 metric["label"] = f"{base['label']} @ {', '.join(texts)}"
             metrics.append(metric)

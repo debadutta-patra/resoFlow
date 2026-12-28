@@ -113,13 +113,15 @@
 {% if step.kinetic_data %}
 <div class="page-break"></div>
 <h2>Step Kinetic Surface &amp; Likelihood Contours ({{ step.name }})</h2>
+{% for image in step.kinetic_data.images %}
 <div class="fig-card">
-  <img src="{{ step.kinetic_data.img_data }}" alt="Kinetic Surface" style="width: 100%; max-height: 480px; object-fit: contain;">
+  <img src="{{ image.img_data }}" alt="Kinetic Surface{% if image.conditions %} at {{ image.conditions }}{% endif %}" style="width: 100%; max-height: 480px; object-fit: contain;">
   <div class="caption">
-    <strong>Kinetic Likelihood Surface ({{ step.name }}).</strong>
+    <strong>Kinetic Likelihood Surface ({{ step.name }}{% if image.conditions %}, {{ image.conditions }}{% endif %}).</strong>
     Confidence contours representing joint probability density / Δχ² thresholds.
   </div>
 </div>
+{% endfor %}
 {% endif %}
 
 {% if step.profile_curves %}

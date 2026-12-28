@@ -20,6 +20,7 @@ from matplotlib.gridspec import GridSpec
 import numpy as np
 
 from .plot_styles import OKABE_ITO, get_current_palette, apply_report_style
+from ..fitting.param_canonicalizer import condition_label, varying_conditions
 from ..fitting.statistics_engine import clean_param_name
 
 # Configure matplotlib to convert text glyphs to vector path outlines in SVG
@@ -68,6 +69,40 @@ def format_param_label(p_raw: Any) -> str:
     elif base.lower() == "lnprob":
         return "ln(Posterior)"
     return s
+
+
+def format_param_labels(names: List[Any]) -> List[str]:
+    """Labels of the parameters of one fit, with the conditions in which they differ."""
+    names = [str(name) for name in names]
+    varying = varying_conditions(names)
+    return [
+        ", ".join(filter(None, (format_param_label(name), condition_label(name, varying)))) for name in names
+    ]
+
+
+def _values_of(rec: Any, attr: str) -> List[Tuple[str, Any]]:
+    """The values of a residue record or of a plain dict, each with its conditions."""
+    if hasattr(rec, "values_of"):
+        return rec.values_of(attr)
+    value = rec.get(attr) if isinstance(rec, dict) else getattr(rec, attr, None)
+    return [("", value)] if value is not None else []
+
+
+def dw_status_text(rec: Any) -> str:
+    """Status of Δω for a figure title, e.g. "FITTED"; several if it differs between conditions."""
+    statuses = [getattr(p, "status", None) for _, p in _values_of(rec, "dw")]
+    return ", ".join(dict.fromkeys(str(getattr(st, "value", st)) for st in statuses if st is not None))
+
+
+def _state_shifts(rec: Any, attr: str) -> List[Tuple[str, float]]:
+    """The shift of a state, or one per set of conditions if they differ."""
+    shifts = []
+    for label, param in _values_of(rec, attr):
+        try:
+            shifts.append((label, float(param.value)))
+        except (AttributeError, TypeError, ValueError):
+            continue
+    return shifts if len({value for _, value in shifts}) > 1 else [("", value) for _, value in shifts[:1]]
 
 
 def _svg(fig: plt.Figure) -> str:
@@ -253,10 +288,7 @@ def _draw_dispersion_curve(
         )
 
     # Axis labeling and limits
-    dw_obj = rec.get("dw") if isinstance(rec, dict) else getattr(rec, "dw", None)
-    dw_status = ""
-    if dw_obj is not None:
-        dw_status = dw_obj.status.value if hasattr(dw_obj.status, "value") else str(dw_obj.status)
+    dw_status = dw_status_text(rec)
     disp_name = rec.get("display_name") if isinstance(rec, dict) else getattr(rec, "display_name", "")
 
     title_str = f"Residue: {disp_name}"
@@ -275,40 +307,24 @@ def _draw_dispersion_curve(
 
     # Non-colliding A and B State Markers in Blended Coordinates (Phase 3a)
     if show_anchors and not is_cpmg:
-        csa_obj = rec.get("csa") if isinstance(rec, dict) else getattr(rec, "csa", None)
-        csb_obj = rec.get("csb") if isinstance(rec, dict) else getattr(rec, "csb", None)
-        csa_val = getattr(csa_obj, "value", None) if csa_obj is not None else None
-        csb_val = getattr(csb_obj, "value", None) if csb_obj is not None else None
-
-        if csa_val is not None:
-            try:
-                csa_val = float(csa_val)
-            except (ValueError, TypeError):
-                csa_val = None
-
-        if csb_val is not None:
-            try:
-                csb_val = float(csb_val)
-            except (ValueError, TypeError):
-                csb_val = None
-
-        if csa_val is not None:
-            ax.axvline(csa_val, color="#6B7280", linestyle="--", linewidth=0.8, alpha=0.6, zorder=1)
-            ax.text(
-                csa_val, 0.96, " A",
-                transform=ax.get_xaxis_transform(),
-                color="#4B5563", fontsize=8.5, fontweight="bold",
-                va="top", ha="left", clip_on=True
-            )
-
-        if csb_val is not None:
-            ax.axvline(csb_val, color="#DC2626", linestyle="--", linewidth=0.8, alpha=0.6, zorder=1)
-            ax.text(
-                csb_val, 0.96, " B",
-                transform=ax.get_xaxis_transform(),
-                color="#DC2626", fontsize=8.5, fontweight="bold",
-                va="top", ha="left", clip_on=True
-            )
+        for state, attr, other, line_color, text_color in (
+            ("A", "csa", "csb", "#6B7280", "#4B5563"),
+            ("B", "csb", "csa", "#DC2626", "#DC2626"),
+        ):
+            others = [shift for _, shift in _state_shifts(rec, other)]
+            for row, (label, shift) in enumerate(_state_shifts(rec, attr)):
+                # A long name stands on the side away from the other state; ppm grow to the left
+                outside = bool(label and others and shift > others[0])
+                ax.axvline(shift, color=line_color, linestyle="--", linewidth=0.8, alpha=0.6, zorder=1)
+                # Names of close shifts stand below each other
+                ax.text(
+                    shift, 0.96 - 0.08 * row, f"{state} {label} " if outside else f" {state} {label}".rstrip(),
+                    transform=ax.get_xaxis_transform(),
+                    color=text_color, fontsize=8.5 if not label else 7.0, fontweight="bold",
+                    va="top", ha="right" if outside else "left", clip_on=True,
+                    bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 0.8} if label else None,
+                    zorder=6 if label else 3,
+                )
 
 
 def _draw_relaxation_residuals_strip(
@@ -412,6 +428,7 @@ def _draw_kinetic_correlation(
     grid_prof_2d: Optional[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]] = None,
     samples_2d: Optional[Tuple[np.ndarray, np.ndarray]] = None,
     best_fit: Optional[Tuple[Optional[float], Optional[float]]] = None,
+    conditions: Optional[str] = None,
 ) -> bool:
     """Render 2D Grid Chi2 Confidence Contour or 2D Joint Density."""
     if grid_prof_2d is not None:
@@ -451,7 +468,8 @@ def _draw_kinetic_correlation(
                 ax.scatter([pb_val], [kex_val], color="#D55E00", marker="*", s=160, label="Best Fit", zorder=10)
                 ax.legend(loc="upper right")
 
-        ax.set_title("Joint Posterior Density (Monte Carlo / Bootstrap Resampling)", fontsize=12, fontweight="bold", pad=10)
+        title = "Joint Posterior Density (Monte Carlo / Bootstrap Resampling)"
+        ax.set_title(f"{title}\n{conditions}" if conditions else title, fontsize=12, fontweight="bold", pad=10)
         ax.set_xlabel("Excited State Population p_b (%)", fontsize=10.0)
         ax.set_ylabel("Exchange Rate k_ex (s⁻¹)", fontsize=10.0)
         return True
@@ -464,10 +482,11 @@ def _draw_parameter_distribution(
     col_data: np.ndarray,
     p_raw: str,
     palette: Optional[List[str]] = None,
+    label: Optional[str] = None,
 ):
     """Render marginal error distribution histogram and credible intervals for a single parameter."""
     valid = col_data[~np.isnan(col_data)]
-    label = format_param_label(p_raw)
+    label = label or format_param_label(p_raw)
     active_palette = palette or get_current_palette()
     is_pb = "PB" in p_raw.upper()
     if is_pb and np.nanmedian(valid) <= 1.0:
@@ -647,10 +666,7 @@ def dispersion_curve(
                 _draw_dispersion_curve(ax1, cest_rec, analysis_type="CEST", show_anchors=show_anchors, compact=compact)
                 _draw_dispersion_curve(ax2, cpmg_rec, analysis_type="CPMG", show_anchors=False, compact=compact)
                 disp_name = rec.get("display_name") if isinstance(rec, dict) else getattr(rec, "display_name", "")
-                dw_obj = rec.get("dw") if isinstance(rec, dict) else getattr(rec, "dw", None)
-                dw_status = ""
-                if dw_obj is not None:
-                    dw_status = dw_obj.status.value if hasattr(dw_obj.status, "value") else str(dw_obj.status)
+                dw_status = dw_status_text(rec)
                 ax1.set_title(f"{disp_name} (CEST)" + (f" ({dw_status})" if dw_status else ""), fontsize=9.5 if compact else 11.5, fontweight="bold")
                 ax2.set_title(f"{disp_name} (CPMG)", fontsize=9.5 if compact else 11.5, fontweight="bold")
                 fig.tight_layout()
@@ -737,10 +753,7 @@ def detailed_residue_plot(
                 _draw_residuals_strip(ax_cpmg_res, cpmg_rec, analysis_type="CPMG")
 
                 disp_name = rec.get("display_name") if isinstance(rec, dict) else getattr(rec, "display_name", "")
-                dw_obj = rec.get("dw") if isinstance(rec, dict) else getattr(rec, "dw", None)
-                dw_status = ""
-                if dw_obj is not None:
-                    dw_status = dw_obj.status.value if hasattr(dw_obj.status, "value") else str(dw_obj.status)
+                dw_status = dw_status_text(rec)
                 ax_cest_prof.set_title(f"Residue: {disp_name} (CEST)" + (f" ({dw_status})" if dw_status else ""), fontsize=9.5, fontweight="bold")
                 ax_cpmg_prof.set_title(f"Residue: {disp_name} (CPMG)", fontsize=9.5, fontweight="bold")
                 return _svg(fig)
@@ -780,6 +793,7 @@ def kinetic_correlation_plot(
     grid_prof_2d: Optional[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]] = None,
     samples_2d: Optional[Tuple[np.ndarray, np.ndarray]] = None,
     best_fit: Optional[Tuple[Optional[float], Optional[float]]] = None,
+    conditions: Optional[str] = None,
     fmt: str = "png",
     dpi: int = 300,
     palette: Optional[str] = None,
@@ -791,7 +805,7 @@ def kinetic_correlation_plot(
     if palette:
         with apply_report_style(palette=palette):
             fig, ax = plt.subplots(figsize=(6.4, 4.8))
-            rendered = _draw_kinetic_correlation(ax, fig=fig, grid_prof_2d=grid_prof_2d, samples_2d=samples_2d, best_fit=best_fit)
+            rendered = _draw_kinetic_correlation(ax, fig=fig, grid_prof_2d=grid_prof_2d, samples_2d=samples_2d, best_fit=best_fit, conditions=conditions)
             if not rendered:
                 plt.close(fig)
                 return ""
@@ -799,7 +813,7 @@ def kinetic_correlation_plot(
                 return _svg(fig)
             return _png_base64(fig, dpi=dpi)
     fig, ax = plt.subplots(figsize=(6.4, 4.8))
-    rendered = _draw_kinetic_correlation(ax, fig=fig, grid_prof_2d=grid_prof_2d, samples_2d=samples_2d, best_fit=best_fit)
+    rendered = _draw_kinetic_correlation(ax, fig=fig, grid_prof_2d=grid_prof_2d, samples_2d=samples_2d, best_fit=best_fit, conditions=conditions)
     if not rendered:
         plt.close(fig)
         return ""
@@ -812,15 +826,16 @@ def parameter_distribution_plot(
     col_data: np.ndarray,
     p_raw: str,
     palette: Optional[str] = None,
+    label: Optional[str] = None,
 ) -> str:
     """Generate standalone SVG for a parameter error distribution histogram."""
     if palette:
         with apply_report_style(palette=palette):
             fig, ax = plt.subplots(figsize=(4.0, 3.0))
-            _draw_parameter_distribution(ax, col_data, p_raw)
+            _draw_parameter_distribution(ax, col_data, p_raw, label=label)
             return _svg(fig)
     fig, ax = plt.subplots(figsize=(4.0, 3.0))
-    _draw_parameter_distribution(ax, col_data, p_raw)
+    _draw_parameter_distribution(ax, col_data, p_raw, label=label)
     return _svg(fig)
 
 
