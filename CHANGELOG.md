@@ -77,6 +77,7 @@
 - Report: with Monte Carlo or bootstrap samples at several static fields, R<sub>2</sub> had the errors of another field, and an R<sub>1</sub> without samples of its own those of R<sub>2</sub>.
 - Inheriting parameters from a fit with several temperatures or concentrations took the values of the last one. You now choose the conditions. From a residue-specific fit (`2st_rs`), k<sub>ex</sub> and p<sub>B</sub> were those of the last residue; they are now the weighted mean of all residues.
 - Residue-specific k<sub>ex</sub> and p<sub>B</sub> fitted with a protein or ligand concentration were stored as the values of another parameter, such as Δω. Earlier results are corrected when the analysis is next opened.
+- A value at its bound of zero was printed with up to 20 digits, such as 0.0000000000000000024 +43.8181955145000188168, which pushed columns of the residue index off the page of the PDF report. The report now prints 0 +44/−0, and the results tables are as short.
 - Reports and exports of CEST, CPMG and combined exchange listed a fitted parameter as *DERIVED* when ChemEx noted that a bound may make its error asymmetric, such as an R₂ᴮ of zero, or that a bound left it without an error. Earlier results are corrected when the analysis is next opened.
 - *Methods*: the icon of the residue search sat below its box.
 - CPMG results no longer warn about a single magnetic field while the setup is still loading.

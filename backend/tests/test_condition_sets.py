@@ -199,6 +199,14 @@ def test_provenance_counts_the_kinetics_of_each_set(one, tmp_path):
     assert "2 globally shared exchange parameters (k_ex, p_b)." in _reconciliation(one, tmp_path / "one")
 
 
+def test_rates_at_their_bound_of_zero_are_short(two_model):
+    """R2_B of 14N is 2.4e-18 +44/-2e-18, which pushed the index off the page."""
+    html = render_html(two_model)
+    assert "<sup>+44</sup><sub>&minus;0</sub>" in html
+    text = re.sub(r"<(style|script|svg)\b.*?</\1>|<[^>]+>", " ", html, flags=re.S)
+    assert not re.findall(r"\d\.\d{9,}", text)
+
+
 def test_the_whole_report_renders(two_model):
     html = render_html(two_model)
     assert "Exchange Rate, 25.0 °C" in html and "Exchange Rate, 35.0 °C" in html
