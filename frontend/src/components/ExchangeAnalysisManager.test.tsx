@@ -246,13 +246,9 @@ describe('ExchangeAnalysisManager', () => {
       />
     );
 
-    // Wait for config load
-    await waitFor(() => {
-      const runBtns = screen.getAllByText(/Run ChemEx/i);
-      expect(runBtns.length).toBeGreaterThan(0);
-    });
-
-    const runBtn = screen.getAllByText(/Run ChemEx/i)[0];
+    // The button is there at once, but disabled until the saved setup has loaded.
+    const runBtn = screen.getByRole<HTMLButtonElement>('button', { name: 'Run ChemEx' });
+    await waitFor(() => expect(runBtn.disabled).toBe(false));
     fireEvent.click(runBtn);
 
     await waitFor(() => {
