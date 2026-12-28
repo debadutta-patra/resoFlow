@@ -15,6 +15,7 @@ import {
   type NumberingMode,
   type RangeMode,
   type ScaleMode,
+  type StructureSourceInfo,
   type ValueTransform,
   type ViewerSettings,
 } from './structureViewer';
@@ -172,6 +173,33 @@ export function reconcileStructureFile(
   if (!current) return { file: null, changed: false };
   if (files.some(f => f.path === current)) return { file: current, changed: false };
   return { file: files[0]?.path ?? null, changed: true };
+}
+
+/**
+ * Step to show for an analysis: the wanted one if the analysis has it, else the
+ * primary step. The backend takes the last step as primary when none is marked.
+ */
+export function reconcileStep(
+  source: Pick<StructureSourceInfo, 'steps'>,
+  wanted: string | null
+): string | null {
+  const { steps } = source;
+  if (steps.some(s => s.name === wanted)) return wanted;
+  return (steps.find(s => s.is_primary) ?? steps[steps.length - 1])?.name ?? null;
+}
+
+/**
+ * Metric to show: the wanted one if this step has it, else the default one.
+ *
+ * An empty list keeps the wanted name, so a saved metric is not lost while the
+ * list loads or when loading it fails.
+ */
+export function reconcileMetricName(
+  metrics: Array<Pick<MetricInfo, 'key' | 'is_default'>>,
+  wanted: string | null
+): string | null {
+  if (metrics.length === 0 || metrics.some(m => m.key === wanted)) return wanted;
+  return (metrics.find(m => m.is_default) ?? metrics[0]).key;
 }
 
 /**

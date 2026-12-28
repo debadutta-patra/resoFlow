@@ -331,7 +331,7 @@ If the numbers line up but the chemistry does not, the mapping panel warns that 
 
 ### Choosing what to display
 
-Pick an **Analysis**, **Step**, and **Metric**. The metric list adapts to the analysis type:
+Pick an **Analysis**, **Step**, and **Metric**. An analysis opens at its primary step with the default metric; a metric you chose stays when you change the step or the analysis, if it exists there. The metric list adapts to the analysis type:
 
 | Analysis | Example metrics |
 |---|---|
@@ -410,7 +410,7 @@ Everything above — structure, metric, colours, representation, scene and camer
 
 - **Remember camera** stores the current camera in the view; **Forget camera** returns to automatic framing.
 - **Saved views** keeps named copies. Type a name and press **Save**, then **Apply** any entry to restore that whole view, including the camera. A saved view is a full snapshot, so it is safe to experiment.
-- **Reset view** restores every setting to its default without touching the project's analyses.
+- **Reset view** restores every setting to its default. The structure, analysis, step and metric stay as chosen.
 
 ### Exporting
 
