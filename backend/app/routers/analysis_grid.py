@@ -1,6 +1,7 @@
 """Grid search metadata and profile routes for analysis runs."""
 
 import json
+import re
 from pathlib import Path
 from typing import Optional
 
@@ -50,8 +51,11 @@ def _lookup_fitted_param(step_res, pname: str, group_str: Optional[str] = None) 
     # 2. Check residues
     if step_res.residues:
         res_candidates = []
-        if "NUC->" in pname:
-            res_candidates.append(pname.split("NUC->")[1].split("]")[0].strip())
+        nuc = re.search(r",?\s*NUC->([^,\]]+)", pname)
+        if nuc:
+            res_candidates.append(nuc.group(1).strip())
+            # The parameters of a residue are named "DW_AB, T->25.0C", without the residue.
+            p_clean = p_clean.replace(nuc.group(0), "", 1)
         if group_str:
             from ..services.fitting.chemex_output.grid_parser import extract_residue_label_from_filename
             res_candidates.append(extract_residue_label_from_filename(group_str))
@@ -126,13 +130,14 @@ def get_step_grid_info(
         }
 
     min_point = None
+    pairs = None  # The pairs with a 2D surface; None: any two parameters have one.
     fitted_point = {}
     from ..services.fitting.chemex_output.grid_parser_v2 import (
         is_v2_grid_dir,
-        load_v2_1d_profiles,
-        load_v2_2d_surface,
+        list_v2_2d_pairs,
     )
     if is_v2_grid_dir(grid_dir):
+        pairs = [[p1, p2] for p1, p2, _ in list_v2_2d_pairs(grid_dir)]
         if grid_res.best_point:
             min_point = {
                 "chisqr": grid_res.best_point.chisqr,
@@ -178,6 +183,7 @@ def get_step_grid_info(
         "step_name": step_name,
         "has_grid": True,
         "parameters": grid_res.parameters,
+        "pairs": pairs,
         "specs": {k: v.model_dump() for k, v in grid_res.specs.items()},
         "groups": [g.model_dump() for g in grid_res.groups],
         "has_1d_pdf": bool(grid_res.grid_1d_pdf),

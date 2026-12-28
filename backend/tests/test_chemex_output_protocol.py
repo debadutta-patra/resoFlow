@@ -284,6 +284,58 @@ def test_protocol_1_5_grid_withheld_errors(tmp_path: Path):
     assert pa.error_reason == f"WITHHELD: {why}"
 
 
+def test_protocol_1_5_boundary_remark_is_not_an_expression(tmp_path: Path):
+    """ChemEx 2026.9 adds a remark to an error near a bound, before any constraint."""
+    fitted = tmp_path / "fitted.toml"
+    fitted.write_text(
+        '["R2_B, B0->600.3MHZ"]\n'
+        "14N =  1.56910e-24 # ±2.85938e+01 (boundary may make uncertainty asymmetric)\n"
+        "55N =  9.73911e+01 # ±2.58102e+01\n"
+    )
+    constrained = tmp_path / "constrained.toml"
+    constrained.write_text(
+        '["KAB, T->25.0C"]\n'
+        "65 =  2.53421e-01 # ±1.55987e-01 (boundary may make uncertainty asymmetric); "
+        "([KEX_AB, NUC->65, T->25.0C] * [PB, NUC->65, T->25.0C])\n"
+        "66 =  2.53421e-01 # ±1.55987e-01 ([KEX_AB, NUC->66] * (1.0 - [PB, NUC->66]))\n"
+    )
+
+    warnings = []
+    r2_b = parse_parameter_file(fitted, "fitted", warnings)["R2_B, B0->600.3MHZ"]
+    assert r2_b["14N"].stderr == 28.5938
+    assert r2_b["14N"].expression is None
+    assert r2_b["14N"].is_constrained is False
+    assert r2_b["14N"].near_boundary is True
+    assert r2_b["55N"].near_boundary is False
+
+    kab = parse_parameter_file(constrained, "constrained", warnings)["KAB, T->25.0C"]
+    assert kab["65"].stderr == 0.155987
+    assert kab["65"].expression == "[KEX_AB, NUC->65, T->25.0C] * [PB, NUC->65, T->25.0C]"
+    assert kab["65"].is_constrained is True
+    assert kab["65"].near_boundary is True
+    assert kab["66"].expression == "[KEX_AB, NUC->66] * (1.0 - [PB, NUC->66])"
+    assert kab["66"].near_boundary is False
+    assert warnings == []
+
+
+def test_protocol_1_5_unavailable_reason_with_brackets(tmp_path: Path):
+    """The reason "boundary limited (...)" holds brackets, which are not a constraint."""
+    why = "boundary limited (active relaxation-PSD boundary)"
+    fitted = tmp_path / "fitted.toml"
+    fitted.write_text(f"[GLOBAL]\nKEX_AB = 4.00000e+02 # (error unavailable: {why})\n")
+    constrained = tmp_path / "constrained.toml"
+    constrained.write_text(f"[GLOBAL]\nPA = 9.95466e-01 # error unavailable: {why}; (1.0 - [PB])\n")
+
+    kex = parse_parameter_file(fitted, "fitted", [])["GLOBAL"]["KEX_AB"]
+    assert kex.expression is None
+    assert kex.is_constrained is False
+    assert kex.error_reason == f"UNAVAILABLE: {why}"
+
+    pa = parse_parameter_file(constrained, "constrained", [])["GLOBAL"]["PA"]
+    assert pa.expression == "1.0 - [PB]"
+    assert pa.error_reason == f"UNAVAILABLE: {why}"
+
+
 # ==========================================
 # §1.6 Data Parser Conformance
 # ==========================================

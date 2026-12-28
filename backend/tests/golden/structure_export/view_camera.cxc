@@ -1,9 +1,8 @@
 # resoFlow Structure Export (ChimeraX)
 #
-# The attribute file next to this script carries one value per residue:
-#   attribute: resoFlow_metric
-#   recipient: residues
-#   match mode: 1-to-1
+# The attribute files next to this script carry one value per residue:
+#   resoFlow_metric = metric value, with its sign
+#   resoFlow_width = tube width, from |value|
 #
 # Values are literal; nothing is recomputed at run time.
 
@@ -15,7 +14,7 @@
 # Colour range: -6.523 .. 6.523 (signed)
 # Palette: blue_white_red
 # resoFlow version: 2026.12
-# Script format: 2
+# Script format: 3
 
 # ---- Load structure --------------------------------------------------------
 # The structure is expected next to this script (the ZIP bundle ships it).
@@ -23,11 +22,12 @@ open "9jmt.cif"
 
 # ---- Attribute values ------------------------------------------------------
 defattr "dw_ab.defattr"
+defattr "dw_ab_width.defattr"
 
 # ---- Representation --------------------------------------------------------
 # palette: blue_white_red as explicit colour stops
-color byattribute r:resoFlow_metric palette "0.000,#374eb8:0.500,#ffffff:1.000,#df3b3b" range -6.523,6.523 noValueColor #bbbbbb
-cartoon byattribute r:resoFlow_metric min:0.2 max:1.5
+color byattribute r:resoFlow_metric palette "0.000,#374eb8:0.500,#ffffff:1.000,#df3b3b" range -6.523000,6.523000 noValueColor #bbbbbb
+cartoon byattribute r:resoFlow_width 0.2:0.2 1.5:1.5
 key
 
 # ---- View ------------------------------------------------------------------

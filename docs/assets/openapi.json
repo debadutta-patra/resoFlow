@@ -5845,6 +5845,13 @@
             "title": "Data Mode",
             "type": "string"
           },
+          "min_width": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Min Width",
+            "type": "number"
+          },
           "probe_spheres": {
             "default": false,
             "title": "Probe Spheres",

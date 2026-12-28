@@ -2,11 +2,13 @@
 import { describe, it, expect } from 'vitest';
 import type { MethodConfig, SearchAxis, Step } from './methodConfig';
 import { configToToml } from './methodToml';
-import { configToToml as paramsToToml } from './parameterToml';
+import { configToToml as paramsToToml, tomlToConfig as tomlToParams } from './parameterToml';
 import type { ParameterConfig } from './parameterConfig';
 import {
   committedSummary,
   isPreviousMethod,
+  nameOnlyStep,
+  onlyStepName,
   parameterNameOfId,
   stepResultBadge,
   strongCorrelationsByName,
@@ -15,6 +17,7 @@ import {
 } from './runOverview';
 import { previewStartingValues, startingValueActions, startingValueEntries } from './startingValues';
 import { extendAxis, gridEdgeIssues } from './runChecks';
+import { methodAxisOf } from './gridAxis';
 
 const step = (over: Partial<OverviewStep>): OverviewStep => ({
   name: 'STEP1',
@@ -82,6 +85,18 @@ const refineStep = step({
   ],
 });
 
+type RanAxis = NonNullable<OverviewStep['grid']>['axes'][number];
+
+/** A run whose GRID step had these axes. */
+const gridRun = (...axes: Array<Pick<RanAxis, 'param' | 'qualifier' | 'low' | 'high' | 'best' | 'edge'>>): RunOverview => ({
+  schema: 1,
+  state: 'complete',
+  method_toml: null,
+  step_order: ['STEP1'],
+  steps: [step({ grid: { chisqr: 1, best: {}, pairs: [], profiles_1d: {}, axes: axes.map(a => ({ fn: 'lin', values: [], count: 3, ...a })) } })],
+});
+const kexAt = (qualifier: string, best: number, edge: 'low' | 'high' | null) => ({ param: 'KEX_AB', qualifier, low: 200, high: 600, best, edge });
+
 const overview: RunOverview = {
   schema: 1,
   state: 'complete',
@@ -124,6 +139,19 @@ describe('run overview views', () => {
     });
     expect(stepResultBadge(overview, 'STEP9').state).toBe('not-run');
     expect(stepResultBadge({ ...overview, steps: [step({ name: 'X', status: 'missing' })] }, 'x').state).toBe('failed');
+  });
+
+  it('names the only step of a run in the results, which keep it under an empty name', () => {
+    const results = { '': { redchi: 1 } };
+    expect(onlyStepName({ ...overview, steps: [gridStep] })).toBe('STEP1');
+    expect(onlyStepName({ ...overview, steps: [step({ name: '' })] })).toBeUndefined();
+    expect(onlyStepName(overview)).toBeUndefined();
+    expect(onlyStepName(null)).toBeUndefined();
+    expect(nameOnlyStep(results, 'STEP1')).toEqual({ STEP1: { redchi: 1 } });
+    expect(nameOnlyStep(results, undefined)).toBe(results);
+    const several = { STEP1: { redchi: 1 }, STEP2: { redchi: 2 } };
+    expect(nameOnlyStep(several, 'STEP1')).toBe(several);
+    expect(nameOnlyStep(undefined, 'STEP1')).toBeUndefined();
   });
 
   it('maps ChemEx ids to names and keeps only |ρ| above the threshold', () => {
@@ -178,8 +206,29 @@ describe('Starting values ▾', () => {
     // The parameters.toml diff carries the new values unrounded.
     const toml = paramsToToml(preview.next);
     expect(toml).toMatch(/PB = 0\.0161252/);
-    expect(toml).toMatch(/\[R2_A, B0->499\.2MHZ\]\nG13N = 10\.5/);
+    expect(toml).toMatch(/\["R2_A, B0->499\.2MHZ"\]\nG13N = 10\.5/);
     expect(toml).toMatch(/\[DW_AB\][\s\S]*G13N = -1\.25/);
+  });
+
+  const writeGridMinimum = (run: RunOverview) =>
+    previewStartingValues(base, startingValueEntries(run, startingValueActions(run).find(a => a.kind === 'grid')!), 'x');
+
+  it('grid minimum with one set of conditions: written by the bare name', () => {
+    const { next } = writeGridMinimum(
+      gridRun(kexAt('T->25.0C, [P]->1.000E-03M', 400, null), { param: 'DW_AB', qualifier: 'NUC->13N, T->25.0C', low: 1, high: 5, best: 3, edge: null })
+    );
+    expect(next.globals.kex_ab?.value).toBe(400);
+    expect(next.residues.G13N.dw_ab?.value).toBe(3);
+  });
+
+  it('grid minimum at two temperatures: one value for each, in quotes as TOML needs', () => {
+    const run = gridRun(kexAt('T->25.0C', 400, null), kexAt('T->35.0C', 600, 'high'));
+    expect(startingValueActions(run)[0].description).toContain('Grid axes (KEX_AB)');
+    const { next, changes } = writeGridMinimum(run);
+    expect(changes.map(c => [c.label, c.newValue])).toEqual([['KEX_AB (T->25.0C)', 400], ['KEX_AB (T->35.0C)', 600]]);
+    const toml = paramsToToml(next);
+    expect(toml).toContain('"KEX_AB, T->25.0C" = 400\n"KEX_AB, T->35.0C" = 600');
+    expect(tomlToParams(toml).config.globals['kex_ab, t->35.0c'].value).toBe(600);
   });
 
   it('reports values already in the file as unchanged', () => {
@@ -219,6 +268,45 @@ describe('grid-edge warning', () => {
     expect(configToToml(fixed)).toContain('"[KEX_AB] = log(20, 2000, 5)"');
     // After extending, the warning for that axis goes away.
     expect(gridEdgeIssues(fixed, overview).map(i => i.paramName)).toEqual(['PB']);
+  });
+
+  const kexAxis = (over: Partial<SearchAxis> = {}) => axis({ param: 'KEX_AB', fn: 'lin', low: 200, high: 600, ...over });
+
+  it('finds the axis of a run with a temperature', () => {
+    const [issue] = gridEdgeIssues(cfg([kexAxis()]), gridRun(kexAt('T->25.0C', 600, 'high')));
+    expect(issue.message).toBe("KEX_AB: last run's grid minimum is at the upper edge (600); consider extending to 1000.");
+  });
+
+  it('gives one warning per edge and names the temperatures', () => {
+    const run = gridRun(kexAt('T->15.0C', 200, 'low'), kexAt('T->25.0C', 600, 'high'), kexAt('T->35.0C', 600, 'high'));
+    expect(gridEdgeIssues(cfg([kexAxis()]), run).map(i => i.message)).toEqual([
+      "KEX_AB: last run's grid minimum is at the lower edge (200) for T->15.0C; consider extending to 0.",
+      "KEX_AB: last run's grid minimum is at the upper edge (600) for T->25.0C; T->35.0C; consider extending to 1000.",
+    ]);
+  });
+
+  it('extends only the axis of the temperature at the edge', () => {
+    const config = cfg([kexAxis(), kexAxis({ id: 'a2', qualifier: 'T->35C' })]);
+    const [issue, ...others] = gridEdgeIssues(config, gridRun(kexAt('T->25.0C', 400, null), kexAt('T->35.0C', 600, 'high')));
+    expect(others).toEqual([]);
+    expect(issue.actions![0].apply(config).steps[0].search!.axes.map(a => a.high)).toEqual([600, 1000]);
+  });
+
+  it.each([
+    ['', 'NUC->14N, T->25.0C', true],
+    ['T->25C', 'T->25.0C', true],
+    ['T->25C', 'T->35.0C', false],
+    ['T->25C', '', false],
+    ['B0->600.26MHz', 'T->25.0C, B0->600.3MHZ', true],
+    ['[P]->0.001M', 'T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M', true],
+    ['[L]->0.001M', 'T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M', false],
+    ['NUC->14N, T->25C', 'NUC->G14N-HN, T->25.0C', true],
+    ['NUC->G14', 'NUC->G14N-HN', true],
+    ['NUC->15N', 'NUC->14N', false],
+    ['NUC->L3CD1-HD1', 'NUC->L3CD2-HD2', false],
+    ['NUC->N', 'NUC->14N', true],
+  ])('selector "%s" on "%s": %s', (qualifier, ran, expected) => {
+    expect(methodAxisOf([axis({ qualifier })], { param: 'PB', qualifier: ran }) !== undefined).toBe(expected);
   });
 
   it('does not warn for interior minima, other steps, or without a run', () => {

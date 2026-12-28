@@ -1,0 +1,18 @@
+status = "complete"
+selected_chi_square = 892.5050434189243
+factor_count = 2
+
+[[selected_axes]]
+parameter_id = '__KEX_AB__25_0C_1_000E_03M_5_000E_04M'
+name = '[KEX_AB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M]'
+value = 600.0
+
+[[selected_axes]]
+parameter_id = '__PB__25_0C_1_000E_03M_5_000E_04M'
+name = '[PB, T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M]'
+value = 0.0034641016151377556
+
+[[selected_axes]]
+parameter_id = '__DW_AB_14N_25_0C'
+name = '[DW_AB, NUC->14N, T->25.0C]'
+value = 8.0

@@ -25,6 +25,8 @@ import {
   newViewId,
   normalizeViewSpec,
   setSection,
+  reconcileMetricName,
+  reconcileStep,
   reconcileStructureFile,
   settingsFromViewSpec,
   structureBasename,
@@ -156,7 +158,9 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   const [selectedStep, setSelectedStep] = useState<string | null>(null);
   
   const [metrics, setMetrics] = useState<MetricInfo[]>([]);
-  const [selectedMetric, setSelectedMetric] = useState<MetricInfo | null>(null);
+  // Only the newest metric list may be applied: a late answer for a previous
+  // analysis or step would put its default metric into the view.
+  const metricsRequest = useRef(0);
   
   const [mappedResidues, setMappedResidues] = useState<MappedResidue[]>([]);
   // Comparison pane: a second metric over the same structure/mapping. Kept
@@ -182,6 +186,13 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   // Persisted settings are applied exactly once at startup. Re-applying them
   // later would clobber an offset the user set or one that was auto-detected.
   const didLoadSettings = useRef(false);
+
+  // The shown metric is the one named in the ViewSpec, never a second copy.
+  const metricName = viewSpec.metric.name;
+  const selectedMetric = useMemo(
+    () => metrics.find(m => m.key === metricName) ?? null,
+    [metrics, metricName]
+  );
 
   // Flat view for the components, derived from the canonical ViewSpec. The
   // signed/|abs| decision is resolved here, once, against the selected metric.
@@ -231,27 +242,25 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
             },
           });
 
-      setViewSpec(loaded);
+      // An older view can lack the step, or name one that no longer exists.
+      const src = sources.find(s => s.analysis_uuid === loaded.metric.analysis_uuid);
+      const step = src ? reconcileStep(src, loaded.metric.step) : loaded.metric.step;
+
+      setViewSpec(setSection(loaded, 'metric', { step }));
       setSavedViews(Array.isArray(body.saved_views) ? body.saved_views : []);
 
       // Sync local selections with the loaded view.
       if (loaded.structure.file) setSelectedStructureFile(loaded.structure.file);
-      if (loaded.metric.analysis_uuid) {
-        const src = sources.find(s => s.analysis_uuid === loaded.metric.analysis_uuid);
-        if (src) setSelectedSource(src);
-      }
-      if (loaded.metric.step) setSelectedStep(loaded.metric.step);
-      if (loaded.metric.name) {
-        const metric = metrics.find(m => m.key === loaded.metric.name);
-        if (metric) setSelectedMetric(metric);
-      }
+      // The metric follows from the view once its list has loaded.
+      if (src) setSelectedSource(src);
+      if (step) setSelectedStep(step);
     } catch (err) {
       didLoadSettings.current = false;
       console.warn('Failed to load viewer settings:', err);
     } finally {
       setIsSettingsLoaded(true);
     }
-  }, [projectUuid, sources, metrics]);
+  }, [projectUuid, sources]);
   
   // Keep the latest spec and saved views in a ref so saveSettings never goes
   // stale and can stay stable (an unstable callback would retrigger the
@@ -379,7 +388,9 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       setStructureFiles(prev => [...prev, response.data]);
-      setSelectedStructureFile(response.data.filename);
+      const { path } = response.data as StructureFileInfo;
+      setSelectedStructureFile(path);
+      setViewSpec(prev => setSection(prev, 'structure', { file: path }));
     } catch (err: any) {
       const errMsg = err.response?.data?.detail || err.message || 'Failed to upload structure file';
       setError(errMsg);
@@ -405,6 +416,7 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
         return [...others, fetched];
       });
       setSelectedStructureFile(fetched.path);
+      setViewSpec(prev => setSection(prev, 'structure', { file: fetched.path }));
     } catch (err: any) {
       const errMsg =
         err.response?.data?.detail || err.message || 'Failed to fetch the structure';
@@ -453,9 +465,9 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   
   // Load metrics for selected source/step
   const loadMetrics = useCallback(async () => {
+    const request = ++metricsRequest.current;
     if (!selectedSource || !selectedStep) {
       setMetrics([]);
-      setSelectedMetric(null);
       return;
     }
     try {
@@ -463,16 +475,20 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
         `/api/projects/${projectUuid}/structure/metrics`,
         { params: { analysis_uuid: selectedSource.analysis_uuid, step: selectedStep } }
       );
-      const metricList = response.data.metrics;
+      if (request !== metricsRequest.current) return;
+      const metricList: MetricInfo[] = response.data.metrics;
       setMetrics(metricList);
-      // Auto-select default metric
-      const defaultMetric = metricList.find((m: MetricInfo) => m.is_default) || metricList[0] || null;
-      setSelectedMetric(defaultMetric);
+      // Keep the metric of the view; write the default one into it otherwise,
+      // so exports and saved views name the metric that is shown.
+      setViewSpec(prev => {
+        const name = reconcileMetricName(metricList, prev.metric.name);
+        return name === prev.metric.name ? prev : setSection(prev, 'metric', { name });
+      });
     } catch (err) {
+      if (request !== metricsRequest.current) return;
       setError('Failed to load metrics');
       console.error(err);
       setMetrics([]);
-      setSelectedMetric(null);
     }
   }, [projectUuid, selectedSource, selectedStep]);
   
@@ -649,10 +665,14 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setViewSpec(prev => setSection(prev, 'structure', { file }));
   }, []);
 
+  // Another analysis has its own steps, so it opens at its primary one.
   const selectSource = useCallback((source: StructureSourceInfo | null) => {
+    const step = source ? reconcileStep(source, null) : null;
     setSelectedSource(source);
+    setSelectedStep(step);
     setViewSpec(prev => setSection(prev, 'metric', {
       analysis_uuid: source?.analysis_uuid ?? null,
+      step,
     }));
   }, []);
 
@@ -662,7 +682,6 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
   }, []);
 
   const selectMetric = useCallback((metric: MetricInfo | null) => {
-    setSelectedMetric(metric);
     setViewSpec(prev => setSection(prev, 'metric', { name: metric?.key ?? null }));
   }, []);
 
@@ -756,25 +775,35 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     if (!view) return;
 
     const spec = cloneViewSpec(view.spec);
+    const source =
+      sources.find(s => s.analysis_uuid === spec.metric.analysis_uuid) ?? null;
+    if (source) spec.metric.step = reconcileStep(source, spec.metric.step);
+    // The metric list is not fetched again for the same analysis and step, so a
+    // view saved without a metric name gets it here.
+    if (source === selectedSource && spec.metric.step === selectedStep) {
+      spec.metric.name = reconcileMetricName(metrics, spec.metric.name);
+    }
     setViewSpec(spec);
 
     // Keep the pickers in step with the applied view (raw setters here: the
     // spec has already been replaced, so patching it again would be redundant).
     if (spec.structure.file) setSelectedStructureFile(spec.structure.file);
-    const source =
-      sources.find(s => s.analysis_uuid === spec.metric.analysis_uuid) ?? null;
     setSelectedSource(source);
     setSelectedStep(spec.metric.step);
-    const metric = metrics.find(m => m.key === spec.metric.name) ?? null;
-    setSelectedMetric(metric);
-  }, [savedViews, sources, metrics]);
+  }, [savedViews, sources, metrics, selectedSource, selectedStep]);
 
   const deleteSavedView = useCallback((id: string) => {
     setSavedViews(prev => prev.filter(v => v.id !== id));
   }, []);
 
+  // Back to the default settings for what is shown: the pickers keep their
+  // structure, analysis, step and metric, so the spec must keep them as well.
   const resetViewSpec = useCallback(() => {
-    setViewSpec(DEFAULT_VIEW_SPEC);
+    setViewSpec(prev => {
+      const { analysis_uuid, step, name } = prev.metric;
+      const kept = setSection(DEFAULT_VIEW_SPEC, 'structure', { file: prev.structure.file });
+      return setSection(kept, 'metric', { analysis_uuid, step, name });
+    });
   }, []);
 
   // Export functions. The ViewSpec is the payload, so the backend reproduces
@@ -809,7 +838,6 @@ export function useStructureViewer(projectUuid: string): UseStructureViewerState
     setSelectedSource(null);
     setSelectedStep(null);
     setMetrics([]);
-    setSelectedMetric(null);
     setMappedResidues([]);
     setMatchReport(null);
     setViewSpec(DEFAULT_VIEW_SPEC);
