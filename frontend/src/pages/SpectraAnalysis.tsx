@@ -6,6 +6,7 @@ import { AnalysisHeader } from '../components/analysis/AnalysisHeader';
 import { RerunDialog } from '../components/analysis/RerunDialog';
 import { RestoreResultsButton } from '../components/analysis/RunButtons';
 import { type Step, StepIcon } from '../components/analysis/StepBar';
+import { type IconComponent, NmrSpectraIcon, PeakFittingIcon, SpinInfoIcon, TerminalLogsIcon } from '../components/icons';
 import { btnPrimary } from '../components/chemex/styles';
 import FileBrowserModal from '../components/FileBrowserModal';
 import FitResultsTab from '../components/peakfit/FitResultsTab';
@@ -13,7 +14,6 @@ import FittingLogTab from '../components/peakfit/FittingLogTab';
 import SpectrumInfoTab, { DiskBadge } from '../components/peakfit/SpectrumInfoTab';
 import SpectrumViewerTab from '../components/peakfit/SpectrumViewerTab';
 import { useAuth } from '../context/AuthContext';
-import { useAnalysisIcons } from '../hooks/useAnalysisIcons';
 import { useFitResultsView } from '../hooks/useFitResultsView';
 import { usePageTitle } from '../hooks/usePageTitle';
 import { usePolling } from '../hooks/usePolling';
@@ -41,7 +41,6 @@ function SpectrumPage({ projectUuid, spectrumUuid }: { projectUuid: string; spec
   const base = `/api/projects/${projectUuid}/spectra/${spectrumUuid}`;
   const navigate = useNavigate();
   useAuth();
-  const { atomSpinIcon, nmrSpectraIcon, terminalLogsIcon, peakFittingIcon } = useAnalysisIcons();
 
   const [spectrum, setSpectrum] = useState<SpectrumRecord | null>(null);
   usePageTitle(spectrum?.name);
@@ -257,14 +256,14 @@ function SpectrumPage({ projectUuid, spectrumUuid }: { projectUuid: string; spec
       ? { peaks: peakCount, planes: summary?.total_planes, redchi: summary?.statistics_per_plane ? summary.avg_redchi : null }
       : null,
   });
-  const step = (id: SpectrumStepId, label: string, icon: string): Step<SpectrumStepId> => ({
-    ...states[id], id, label, icon: <StepIcon src={icon} />, onClick: () => setActiveTab(id),
+  const step = (id: SpectrumStepId, label: string, icon: IconComponent): Step<SpectrumStepId> => ({
+    ...states[id], id, label, icon: <StepIcon icon={icon} />, onClick: () => setActiveTab(id),
   });
   const steps = [
-    step('general', 'General Information', atomSpinIcon),
-    step('viewer', 'Spectra Viewer', nmrSpectraIcon),
-    step('logs', 'Logs', terminalLogsIcon),
-    step('fitting', 'Peak Fitting Results', peakFittingIcon),
+    step('general', 'General Information', SpinInfoIcon),
+    step('viewer', 'Spectra Viewer', NmrSpectraIcon),
+    step('logs', 'Logs', TerminalLogsIcon),
+    step('fitting', 'Peak Fitting Results', PeakFittingIcon),
   ];
 
   const isBusy = isJobActive(job);

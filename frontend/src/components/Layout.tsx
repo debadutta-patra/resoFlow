@@ -2,13 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
-  Atom,
-  Box,
   Clock,
-  Cpu,
   Folder,
   KeyRound,
-  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -18,6 +14,13 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import {
+  FidProcessingIcon,
+  FitResultsIcon,
+  NmrSpectraIcon,
+  ProteinStructureIcon,
+  ResoFlowLogo,
+} from './icons';
 import { useAuth } from '../context/AuthContext';
 import { useUserRuns } from '../context/RunsContext';
 import api from '../services/api';
@@ -143,8 +146,8 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
               className="flex items-center gap-2.5 group text-left"
               title="resoFlow Dashboard"
             >
-              <div className="w-8 h-8 rounded-lg bg-blue-600 dark:bg-indigo-600 flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform shrink-0">
-                <Atom className="text-white w-4 h-4" />
+              <div className="w-8 h-8 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1 shadow-sm group-hover:scale-105 transition-transform shrink-0">
+                <ResoFlowLogo className="w-full h-full" />
               </div>
               {showLabels && (
                 <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
@@ -273,7 +276,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 title="Spectra"
                 className={railNavItem(isInSpectra, isMobile)}
               >
-                <Layers className="w-4 h-4 shrink-0" />
+                <NmrSpectraIcon className="w-4 h-4 shrink-0" />
                 {showLabels && (
                   <span className="flex-1 flex items-center justify-between min-w-0">
                     <span className="truncate">Spectra</span>
@@ -292,7 +295,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 title="Analyses"
                 className={railNavItem(isInAnalyses, isMobile)}
               >
-                <Activity className="w-4 h-4 shrink-0" />
+                <FitResultsIcon className="w-4 h-4 shrink-0" />
                 {showLabels && (
                   <span className="flex-1 flex items-center justify-between min-w-0">
                     <span className="truncate">Analyses</span>
@@ -311,7 +314,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 title="3D Structure Viewer"
                 className={railNavItem(isInStructure, isMobile)}
               >
-                <Box className="w-4 h-4 shrink-0" />
+                <ProteinStructureIcon className="w-4 h-4 shrink-0" />
                 {showLabels && <span className="truncate">Structure</span>}
               </Link>
 
@@ -321,7 +324,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
                 title="Raw Data Processing"
                 className={railNavItem(isInProcessing, isMobile)}
               >
-                <Cpu className="w-4 h-4 shrink-0" />
+                <FidProcessingIcon className="w-4 h-4 shrink-0" />
                 {showLabels && <span className="truncate">Processing</span>}
               </Link>
             </div>

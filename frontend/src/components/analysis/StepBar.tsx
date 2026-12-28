@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode, useEffect, useId, useRef } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronRight, Circle, Loader2 } from 'lucide-react';
 import type { StepState, StepStatus } from '../../lib/analysisSteps';
+import { type IconComponent, IconTile } from '../icons';
 
 export interface Step<Id extends string = string> extends StepStatus {
   id: Id;
@@ -28,12 +29,8 @@ const NOTE_ICONS: Record<StepState, typeof Circle> = {
 };
 
 /** The picture of a step. */
-export const StepIcon = ({ src }: { src: string }) => (
-  <img
-    src={src}
-    className="w-7 h-7 min-w-[28px] aspect-square object-cover rounded-lg shrink-0 shadow-sm border border-slate-200 dark:border-slate-700"
-    alt=""
-  />
+export const StepIcon = ({ icon }: { icon: IconComponent }) => (
+  <IconTile icon={icon} size="sm" />
 );
 
 interface StepBarProps<Id extends string> {

@@ -1,18 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
-import { useTheme } from '../context/ThemeContext';
-import nmrSpectraDark from '../assets/nmr_spectra_dark.webp';
-import nmrSpectraLight from '../assets/nmr_spectra_light.webp';
-import { ChevronDown, Activity, Folder } from 'lucide-react';
+import { ChevronDown, Folder } from 'lucide-react';
+import { FitResultsIcon, NmrSpectraIcon } from './icons';
 import HelpLink from './HelpLink';
 
 const ProjectNavbar: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { theme } = useTheme();
-  const isDarkTheme = theme === 'dark';
-  const nmrSpectraIcon = isDarkTheme ? nmrSpectraDark : nmrSpectraLight;
   
   const [project, setProject] = useState<any>(null);
   
@@ -77,7 +72,7 @@ const ProjectNavbar: React.FC = () => {
                   : 'text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
-                <img src={nmrSpectraIcon} className="w-6 h-6 rounded-lg mr-2 shadow-sm border border-slate-200 dark:border-slate-700" alt="" />
+                <NmrSpectraIcon className="w-4 h-4 mr-2 shrink-0" />
                 Spectra
                 <ChevronDown className={`w-3 h-3 ml-1 transform transition-transform ${activeDropdown === 'spectra' ? 'rotate-180' : ''}`} />
               </button>
@@ -118,7 +113,7 @@ const ProjectNavbar: React.FC = () => {
                   : 'text-slate-900 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
-                <Activity className="w-4 h-4 mr-2" />
+                <FitResultsIcon className="w-4 h-4 mr-2 shrink-0" />
                 Analyses
                 <ChevronDown className={`w-3 h-3 ml-1 transform transition-transform ${activeDropdown === 'analyses' ? 'rotate-180' : ''}`} />
               </button>

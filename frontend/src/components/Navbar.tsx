@@ -7,7 +7,6 @@ import HelpLink from './HelpLink';
 import ChangePasswordModal from './ChangePasswordModal';
 import { RunsPanel } from './dashboard/RunsPanel';
 import { 
-  Atom, 
   LogOut, 
   KeyRound,
   LayoutDashboard, 
@@ -16,6 +15,7 @@ import {
   Zap,
   Clock
 } from 'lucide-react';
+import { ResoFlowLogo } from './icons';
 
 const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
@@ -51,8 +51,8 @@ const Navbar: React.FC = () => {
             className="flex items-center space-x-3 cursor-pointer group" 
             onClick={() => navigate('/dashboard')}
           >
-            <div className="bg-blue-600 dark:bg-indigo-600 p-2 rounded-lg group-hover:scale-105 transition-transform">
-              <Atom className="text-white w-5 h-5" />
+            <div className="w-9 h-9 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1.5 rounded-lg group-hover:scale-105 transition-transform flex items-center justify-center shadow-sm">
+              <ResoFlowLogo className="w-full h-full" />
             </div>
             <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-indigo-600 dark:from-blue-400 dark:to-indigo-400">
               resoFlow

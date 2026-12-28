@@ -11,6 +11,7 @@ import {
   Loader2,
   TrendingDown
 } from 'lucide-react';
+import { analysisIconFor, IconTile } from '../icons';
 
 export interface RecentAnalysisItem {
   id: number;
@@ -120,7 +121,9 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
               key={analysis.analysis_uuid}
               className="px-5 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-700/40 transition-colors flex items-center justify-between gap-4 group"
             >
-              <div className="min-w-0 flex-1">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <IconTile icon={analysisIconFor(analysis.analysis_type)} size="sm" className="mt-0.5" />
+                <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Link
                     to={`/projects/${analysis.project_uuid}/analysis/${analysis.analysis_uuid}`}
@@ -156,6 +159,7 @@ export const RecentAnalyses: React.FC<RecentAnalysesProps> = ({ analyses }) => {
                     <Clock className="w-3 h-3 mr-1" />
                     {formatDate(analysis.completed_at || analysis.created_at)}
                   </span>
+                </div>
                 </div>
               </div>
 

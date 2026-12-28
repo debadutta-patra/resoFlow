@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { apiErrorText } from '../lib/processing';
-import { Atom, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
+import { ResoFlowLogo } from '../components/icons';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { usePageTitle } from '../hooks/usePageTitle';
 
@@ -48,8 +49,8 @@ const Register: React.FC = () => {
       </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex justify-center mb-6">
-          <div className="rounded-full bg-blue-600 dark:bg-indigo-600 p-3 shadow-lg shadow-blue-500/30 dark:shadow-indigo-500/20">
-            <Atom className="text-white w-8 h-8" />
+          <div className="w-14 h-14 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-2.5 shadow-lg shadow-blue-500/10 dark:shadow-none flex items-center justify-center">
+            <ResoFlowLogo className="w-full h-full" />
           </div>
         </div>
         <h1 className="mt-2 text-center text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">

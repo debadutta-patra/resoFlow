@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, SlidersHorizontal } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useSdmSetup } from '../hooks/useSdmSetup';
 import { useStepInLink } from '../hooks/useStepInLink';
@@ -12,7 +11,8 @@ import { AnalysisCard } from './analysis/AnalysisCard';
 import { AnalysisHeader } from './analysis/AnalysisHeader';
 import { RunButton } from './analysis/RunButtons';
 import { LoadingResults } from './analysis/ResultsNotices';
-import type { Step } from './analysis/StepBar';
+import { type Step, StepIcon } from './analysis/StepBar';
+import { ParametersIcon, SpectralDensityIcon } from './icons';
 import { SdmMultiFieldResults } from './sdm/SdmMultiFieldResults';
 import { SdmResults, type SdmSortColumn } from './sdm/SdmResults';
 import { SdmSetupPanel } from './sdm/SdmSetupPanel';
@@ -191,10 +191,9 @@ export const SdmAnalysisManager: React.FC<SdmAnalysisManagerProps> = ({
     results: results && { residueCount: results.summary.n_residues, tauNs: multiField ? null : results.summary.tau_c_estimate_ns },
   };
   const states = sdmSteps(progress);
-  const iconCls = 'w-7 h-7 min-w-[28px] shrink-0 text-blue-700 dark:text-indigo-500';
   const steps: Step<SdmStepId>[] = [
-    { ...states.setup, id: 'setup', label: 'Setup', icon: <SlidersHorizontal className={iconCls} />, onClick: () => setActiveTab('setup') },
-    { ...states.results, id: 'results', label: 'Results', icon: <Activity className={iconCls} />, disabled: !results, onClick: () => setActiveTab('results') },
+    { ...states.setup, id: 'setup', label: 'Setup', icon: <StepIcon icon={ParametersIcon} />, onClick: () => setActiveTab('setup') },
+    { ...states.results, id: 'results', label: 'Results', icon: <StepIcon icon={SpectralDensityIcon} />, disabled: !results, onClick: () => setActiveTab('results') },
   ];
 
   return (

@@ -108,6 +108,13 @@
 
   --scrollbar-thumb: 124 137 163;
   --scrollbar-thumb-hover: 100 112 138;
+
+  /* Scientific SVG Icon Accents (Light Mode) */
+  --icon-primary: #2554e8;
+  --icon-accent: #0891b2;
+  --icon-emerald: #059669;
+  --icon-amber: #d97706;
+  --icon-surface: #ffffff;
 }
 
 .dark {
@@ -216,6 +223,13 @@
 
   --scrollbar-thumb: 104 117 148;
   --scrollbar-thumb-hover: 136 148 178;
+
+  /* Scientific SVG Icon Accents (Dark Mode) */
+  --icon-primary: #6a94ff;
+  --icon-accent: #22d3ee;
+  --icon-emerald: #34d399;
+  --icon-amber: #fbbf24;
+  --icon-surface: #181c28;
 }
 
 @layer base {

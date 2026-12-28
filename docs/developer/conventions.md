@@ -42,6 +42,7 @@ These rules come from `CLAUDE.md` at the repository root. Each one exists becaus
 | Repeated requests use `usePolling` (or `afterDelayWhenVisible` in `lib/polling.ts`), never a bare `setInterval` | They pause in a hidden tab and catch up when it is shown |
 | A text field that acts on Enter or Escape first checks `isComposing(e)` in `lib/composing.ts` | Input methods for Chinese, Japanese and Korean use these keys themselves |
 | `scrollIntoView` takes its `behavior` from `scrollBehavior()` in `lib/motion.ts` | The reduced-motion rules in `index.css` cannot change it |
+| Domain-specific NMR icons and the brand mark live in `components/icons/` (themed via `--icon-*` CSS variables in `index.css`, with `aria-hidden="true"` and `useId()` for `<defs>`) | One crisp vector set scales from 16 px sidebar links to 64 px empty states and adapts to both themes without `useTheme()` or raster `.webp` pairs |
 
 ## Structure viewer
 

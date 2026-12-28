@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAnalysisIcons } from '../hooks/useAnalysisIcons';
 import { usePlaneTimes } from '../hooks/usePlaneTimes';
 import { usePolling } from '../hooks/usePolling';
 import { useStepInLink } from '../hooks/useStepInLink';
@@ -18,6 +17,7 @@ import { AnalysisHeader } from './analysis/AnalysisHeader';
 import { RestoreResultsButton, RunButton } from './analysis/RunButtons';
 import { RunLogPanel } from './analysis/RunLogPanel';
 import { type Step, StepIcon } from './analysis/StepBar';
+import { FitResultsIcon, type IconComponent, NmrSpectraIcon, ParametersIcon, TerminalLogsIcon } from './icons';
 import { FitParametersTab } from './relaxation/FitParametersTab';
 import { RelaxationResultsTab } from './relaxation/RelaxationResultsTab';
 import { RerunDialog } from './analysis/RerunDialog';
@@ -46,7 +46,6 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
   analysis, projectUuid, availableSpectra, onStatusChange, onDelete, onClose,
 }) => {
   const navigate = useNavigate();
-  const { nmrSpectraIcon, peakFittingIcon, fitParametersIcon, terminalLogsIcon } = useAnalysisIcons();
   const analysisUrl = `/api/projects/${projectUuid}/analysis/${analysis.analysis_uuid}`;
 
   const [current, setCurrent] = useState<RelaxationAnalysis>(analysis);
@@ -235,15 +234,15 @@ const AnalysisManager: React.FC<AnalysisManagerProps> = ({
     results: results?.peak_results?.length ? { residueCount: results.peak_results.length } : null,
   };
   const states = relaxationSteps(progress);
-  const step = (id: RelaxationStepId, label: string, icon: string, disabled = false): Step<RelaxationStepId> => ({
-    ...states[id], id, label, icon: <StepIcon src={icon} />, disabled, onClick: () => setActiveTab(id),
+  const step = (id: RelaxationStepId, label: string, icon: IconComponent, disabled = false): Step<RelaxationStepId> => ({
+    ...states[id], id, label, icon: <StepIcon icon={icon} />, disabled, onClick: () => setActiveTab(id),
   });
   const hasOutcome = !!results || hasEnded;
   const steps = [
-    step('spectra', 'Spectra', nmrSpectraIcon),
-    step('parameters', 'Fit Parameters', fitParametersIcon),
-    step('logs', 'Logs', terminalLogsIcon),
-    step('results', 'Results', peakFittingIcon, !hasOutcome),
+    step('spectra', 'Spectra', NmrSpectraIcon),
+    step('parameters', 'Fit Parameters', ParametersIcon),
+    step('logs', 'Logs', TerminalLogsIcon),
+    step('results', 'Results', FitResultsIcon, !hasOutcome),
   ];
 
   const hasResampled = !!results?.peak_results?.some(p => p.rate_err_resampled !== undefined);
