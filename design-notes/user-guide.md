@@ -385,6 +385,7 @@ Display options in **Representation**:
 
 - **Base** — putty (tube width follows the metric), cartoon, ribbon (a slimmer cartoon), or surface.
 - **Encode the metric by** — colour and width, or colour only. A surface has no thickness to vary, so it always uses colour.
+- **Minimum thickness** — the thinnest part of the model, as a share of the thickest. Raise it when residues without data are too thin to see. The values are spread over the remaining range, so they can still be told apart. Hidden residues stay hidden, and the setting has no effect when only colour shows the metric.
 - **Show sidechains as sticks**.
 - **Sphere on the probe atom** — a sphere on the backbone N of every residue with a value, so a sparsely covered stretch is still findable in a cartoon view.
 

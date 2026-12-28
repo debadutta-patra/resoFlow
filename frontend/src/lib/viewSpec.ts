@@ -73,6 +73,11 @@ export interface ViewSpecColor {
 export interface ViewSpecRepresentation {
   base: BaseRepresentation;
   data_mode: DataMode;
+  /**
+   * Thinnest part drawn, as a fraction (0-1) of the thickest one. Covers
+   * residues without a value too. 0 keeps the built-in thin trace.
+   */
+  min_width: number;
   probe_spheres: boolean;
   sphere_scale: number;
   show_sidechains: boolean;
@@ -138,6 +143,7 @@ export const DEFAULT_VIEW_SPEC: ViewSpec = {
   representation: {
     base: 'putty',
     data_mode: 'width_and_color',
+    min_width: 0,
     probe_spheres: false,
     sphere_scale: 1,
     show_sidechains: false,
@@ -363,6 +369,7 @@ export function normalizeViewSpec(raw: unknown): ViewSpec {
     representation: {
       base: oneOf(representation.base, BASES, 'putty'),
       data_mode: oneOf(representation.data_mode, DATA_MODES, 'width_and_color'),
+      min_width: Math.min(1, Math.max(0, finiteNumber(representation.min_width, 0))),
       probe_spheres: representation.probe_spheres === true,
       sphere_scale: finiteNumber(representation.sphere_scale, 1),
       show_sidechains: representation.show_sidechains === true,

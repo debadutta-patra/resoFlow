@@ -168,7 +168,23 @@ class ResolvedExport:
     def width_for(self, value: float) -> float:
         """Tube width of a value. It follows |value|: a width has no sign."""
         t = normalize_magnitude(value, self.spec.color.scale, self.magnitude_range)
-        return MIN_WIDTH + t * (MAX_WIDTH - MIN_WIDTH)
+        low = self.data_min_width
+        return low + t * (MAX_WIDTH - low)
+
+    @property
+    def width_floor(self) -> float:
+        """Thinnest width the view asks for, on the MAX_WIDTH scale (0 = none)."""
+        return self.spec.representation.min_width * MAX_WIDTH
+
+    @property
+    def data_min_width(self) -> float:
+        """Width of the lowest value: a floor raises it, never lowers it."""
+        return max(MIN_WIDTH, self.width_floor)
+
+    @property
+    def no_value_width(self) -> float:
+        """Width of a residue without a value."""
+        return max(TRACE_WIDTH, self.width_floor)
 
     @property
     def provenance(self) -> str:

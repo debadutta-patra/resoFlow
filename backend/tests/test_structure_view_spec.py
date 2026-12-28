@@ -7,6 +7,7 @@ import pytest
 from app.services.structure.view_spec import (
     VIEW_SPEC_VERSION,
     ColorSpec,
+    RepresentationSpec,
     SavedView,
     StructureSpec,
     ViewSpec,
@@ -325,6 +326,7 @@ def test_patching_a_view_spec_persists_it(project_client):
     spec = format_view_spec_dict(ViewSpec(
         structure=StructureSpec(file="structures/1abc.cif", chains=["B"], offset=7),
         color=ColorSpec(palette="cividis", reverse=True),
+        representation=RepresentationSpec(min_width=0.35),
     ))
 
     patched = client.patch(
@@ -341,6 +343,7 @@ def test_patching_a_view_spec_persists_it(project_client):
     assert body["view_spec"]["structure"]["offset"] == 7
     assert body["view_spec"]["color"]["palette"] == "cividis"
     assert body["view_spec"]["color"]["reverse"] is True
+    assert body["view_spec"]["representation"]["min_width"] == 0.35
     # Legacy projection follows the spec.
     assert body["settings"]["palette"] == "cividis"
 
