@@ -1,3 +1,4 @@
+import { applyGridCoordinatesToCpmgConfig } from './cpmgConfig';
 import { describe, it, expect } from 'vitest';
 import {
   configToToml,
@@ -459,6 +460,21 @@ path = "../data/25hz"
     expect(generatedToml).toContain('[DW_AB]\nC14N = 6.8421\nQ55N = 4.7368\nL65N = 4.2105');
     expect(generatedToml).not.toContain('[CS_B]');
     expect(generatedToml).not.toContain('DW_AB, NUC->14N');
+  });
+
+  it.each([
+    ['CEST', applyGridCoordinatesToConfig],
+    ['CPMG', applyGridCoordinatesToCpmgConfig],
+  ])('%s: writes grid coordinates with conditions by the bare name, or one for each set', (_, apply) => {
+    const config: ParameterConfig = { globals: {}, residues: { C14N: {} } };
+    const one = apply(config, { 'KEX_AB, T->25.0C, [P]->1.000E-03M': 400, 'DW_AB, NUC->14N, T->25.0C': 3 }).nextConfig;
+    expect(Object.keys(one.globals)).toEqual(['kex_ab']);
+    expect(one.residues).toEqual({ C14N: { dw_ab: expect.objectContaining({ value: 3 }) } });
+
+    const coords = { 'KEX_AB, T->25.0C': 400, 'KEX_AB, T->35.0C': 600, 'DW_AB, NUC->14N, T->25.0C': 3, 'DW_AB, NUC->14N, T->35.0C': 4 };
+    const two = apply(apply(config, coords).nextConfig, coords).nextConfig;
+    expect(Object.keys(two.globals)).toEqual(['kex_ab, t->25.0c', 'kex_ab, t->35.0c']);
+    expect(configToToml(two)).toContain('["DW_AB, T->35.0C"]\nC14N = 4');
   });
 });
 

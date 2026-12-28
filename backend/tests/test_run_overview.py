@@ -20,7 +20,7 @@ from app import database, models, security
 from app.main import app
 from app.services.results_bundle import store
 from app.services.results_bundle.ingest import ingest_results
-from app.services.results_bundle.run_overview import edge_position
+from app.services.results_bundle.run_overview import _selects, edge_position
 
 TREES = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9"
 
@@ -172,3 +172,83 @@ def test_conditions_of_a_global_are_its_qualifier(tmp_path: Path):
     pb = _step(store.get_run_overview(run_dir), "STEP2")["values"]["PB"]
     assert pb["scope"] == "global"
     assert [(c["residue"], c["qualifier"]) for c in pb["copies"]] == [("", "T->25.0C"), ("", "T->35.0C")]
+
+
+def test_grid_axes_have_the_conditions_as_qualifier(tmp_path: Path):
+    grid = _step(store.get_run_overview(_ingest(tmp_path, "grid_one_condition")), "STEP1")["grid"]
+    sample = "T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M"
+    assert {(a["param"], a["qualifier"]): (a["fn"], a["edge"]) for a in grid["axes"]} == {
+        ("KEX_AB", sample): ("lin", "high"),
+        ("PB", sample): ("log", None),
+        ("DW_AB", "NUC->14N, T->25.0C"): ("lin", "high"),
+    }
+
+
+def test_grid_axes_at_two_temperatures_are_kept_apart(tmp_path: Path):
+    run_dir = _ingest(tmp_path, "grid_two_temperatures")
+    grid = _step(store.get_run_overview(run_dir), "STEP1")["grid"]
+    # The method scans [KEX_AB] linearly and overrides it with a log axis at 25 °C.
+    assert [(a["param"], a["qualifier"], a["fn"], a["low"], a["high"]) for a in grid["axes"]] == [
+        ("KEX_AB", "T->25.0C", "log", pytest.approx(100), pytest.approx(400)),
+        ("KEX_AB", "T->35.0C", "lin", 200, 600),
+        ("PB", "T->25.0C", "log", pytest.approx(0.002), pytest.approx(0.006)),
+        ("PB", "T->35.0C", "log", pytest.approx(0.002), pytest.approx(0.006)),
+    ]
+    names = {"KEX_AB, T->25.0C", "KEX_AB, T->35.0C", "PB, T->25.0C", "PB, T->35.0C"}
+    assert set(grid["best"]) == set(grid["profiles_1d"]) == names
+    assert grid["best"]["KEX_AB, T->25.0C"] == pytest.approx(400) and grid["best"]["KEX_AB, T->35.0C"] == 600
+    for x, y in grid["pairs"]:
+        assert store.get_grid_surface(run_dir, "STEP1", x, y)["x_param"] == x
+
+
+@pytest.mark.parametrize(
+    ("selector", "qualifier", "expected"),
+    [
+        ("", "NUC->14N, T->25.0C", True),
+        ("T->25C", "T->25.0C", True),
+        ("t->25.04", "T->25.0C, B0->600.3MHZ", True),
+        ("T->25C", "T->35.0C", False),
+        ("T->25C", "", False),
+        ("B0->600.26MHz", "T->25.0C, B0->600.3MHZ", True),
+        ("[P]->0.001M", "T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M", True),
+        ("[L]->0.001M", "T->25.0C, [P]->1.000E-03M, [L]->5.000E-04M", False),
+        ("D2O->0.1", "D2O->0.1000", True),
+        ("NUC->14N, T->25C", "NUC->G14N-HN, T->25.0C", True),
+        ("NUC->G14", "NUC->G14N-HN", True),
+        ("NUC->15N", "NUC->14N", False),
+        ("NUC->L3CD1-HD1", "NUC->L3CD2-HD2", False),
+        ("NUC->N", "NUC->14N", True),
+    ],
+)
+def test_a_method_axis_selects_as_in_chemex(selector: str, qualifier: str, expected: bool):
+    assert _selects(selector, qualifier) is expected
+
+
+def test_results_page_shows_the_grid_of_each_temperature(api):
+    client, puuid, analyses, headers, proj_dir = api
+    run_dir = proj_dir / "cest_fitting" / analyses["COMPLETED"]
+    shutil.rmtree(run_dir / "Output")
+    shutil.copytree(TREES / "grid_two_temperatures", run_dir / "Output")
+    base = f"/api/projects/{puuid}/analysis/{analyses['COMPLETED']}/steps/STEP1/grid"
+
+    cold, warm = ("KEX_AB, T->25.0C", "PB, T->25.0C"), ("KEX_AB, T->35.0C", "PB, T->35.0C")
+    meta = client.get(base, headers=headers).json()
+    assert set(meta["parameters"]) == set(meta["min_point"]["coordinates"]) == {*cold, *warm}
+    assert meta["pairs"] == [list(cold), list(warm)]
+    # The step fits nothing but the grid, so the fitted values are those of the minimum.
+    assert meta["fitted_point"] == pytest.approx(meta["min_point"]["coordinates"], rel=1e-4)
+
+    profiles = client.get(f"{base}/1d", headers=headers).json()["profiles"]
+    assert {p["parameter"] for p in profiles} == {*cold, *warm}
+    surface = client.get(f"{base}/2d", params={"x": warm[0], "y": warm[1]}, headers=headers).json()
+    assert (surface["x_param"], surface["y_param"]) == warm
+    assert client.get(f"{base}/2d", params={"x": cold[0], "y": warm[1]}, headers=headers).status_code == 404
+
+
+def test_results_page_finds_the_fitted_value_of_a_residue_axis(api):
+    client, puuid, analyses, headers, proj_dir = api
+    run_dir = proj_dir / "cest_fitting" / analyses["COMPLETED"]
+    shutil.rmtree(run_dir / "Output")
+    shutil.copytree(TREES / "grid_one_condition", run_dir / "Output")
+    base = f"/api/projects/{puuid}/analysis/{analyses['COMPLETED']}/steps/STEP1/grid"
+    assert client.get(base, headers=headers).json()["fitted_point"]["DW_AB, NUC->14N, T->25.0C"] == pytest.approx(8.0)

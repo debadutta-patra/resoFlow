@@ -76,5 +76,5 @@ The τc estimator gives a starting value for `TAUC_A` from molecular weight, tem
 The **Starting values** menu, in the bar above the pages, writes values from the last completed run into the next run's parameters file, with an old → new preview:
 
 - **Write `<step>` fitted values → parameters**: every fitted value from that step.
-- **Write `<step>` grid minimum → parameters**: the grid minimum of that step's grid axes.
+- **Write `<step>` grid minimum → parameters**: the grid minimum of that step's grid axes. With several temperatures or concentrations, one value is written for each, such as `"KEX_AB, T->25.0C"`.
 - **Continue from Run (restart.toml)**: creates a new analysis whose parameters file is the run's final state. The current analysis is unchanged.
