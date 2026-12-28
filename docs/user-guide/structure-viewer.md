@@ -68,16 +68,17 @@ Residues with values are always at least several times thicker than the grey tra
 
 Display options in **Colour**:
 
-- **Palette** — five sequential ramps (viridis, plasma, cividis, inferno, magma) and two diverging pairs (blue–white–red, red–white–blue), with a live preview. The palette you pick is always the one drawn. On a signed metric the range stays centred on zero either way, but only a diverging palette gives zero a neutral colour; the panel points this out if you have chosen a sequential ramp.
+- **Palette** — five sequential ramps (viridis, plasma, cividis, inferno, magma) and two diverging pairs (blue–white–red, red–white–blue), with a live preview. The palette you pick is always the one drawn. On a signed metric with a linear scale the range stays centred on zero either way, but only a diverging palette gives zero a neutral colour; the panel points this out if you have chosen a sequential ramp.
 - **Reverse palette direction** — flips the low and high ends.
-- **Value range** — automatic from the data, symmetric about zero, or manual min/max.
-- **Scale** — linear (default) or logarithmic for metrics that span orders of magnitude; a log scale plots magnitudes, so a signed metric loses its sign there.
+- **Value range** — automatic from the data, symmetric about zero, or manual min/max. A bound you leave empty stays automatic, and so does a zero on a log scale.
+- **Scale** — linear (default) or logarithmic for metrics that span orders of magnitude; a log scale plots magnitudes, so a signed metric loses its sign there. The colour bar then says *log scale*; its numbers, like the manual bounds, stay in the unit of the metric.
 - **Show residues without data** — thin grey trace (default) or hidden.
 
 Display options in **Representation**:
 
 - **Base** — putty (tube width follows the metric), cartoon, ribbon (a slimmer cartoon), or surface.
 - **Encode the metric by** — colour and width, or colour only. A surface has no thickness to vary, so it always uses colour.
+- **Minimum thickness** — the thinnest part of the model, as a share of the thickest. Raise it when residues without data are too thin to see. The values are spread over the remaining range, so they can still be told apart. Hidden residues stay hidden, and the setting has no effect when only colour shows the metric.
 - **Show sidechains as sticks**.
 - **Sphere on the probe atom** — a sphere on the backbone N of every residue with a value, so a sparsely covered stretch is still findable in a cartoon view.
 
@@ -113,9 +114,9 @@ Everything above — structure, metric, colours, representation, scene and camer
 | Export | What you get |
 |---|---|
 | **Everything (.zip)** | The structure file, both scripts, the `.defattr`, the values CSV, the colour-bar legend and a README — everything needed to reproduce the figure elsewhere |
-| **PyMOL (.pml)** | Loads the structure, writes the metric into the B-factor column, and shows a putty cartoon coloured by it |
-| **ChimeraX (.zip)** | `.defattr` attribute file plus a `.cxc` script; the structure file is shipped inside the zip |
-| **Structure with values** | The structure file with the metric written into the B-factor column; occupancy 0 marks a residue with no value. Opens colour-by-B in any viewer. mmCIF keeps full precision, PDB rounds to two decimals |
+| **PyMOL (.pml)** | Loads the structure and shows it as a putty tube with the colours and widths of the view, or as a plain cartoon when only colour shows the metric |
+| **ChimeraX (.zip)** | `.defattr` attribute files plus a `.cxc` script; the structure file is shipped inside the zip |
+| **Structure with values** | The structure file with the metric, sign included, written into the B-factor column; occupancy 0 marks a residue with no value. Opens colour-by-B in any viewer. mmCIF keeps full precision, PDB rounds to two decimals |
 | **CSV** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
 | **PNG** | A snapshot of the current 3D view, rendered off-screen in the browser at 1×, 2× or 4× the on-screen size, optionally with a transparent background, and with the colour bar composited in |
 | **Copy script** | The same PyMOL script, on the clipboard, for pasting into a running PyMOL session |
@@ -126,19 +127,20 @@ The scripts are literal: every residue's value is written into its own line, so 
 
 ```bash
 pymol view.pml              # PyMOL
-chimerax view.cxc           # ChimeraX (.defattr sits next to it)
+chimerax view.cxc           # ChimeraX (the .defattr files sit next to it)
 ```
 
 Image exports render off-screen, so **2×/4×** really is that many pixels (not an upscale), and a transparent background is available for slides.
 
-Both are exercised by the test suite against the real programs, so a release cannot ship a script that fails to load.
+Every change runs the PyMOL script in the real PyMOL and measures the colours and widths it draws. ChimeraX is not part of those automatic checks: its tests run only where ChimeraX is installed.
 
-**Camera.** If you pressed **Remember camera**, the pose you captured is written into both scripts: PyMOL gets a `set_view` matrix (column-major model→camera rotation, rotation origin, clip planes, signed field of view) and ChimeraX a `view matrix camera` (row-major rotation plus translation). Without a stored camera the scripts frame the structure themselves (`orient`). The conversion is **best effort** — the two programs handle projection and aspect ratio slightly differently, so the framing matches but is not pixel-identical. Both paths are tested against the installed binaries, including a round trip through PyMOL's `get_position`.
+**Camera.** If you pressed **Remember camera**, the pose you captured is written into both scripts: PyMOL gets a `set_view` matrix (column-major model→camera rotation, rotation origin, clip planes, signed field of view) and ChimeraX a `view matrix camera` (row-major rotation plus translation). Without a stored camera the scripts frame the structure themselves (`orient`). The conversion is **best effort** — the two programs handle projection and aspect ratio slightly differently, so the framing matches but is not pixel-identical. Both paths have tests against the installed programs, including a round trip through PyMOL's `get_position`.
 
-Two limits worth knowing:
+In both scripts the colour and the width are those of the 3D view: the width follows the magnitude, and the colour follows the signed value, the magnitude or its logarithm, as chosen. Worth knowing:
 
-- **PyMOL width** uses the putty radius settings. Some PyMOL builds draw putty, others keep the cartoon uniform; the colour always works either way.
-- **ChimeraX insertion codes** cannot be expressed in an atom spec, so those residues are matched by number only and the `.defattr` lists them in a comment.
+- **PyMOL columns.** PyMOL reads a tube width only from the B-factor column, so in a view that shows the metric by width the script puts the width there, once the colours are set, and the metric in `partial_charge`. To colour by the metric again, use `spectrum partial_charge`. With colour only, or a surface, the metric stays in the B-factor column and the width is uniform; if some values are negative and the view shows magnitudes (**|abs|** or a log scale), the B-factor column holds the value the colour follows and `partial_charge` the metric with its sign.
+- **ChimeraX attributes.** The metric, with its sign, is always the residue attribute `resoFlow_metric`. The tube width is `resoFlow_width`, and when the colour follows a magnitude or a logarithm that number is `resoFlow_color`. Each has its own `.defattr` file.
+- **ChimeraX insertion codes** cannot be expressed in an atom spec, so those residues are matched by number only and the `.defattr` files list them in a comment.
 
 !!! example "Screenshot placeholder · `structure-export-menu`"
     The export menu open, listing Everything (.zip), PyMOL, ChimeraX, Structure with values, CSV, PNG and Copy script.
