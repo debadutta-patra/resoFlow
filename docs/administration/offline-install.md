@@ -1,10 +1,8 @@
 # Offline and air-gapped install
 
-resoFlow has no image registry: images are always local (`localhost/...`) and the service units are set to `Pull=never`. For a lab machine without internet access, build a self-contained bundle on a connected machine and copy it over.
+On a machine with internet access you do not need this page: [the installer](install-linux.md) downloads and builds everything itself. For a lab machine without it, make a bundle on a connected machine and copy it over.
 
 ## Building the bundle
-
-For an air-gapped lab machine, build a self-contained offline bundle on a connected machine instead:
 
 ```bash
 ./containers/build.sh          # bundle.sh does not build for you
@@ -13,22 +11,11 @@ For an air-gapped lab machine, build a self-contained offline bundle on a connec
 
 This produces `dist/resoflow-<version>-offline-bundle.tar.gz`, containing the pre-built images (`podman save`d as tarballs, including `postgres:16-alpine` and `redis:7-alpine`), a pinned standalone static Podman release (`5.8.4` for Linux `amd64`/`arm64`), systemd and Quadlet units, `install.sh`/`uninstall.sh`, the licences and source addresses of everything in it (`licenses/`), and a generated `INSTALL.md`. Copy that archive to the target host, extract it, and run `./install.sh` from inside — the installer auto-detects and `podman load`s any image tarballs found under its own `images/` directory, and can automatically extract and configure the bundled static Podman if Podman is missing or outdated on the host.
 
-## Passing a bundle on
+## Keep it on your own machines
 
-Using a bundle on your own machines needs nothing more. If you give it to others, you pass on not only resoFlow but also the programs in it, and their licences ask for two things:
+A bundle is meant for the machines of your own group. It contains programs of other projects, and giving copies to others brings duties, such as supplying the source code of those under the GPL. Point others to the [repository](https://github.com/debadutta-patra/resoFlow) instead: the installer downloads and builds everything on their machine.
 
-- **The licence texts.** They are in `licenses/`; keep that folder with every copy. `licenses/README.md` says what is where.
-- **The source code of the programs under the GPL and LGPL.** `licenses/` lists where the source of each version is published. The GPL also wants you to supply it yourself or to offer it in writing, for at least three years. To put such an offer into the bundle, give an address where people can reach you:
-
-```bash
-RESOFLOW_SOURCE_CONTACT="you@example.org" ./deploy/bundle.sh v1.2.0
-```
-
-The offer (`licenses/SOURCE-OFFER.md`) is a promise that you make, so keep the sources you may be asked for: the published addresses can disappear. Without an address, `bundle.sh` leaves the offer out and says so.
-
-Make bundles for others from a published version. A bundle whose version ends in `-dirty` contains changes whose source is nowhere to be found.
-
-Redis 7.4 is not under an open-source licence; among other things, its terms do not allow offering Redis itself to others as a managed service. This section is a summary and not legal advice.
+The bundle has the licence texts of these programs and the addresses of their source code in `licenses/`; `licenses/README.md` says what is where.
 
 ## Using a static Podman binary
 

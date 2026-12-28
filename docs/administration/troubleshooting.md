@@ -11,7 +11,8 @@ Start with `resoflow status`, which reports the services, the containers and whe
 | `Error: 'systemctl' is not available` | systemd isn't enabled. On WSL, add `[boot]` / `systemd=true` to `/etc/wsl.conf`, then `wsl --shutdown` from Windows and reopen the distro. |
 | `Warning: User '<user>' does not have a subuid mapping` | `sudo usermod --add-subuids 100000-165535 --add-subgids 100000-165535 "$USER" && podman system migrate` |
 | An image build stops with `Failed to download` or `operation timed out` | The network failed for longer than the build waits. Run the same command again: images and steps that were finished are used again. |
-| `Error: Cannot start resoFlow without required container images` | Run `./containers/build.sh`, or install from an offline bundle whose `images/` directory contains the tarballs. |
+| `Error: Cannot start resoFlow without required container images` | You answered no when the installer offered to build them. Run it again, or run `./containers/build.sh` |
+| `Error: the container images could not be built` | Usually the internet connection. Run the installer again: finished steps are not repeated |
 | `Warning: Services started, but healthcheck timed out` | The web UI didn't answer within 35 s. Check `podman logs -n 50 resoflow-api`; usually a database or migration failure. |
 | `Warning: Could not create admin account automatically` | The installer prints the underlying error. Create the account with `podman exec -it resoflow-api python create_superuser.py`. |
 

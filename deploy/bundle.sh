@@ -2,7 +2,9 @@
 set -euo pipefail
 
 # resoFlow Offline Distribution Bundle Generator
-# Packages all container images, quadlet units, and installation scripts into a self-contained archive.
+# Packages all container images, quadlet units, and installation scripts into a self-contained archive,
+# for your own machines without internet access. It is not published: elsewhere, the installer
+# downloads and builds everything itself.
 
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -45,7 +47,7 @@ cp -f "${SCRIPT_DIR}/uninstall.sh" "${BUNDLE_DIR}/uninstall.sh"
 # post-install use; both must travel with the bundle.
 cp -f "${SCRIPT_DIR}/lib/"* "${BUNDLE_DIR}/lib/"
 cp -f "${SCRIPT_DIR}/browse-roots.sh" "${BUNDLE_DIR}/browse-roots.sh"
-# Whoever gets a copy of these programs must get their licences too.
+# The licences of the programs in the bundle ask for their texts to go with every copy.
 cp -R "${SCRIPT_DIR}/licenses" "${BUNDLE_DIR}/licenses"
 cp -f "${REPO_ROOT}/LICENSE" "${BUNDLE_DIR}/LICENSE"
 cp -f "${SCRIPT_DIR}/resoflow-ctl.sh" "${BUNDLE_DIR}/resoflow-ctl.sh"
@@ -144,7 +146,9 @@ To remove all services, configuration, and delete project data/databases:
 
 ## Third-Party Licences
 
-resoFlow is under the GNU General Public License, version 3 or later (`LICENSE`). The licences of the other programs in this bundle, and where their source code is, are in `licenses/`; start with `licenses/README.md`. Keep that folder with every copy you pass on.
+resoFlow is under the GNU General Public License, version 3 or later (`LICENSE`). The licences of the other programs in this bundle, and where their source code is, are in `licenses/`; start with `licenses/README.md`. Keep that folder with the bundle.
+
+This bundle is meant for the machines of whoever made it, not for passing on: that would also oblige you to supply the source code of the programs under the GPL. Others can install resoFlow from https://github.com/debadutta-patra/resoFlow; the installer downloads the rest.
 
 Redis 7.4 is not under an open-source licence: it is used under the Redis Source Available License 2.0 (RSALv2) or the Server Side Public License v1 (SSPLv1), at your choice.
 EOF
@@ -185,28 +189,6 @@ for image in "${IMAGES_TO_SAVE[@]}"; do
     bash "${REPO_ROOT}/scripts/licenses/list_image.sh" "${image}" > "${BUNDLE_DIR}/licenses/images/${name%%:*}.md"
 done
 echo -e "${GREEN}✓ Licences and sources listed (licenses/).${NC}"
-
-# The GPL asks whoever passes on programs to give their source too, or to offer it in writing.
-# That is a promise of the person who makes the bundle, so it needs their address.
-if [ -n "${RESOFLOW_SOURCE_CONTACT:-}" ]; then
-    cat << EOF > "${BUNDLE_DIR}/licenses/SOURCE-OFFER.md"
-# Written offer of source code
-
-Bundle: resoFlow ${VERSION}, made on $(date +%Y-%m-%d).
-
-This bundle contains programs under the GNU General Public License (GPL) and the GNU Lesser General Public License (LGPL). They are listed in \`images/\` and \`podman/README.md\`, with the address of their source code.
-
-For at least three years after giving you this bundle, and as long as we support this version, we will give anyone who asks a complete machine-readable copy of the source code that corresponds to those programs in it. We charge no more than what the copy and its delivery cost us.
-
-Ask here, and name the version above: ${RESOFLOW_SOURCE_CONTACT}
-EOF
-    echo -e "${GREEN}✓ Written source offer included, from ${RESOFLOW_SOURCE_CONTACT}.${NC}"
-else
-    echo -e "${YELLOW}⚠ No source offer in this bundle. Before you give it to others, see 'Passing a bundle on' in docs/administration/offline-install.md.${NC}"
-fi
-case "${VERSION}" in
-    *-dirty) echo -e "${YELLOW}⚠ Built with uncommitted changes: their source is not published, so do not pass this bundle on.${NC}" ;;
-esac
 
 echo "  Saving images: ${IMAGES_TO_SAVE[*]}"
 # Without --multi-image-archive podman saves only the first image, under all these names.

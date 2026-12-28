@@ -47,8 +47,10 @@
 
 ### Fixed
 
+- The installer did not notice a missing ChemEx image, so every fit failed later. It now builds it like the others.
+- `--podman` with an archive and `--use-bundled-podman` stopped with an error, because a message ended up in the path of the program.
 - The offline bundle held only one of its six images, under all six names, so resoFlow could not be installed from it. Bundles made before this need to be made again.
-- The offline bundle contained other programs without their licences. The texts, and the source address of every package, are now in its `licenses/` folder. A written source offer is added if you name a contact address (`RESOFLOW_SOURCE_CONTACT`). The web app has the licences of its packages in `/third-party-licenses.txt`.
+- The offline bundle contained other programs without their licences. The texts, and the source address of every package, are now in its `licenses/` folder. The web app has the licences of its packages in `/third-party-licenses.txt`.
 - Image cleanup left every old version name on an image that a build had not changed, so `podman images` listed the same image dozens of times. Each image now keeps one version name besides `latest`.
 - Reports: p<sub>B</sub> with errors from resampling, MCMC or a grid was printed with wrong errors, such as 0.4 +0.0/−0.4 % instead of 0.3562 +0.0026/−0.0023 %. Reports of earlier runs are corrected when the analysis is next opened.
 - Reports marked nearly every k<sub>ex</sub> and p<sub>B</sub> as at its bound, because ChemEx's default range is so wide, and then listed the fitted globals of a step as *None (Fixed)*. A parameter is now at its bound only when its 95% interval reaches the bound.

@@ -2,7 +2,7 @@
 
 resoFlow itself is under the GNU General Public License, version 3 or later (`LICENSE` in the bundle). Its source code is at https://github.com/debadutta-patra/resoFlow; the version of a bundle is in the name of its archive.
 
-The bundle also contains these programs. Whoever gets a copy of the bundle must get this folder too.
+The bundle also contains these programs. It is meant for the machines of whoever made it, not for passing on; keep this folder with every copy.
 
 | Part | Licence | Texts | Source |
 |---|---|---|---|
@@ -16,5 +16,3 @@ The bundle also contains these programs. Whoever gets a copy of the bundle must 
 | All other packages in the images | see the lists | `texts/` for Alpine; in the image for Debian and Python | `images/`, one list per image |
 
 `VERSIONS` names the versions that `podman/`, `postgresql/`, `redis/` and `caddy/` were collected for. The lists in `images/` are written when a bundle is made.
-
-If the bundle contains `SOURCE-OFFER.md`, you can also ask its maker for the source code.

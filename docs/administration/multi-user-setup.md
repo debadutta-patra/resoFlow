@@ -46,13 +46,11 @@ Enable lingering so the service account's rootless Podman services start at boot
 sudo loginctl enable-linger resoflow
 ```
 
-### 2. Build images and run the installer in multi-user mode
+### 2. Run the installer in multi-user mode
 
 Signed in as the `resoflow` service account:
 
 ```bash
-./containers/build.sh
-
 ./deploy/install.sh -y \
   --multi-user \
   --data-dir /srv/resoflow/workspaces \

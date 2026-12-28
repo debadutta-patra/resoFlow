@@ -245,6 +245,52 @@ def test_nmrpipe_is_built_and_turned_on_only_when_asked_for(machine, tmp_path):
     assert len(builds()) == 1
 
 
+NOTHING_BUILT_YET = """#!/bin/sh
+echo "$@" >> "$HOME/podman.log"
+case "$*" in
+    --version) echo "podman version 5.0.0" ;;
+    "ps "*) echo running ;;
+    "image exists localhost/resoflow-"*) name="${3#*resoflow-}"; [ -e "$HOME/built-${name%%:*}" ] ;;
+    build*)
+        [ -z "$DOWNLOAD_FAILS" ] || exit 1
+        name="${*##*Containerfile.}"; touch "$HOME/built-${name%% *}" ;;
+esac
+"""
+
+
+def test_the_installer_builds_missing_images_itself(machine, tmp_path):
+    (tmp_path / "bin/podman").write_text(NOTHING_BUILT_YET)
+    install = (DEPLOY / "install.sh", "-y", "--skip-admin", "--mode", "systemd")
+    out = machine(*install, check=False, DOWNLOAD_FAILS="1")
+    assert out.returncode == 1 and "Nothing was installed or changed" in out.stderr
+    assert not (machine.home / ".config/resoflow").exists()
+
+    def builds() -> int:
+        log = machine.home / "podman.log"
+        count = sum(line.startswith("build ") for line in log.read_text().splitlines())
+        log.unlink()
+        return count
+
+    builds()
+    _install(machine)
+    assert builds() == 6
+    _install(machine)
+    assert builds() == 0
+    # Each fit runs in this one, so a missing one would show only then.
+    (machine.home / "built-chemex").unlink()
+    _install(machine)
+    assert builds() == 6
+
+
+def test_static_podman_archive_is_unpacked_and_used(machine, tmp_path):
+    archive = tmp_path / "podman-linux-amd64.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        tar.add(tmp_path / "bin/podman", "podman-linux-amd64/usr/local/bin/podman")
+    env = _install(machine, "--podman", str(archive))
+    unpacked = machine.home / ".local/podman-static/podman-linux-amd64/usr/local/bin/podman"
+    assert env["PODMAN_BIN"].strip('"') == str(unpacked) and unpacked.exists()
+
+
 def test_offline_bundle_asks_for_the_nmrpipe_image(machine, tmp_path):
     (tmp_path / "bin/podman").write_text(NO_NMRPIPE_YET)
     bundle = tmp_path / "bundle/deploy"
@@ -292,9 +338,9 @@ def make_bundle(machine, tmp_path):
     shutil.copy(REPO_ROOT / "containers/images.env", repo / "containers")
     shutil.copy(REPO_ROOT / "LICENSE", repo)
 
-    def make(version: str = "v1", **env: str):
-        out = machine(repo / "deploy/bundle.sh", version, check=False, **env)
-        name = f"resoflow-{version}-offline-bundle"
+    def make(**env: str):
+        out = machine(repo / "deploy/bundle.sh", "v1", check=False, **env)
+        name = "resoflow-v1-offline-bundle"
         if out.returncode:
             return out, {}
         with tarfile.open(repo / f"dist/{name}.tar.gz") as bundle:
@@ -315,7 +361,7 @@ def test_offline_bundle_holds_every_image(make_bundle):
 
 
 def test_offline_bundle_holds_the_licences_and_sources(make_bundle):
-    out, files = make_bundle()
+    _, files = make_bundle()
     assert files["LICENSE"] == (REPO_ROOT / "LICENSE").read_bytes()
     for path in (DEPLOY / "licenses").rglob("*"):
         if path.is_file():
@@ -327,13 +373,6 @@ def test_offline_bundle_holds_the_licences_and_sources(make_bundle):
     assert ".deps" not in lists["licenses/images/redis.md"]
     assert "snapshot.debian.org/package/glibc/2.41-12/" in lists["licenses/images/resoflow-api.md"]
     assert "ChemEx" in lists["licenses/images/resoflow-chemex.md"]
-
-    # Offering the source is a promise, so it takes the address of whoever makes it.
-    assert "licenses/SOURCE-OFFER.md" not in files and "No source offer" in out.stdout
-    out, files = make_bundle("v2-dirty", RESOFLOW_SOURCE_CONTACT="nmr@example.org & co")
-    offer = files["licenses/SOURCE-OFFER.md"].decode()
-    assert "resoFlow v2-dirty" in offer and "nmr@example.org & co" in offer
-    assert "`podman/README.md`" in offer and "uncommitted changes" in out.stdout
 
     # A new licence in an image must not go unnoticed.
     out, _ = make_bundle(APK_LICENCE="MIT AND (New-1.0 OR GPL-2.0-only)")

@@ -20,4 +20,4 @@ resoFlow builds on, among others: [ChemEx](https://github.com/gbouvignies/ChemEx
 
 resoFlow uses Redis 7.4 as its job queue. Redis 7.4 is not under an open-source licence but, at your choice, under the Redis Source Available License 2.0 (RSALv2) or the Server Side Public License v1 (SSPLv1). An install from source downloads it, PostgreSQL and the other programs from their own publishers.
 
-The [offline bundle](../administration/offline-install.md#passing-a-bundle-on) contains these programs, so it also carries [their licences](https://github.com/debadutta-patra/resoFlow/tree/main/deploy/licenses) and a list of their sources. The licences of the JavaScript packages in the web app are in `/third-party-licenses.txt` of a running resoFlow.
+The [offline bundle](../administration/offline-install.md) that you can make for your own machines contains these programs, so it also carries [their licences](https://github.com/debadutta-patra/resoFlow/tree/main/deploy/licenses) and a list of their sources. The licences of the JavaScript packages in the web app are in `/third-party-licenses.txt` of a running resoFlow.

@@ -29,7 +29,7 @@ Installed into `~/.local/bin` by the installer. Wraps whichever service supervis
 | --- | --- | --- |
 | `./containers/build.sh [--nmrpipe \| --only-nmrpipe] [--no-cleanup]` | Build the six images; `--nmrpipe` adds the one for [raw spectrum processing](../administration/nmr-processing.md), `--only-nmrpipe` builds just that one | [Install on Linux](../administration/install-linux.md) |
 | `./deploy/install.sh [options]` | Install or reconfigure | [Installer options](../administration/installer-options.md) |
-| `./deploy/bundle.sh [version]` | Build an offline bundle | [Offline install](../administration/offline-install.md) |
+| `./deploy/bundle.sh [version]` | Make a bundle for your own machines without internet access | [Offline install](../administration/offline-install.md) |
 | `./deploy/uninstall.sh [--purge-data]` | Remove services; `--purge-data` also deletes data, secrets and backups | [Backup, restore and uninstall](../administration/backup-and-restore.md) |
 | `~/.local/share/resoflow/scripts/backup.sh` | Dump the database now | [Backup, restore and uninstall](../administration/backup-and-restore.md) |
 | `deploy/windows/install.ps1`, `uninstall.ps1` | Windows wrappers | [Install on Windows](../administration/install-windows.md) |
