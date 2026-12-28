@@ -17,7 +17,7 @@ A fitted value is only useful with an honest uncertainty. resoFlow can compute u
 
 When more than one estimate exists for a parameter, resoFlow reports the first available in this order:
 
-1. **GRID**: the Δχ² interval from a one-dimensional grid profile. It can be asymmetric. It is used only if the grid encloses the interval on both sides, and only for the value found on the grid: a later step that fits the parameter again has its own error.
+1. **GRID**: the Δχ² interval from a one-dimensional grid profile. It can be asymmetric. With ChemEx 2026.9 it is used only if the grid encloses the interval on both sides, and only for the value found on the grid: a later step that fits the parameter again has its own error.
 2. **RESAMPLED**: percentile intervals from Monte Carlo, bootstrap or MCMC samples (16th–84th and 2.5th–97.5th percentiles).
 3. **COVARIANCE**: the symmetric standard error from the fit's covariance matrix.
 4. **NONE**: shown explicitly as unavailable.

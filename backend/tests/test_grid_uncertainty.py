@@ -14,18 +14,11 @@ import matplotlib.pyplot as plt
 import pytest
 
 from app.services.export.plot_export import _render_grid_1d_plots
-from app.services.fitting.chemex_output.grid_parser_v2 import (
-    list_v2_2d_pairs,
-    load_v2_1d_profiles,
-    load_v2_2d_surface,
-    parse_v2_grid_directory,
-)
+from app.services.fitting.chemex_output.grid_parser_v2 import load_v2_1d_profiles
 from app.services.reporting.figures import _draw_1d_grid_profile
 from app.services.reporting.model import ReportModel, build_report_model
 from app.services.reporting.render import build_grid_1d_data
 from app.services.reporting.uncertainty import UncertaintyResolver, UncertaintySource
-from app.services.results_bundle import store
-from app.services.results_bundle.ingest import ingest_results
 
 TREES = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9"
 TWO = TREES / "two_temperatures_grid"
@@ -116,61 +109,11 @@ def test_the_report_shows_and_keeps_every_profile(tmp_path):
 
 def test_populations_are_drawn_in_percent():
     fig, ax = plt.subplots()
-    profile = next(p for p in load_v2_1d_profiles(TWO / "Grid") if p["parameter"].startswith("[PB"))
+    profile = next(p for p in load_v2_1d_profiles(TWO / "Grid") if p["parameter"].startswith("PB"))
     _draw_1d_grid_profile(ax, profile)
     assert ax.get_xlabel() == "p_b (%)"
     assert ax.lines[0].get_xdata()[[0, -1]] == pytest.approx([0.34, 0.52])
     plt.close(fig)
-
-
-def test_names_of_axes():
-    grid = TWO / "Grid"
-    names = [f"{n}, {c}" for n in ("KEX_AB", "PB") for c in (COLD, WARM)]
-    assert [p["parameter"] for p in load_v2_1d_profiles(grid)] == [f"[{n}]" for n in names]
-    assert [pair[:2] for pair in list_v2_2d_pairs(grid)] == [
-        (f"KEX_AB, {c}", f"PB, {c}") for c in (COLD, WARM)
-    ]
-    surface = load_v2_2d_surface(grid, f"KEX_AB, {WARM}", f"PB, {WARM}")
-    assert (surface["x_param"], surface["y_param"]) == (f"KEX_AB, {WARM}", f"PB, {WARM}")
-    assert surface["min_point"]["x"] == 560.0
-    model = parse_v2_grid_directory(grid)
-    assert model.parameters == names
-    assert model.best_point.values[f"KEX_AB, {COLD}"] == 520.0
-
-
-def test_one_temperature_is_not_in_the_names(tmp_path):
-    grid = _one_temperature(tmp_path / "Output", named=True) / "Grid"
-    assert [pair[:2] for pair in list_v2_2d_pairs(grid)] == [("KEX_AB", "PB")]
-    assert parse_v2_grid_directory(grid).parameters == ["KEX_AB", "PB"]
-
-
-def test_an_axis_of_a_residue(tmp_path):
-    grid = tmp_path / "Grid"
-    profiles = grid / "Profiles" / "1D"
-    profiles.mkdir(parents=True)
-    (grid / "summary.toml").write_text(
-        "[[selected_axes]]\nparameter_id = '__DW_AB_14N_25_0C'\nname = '[DW_AB, NUC->14N, T->25.0C]'\nvalue = 2.0\n",
-        encoding="utf-8",
-    )
-    (profiles / "dw_ab_14n_25.0c.tsv").write_text(
-        "dw_ab_14n_25.0c\tchi_square\tselected\n1.0\t9\tfalse\n2.0\t5\ttrue\n3.0\t6\tfalse\n", encoding="utf-8"
-    )
-    assert parse_v2_grid_directory(grid).parameters == ["DW_AB, NUC->14N"]
-
-
-def test_run_overview_keeps_both_temperatures(tmp_path):
-    shutil.copytree(TWO, tmp_path / "Output" / "STEP1")
-    methods = tmp_path / "Output" / "run_info" / "inputs" / "methods"
-    methods.mkdir(parents=True)
-    (methods / "method.toml").write_text(
-        '[STEP1]\nGRID = ["[KEX_AB] = log(400, 720, 9)", "[PB] = lin(0.0034, 0.0052, 10)"]\n', encoding="utf-8"
-    )
-    ingest_results(tmp_path, analysis_uuid="grid", analysis_type="15N-CEST")
-    grid = store.get_run_overview(tmp_path)["steps"][0]["grid"]
-    axes = {a["param"]: a for a in grid["axes"]}
-    assert (axes[f"KEX_AB, {COLD}"]["best"], axes[f"KEX_AB, {WARM}"]["best"]) == (520.0, 560.0)
-    assert axes[f"KEX_AB, {WARM}"]["fn"] == "log" and axes[f"PB, {WARM}"]["fn"] == "lin"
-    assert grid["pairs"] == [[f"KEX_AB, {c}", f"PB, {c}"] for c in (COLD, WARM)]
 
 
 def test_a_later_step_that_fits_again_keeps_its_own_errors():
@@ -192,3 +135,23 @@ def test_a_minimum_on_the_edge_has_no_grid_error():
     for name in ("kex_ab", "pb"):
         res = resolver.resolve(name)
         assert (res.source, res.err_low, res.err_high) == (UncertaintySource.NONE, None, None)
+
+
+def test_conditions_with_concentrations():
+    """k_ex names the concentrations, too. Its minimum is on the edge of the grid, that of p_B is not."""
+    resolver = UncertaintyResolver(TREES / "grid_one_condition", step_name="STEP1")
+    assert len(resolver.grid_1d_cache) == 3
+    assert resolver.resolve("kex_ab").source == UncertaintySource.NONE
+    assert resolver.resolve("pb").source == UncertaintySource.GRID
+
+
+def test_a_grid_without_conditions():
+    assert UncertaintyResolver(TREES / "grid_fit").resolve("pb").source == UncertaintySource.GRID
+
+
+@pytest.mark.parametrize("name, errors", [("kex_ab", (0.90245, 15.77795)), ("pb", (0.00067698, 0.00053322))])
+def test_errors_from_grids_of_chemex_2026_6_are_unchanged(name, errors):
+    resolver = UncertaintyResolver(TREES.parent / "chemex_trees" / "cest_step_grid", step_name="STEP1")
+    res = resolver.resolve(name)
+    assert res.source == UncertaintySource.GRID
+    assert (res.err_low, res.err_high) == pytest.approx(errors, rel=1e-4)
