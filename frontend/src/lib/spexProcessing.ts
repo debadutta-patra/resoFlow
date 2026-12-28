@@ -2,8 +2,8 @@
  * spex's own processing panel on top of resoFlow's jobs.
  *
  * The panel thinks it writes `nmrproc.com` and runs it. Here its "script" is only the values
- * of its form, kept in the page: Execute hands them to the page, which sends them to the same
- * route as resoFlow's form (`POST …/process`). The server has spex write the real script from
+ * of its form, kept in the page: Execute hands them to the page, which sends them to
+ * `POST …/process`. The server has spex write the real script from
  * them and runs it as a job. No script text leaves the browser, and text that did not come
  * from the form is refused.
  */
@@ -50,7 +50,7 @@ const toPanel = ({ x, y }: ProcessingForm): PanelForm =>
 function fromPanel(params: PanelForm): ProcessingForm {
   if (params.x.p0 === 'Auto') {
     throw new Error(
-      'X P0 "Auto" is not available here. Enter a number, or choose Phase automatically in the form.',
+      'X P0 "Auto" is not available here. Enter a number, or use Auto in the phasing row.',
     );
   }
   const other = params.z || params.a || params.xyPlane || params.extrap || params.resample;

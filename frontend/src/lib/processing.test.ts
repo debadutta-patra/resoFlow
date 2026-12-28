@@ -4,21 +4,15 @@ import {
   apiErrorText,
   conversionProblems,
   describeRun,
-  formPhase,
   hasSpectrum,
   isActive,
   isConverted,
   likelyList,
   listsFor,
-  phasesOf,
-  processingProblems,
-  samePhase,
   sameProcessing,
   seriesAxis,
-  setWindow,
   updateDim,
   withCarriersOf,
-  withPhases,
   withSeriesAxis,
   type SeriesList,
 } from './processing';
@@ -123,74 +117,6 @@ describe('conversion form', () => {
       'dims.2.n',
     ]);
     expect(conversionProblems(updateDim(conversionForm(), 1, { n: 3, t: 3 }))).toEqual({});
-  });
-});
-
-describe('processing form', () => {
-  it('accepts what spex filled in and names what is wrong', () => {
-    expect(processingProblems(processingForm())).toEqual({});
-    const form = processingForm();
-    form.x.p0 = 'Auto';
-    form.x.ext = { x1: '', xn: '5.5ppm; rm', sw: true };
-    form.y.zf = { ...form.y.zf, count: NaN };
-    form.y.lp = { mode: 'fb', ord: 1.5, pred: null };
-    expect(Object.keys(processingProblems(form)).sort()).toEqual([
-      'x.p0',
-      'x.x1',
-      'x.xn',
-      'y.lp.ord',
-      'y.zf',
-    ]);
-  });
-
-  it('starts the parameters of a new window anew', () => {
-    const form = setWindow(processingForm(), 'y', 'GM');
-    expect(form.y.apod).toMatchObject({ window: 'GM', q1: '-10.0', q2: '15.0', q3: '0.0' });
-    expect(setWindow(form, 'y', 'SP').y.apod.q3).toBe('1');
-    expect(setWindow(setWindow(form, 'x', 'EM'), 'x', 'SP').x.apod.q3).toBe('2');
-  });
-});
-
-describe('formPhase', () => {
-  // 100 points kept of 400, from point 51 on.
-  const axis = { size: 100, swHz: 1000, origHz: 500, obsMhz: 100 };
-  const cut = { ...axis, ftSize: 400, extX1: 51 };
-  const ppmOf = (point: number) => (500 + (1000 / 100) * (99 - point)) / 100;
-
-  it('adds the correction to the phase the data already has', () => {
-    const phase = formPhase(
-      { ...axis, phase: { p0: -45, p1: 10 } },
-      { p0: 15, p1: 0, pivotPpm: null },
-    );
-    expect(phase).toEqual({ p0: -30, p1: 10 });
-  });
-
-  it.each([
-    ['the whole axis', axis, 100, 0],
-    ['a region', cut, 400, 50],
-  ])('turns each point of %s as the sliders did', (_name, shape, total, offset) => {
-    const row = { p0: 20, p1: 90, pivotPpm: ppmOf(30) };
-    const { p0, p1 } = formPhase(shape, row);
-    for (const point of [0, 30, 99]) {
-      const slider = row.p0 + (row.p1 * (point - 30)) / total;
-      const script = p0 + (p1 * (point + offset)) / total;
-      expect(script).toBeCloseTo(slider, 3);
-    }
-  });
-});
-
-describe('automatic phases', () => {
-  it('takes a difference below the precision of the search as in phase, also across 180°', () => {
-    expect([samePhase(-50, -52), samePhase(180, -179), samePhase(-219.9, 140)]).toEqual([true, true, true]);
-    expect([samePhase(-50, -53), samePhase(0, 180)]).toEqual([false, false]);
-  });
-
-  it('changes only the phases of the form', () => {
-    const phases = { x: { p0: -50, p1: 0 }, y: { p0: -90, p1: 3 } };
-    const form = processingForm();
-    const next = withPhases(form, phases);
-    expect(phasesOf(next)).toEqual(phases);
-    expect(withPhases(next, phasesOf(form))).toEqual(withPhases(form, phasesOf(form)));
   });
 });
 

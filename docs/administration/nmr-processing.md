@@ -50,7 +50,7 @@ If you publish spectra processed this way, cite NMRPipe: F. Delaglio, S. Grzesie
 
 Users fill in a form; they can read the scripts but not edit them. resoFlow accepts only the listed fields, spex checks the values and writes the scripts, and the worker runs the stored text. Scripts sent by a client are refused.
 
-**Process in spex** shows spex's own processing form instead of resoFlow's. It sends the same values to the same route, so the same rules apply. Its script editor and everything else that runs or writes files is left out, and the server offers no route for it.
+The processing form is spex's own. It sends only its values, and its script editor and everything else that runs or writes files is left out; the server offers no route for it.
 
 The values of a processed run can be applied to other experiments. They pass the same checks again for each one.
 
