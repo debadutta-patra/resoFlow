@@ -9,6 +9,7 @@ import {
   resolveColorRange,
   resolveColorSpec,
   resolveMagnitudeRange,
+  tubeWidth,
   resolvePalette,
   resolveTransform,
   residuesAboveThreshold,
@@ -458,5 +459,31 @@ describe('residuesAboveThreshold', () => {
   it('highlights nothing without a threshold, and never a residue without a value', () => {
     expect(residuesAboveThreshold(residues, null, true)).toEqual([]);
     expect(residuesAboveThreshold(residues, -1, true).some(r => r.status !== 'ok')).toBe(false);
+  });
+});
+
+describe('tubeWidth', () => {
+  const widest = tubeWidth(1, 0, 'thin_grey');
+
+  it('draws residues without data as a thin trace by default', () => {
+    expect(tubeWidth(null, 0, 'thin_grey')).toBeLessThan(tubeWidth(0, 0, 'thin_grey') / 5);
+  });
+
+  it('draws nothing thinner than the minimum, with or without data', () => {
+    expect(tubeWidth(null, 0.5, 'thin_grey')).toBeCloseTo(widest / 2);
+    expect(tubeWidth(0, 0.5, 'thin_grey')).toBeCloseTo(widest / 2);
+  });
+
+  it('still separates low from high values and keeps the thickest part', () => {
+    expect(tubeWidth(0.2, 0.5, 'thin_grey')).toBeGreaterThan(tubeWidth(0.1, 0.5, 'thin_grey'));
+    expect(tubeWidth(1, 0.5, 'thin_grey')).toBeCloseTo(widest);
+  });
+
+  it('does not make data thinner for a small minimum', () => {
+    expect(tubeWidth(0, 0.05, 'thin_grey')).toBe(tubeWidth(0, 0, 'thin_grey'));
+  });
+
+  it('keeps hidden residues hidden', () => {
+    expect(tubeWidth(null, 0.5, 'hidden')).toBe(tubeWidth(null, 0, 'hidden'));
   });
 });

@@ -23,6 +23,7 @@ import {
   normalizeMagnitude,
   resolveColorSpec,
   resolveMagnitudeRange,
+  tubeWidth,
   type ColorSpec,
   type MappedResidue,
   type ViewerSettings,
@@ -105,12 +106,6 @@ function baseRepresentationProps(base: string) {
       return { type: 'putty', typeParams: { sizeFactor: 0.45, visuals: 'polymer-tube' } };
   }
 }
-
-/** No-data residues stay visible as a thin trace, never as a competing tube. */
-const NO_DATA_SIZE = 0.08;
-/** Data residues are always clearly wider than the trace, even at the low end. */
-const DATA_SIZE_MIN = 0.55;
-const DATA_SIZE_SPAN = 1.65;
 
 /** Mol* expression: atoms of one model only (0-based, file order). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -224,6 +219,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const pluginRef = useRef<PluginContext | null>(null);
   const loadedUrlRef = useRef<string | null>(null);
+  const rebuildQueueRef = useRef<{ running: Promise<void> | null; next: PluginContext | null }>({
+    running: null,
+    next: null,
+  });
   const latestRef = useRef({ mappedResidues, settings, viewSpec, onResidueHover, onResidueClick });
   const lastReprRef = useRef<{ components: unknown[] } | null>(null);
   // Serialised pose last applied, so a spec change does not fight the user.
@@ -558,7 +557,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
         await plugin.builders.structure.hierarchy.applyPreset(trajectory, 'default');
         if (cancelled) return;
 
-        await rebuildRepresentation(plugin);
+        await requestRebuild(plugin);
         if (cancelled) return;
 
         // Restore the saved pose if there is one; otherwise frame the scene
@@ -610,7 +609,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
   useEffect(() => {
     const plugin = pluginRef.current;
     if (!ready || !plugin || !loadedUrlRef.current) return;
-    void rebuildRepresentation(plugin);
+    void requestRebuild(plugin);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     ready,
@@ -629,6 +628,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     // representation changes rebuild the geometry, not just its colours
     viewSpec.representation.base,
     viewSpec.representation.data_mode,
+    viewSpec.representation.min_width,
     viewSpec.representation.show_sidechains,
     viewSpec.representation.probe_spheres,
     viewSpec.structure.model,
@@ -735,6 +735,32 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     mappedResidues,
   ]);
 
+  /**
+   * Rebuild now, or once more after the rebuild in progress. A slider asks many
+   * times a second, and two rebuilds at once would each draw the model.
+   */
+  const requestRebuild = (plugin: PluginContext): Promise<void> => {
+    const queue = rebuildQueueRef.current;
+    queue.next = plugin;
+    queue.running ??= (async () => {
+      try {
+        while (queue.next) {
+          const target = queue.next;
+          queue.next = null;
+          try {
+            await rebuildRepresentation(target);
+          } catch (err) {
+            // A newer request replaces the one that failed.
+            if (!queue.next) throw err;
+          }
+        }
+      } finally {
+        queue.running = null;
+      }
+    })();
+    return queue.running;
+  };
+
   /** Register the metric-driven themes and swap the polymer representation to putty. */
   const rebuildRepresentation = async (plugin: PluginContext) => {
     const {
@@ -803,13 +829,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
           const residue = residueIndex.get(key);
           if (residue?.status === 'ok' && residue.value !== null) {
             const t = normalizedFor(residue, currentSettings, widthRange);
-            // Every data residue is at least ~7x wider than the no-data trace,
-            // so mapped residues read immediately even at the bottom of the
-            // value range; the span still separates low from high values.
-            return DATA_SIZE_MIN + t * DATA_SIZE_SPAN;
+            return tubeWidth(t, representationSpec.min_width, currentSettings.no_data_style);
           }
         }
-        return currentSettings.no_data_style === 'hidden' ? 0.02 : NO_DATA_SIZE;
+        return tubeWidth(null, representationSpec.min_width, currentSettings.no_data_style);
       },
       props: {},
       description: 'Scales putty tube width by the selected NMR metric.',

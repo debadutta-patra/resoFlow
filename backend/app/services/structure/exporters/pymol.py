@@ -14,7 +14,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from .base import ScriptExporter
 from .camera import pymol_set_view_command
-from .model import MAX_WIDTH, TRACE_WIDTH, ResolvedExport, ResolvedResidue
+from .model import MAX_WIDTH, ResolvedExport, ResolvedResidue
 
 _TEMPLATE_DIR = Path(__file__).parent / "templates"
 
@@ -104,7 +104,7 @@ class PyMOLExporter(ScriptExporter):
             "width_encodes_metric": resolved.width_encodes_metric,
             "putty_radius": _PUTTY_RADIUS,
             "max_width": MAX_WIDTH,
-            "no_value_width": f"{TRACE_WIDTH:.3f}",
+            "no_value_width": f"{resolved.no_value_width:.3f}",
             "hide_no_value": resolved.spec.color.no_data_style == "hidden",
             "camera": (
                 pymol_set_view_command(resolved.camera) if resolved.camera else None

@@ -56,6 +56,17 @@ describe('normalizeViewSpec', () => {
     expect(spec.scene.background).toBe('theme');
   });
 
+  it('keeps the minimum thickness within 0 and 1', () => {
+    const minWidth = (value: unknown) =>
+      normalizeViewSpec({ representation: { min_width: value } }).representation.min_width;
+
+    expect(minWidth(0.35)).toBe(0.35);
+    expect(minWidth(7)).toBe(1);
+    expect(minWidth(-1)).toBe(0);
+    expect(minWidth('thick')).toBe(0);
+    expect(minWidth(undefined)).toBe(0);
+  });
+
   it('keeps a valid camera and repairs a malformed one', () => {
     const good = normalizeViewSpec({
       scene: { camera: { position: [1, 2, 3], target: [0, 0, 0], up: [0, 1, 0], fov: 30 } },

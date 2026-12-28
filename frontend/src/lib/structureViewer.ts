@@ -566,6 +566,34 @@ export function normalizeMagnitude(
   return Math.max(0, Math.min(1, (magnitude - range.min) / (range.max - range.min)));
 }
 
+/** No-data residues stay visible as a thin trace, never as a competing tube. */
+const NO_DATA_WIDTH = 0.08;
+/** Data residues are clearly wider than the trace, even at the low end. */
+const DATA_WIDTH_MIN = 0.55;
+const DATA_WIDTH_MAX = 2.2;
+/** A hidden residue is drawn as thin as Mol* allows, whatever the minimum. */
+const HIDDEN_WIDTH = 0.02;
+
+/**
+ * Tube width of a residue, before the size factor of the representation.
+ *
+ * `t` is its normalised |value|, or null without one. `minWidth` is the thinnest
+ * width allowed, as a fraction of the thickest: the values are spread over what
+ * is left above it instead of being cut off, so low ones can still be told apart.
+ */
+export function tubeWidth(
+  t: number | null,
+  minWidth: number,
+  noDataStyle: ViewerSettings['no_data_style']
+): number {
+  const floor = minWidth * DATA_WIDTH_MAX;
+  if (t === null) {
+    return noDataStyle === 'hidden' ? HIDDEN_WIDTH : Math.max(NO_DATA_WIDTH, floor);
+  }
+  const low = Math.max(DATA_WIDTH_MIN, floor);
+  return low + t * (DATA_WIDTH_MAX - low);
+}
+
 /**
  * Get color for a normalized value using a palette
  * Returns CSS color string

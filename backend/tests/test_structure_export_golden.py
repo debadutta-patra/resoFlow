@@ -417,6 +417,27 @@ def test_pymol_selector_escapes_negative_numbers_and_blank_chains():
     assert _selector(residue) == r"structure and chain '' and resi \\-5"
 
 
+# --- Minimum thickness --------------------------------------------------------
+
+def test_minimum_thickness_reaches_residues_with_and_without_a_value():
+    values = {1: -6.0, 2: 3.0, 3: 0.0, 4: None}
+    options = {"representation": {"min_width": 0.5}}
+
+    script = _pml(values, **options)
+    assert _widths(script) == {1: 1.5, 2: 1.125, 3: 0.75}
+    assert 'cmd.alter("structure", "b=0.750")' in script
+    files = _cxc(values, **options)
+    assert _attribute(files, "dw_ab_width.defattr") == {1: 1.5, 2: 1.125, 3: 0.75}
+    assert "0.2:0.2 1.5:1.5 noValueRadius 0.75" in files["view.cxc"]
+
+
+def test_minimum_thickness_leaves_hidden_residues_alone():
+    options = {"representation": {"min_width": 0.5}, "color": {"no_data_style": "hidden"}}
+
+    assert 'cmd.hide("cartoon", "polymer and q=0")' in _pml({1: 1.0, 2: None}, **options)
+    assert "noValueRadius" not in _cxc({1: 1.0, 2: None}, **options)["view.cxc"]
+
+
 # --- Smoke runs against the real programs (skipped when not installed) --------
 
 def _structure_file(tmp_path: Path) -> Path:

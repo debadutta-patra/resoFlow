@@ -34,6 +34,9 @@ ATTRIBUTE_NAME = "resoFlow_metric"
 COLOR_ATTRIBUTE_NAME = "resoFlow_color"
 WIDTH_ATTRIBUTE_NAME = "resoFlow_width"
 
+#: ChimeraX's own ``noValueRadius``, used when the script does not set one.
+_NO_VALUE_RADIUS = 0.1
+
 
 def _colormap_argument(resolved: ResolvedExport) -> str:
     """Colon-separated ``position,#rrggbb`` stops, the form ChimeraX parses.
@@ -135,10 +138,18 @@ class ChimeraXExporter(ScriptExporter):
         # attribute already is the width, so they map it to itself: `min` and
         # `max` would stretch it to the data instead.
         if resolved.width_encodes_metric:
-            commands.append(
+            worm = (
                 f"cartoon byattribute r:{WIDTH_ATTRIBUTE_NAME} "
                 f"{MIN_WIDTH}:{MIN_WIDTH} {MAX_WIDTH}:{MAX_WIDTH}"
             )
+            # Residues without a value have a radius of their own, which the
+            # way points do not reach.
+            if (
+                resolved.width_floor > _NO_VALUE_RADIUS
+                and resolved.spec.color.no_data_style == "thin_grey"
+            ):
+                worm += f" noValueRadius {round(resolved.width_floor, 3)}"
+            commands.append(worm)
         else:
             commands.append("cartoon")
         # A key/legend for the attribute colours, so the figure is readable

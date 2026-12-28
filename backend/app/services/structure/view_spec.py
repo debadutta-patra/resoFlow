@@ -83,6 +83,9 @@ class RepresentationSpec(BaseModel):
     model_config = ConfigDict(extra="ignore")
     base: Literal["cartoon", "putty", "ribbon", "surface"] = "putty"
     data_mode: Literal["color_only", "width_and_color"] = "width_and_color"
+    #: Thinnest part drawn, as a fraction of the thickest one. Covers residues
+    #: without a value too. 0 keeps the built-in thin trace.
+    min_width: float = Field(default=0.0, ge=0.0, le=1.0)
     probe_spheres: bool = False
     sphere_scale: float = 1.0
     show_sidechains: bool = False
