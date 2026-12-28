@@ -32,12 +32,18 @@ cmd.color("grey70", "structure")
 # ---- Reset the value columns ----------------------------------------------
 cmd.alter("structure", "b=0.0")
 cmd.alter("structure", "q=0.0")
+cmd.alter("structure", "partial_charge=0.0")
 
 # ---- Metric values ---------------------------------------------------------
+# The colour follows the magnitude, which goes into B. The metric
+# itself keeps its sign in partial_charge.
+cmd.alter("structure and chain A and resi 14", "partial_charge=6.523000")
 cmd.alter("structure and chain A and resi 14", "b=6.523000")
 cmd.alter("structure and chain A and resi 14", "q=1.0")
-cmd.alter("structure and chain A and resi 23", "b=-4.232000")
+cmd.alter("structure and chain A and resi 23", "partial_charge=-4.232000")
+cmd.alter("structure and chain A and resi 23", "b=4.232000")
 cmd.alter("structure and chain A and resi 23", "q=1.0")
+cmd.alter("structure and chain A and resi 150A", "partial_charge=1.500000")
 cmd.alter("structure and chain A and resi 150A", "b=1.500000")
 cmd.alter("structure and chain A and resi 150A", "q=1.0")
 # Fitted but no value (Q stays 0 so these read as "no value", not as data):
@@ -52,16 +58,14 @@ cmd.set_color("rw_viridis_1", [0.231, 0.322, 0.545])
 cmd.set_color("rw_viridis_2", [0.129, 0.569, 0.549])
 cmd.set_color("rw_viridis_3", [0.369, 0.788, 0.384])
 cmd.set_color("rw_viridis_4", [0.992, 0.906, 0.145])
-cmd.spectrum("b", "rw_viridis_0 rw_viridis_1 rw_viridis_2 rw_viridis_3 rw_viridis_4", "polymer and q>0", minimum=1.500, maximum=6.523)
+cmd.spectrum("b", "rw_viridis_0 rw_viridis_1 rw_viridis_2 rw_viridis_3 rw_viridis_4", "polymer and q>0", minimum=1.500000, maximum=6.523000)
 
 # ---- Residues without a value ---------------------------------------------
 cmd.set_color("rw_no_data", [0.733, 0.733, 0.733])
 cmd.color("rw_no_data", "polymer and q=0")
 
 # ---- Tube width ------------------------------------------------------------
-# The colours are set, so B is free to carry the width. The metric moves to
-# partial_charge first.
-cmd.alter("structure", "partial_charge=b")
+# The colours are set, so B is free to carry the width.
 cmd.alter("structure", "b=0.125")
 cmd.alter("structure and chain A and resi 14", "b=1.500")
 cmd.alter("structure and chain A and resi 23", "b=0.907")

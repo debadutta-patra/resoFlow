@@ -48,7 +48,10 @@ description: |
 | ChimeraX | Atom specs have no insertion-code slot | Drop icodes, list them in a comment |
 | ChimeraX | `palette "<name>"` for an unknown name tries to fetch from **colourlovers.com** | Emit an explicit colormap: `0.000,#374eb8:0.500,#ffffff:1.000,#df3b3b` |
 | ChimeraX | `color byattribute` takes `range min,max` (not `minColorValue`/`maxColorValue`) and has no `midColorValue` in older builds | Use `range`; the symmetric range already centres zero |
-| ChimeraX | `worm` is an alias for `cartoon byattribute`; passing `byattribute` again duplicates it | Emit `cartoon byattribute r:<attr> min:0.2 max:1.5` |
+| ChimeraX | `worm` is an alias for `cartoon byattribute`; passing `byattribute` again duplicates it | Emit `cartoon byattribute r:<attr> …` |
+| ChimeraX | `min:`/`max:` way points stretch the attribute to the data, so a signed metric is thinnest at its most negative value | Write the literal width as `resoFlow_width` and map it to itself: `0.2:0.2 1.5:1.5` (from the docs and source, not run) |
+| ChimeraX | The `.defattr` reader keeps one set of control lines per file, so several `attribute:` sections all get the last name (from the source, not run) | One file per attribute |
+| Both | The colour range of an \|abs\| or log view is over \|value\| or its log10 | Write `ResolvedExport.color_value`, never the raw value, and keep the signed metric in `partial_charge` / `resoFlow_metric` |
 
 ---
 

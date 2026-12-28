@@ -48,6 +48,9 @@
 ### Fixed
 
 - Structure viewer: the PyMOL script drew every residue in the same grey and at the same width. It now shows the colours of the view, and a tube as wide as the magnitude of the value. Views that show the metric by colour only keep a uniform width.
+- Structure viewer: with **|abs|**, the PyMOL and ChimeraX scripts drew negative values in the lowest colour. They now use the magnitude and keep the signed metric as well. The ChimeraX tube width follows the magnitude too; the most negative value was the thinnest.
+- Structure viewer: on a logarithmic scale, the 3D view, the chart, the table, the sequence track and the scripts compared the plain value with a logarithmic range, so most residues got the highest colour. They now use the logarithm.
+- Structure viewer: the scripts round the colour range to six decimals instead of three, which shifted the colours of metrics with small values such as J(0.87ω_H).
 - The installer did not notice a missing ChemEx image, so every fit failed later. It now builds it like the others.
 - Analyses that were created in 2026.12.0 but never run looked as if they were waiting, and opening the dashboard marked them as failed. The update sets them to *Not Started*, also when an old project folder is imported.
 - `--podman` with an archive and `--use-bundled-podman` stopped with an error, because a message ended up in the path of the program.

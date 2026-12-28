@@ -80,6 +80,7 @@ class PyMOLExporter(ScriptExporter):
                     "nmr_key": r.nmr_key,
                     "selector": _selector(r),
                     "value": self._fmt(r.value),
+                    "color_value": self._fmt(resolved.color_value(r.value)),
                     "width": f"{resolved.width_for(r.value):.3f}",
                 }
                 for r in resolved.data_residues
@@ -96,8 +97,10 @@ class PyMOLExporter(ScriptExporter):
             ],
             "stops": stops,
             "colour_list": colour_list,
-            "range_min": f"{resolved.color_range.min:.3f}",
-            "range_max": f"{resolved.color_range.max:.3f}",
+            "color_folded": resolved.color_folded,
+            "color_scale_label": resolved.color_scale_label,
+            "range_min": self._fmt(resolved.color_limits[0]),
+            "range_max": self._fmt(resolved.color_limits[1]),
             "width_encodes_metric": resolved.width_encodes_metric,
             "putty_radius": _PUTTY_RADIUS,
             "max_width": MAX_WIDTH,

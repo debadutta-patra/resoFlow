@@ -30,8 +30,9 @@ view.pml
     PyMOL script. Run it from this directory:  pymol view.pml
     (Its header says which atom properties hold the value and the width.)
 
-view.cxc + {defattr_name}
-    ChimeraX script and its attribute file. Run:  chimerax view.cxc
+view.cxc + {defattr_names}
+    ChimeraX script and its attribute files. Run:  chimerax view.cxc
+    (Its header says what each attribute holds.)
 
 {metric_key}.csv
     The residue mapping: one row per probe with value, error, status, and both
@@ -79,7 +80,7 @@ class BundleExporter(ScriptExporter):
         files["README.txt"] = README.format(
             structure_name=resolved.structure_filename.split("/")[-1],
             bfactor_name=bfactor_files[0] if bfactor_files else "(not included)",
-            defattr_name=f"{resolved.metric_key}.defattr",
+            defattr_names=", ".join(name for name in files if name.endswith(".defattr")),
             metric_key=resolved.metric_key,
             provenance=resolved.provenance,
         ).encode("utf-8")

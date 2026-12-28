@@ -15,7 +15,7 @@ from typing import List, Optional, Tuple
 
 from ..view_spec import ViewSpec
 from .camera import CameraPose
-from .colors import ColorRange, normalize_magnitude
+from .colors import ColorRange, normalize_magnitude, scale_value
 from .palettes import Palette, get_palette, stops_for
 
 #: Tube width at the smallest and largest |value|, as a multiple of the radius.
@@ -119,6 +119,34 @@ class ResolvedExport:
         return self.palette.diverging
 
     @property
+    def color_folded(self) -> bool:
+        """The colour needs a number of its own: |value| or its log.
+
+        False for a magnitude scale without negative values, such as a rate.
+        """
+        return any(self.color_value(r.value) != r.value for r in self.data_residues)
+
+    def color_value(self, value: float) -> float:
+        """The number to colour a residue by, in the units of the colour range."""
+        return scale_value(value, self.color_range)
+
+    @property
+    def color_limits(self) -> Tuple[float, float]:
+        """The ends of the colour range, as the scripts need them.
+
+        When every residue has the same |value| the range has no width. The view
+        draws them in the middle colour, so the value goes to the middle here.
+        """
+        low, high = self.color_range.min, self.color_range.max
+        return (low, high) if high > low else (low - 0.5, low + 0.5)
+
+    @property
+    def color_scale_label(self) -> str:
+        if self.color_range.log:
+            return "log10 of the magnitude"
+        return "signed" if self.signed else "magnitude"
+
+    @property
     def width_encodes_metric(self) -> bool:
         """False for a colour-only view, and for a surface, which has no width."""
         representation = self.spec.representation
@@ -151,7 +179,7 @@ class ResolvedExport:
             f"Structure: {self.structure_filename}\n"
             f"Numbering: {self.numbering}\n"
             f"Colour range: {self.color_range.min:.3f} .. {self.color_range.max:.3f}"
-            f" ({'signed' if self.signed else 'magnitude'})\n"
+            f" ({self.color_scale_label})\n"
             f"Palette: {self.palette.key}{' (reversed)' if self.reverse else ''}\n"
             f"resoFlow version: {self.resoflow_version}\n"
             f"Script format: {SCRIPT_FORMAT_VERSION}\n"
