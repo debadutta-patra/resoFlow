@@ -158,7 +158,7 @@ describe('resolveColorRange', () => {
       manual_min: null,
       manual_max: null,
     });
-    expect(signed).toEqual({ min: -1, max: 1, diverging: true, useAbs: false });
+    expect(signed).toEqual({ min: -1, max: 1, diverging: true, useAbs: false, log: false });
 
     const abs = resolveColorRange([], {
       scale: 'linear',
@@ -167,7 +167,7 @@ describe('resolveColorRange', () => {
       manual_min: null,
       manual_max: null,
     });
-    expect(abs).toEqual({ min: 0, max: 1, diverging: false, useAbs: true });
+    expect(abs).toEqual({ min: 0, max: 1, diverging: false, useAbs: true, log: false });
   });
 });
 
@@ -390,11 +390,24 @@ describe('magnitude helpers', () => {
 
 describe('normalizeValue', () => {
   it('clamps signed values into the resolved range', () => {
-    const range = { min: -4, max: 4, diverging: true, useAbs: false };
+    const range = { min: -4, max: 4, diverging: true, useAbs: false, log: false };
     expect(normalizeValue(-4, range)).toBe(0);
     expect(normalizeValue(4, range)).toBe(1);
     expect(normalizeValue(0, range)).toBeCloseTo(0.5, 6);
     expect(normalizeValue(-9, range)).toBe(0);
+  });
+
+  it('places values by the log of their magnitude on a log scale', () => {
+    // The range is in log10 units, so the value has to be too: comparing the
+    // raw value drew everything above the first decade in the last colour.
+    const spec = resolveColorSpec(
+      withValues([1, -10, 100]),
+      settings({ scale: 'log', transform: 'signed' })
+    );
+    expect(spec.normalized(1)).toBeCloseTo(0, 6);
+    expect(spec.normalized(-10)).toBeCloseTo(0.5, 6);
+    expect(spec.normalized(100)).toBeCloseTo(1, 6);
+    expect(spec.normalized(0)).toBe(0);
   });
 });
 

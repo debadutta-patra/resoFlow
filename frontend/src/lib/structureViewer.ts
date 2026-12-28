@@ -335,6 +335,8 @@ export interface RangeSpec {
   diverging: boolean;
   /** Values are folded to |value| before normalising (magnitude metrics, log scale). */
   useAbs: boolean;
+  /** `min` and `max` are log10 of the magnitude. */
+  log: boolean;
 }
 
 export interface RangeOptions {
@@ -387,8 +389,8 @@ export function resolveColorRange(
   const signed = options.transform === 'signed' && !logScale;
 
   const fallback: RangeSpec = signed
-    ? { min: -1, max: 1, diverging: true, useAbs: false }
-    : { min: 0, max: 1, diverging: false, useAbs: true };
+    ? { min: -1, max: 1, diverging: true, useAbs: false, log: false }
+    : { min: 0, max: 1, diverging: false, useAbs: true, log: logScale };
 
   const auto = ((): RangeSpec => {
     if (values.length === 0) return fallback;
@@ -401,12 +403,13 @@ export function resolveColorRange(
         max: Math.max(...logs),
         diverging: false,
         useAbs: true,
+        log: true,
       };
     }
 
     if (signed) {
       const magnitude = Math.max(...values.map(v => Math.abs(v))) || 1;
-      return { min: -magnitude, max: magnitude, diverging: true, useAbs: false };
+      return { min: -magnitude, max: magnitude, diverging: true, useAbs: false, log: false };
     }
 
     const magnitudes = values.map(v => Math.abs(v));
@@ -415,6 +418,7 @@ export function resolveColorRange(
       max: Math.max(...magnitudes),
       diverging: false,
       useAbs: true,
+      log: false,
     };
   })();
 
@@ -441,14 +445,26 @@ export function resolveColorRange(
     hi = magnitude;
   }
   if (!(hi > lo)) hi = lo + 1;
-  return { min: lo, max: hi, diverging: signed && lo < 0 && hi > 0, useAbs: !signed };
+  return {
+    min: lo,
+    max: hi,
+    diverging: signed && lo < 0 && hi > 0,
+    useAbs: !signed,
+    log: logScale,
+  };
+}
+
+/** The value in the units of the range: signed, |value| or log10|value|. */
+function scaleValue(value: number, spec: RangeSpec): number {
+  if (spec.log) return log10(value);
+  return spec.useAbs ? Math.abs(value) : value;
 }
 
 /** Map a value into [0, 1] using an already-resolved range. */
 export function normalizeValue(value: number, spec: RangeSpec): number {
   if (!Number.isFinite(value)) return 0.5;
   if (spec.max <= spec.min) return 0.5;
-  const v = spec.useAbs ? Math.abs(value) : value;
+  const v = scaleValue(value, spec);
   return Math.max(0, Math.min(1, (v - spec.min) / (spec.max - spec.min)));
 }
 
