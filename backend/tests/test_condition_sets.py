@@ -9,6 +9,7 @@ import csv
 import io
 import re
 import shutil
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -41,7 +42,10 @@ from app.services.reporting.render import build_index_data, build_summary_data, 
 from app.services.reporting.uncertainty import UncertaintyResolver, UncertaintySource
 from app.services.results_bundle.ingest import ingest_results
 
-TWO = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "two_temperatures"
+FIXTURE = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "two_temperatures"
+# A copy, since reading the samples stores them in a faster format beside them
+_COPY = tempfile.TemporaryDirectory()
+TWO = Path(shutil.copytree(FIXTURE, Path(_COPY.name) / "Output"))
 COLD, WARM = "T->25.0C", "T->35.0C"
 
 
@@ -49,7 +53,7 @@ COLD, WARM = "T->25.0C", "T->35.0C"
 def one(tmp_path_factory) -> Path:
     """The same fit with the values and samples at 25 C only."""
     run = tmp_path_factory.mktemp("one") / "Output"
-    shutil.copytree(TWO, run)
+    shutil.copytree(FIXTURE, run)
     for path in (run / "Parameters").glob("*.toml"):
         sections = re.split(r"(?m)^(?=\[)", path.read_text(encoding="utf-8"))
         kept = (
