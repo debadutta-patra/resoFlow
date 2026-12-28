@@ -140,6 +140,8 @@
 - With two or more extra directories, host paths under them were not translated to container paths.
 - On macOS, Redis ran without the password its clients were given.
 - A peak fit that took longer than three minutes was shown as failed while it was still running. It is now failed only after ten minutes without progress, and only if the worker has no task left for it.
+- Grid searches of fits with a sample temperature, concentrations or D₂O: the *Methods* page did not recognise the grid axes, so it gave no warning when the minimum was at the edge of the range and showed log axes as linear. Axes now have the name of the parameter and its conditions, and each temperature or concentration has its own axis, surface and warning.
+- Starting values that apply to one field, temperature or concentration were written to `parameters.toml` without quotes, and ChemEx refused the file.
 
 ## 2026.12.0 — 2026-12-11
 

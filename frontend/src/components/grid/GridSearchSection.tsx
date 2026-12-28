@@ -13,6 +13,7 @@ import {
 import api from '../../services/api';
 import Plot from '../Plot';
 import { useTheme } from '../../context/ThemeContext';
+import { parseAxisName } from '../../lib/gridAxis';
 
 interface GridGroupInfo {
   raw_key: string;
@@ -26,6 +27,8 @@ interface GridMeta {
   step_name: string;
   has_grid: boolean;
   parameters: string[];
+  /** The pairs with a 2D surface; null when any two parameters have one (ChemEx before 2026.9). */
+  pairs?: [string, string][] | null;
   specs: Record<string, any>;
   groups: GridGroupInfo[];
   has_1d_pdf: boolean;
@@ -79,15 +82,24 @@ interface GridSearchSectionProps {
   onApplyStartingParameters?: (params: Record<string, number>) => void;
 }
 
+/** "DW_AB, NUC->14N, T->25.0C" → "DW_AB (14N, T->25.0C)" */
 const formatParamDisplayName = (p: string) => {
-  if (!p) return '';
-  if (p.includes('NUC->')) {
-    const [base, nuc] = p.split('NUC->');
-    const cleanBase = base.replace(/[\[\],]/g, '').trim();
-    const cleanNuc = nuc.replace(/[\[\]]/g, '').trim();
-    return `${cleanBase} (${cleanNuc})`;
-  }
-  return p.replace(/[\[\]]/g, '').trim();
+  const { param, residue, conditions } = parseAxisName(p || '');
+  const details = [residue, conditions].filter(Boolean).join(', ');
+  return details ? `${param} (${details})` : param;
+};
+
+/** Parameters that have a 2D surface with `x`. */
+const partnersOf = (x: string, params: string[], pairs?: [string, string][] | null) =>
+  params.filter(p => p !== x && (!pairs || pairs.some(([a, b]) => (a === x && b === p) || (a === p && b === x))));
+
+/** KEX_AB × PB if the grid has them (at the same conditions), else the first two that have a surface. */
+const choosePair = (params: string[], pairs?: [string, string][] | null, keepX = '', keepY = ''): [string, string] => {
+  const hasPartner = params.filter(p => partnersOf(p, params, pairs).length > 0);
+  const named = (list: string[], param: string) => list.find(p => parseAxisName(p).param === param);
+  const x = hasPartner.includes(keepX) ? keepX : named(hasPartner, 'KEX_AB') ?? hasPartner[0] ?? params[0] ?? '';
+  const partners = partnersOf(x, params, pairs);
+  return [x, partners.includes(keepY) ? keepY : named(partners, 'PB') ?? partners[0] ?? ''];
 };
 
 export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
@@ -179,26 +191,11 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
 
   // Keep xParam and yParam valid when availableParams change
   useEffect(() => {
-    if (availableParams.length >= 2) {
-      const defaultX = availableParams.includes('KEX_AB') ? 'KEX_AB' : availableParams[0];
-      const defaultY = availableParams.includes('PB') && defaultX !== 'PB'
-        ? 'PB'
-        : (availableParams.find(p => p !== defaultX) || availableParams[1]);
-
-      if (!xParam || !availableParams.includes(xParam)) {
-        setXParam(defaultX);
-      }
-      if (!yParam || !availableParams.includes(yParam) || yParam === (xParam || defaultX)) {
-        const nextY = (xParam && availableParams.includes('PB') && xParam !== 'PB')
-          ? 'PB'
-          : (availableParams.find(p => p !== (xParam || defaultX)) || defaultY);
-        setYParam(nextY);
-      }
-    } else if (availableParams.length === 1) {
-      setXParam(availableParams[0]);
-      setYParam('');
-    }
-  }, [availableParams, xParam, yParam]);
+    if (availableParams.length === 0) return;
+    const [x, y] = choosePair(availableParams, meta?.pairs, xParam, yParam);
+    setXParam(x);
+    setYParam(y);
+  }, [availableParams, meta?.pairs, xParam, yParam]);
 
   // 1. Fetch Step Grid Meta
   useEffect(() => {
@@ -211,16 +208,9 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
         if (!isMounted) return;
         const data: GridMeta = res.data;
         setMeta(data);
-        if (data.parameters && data.parameters.length >= 2) {
-          const initX = data.parameters.includes('KEX_AB') ? 'KEX_AB' : data.parameters[0];
-          const initY = data.parameters.includes('PB') && initX !== 'PB'
-            ? 'PB'
-            : (data.parameters.find(p => p !== initX) || data.parameters[1]);
-          setXParam(initX);
-          setYParam(initY);
-        } else if (data.parameters && data.parameters.length === 1) {
-          setXParam(data.parameters[0]);
-        }
+        const [x, y] = choosePair(data.parameters ?? [], data.pairs);
+        setXParam(x);
+        setYParam(y);
       })
       .catch((err) => {
         if (!isMounted) return;
@@ -525,7 +515,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
               )}
 
               {/* 2D Parameter Pair Selection (if >= 2 params) */}
-              {availableParams.length >= 2 && (
+              {yParam && (
                 <div className="flex items-center gap-2 border-l border-slate-200 dark:border-slate-700 pl-3">
                   <div className="flex items-center gap-1">
                     <span className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase">X:</span>
@@ -546,7 +536,7 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                       onChange={(e) => setYParam(e.target.value)}
                       className="text-xs font-semibold bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-200 px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600 cursor-pointer"
                     >
-                      {availableParams.map(p => (
+                      {partnersOf(xParam, availableParams, meta.pairs).map(p => (
                         <option key={p} value={p}>{formatParamDisplayName(p)}</option>
                       ))}
                     </select>
@@ -807,14 +797,17 @@ export const GridSearchSection: React.FC<GridSearchSectionProps> = ({
                         });
                       }
 
+                      // Conditions are long, so they go on a line of their own.
+                      const hasConditions = parseAxisName(prof.parameter).conditions !== '';
+                      const plotTitle = `Profile: ${formatParamDisplayName(prof.parameter)}`;
                       const layout = {
                         autosize: true,
                         height: 200,
-                        margin: { l: 45, r: 15, b: 35, t: 25 },
+                        margin: { l: 45, r: 15, b: 35, t: hasConditions ? 40 : 25 },
                         paper_bgcolor: 'rgba(0,0,0,0)',
                         plot_bgcolor: 'rgba(0,0,0,0)',
                         title: {
-                          text: `Profile: ${formatParamDisplayName(prof.parameter)}`,
+                          text: hasConditions ? plotTitle.replace(' (', '<br>(') : plotTitle,
                           font: { size: 11, color: isDark ? '#e2e8f0' : '#334155', weight: 600 },
                         },
                         font: { size: 10, color: isDark ? '#cbd5e1' : '#475569' },

@@ -20,9 +20,11 @@ export interface CommittedParam {
   copies: CommittedCopy[];
 }
 
+/** `param` and `qualifier` make the full name of an axis (`axisFullName`), the key used in `OverviewGrid`. */
 export interface OverviewGridAxis {
   param: string;
   fn: 'lin' | 'log' | 'values';
+  /** Residue and conditions, e.g. "NUC->14N, T->25.0C"; '' if there are none. */
   qualifier: string;
   values: number[];
   low: number | null;
