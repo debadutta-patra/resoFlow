@@ -16,7 +16,6 @@ import { StructureProperties, StructureElement, Unit } from 'molstar/lib/mol-mod
 import { OrderedSet } from 'molstar/lib/mol-data/int.js';
 import { Color } from 'molstar/lib/mol-util/color/index.js';
 import type { Location } from 'molstar/lib/mol-model/location.js';
-import { MolScriptBuilder as MS } from 'molstar/lib/mol-script/language/builder.js';
 import {
   isPolymerComponentData,
   residuesAboveThreshold,
@@ -30,6 +29,13 @@ import {
 } from '../../lib/structureViewer';
 import type { CameraSpec, ViewSpec } from '../../lib/viewSpec';
 import { drawLegend } from '../../lib/legend';
+import {
+  polymerQuery,
+  probeQuery,
+  residuesQuery,
+  showModel,
+  sidechainQuery,
+} from '../../lib/structureQueries';
 import { ColorBarLegend } from './ColorBarLegend';
 import api from '../../services/api';
 import { ThemeContext } from '../../context/ThemeContext';
@@ -105,24 +111,6 @@ function baseRepresentationProps(base: string) {
     default:
       return { type: 'putty', typeParams: { sizeFactor: 0.45, visuals: 'polymer-tube' } };
   }
-}
-
-/** Mol* expression: atoms of one model only (0-based, file order). */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function modelTest(modelIndex: number): any {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return MS.core.rel.eq([(MS.struct.atomProperty as any).core.modelIndex(), modelIndex]);
-}
-
-/** The polymer of one model: what the viewer draws. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function polymerQuery(modelIndex: number): any {
-  return MS.struct.generator.atomGroups({
-    'atom-test': MS.core.logic.and([
-      MS.core.set.has([MS.ammp('entityType'), 'polymer']),
-      modelTest(modelIndex),
-    ]),
-  });
 }
 
 function structureFormat(url: string): 'pdb' | 'mmcif' {
@@ -772,6 +760,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const modelIndex = currentViewSpec.structure.model ?? 0;
     const builder = plugin.builders.structure.representation;
     const hierarchy = plugin.managers.structure.hierarchy;
+    await showModel(plugin, modelIndex);
     const structures = hierarchy.current?.structures ?? [];
     if (structures.length === 0) return;
 
@@ -885,9 +874,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       await hierarchy.remove(presetRepresentations);
     }
 
-    // Draw the polymer of the selected model only. Building our own component
-    // is what makes the model selector work: the preset gives one component
-    // containing every model of an ensemble.
+    // Draw the polymer only, in a component of our own.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const structureRef = hierarchy.current?.structures[0] as any;
     const components: { cell: unknown }[] = [];
@@ -895,7 +882,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
       try {
         const created = await plugin.builders.structure.tryCreateComponentFromExpression(
           structureRef.cell,
-          polymerQuery(modelIndex),
+          polymerQuery(),
           'resoflow-polymer',
           { label: POLYMER_LABEL }
         );
@@ -996,17 +983,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
     if (!structureRef?.cell) return;
 
-    // Mol* matches on the structure's own (auth) numbering.
-    const numbers = residues.map(r => r.struct_auth_res_num ?? r.struct_res_num);
-    const query = MS.struct.generator.atomGroups({
-      'residue-test': MS.core.set.has([MS.ammp('auth_seq_id'), ...numbers]),
-      'atom-test': modelTest(latestRef.current.viewSpec.structure.model ?? 0),
-    });
-
     try {
       const created = await plugin.builders.structure.tryCreateComponentFromExpression(
         structureRef.cell,
-        query,
+        residuesQuery(residues),
         'resoflow-labels',
         { label: LABEL_COMPONENT_LABEL }
       );
@@ -1039,18 +1019,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
     if (!structureRef?.cell) return;
 
-    const sidechainQuery = MS.struct.generator.atomGroups({
-      'atom-test': MS.core.logic.and([
-        MS.core.set.has([MS.ammp('entityType'), 'polymer']),
-        MS.core.logic.not([MS.core.set.has([MS.ammp('label_atom_id'), 'N', 'CA', 'C', 'O'])]),
-        modelTest(latestRef.current.viewSpec.structure.model ?? 0),
-      ]),
-    });
-
     try {
       const created = await plugin.builders.structure.tryCreateComponentFromExpression(
         structureRef.cell,
-        sidechainQuery,
+        sidechainQuery(),
         'resoflow-sidechains',
         { label: SIDECHAIN_LABEL }
       );
@@ -1112,19 +1084,10 @@ export const Structure3D: React.FC<Structure3DProps> = ({
     const structureRef = plugin.managers.structure.hierarchy.current?.structures[0] as any;
     if (!structureRef?.cell) return;
 
-    const numbers = dataResidues.map(r => r.struct_auth_res_num ?? r.struct_res_num);
-    const query = MS.struct.generator.atomGroups({
-      'residue-test': MS.core.set.has([MS.ammp('auth_seq_id'), ...numbers]),
-      'atom-test': MS.core.logic.and([
-        MS.core.set.has([MS.ammp('label_atom_id'), 'N']),
-        modelTest(latestRef.current.viewSpec.structure.model ?? 0),
-      ]),
-    });
-
     try {
       const created = await plugin.builders.structure.tryCreateComponentFromExpression(
         structureRef.cell,
-        query,
+        probeQuery(dataResidues),
         'resoflow-probes',
         { label: PROBE_COMPONENT_LABEL }
       );

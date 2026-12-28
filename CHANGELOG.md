@@ -48,6 +48,7 @@
 
 ### Fixed
 
+- In the structure viewer, sidechains as sticks, probe spheres and residue labels were never drawn, and choosing another model of an NMR ensemble still showed the first one.
 - Structure viewer: the PyMOL script drew every residue in the same grey and at the same width. It now shows the colours of the view, and a tube as wide as the magnitude of the value. Views that show the metric by colour only keep a uniform width.
 - Structure viewer: with **|abs|**, the PyMOL and ChimeraX scripts drew negative values in the lowest colour. They now use the magnitude and keep the signed metric as well. The ChimeraX tube width follows the magnitude too; the most negative value was the thinnest.
 - Structure viewer: on a logarithmic scale, the 3D view, the chart, the table, the sequence track and the scripts compared the plain value with a logarithmic range, so most residues got the highest colour. They now use the logarithm. The colour bars show the metric's own unit instead of log10 numbers, and a manual range with only one bound works.
