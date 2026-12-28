@@ -734,7 +734,6 @@ def _kinetic_covariance_r(
 
 def resolve_kinetics(
     resolver: UncertaintyResolver,
-    use_samples: bool = True,
 ) -> tuple[list[tuple[str, ResolvedParameter]], dict[str, DerivedKineticResult]]:
     """The exchange parameters of a step and what follows from them, at each of its sets of conditions."""
     params: list[tuple[str, ResolvedParameter]] = []
@@ -753,7 +752,7 @@ def resolve_kinetics(
             continue
 
         kex, pb = found["kex_ab"], found["pb"]
-        samples = kinetic_samples(resolver.resampled_cache, conditions) if use_samples else None
+        samples = kinetic_samples(resolver.resampled_cache, conditions)
         in_percent = pb.unit == "%"
         for name, result in propagate_derived_kinetics(
             kex_val=kex.value,

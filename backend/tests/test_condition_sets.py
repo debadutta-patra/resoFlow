@@ -228,12 +228,12 @@ def test_archive_tables_have_each_set(one):
     rows = _csv(build_parameters_csv(UncertaintyResolver(TWO)))
     kex = [r for r in rows if any(c.upper().startswith("KEX_AB") for c in r)]
     assert len(kex) == 2 and {"25.0", "35.0"} == {t for r in kex for t in ("25.0", "35.0") if f"T->{t}C" in str(r)}
-    derived = _csv(build_derived_kinetics_csv(resolve_kinetics(UncertaintyResolver(TWO), use_samples=False)[1]))
+    derived = _csv(build_derived_kinetics_csv(resolve_kinetics(UncertaintyResolver(TWO))[1]))
     assert len([r for r in derived if r[0].startswith("TAU_B")]) == 2
 
     single = _csv(build_parameters_csv(UncertaintyResolver(one)))
     assert len([r for r in single if any(c.upper().startswith("KEX_AB") for c in r)]) == 1
-    derived = _csv(build_derived_kinetics_csv(resolve_kinetics(UncertaintyResolver(one), use_samples=False)[1]))
+    derived = _csv(build_derived_kinetics_csv(resolve_kinetics(UncertaintyResolver(one))[1]))
     assert [r[0] for r in derived].count("TAU_B") == 1
 
 

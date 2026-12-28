@@ -4,9 +4,11 @@ Tests token signing, single-use consumption, archive streaming, MANIFEST verific
 and byte-identical deterministic reproducibility.
 """
 
+import csv
 import hashlib
 import io
 import json
+import shutil
 import time
 import zipfile
 from pathlib import Path
@@ -19,8 +21,10 @@ from app.services.export.zip_export import (
     verify_export_token,
     stream_analysis_zip,
 )
+from app.services.reporting.model import build_report_model
 
 FIXTURES_ROOT = Path(__file__).parent / "fixtures" / "chemex_trees"
+TREES_2026_9 = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9"
 
 
 def _archive() -> bytes:
@@ -136,3 +140,28 @@ class TestZipExport:
         assert len(zip1) == len(zip2)
         assert zip1 == zip2
         assert hashlib.sha256(zip1).hexdigest() == hashlib.sha256(zip2).hexdigest()
+
+
+@pytest.mark.parametrize("name, sets", [("stat_fit", 1), ("two_temperatures", 2)])
+def test_derived_kinetics_of_the_archive_are_those_of_the_report(tmp_path, monkeypatch, name, sets):
+    """The errors come from the samples in both."""
+    monkeypatch.setattr("app.services.export.zip_export._report_pdf", lambda *args, **kwargs: b"%PDF")
+    run_dir = tmp_path / name
+    shutil.copytree(TREES_2026_9 / name, run_dir / "Output")  # reading the samples writes beside them
+    report = build_report_model(run_dir, name, "CEST").derived_kinetics
+    assert len(report) == 4 * sets
+    assert {result.propagation_method for result in report.values()} == {"RESAMPLED"}
+
+    archive = zipfile.ZipFile(io.BytesIO(b"".join(stream_analysis_zip(run_dir, name, "CEST", include_plots=False))))
+    files = {Path(entry).name: entry for entry in archive.namelist()}
+    exported = json.loads(archive.read(files["fitted_parameters.json"]))["derived_kinetics"]
+    rows = list(csv.DictReader(io.StringIO(archive.read(files["derived_kinetics.csv"]).decode())))
+    assert list(exported) == list(report) and len(rows) == len(report)
+    for row, (key, result) in zip(rows, report.items()):
+        quantity, comma, conditions = key.partition(",")
+        assert row["quantity"] == quantity.upper() + comma + conditions
+        assert row["propagation_method"] == exported[key]["propagation_method"] == "RESAMPLED"
+        for field in ("value", "err_low", "err_high"):
+            assert float(row[field]) == exported[key][field] == getattr(result, field)
+        for field in ("err_low_95", "err_high_95", "n_samples", "correlation_r"):
+            assert exported[key][field] == getattr(result, field)
