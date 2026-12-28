@@ -50,6 +50,9 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
   // Width cannot be encoded on a surface, and a colour-only view must not vary
   // thickness with the metric.
   const widthDisabled = representation.base === 'surface';
+  const minWidthDisabled = widthDisabled || representation.data_mode === 'color_only';
+  const minWidthPercent = Math.round(representation.min_width * 100);
+  const minWidthText = minWidthPercent === 0 ? 'Default' : `${minWidthPercent}%`;
 
   return (
     <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-4">
@@ -103,6 +106,32 @@ export const ViewControls: React.FC<ViewControlsProps> = ({
             A surface has no thickness to vary; colour carries the metric.
           </p>
         )}
+      </div>
+
+      {/* Minimum thickness */}
+      <div>
+        <div className="flex items-baseline justify-between mb-1 text-xs font-medium text-slate-900 dark:text-slate-200">
+          <label htmlFor="structure-min-width">Minimum thickness</label>
+          <span className="font-mono">{minWidthText}</span>
+        </div>
+        <input
+          id="structure-min-width"
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={minWidthPercent}
+          disabled={minWidthDisabled}
+          aria-valuetext={minWidthText}
+          aria-describedby="structure-min-width-hint"
+          onChange={e => onRepresentationChange({ min_width: Number(e.target.value) / 100 })}
+          className="w-full h-1.5 rounded-lg appearance-none cursor-pointer bg-slate-200 dark:bg-slate-700 accent-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed"
+        />
+        <p id="structure-min-width-hint" className="mt-1 text-xs text-slate-900 dark:text-slate-200">
+          {minWidthDisabled
+            ? 'Only used when the metric sets the width.'
+            : 'Share of the thickest part. Residues without data get at least this thickness too.'}
+        </p>
       </div>
 
       {/* Probe spheres */}

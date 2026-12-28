@@ -35,7 +35,10 @@ description: |
 
 | Program | Quirk | Consequence |
 |---|---|---|
-| PyMOL | There is **no `cartoon_putty` setting** in open-source builds; only the `cartoon_putty_*` radius settings exist | Emit the parameters, never the toggle; document that width is best-effort |
+| PyMOL | The `cartoon_putty_*` settings do nothing on their own: putty is a **cartoon type** | Emit `cmd.cartoon("putty", "structure")` |
+| PyMOL | A putty width comes only from **B**. Transform 3 clamps negative B to 0 and draws most positive values at the maximum | Colour first, copy the metric to `partial_charge`, write literal widths into B, use transform 7 (B as it is) |
+| PyMOL | `cartoon_putty_radius` is set per object. On a selection it only logs a warning | Give residues without a value their own width in B |
+| PyMOL | `/A/14` means object A, segment 14. It matches nothing and **raises no error** | `structure and chain A and resi 14`, with a negative number escaped (`resi \-5`) |
 | PyMOL | `ramp_new name, map, range, color` takes **parallel lists**, not `(value,color)` pairs | Build `[positions], [names]` |
 | PyMOL | `spectrum b, <palette>` splits an unknown name on `_` and looks up colours | Pass a **space-separated list of colour names** you defined with `set_color` |
 | PyMOL | `set_color` takes **0…1 floats**, not 0…255 ints | `[0.733, 0.733, 0.733]` |
@@ -45,7 +48,10 @@ description: |
 | ChimeraX | Atom specs have no insertion-code slot | Drop icodes, list them in a comment |
 | ChimeraX | `palette "<name>"` for an unknown name tries to fetch from **colourlovers.com** | Emit an explicit colormap: `0.000,#374eb8:0.500,#ffffff:1.000,#df3b3b` |
 | ChimeraX | `color byattribute` takes `range min,max` (not `minColorValue`/`maxColorValue`) and has no `midColorValue` in older builds | Use `range`; the symmetric range already centres zero |
-| ChimeraX | `worm` is an alias for `cartoon byattribute`; passing `byattribute` again duplicates it | Emit `cartoon byattribute r:<attr> min:0.2 max:1.5` |
+| ChimeraX | `worm` is an alias for `cartoon byattribute`; passing `byattribute` again duplicates it | Emit `cartoon byattribute r:<attr> …` |
+| ChimeraX | `min:`/`max:` way points stretch the attribute to the data, so a signed metric is thinnest at its most negative value | Write the literal width as `resoFlow_width` and map it to itself: `0.2:0.2 1.5:1.5` (from the docs and source, not run) |
+| ChimeraX | The `.defattr` reader keeps one set of control lines per file, so several `attribute:` sections all get the last name (from the source, not run) | One file per attribute |
+| Both | The colour range of an \|abs\| or log view is over \|value\| or its log10 | Write `ResolvedExport.color_value`, never the raw value, and keep the signed metric in `partial_charge` / `resoFlow_metric` |
 
 ---
 
@@ -63,9 +69,9 @@ description: |
 4. Run the live smoke tests (they skip when the binary is absent):
    ```bash
    uv run pytest tests/test_structure_export_golden.py tests/test_structure_camera_export.py -q \
-     -k "runs_without_errors or accepts_the_view"
+     -k "runs_without_errors or accepts_the_view or drawn_in_pymol"
    ```
-   They assert the program log is free of `Error`/`Traceback` — `pymol -cq` exits 0 even on script errors, so the log is the real assertion.
+   They assert the program log is free of `Error`/`Traceback` — `pymol -cq` exits 0 even on script errors, so the log is the real assertion. A clean log is not enough either: `test_width_and_colour_drawn_in_pymol` measures the colours and tube radii.
 
 ## Add a bundle file
 
