@@ -23,7 +23,7 @@ from matplotlib.gridspec import GridSpec
 import numpy as np
 
 from ..reporting import figures
-from ..reporting.uncertainty import ParameterStatus
+from ..reporting.uncertainty import FITTED_STATUSES
 from ..fitting.param_canonicalizer import unique_names
 from ..reporting.model import (
     ReportModel,
@@ -303,7 +303,7 @@ def _render_statistics_plots(
     elif getattr(item, "global_params", None):
         # Covariance fallback
         for name, p_obj in item.global_params:
-            if p_obj.status == ParameterStatus.FITTED and p_obj.value is not None:
+            if p_obj.status in FITTED_STATUSES and p_obj.value is not None:
                 try:
                     label = figures.format_param_label(name) + (f", {p_obj.conditions}" if p_obj.conditions else "")
                     fig, ax = plt.subplots(figsize=(4.5, 2.5))
