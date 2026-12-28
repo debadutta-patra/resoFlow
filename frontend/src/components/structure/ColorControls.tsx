@@ -50,6 +50,8 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
 
   // Advisory only: the chosen palette is always what gets drawn.
   const neutralMidpoint = resolvePalette(settings.palette).diverging;
+  // A log scale colours by magnitude, so its range has no zero to centre on.
+  const centredOnZero = settings.transform === 'signed' && settings.scale !== 'log';
 
   const manual = settings.range_mode === 'manual';
   const parseNumber = (raw: string): number | null => {
@@ -87,7 +89,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
             </option>
           ))}
         </select>
-        {settings.transform === 'signed' && !neutralMidpoint && (
+        {centredOnZero && !neutralMidpoint && (
           <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
             This palette is sequential, so zero is mid-ramp but has no neutral colour. Pick
             Blue&nbsp;–&nbsp;white&nbsp;–&nbsp;red or Red&nbsp;–&nbsp;white&nbsp;–&nbsp;blue to put
@@ -155,7 +157,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
           </div>
         )}
         <p className="mt-1 text-xs text-slate-900 dark:text-slate-200">
-          {settings.transform === 'signed'
+          {centredOnZero
             ? 'A signed metric is centred on zero so positive and negative shifts stay comparable.'
             : 'Range covers the plotted magnitudes.'}
         </p>
