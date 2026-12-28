@@ -8,7 +8,7 @@
 
 import React, { useMemo } from 'react';
 import type { MappedResidue, ViewerSettings } from '../../lib/structureViewer';
-import { resolveColorSpec } from '../../lib/structureViewer';
+import { formatRangeBound, resolveColorSpec } from '../../lib/structureViewer';
 import { legendColorAt, legendTicks, type LegendData } from '../../lib/legend';
 
 interface ColorBarLegendProps {
@@ -31,12 +31,13 @@ export const ColorBarLegend: React.FC<ColorBarLegendProps> = ({
       min: spec.range.min,
       max: spec.range.max,
       signed: spec.range.diverging,
+      log: spec.range.log,
       palette: spec.palette,
       reverse: settings.reverse,
       label: metricLabel,
       unit: metricUnit,
     }),
-    [spec.range.min, spec.range.max, spec.range.diverging, spec.palette, settings.reverse, metricLabel, metricUnit]
+    [spec.range.min, spec.range.max, spec.range.diverging, spec.range.log, spec.palette, settings.reverse, metricLabel, metricUnit]
   );
 
   const gradient = useMemo(
@@ -86,10 +87,15 @@ export const ColorBarLegend: React.FC<ColorBarLegendProps> = ({
                       : 'translateX(-50%)',
               }}
             >
-              {tick.toFixed(2)}
+              {formatRangeBound(tick, data.log)}
             </span>
           );
         })}
+        {data.log && (
+          <span className="absolute left-1/2 -translate-x-1/2 text-[10px] text-slate-900 dark:text-slate-200">
+            log scale
+          </span>
+        )}
       </div>
     </div>
   );

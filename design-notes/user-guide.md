@@ -377,8 +377,8 @@ Display options in **Colour**:
 
 - **Palette** — five sequential ramps (viridis, plasma, cividis, inferno, magma) and two diverging pairs (blue–white–red, red–white–blue), with a live preview. The palette you pick is always the one drawn. On a signed metric the range stays centred on zero either way, but only a diverging palette gives zero a neutral colour; the panel points this out if you have chosen a sequential ramp.
 - **Reverse palette direction** — flips the low and high ends.
-- **Value range** — automatic from the data, symmetric about zero, or manual min/max.
-- **Scale** — linear (default) or logarithmic for metrics that span orders of magnitude; a log scale plots magnitudes, so a signed metric loses its sign there.
+- **Value range** — automatic from the data, symmetric about zero, or manual min/max. A bound you leave empty stays automatic, and so does a zero on a log scale.
+- **Scale** — linear (default) or logarithmic for metrics that span orders of magnitude; a log scale plots magnitudes, so a signed metric loses its sign there. The colour bar then says *log scale*; its numbers, like the manual bounds, stay in the unit of the metric.
 - **Show residues without data** — thin grey trace (default) or hidden.
 
 Display options in **Representation**:

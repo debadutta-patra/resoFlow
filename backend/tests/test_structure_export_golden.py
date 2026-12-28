@@ -386,6 +386,30 @@ def test_a_metric_without_negative_values_needs_no_second_number():
     assert "dw_ab_color.defattr" not in _cxc(values, transform="abs")
 
 
+def test_a_manual_log_range_takes_the_logarithm_once():
+    def limits(low, high):
+        found = resolve_color_range([1.0, 10.0, 100.0], "abs", "log", "manual", low, high)
+        return (found.min, found.max)
+
+    # The automatic bound already is a logarithm.
+    assert limits(None, 1000) == pytest.approx((0, 3))
+    assert limits(0.1, None) == pytest.approx((-1, 2))
+    assert limits(0.1, 1000) == pytest.approx((-1, 3))
+    # Zero has no logarithm.
+    assert limits(0, 1000) == pytest.approx((0, 3))
+
+
+def test_legend_labels_are_in_the_unit_of_the_metric():
+    from app.services.structure.exporters.legend import legend_ticks
+
+    def labels(values, *scale):
+        return [text for _position, text in legend_ticks(resolve_color_range(values, *scale))]
+
+    assert labels([0.0035, 1000.0], "abs", "log") == ["0.0035", "log scale", "1000"]
+    assert labels([1.0, -4.232], "signed") == ["-4.23", "0.00", "4.23"]
+    assert labels([1.0, -4.232], "abs") == ["1.00", "4.23"]
+
+
 def test_pymol_selector_escapes_negative_numbers_and_blank_chains():
     from app.services.structure.exporters.pymol import _selector
 

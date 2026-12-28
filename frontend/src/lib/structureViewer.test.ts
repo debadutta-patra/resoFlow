@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatRangeBound,
   buildBarSeries,
   isPolymerComponentData,
   normalizeMagnitude,
@@ -148,6 +149,32 @@ describe('resolveColorRange', () => {
     expect(range.max).toBeCloseTo(2, 6);
     expect(range.diverging).toBe(false);
     expect(range.useAbs).toBe(true);
+  });
+
+  it('takes the logarithm of the manual bounds only', () => {
+    const range = (manual_min: number | null, manual_max: number | null) => {
+      const { min, max } = resolveColorRange(withValues([1, 10, 100]), {
+        scale: 'log',
+        transform: 'abs',
+        range_mode: 'manual',
+        manual_min,
+        manual_max,
+      });
+      return [min, max];
+    };
+
+    // The automatic bound already is a logarithm.
+    expect(range(null, 1000)).toEqual([0, 3]);
+    expect(range(0.1, null)).toEqual([-1, 2]);
+    expect(range(0.1, 1000)).toEqual([-1, 3]);
+    // Zero has no logarithm.
+    expect(range(0, 1000)).toEqual([0, 3]);
+  });
+
+  it('writes the ends of a range in the unit of the metric', () => {
+    expect(formatRangeBound(-4.232, false)).toBe('-4.23');
+    expect(formatRangeBound(2, true)).toBe('100');
+    expect(formatRangeBound(Math.log10(0.0035), true)).toBe('0.0035');
   });
 
   it('falls back to a unit range when nothing has data', () => {

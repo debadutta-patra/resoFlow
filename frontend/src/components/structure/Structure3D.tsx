@@ -355,6 +355,7 @@ export const Structure3D: React.FC<Structure3DProps> = ({
             min: spec.range.min,
             max: spec.range.max,
             signed: spec.range.diverging,
+            log: spec.range.log,
             palette: spec.palette,
             reverse: settings.reverse,
             label: metricLabel || viewSpec.metric.name || 'metric',

@@ -10,6 +10,7 @@ import type { MappedResidue, RangeMode, ViewerSettings } from '../../lib/structu
 import {
   PALETTE_OPTIONS,
   getColorForValue,
+  formatRangeBound,
   resolveColorSpec,
   resolvePalette,
 } from '../../lib/structureViewer';
@@ -62,7 +63,7 @@ export const ColorControls: React.FC<ColorControlsProps> = ({
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Colour</h3>
         <span className="text-xs text-slate-900 dark:text-slate-200 font-mono">
-          {spec.range.min.toFixed(2)} … {spec.range.max.toFixed(2)}
+          {formatRangeBound(spec.range.min, spec.range.log)} … {formatRangeBound(spec.range.max, spec.range.log)}
         </span>
       </div>
 

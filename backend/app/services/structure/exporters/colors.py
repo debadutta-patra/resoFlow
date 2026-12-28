@@ -10,6 +10,7 @@ Rules (same as the app):
   * ``log`` scale          - range over ``log10|value|``, always sequential.
   * ``manual``             - the given bound(s) win; a missing bound keeps its
                              automatic value; signed bounds are read as ±max.
+                             On a log scale they are still plain values.
 """
 
 from __future__ import annotations
@@ -77,11 +78,15 @@ def resolve_color_range(
     if mode != "manual":
         return auto
 
-    lo = auto.min if manual_min is None else float(manual_min)
-    hi = auto.max if manual_max is None else float(manual_max)
-    if log_scale:
-        lo = _log10(lo)
-        hi = _log10(hi)
+    def bound(manual: Optional[float], automatic: float) -> float:
+        # On a log scale the automatic value already is a logarithm, and zero
+        # has none, so it counts as not given.
+        if manual is None or (log_scale and manual == 0):
+            return automatic
+        return _log10(manual) if log_scale else float(manual)
+
+    lo = bound(manual_min, auto.min)
+    hi = bound(manual_max, auto.max)
     if lo > hi:
         lo, hi = hi, lo
     if signed:
