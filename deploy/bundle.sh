@@ -44,6 +44,8 @@ cp -f "${SCRIPT_DIR}/uninstall.sh" "${BUNDLE_DIR}/uninstall.sh"
 # post-install use; both must travel with the bundle.
 cp -f "${SCRIPT_DIR}/lib/"* "${BUNDLE_DIR}/lib/"
 cp -f "${SCRIPT_DIR}/browse-roots.sh" "${BUNDLE_DIR}/browse-roots.sh"
+# Whoever gets a copy of Redis or PostgreSQL must get its licence too, and their images have none.
+cp -R "${SCRIPT_DIR}/licenses" "${BUNDLE_DIR}/licenses"
 cp -f "${SCRIPT_DIR}/resoflow-ctl.sh" "${BUNDLE_DIR}/resoflow-ctl.sh"
 chmod +x "${BUNDLE_DIR}/install.sh" "${BUNDLE_DIR}/uninstall.sh" "${BUNDLE_DIR}/backup.sh" "${BUNDLE_DIR}/browse-roots.sh" "${BUNDLE_DIR}/resoflow-ctl.sh" "${BUNDLE_DIR}/macos/resoflow-service.sh" 2>/dev/null || true
 
@@ -137,6 +139,12 @@ To remove all services, configuration, and delete project data/databases:
 ```bash
 ./uninstall.sh --purge-data
 ```
+
+## Third-Party Licences
+
+This bundle contains Redis 7.4, which is used under the Redis Source Available License 2.0 (RSALv2) or the Server Side Public License v1 (SSPLv1), at your choice. Parts of it remain under the BSD-3-Clause License. The full texts are in `licenses/redis/`.
+
+It also contains PostgreSQL 16, under the PostgreSQL License. The text is in `licenses/postgresql/`.
 EOF
 
 # 4. Source image references
@@ -169,7 +177,8 @@ IMAGES_TO_SAVE=(
 )
 
 echo "  Saving images: ${IMAGES_TO_SAVE[*]}"
-podman save -o "${BUNDLE_DIR}/images/resoflow-images.tar" "${IMAGES_TO_SAVE[@]}"
+# Without --multi-image-archive podman saves only the first image, under all these names.
+podman save --multi-image-archive -o "${BUNDLE_DIR}/images/resoflow-images.tar" "${IMAGES_TO_SAVE[@]}"
 
 echo -e "  Compressing container images archive..."
 gzip -1 "${BUNDLE_DIR}/images/resoflow-images.tar"

@@ -23,6 +23,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import tarfile
 
 import pytest
 
@@ -254,6 +255,45 @@ def test_offline_bundle_asks_for_the_nmrpipe_image(machine, tmp_path):
     assert not (machine.home / ".config/resoflow").exists()
     (machine.home / "built").touch()  # loaded by hand
     machine(*install)
+
+
+# `podman save` as it is: without the option, the other names become names of the first image.
+SAVES_IMAGES = """#!/bin/sh
+[ "$1" = save ] || exit 0
+shift
+multi=false
+while :; do
+    case "$1" in
+        -m|--multi-image-archive) multi=true; shift ;;
+        -o) out="$2"; shift 2 ;;
+        *) break ;;
+    esac
+done
+if [ "$multi" = true ]; then printf '%s\\n' "$@"; else echo "$1"; fi > "$out"
+"""
+
+
+def test_offline_bundle_holds_every_image_and_the_licences(machine, tmp_path):
+    (tmp_path / "bin/podman").write_text(SAVES_IMAGES)
+    shutil.copytree(DEPLOY, tmp_path / "repo/deploy")  # the bundle goes to repo/dist
+    (tmp_path / "repo/containers").mkdir()
+    shutil.copy(REPO_ROOT / "containers/images.env", tmp_path / "repo/containers")
+    machine(tmp_path / "repo/deploy/bundle.sh", "v1")
+    name = "resoflow-v1-offline-bundle"
+    with tarfile.open(tmp_path / f"repo/dist/{name}.tar.gz") as bundle:
+        packed = bundle.extractfile(f"{name}/images/resoflow-images.tar.gz").read()
+        # Passing Redis and PostgreSQL on requires passing their terms on.
+        guide = bundle.extractfile(f"{name}/INSTALL.md").read().decode()
+        for file in ("redis/LICENSE.txt", "redis/REDISCONTRIBUTIONS.txt", "postgresql/COPYRIGHT"):
+            text = bundle.extractfile(f"{name}/licenses/{file}").read()
+            assert text == (DEPLOY / "licenses" / file).read_bytes()
+            assert f"licenses/{file.split('/')[0]}/" in guide
+    images = gzip.decompress(packed).decode()
+    assert images.split() == [
+        *(f"localhost/resoflow-{name}:latest" for name in ("api", "worker", "chemex", "web")),
+        "docker.io/library/postgres:16-alpine",
+        "docker.io/library/redis:7-alpine",
+    ]
 
 
 def test_build_script_builds_the_other_images_without_nmrpipe(machine, tmp_path):
