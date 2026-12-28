@@ -65,6 +65,18 @@ export function getPdgPrecision(error: number): { decimals: number; sigFigs: num
   return { decimals, sigFigs };
 }
 
+/**
+ * A value below this fraction of its error says nothing at the precision of the error. It is
+ * typical of a value at its bound of zero, such as 2e-18 ± 22, and must not set the exponent.
+ */
+const NEGLIGIBLE_VALUE_RATIO = 1e-3;
+
+/** The size that decides on scientific notation and its exponent. */
+function magnitudeOf(value: number, error: number): number {
+  const size = Math.abs(value);
+  return size > 0 && size < NEGLIGIBLE_VALUE_RATIO * error ? error : size;
+}
+
 export function formatUncertainty(
   val: number | null | undefined,
   err?: number | null,
@@ -91,13 +103,13 @@ export function formatUncertainty(
 
   // 1. When error is present and positive
   if (error !== null && error !== undefined && !isNaN(error) && error > 0) {
+    const size = magnitudeOf(value, error);
     const isSci =
       options?.useScientific ??
-      ((Math.abs(value) > 0 && (Math.abs(value) < 0.001 || Math.abs(value) >= 10000)) ||
-        (error < 0.001 || error >= 10000));
+      ((size > 0 && (size < 0.001 || size >= 10000)) || (error < 0.001 || error >= 10000));
 
-    if (isSci && Math.abs(value) > 0) {
-      const exp = Math.floor(Math.log10(Math.abs(value)));
+    if (isSci && size > 0) {
+      const exp = Math.floor(Math.log10(size));
       const scale = Math.pow(10, exp);
       const scaledVal = value / scale;
       const scaledErr = error / scale;
@@ -222,13 +234,13 @@ export function formatAsymmetricInterval(
   }
 
   const refErr = Math.max(low, high);
+  const size = magnitudeOf(value, refErr);
   const isSci =
     options?.useScientific ??
-    ((Math.abs(value) > 0 && (Math.abs(value) < 0.001 || Math.abs(value) >= 10000)) ||
-      (refErr < 0.001 || refErr >= 10000));
+    ((size > 0 && (size < 0.001 || size >= 10000)) || (refErr < 0.001 || refErr >= 10000));
 
-  if (isSci && Math.abs(value) > 0) {
-    const exp = Math.floor(Math.log10(Math.abs(value)));
+  if (isSci && size > 0) {
+    const exp = Math.floor(Math.log10(size));
     const scale = Math.pow(10, exp);
     const scaledVal = value / scale;
     const scaledLow = low / scale;
