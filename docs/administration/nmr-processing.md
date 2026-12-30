@@ -1,7 +1,7 @@
 # Raw spectrum processing
 
-!!! note "Experimental"
-    Off by default (`RESOFLOW_ENABLE_PROCESSING`); the installer option below turns it on. This page is about running it. For using it, see [Processing raw data](../user-guide/raw-data-processing.md).
+!!! note "Optional"
+    It needs NMRPipe, which resoFlow may not ship, so it is off until you turn it on with the installer option below. This page is about running it. For using it, see [Processing raw data](../user-guide/raw-data-processing.md).
 
 resoFlow can turn a raw Bruker pseudo-3D experiment (relaxation, CPMG or CEST), or a 2D that holds several experiments, into a processed spectrum, ready for peak fitting. Two programs do the work:
 

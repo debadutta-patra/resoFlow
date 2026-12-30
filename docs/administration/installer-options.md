@@ -32,7 +32,7 @@ For scripted/unattended installs on any platform, pass CLI flags:
 | `--trusted-hosts LIST` | Comma-separated allowed `Host` headers (overrides `--public-url` default). |
 | `--disable-registration` | Set `RESOFLOW_ALLOW_REGISTRATION=false` (admin-created accounts only). |
 | `--extra-browse-root PATH` | Additional host directory the file browser may reach, beyond the data directory. Repeat for several. Add `:ro` to the path to mount it read-only. Sets up the container bind mount and the backend setting together. See [Extra browsable directories](browse-roots.md). |
-| `--with-nmrpipe` | **Experimental.** Let users process raw Bruker data: builds the NMRPipe image from the official download (about 230 MB) and sets `RESOFLOW_ENABLE_PROCESSING=true`. See [Raw spectrum processing](nmr-processing.md). |
+| `--with-nmrpipe` | Let users process raw Bruker data: builds the NMRPipe image from the official download (about 230 MB) and sets `RESOFLOW_ENABLE_PROCESSING=true`. See [Raw spectrum processing](nmr-processing.md). |
 | `-d`, `--data-dir PATH` | Host directory for project/spectra storage (default `~/.local/share/resoflow/projects`). |
 | `--podman PATH` | Path to Podman binary, directory, or static `.tar.gz` archive (default: uses `podman` in `$PATH` or auto-detects bundled Podman). |
 | `--use-bundled-podman` | Extract and use the bundled static Podman archive from the offline distribution bundle. |
