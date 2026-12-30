@@ -6,22 +6,22 @@ If resoFlow contributes to published work, cite resoFlow and ChemEx, and the pap
 
 There is no journal article about resoFlow yet, so cite the software itself. Cite the **version you ran**, not the project without one — the numbers in a fit depend on it.
 
-> Patra, D. (2026). *resoFlow: a self-hosted platform for NMR relaxation and chemical exchange analysis* (Version 2026.12.0) [Computer software]. https://github.com/debadutta-patra/resoFlow
+> Patra, D. (2027). *resoFlow: a self-hosted platform for NMR relaxation and chemical exchange analysis* (Version 2027.1.0) [Computer software]. https://github.com/debadutta-patra/resoFlow
 
 BibTeX:
 
 ```bibtex
-@software{resoflow2026,
+@software{resoflow2027,
   author  = {Patra, Debadutta},
   title   = {{resoFlow}: a self-hosted platform for {NMR} relaxation and chemical exchange analysis},
-  year    = {2026},
-  version = {2026.12.0},
+  year    = {2027},
+  version = {2027.1.0},
   url     = {https://github.com/debadutta-patra/resoFlow},
   note    = {GNU General Public License v3.0 or later}
 }
 ```
 
-The current release is **2026.12.0**. GitHub reads the repository's [CITATION.cff](https://github.com/debadutta-patra/resoFlow/blob/main/CITATION.cff) and offers it as "Cite this repository"; the file and this page are checked against each other and against the changelog, so they cannot drift.
+The current release is **2027.1.0**. GitHub reads the repository's [CITATION.cff](https://github.com/debadutta-patra/resoFlow/blob/main/CITATION.cff) and offers it as "Cite this repository"; the file and this page are checked against each other and against the changelog, so they cannot drift.
 
 ### Find the exact version and commit
 

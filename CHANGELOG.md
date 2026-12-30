@@ -1,6 +1,28 @@
 # Changelog
 
-## Unreleased
+## 2027.1.0 — 2027-01-01
+
+### Upgrading from 2026.12.0
+
+This release changes the database and the service units, so a rebuild and a restart are not enough. *Updating resoFlow* in the documentation describes each step.
+
+1. **Back up first.** The backup script of 2026.12.0 saves only the database, so also copy `~/.config/resoflow/resoflow.env`. The first start updates the database, and 2026.12.0 cannot use it afterwards: to go back, restore the backup.
+2. **Build the images, then run the installer again** with `-y`, `--skip-admin` and the port, data directory and network options of your install. It replaces the service units, adds a password for Redis and other missing security settings, and keeps your own.
+3. If you pass `--public-url`, the installer now turns on multi-user mode, in which users see no files until they are granted a directory. Add `--single-user` to stay as you are.
+4. Make offline bundles again; those of 2026.12.0 cannot be installed.
+5. Ask users to reload open browser tabs.
+
+Results and reports of earlier runs are corrected when an analysis is next opened, without a new fit. Files already downloaded are not: **download reports, archives and structure scripts again**, above all reports with a covariance-derived correlation matrix.
+
+Some results are only corrected by a new run:
+
+- Peak fits with the Voigt lineshape, for their linewidths and errors.
+- Any peak fit whose χ², AIC or BIC you use.
+- Peak fits with large residuals, a high Q, a peak far from its position, or lines marked as narrower than a point.
+- Spectral density mapping whose R1 or R2 used the *Covariance* method.
+- CPMG fits for which the data files were generated again and the page was left before the run: check their experiments.
+
+The reasons are under *Fixed*.
 
 ### Added
 
@@ -12,7 +34,7 @@
 - A 3D view of the data and the fit of each cluster, with the residuals as a surface on the same axis. The residuals (data − fit) of each peak are listed and plotted over the planes, and a quality factor says how well each peak is fitted.
 - Peak fitting names the peaks a fit lost: those whose fitted line left its window, or became narrower than a point or wider than the window. Older fits are checked too.
 - Structure viewer: *Minimum thickness* sets how thin the model may get, so residues without data stay visible. The PyMOL and ChimeraX exports use it too.
-- Experimental, off by default (`RESOFLOW_ENABLE_PROCESSING`): process raw Bruker pseudo-3D data into spectra with NMRPipe, in the window of spex, which works like nmrDraw: its processing form, the FIDs or the spectrum, phasing, Execute and Cancel in one place. The phase of the direct dimension can be found on the spectrum or by NMRPipe while it processes. The CEST list and its carrier are filled in from the recorded data. Data can be processed again later, and the result replaces the spectrum in the project or is added beside it. The values of one run can be applied to several other experiments at once. States-TPPI data, axes recorded in reverse and experiments stopped early are recognised. A 2D in which several experiments were recorded in turn, such as a hetNOE with its reference, is found from its pulse program and split into one plane for each. Reports and archives record how each spectrum was processed. `./deploy/install.sh --with-nmrpipe` turns it on and builds the image from the official download.
+- Process raw Bruker pseudo-3D data into spectra with NMRPipe, in the window of spex, which works like nmrDraw: its processing form, the FIDs or the spectrum, phasing, Execute and Cancel in one place. The phase of the direct dimension can be found on the spectrum or by NMRPipe while it processes. The CEST list and its carrier are filled in from the recorded data. Data can be processed again later, and the result replaces the spectrum in the project or is added beside it. The values of one run can be applied to several other experiments at once. States-TPPI data, axes recorded in reverse and experiments stopped early are recognised. A 2D in which several experiments were recorded in turn, such as a hetNOE with its reference, is found from its pulse program and split into one plane for each. Reports and archives record how each spectrum was processed. `./deploy/install.sh --with-nmrpipe` turns it on and builds the image from the official download.
 
 ### Security
 
