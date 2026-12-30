@@ -350,9 +350,11 @@ class McmcResultModel(BaseModel):
 
 class StatisticsCollectionModel(BaseModel):
     model_config = ConfigDict(extra="ignore")
-    covariance_evidence: Optional[dict[str, Any]] = None
-    constrained_evidence: Optional[dict[str, Any]] = None
-    covariance_blocks: Optional[dict[str, Any]] = None
+    # Full matrices, megabytes for a large fit. Nothing reads them from the results, so they are
+    # not written there; the files of ChemEx in Statistics/ have them.
+    covariance_evidence: Optional[dict[str, Any]] = Field(default=None, exclude=True)
+    constrained_evidence: Optional[dict[str, Any]] = Field(default=None, exclude=True)
+    covariance_blocks: Optional[dict[str, Any]] = Field(default=None, exclude=True)
     covariance_status: Optional[dict[str, Any]] = None
     monte_carlo: Optional[ResamplingResultModel] = None
     bootstrap: Optional[ResamplingResultModel] = None

@@ -12,11 +12,13 @@ repo_name = "debadutta-patra/resoFlow"
 edit_uri = "edit/main/docs/"
 docs_dir = "docs"
 site_dir = "site"
-copyright = 'Copyright &copy; 2026 resoFlow Authors · Documentation licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'
+copyright = 'Copyright &copy; 2026 Debadutta Patra · Documentation licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'
 
 extra_javascript = [
   "javascripts/mathjax.js",
-  "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js",
+  # Kept here, not loaded from a CDN: the app's policy allows no other site, and
+  # it must work without a network. It finds its fonts next to itself.
+  "javascripts/mathjax-3.2.2/tex-chtml.js",
 ]
 
 nav = [

@@ -10,13 +10,13 @@ The documentation text and the figures in it are licensed under [Creative Common
 
 You may copy, adapt and redistribute them for any purpose, including commercially, provided you give appropriate credit, link to the licence, and indicate whether changes were made. A suitable attribution is:
 
-> resoFlow documentation, resoFlow Authors, CC BY 4.0, https://github.com/debadutta-patra/resoFlow
+> resoFlow documentation, Debadutta Patra, CC BY 4.0, https://github.com/debadutta-patra/resoFlow
 
 Code samples in the documentation are part of the software and stay under GPL-3.0. Every figure is generated from simulated data by the scripts in the repository; figures are not derived from any third-party dataset.
 
 ## Third-party software
 
-resoFlow builds on, among others: [ChemEx](https://github.com/gbouvignies/ChemEx), [nmrglue](https://www.nmrglue.com/), [lmfit](https://lmfit.github.io/lmfit-py/), FastAPI, SQLAlchemy, Celery, WeasyPrint, React, Plotly and [Mol*](https://molstar.org/). Each is distributed under its own licence. NMRPipe is not included with resoFlow: its optional image is built on your machine from the [official download](https://www.ibbr.umd.edu/nmrpipe/). [spex](https://github.com/debadutta-patra/spex) is built into the API image, and its viewer into the web app.
+resoFlow builds on, among others: [ChemEx](https://github.com/gbouvignies/ChemEx), [nmrglue](https://www.nmrglue.com/), [lmfit](https://lmfit.github.io/lmfit-py/), FastAPI, SQLAlchemy, Celery, WeasyPrint, React, Plotly and [Mol*](https://molstar.org/). Each is distributed under its own licence. NMRPipe is not included with resoFlow: its optional image is built on your machine from the [official download](https://www.ibbr.umd.edu/nmrpipe/). [spex](https://github.com/debadutta-patra/spex) is built into the API image, and its viewer into the web app. [MathJax](https://www.mathjax.org/), which draws the equations in this documentation, is under the Apache License 2.0; [its licence](https://github.com/debadutta-patra/resoFlow/blob/main/docs/javascripts/mathjax-3.2.2/LICENSE.txt) is next to it.
 
 resoFlow uses Redis 7.4 as its job queue. Redis 7.4 is not under an open-source licence but, at your choice, under the Redis Source Available License 2.0 (RSALv2) or the Server Side Public License v1 (SSPLv1). An install from source downloads it, PostgreSQL and the other programs from their own publishers.
 

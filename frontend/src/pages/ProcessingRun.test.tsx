@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProcessingForm, ProcessingRunDetail } from '../lib/processing';
 import type { ProcessingHost } from '../lib/spexProcessing';
-import { conversionForm, processingForm, runDetail } from '../lib/processing.fixtures';
+import { conversionForm, interleavedForm, processingForm, runDetail } from '../lib/processing.fixtures';
 
 const server = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('../services/api', () => ({ default: server }));
@@ -135,6 +135,54 @@ describe('processing a run', () => {
       temperature: 310,
     });
     expect(field('Spectral width (Hz)', 1).value).toBe('1700');
+  });
+
+  it('shows how a 2D of several experiments is split, and sends corrections', async () => {
+    server.post.mockImplementationOnce(async () => ({ data: interleavedForm() }));
+    open();
+    const convert = (await screen.findByRole('button', { name: 'Convert' })) as HTMLButtonElement;
+    expect(screen.queryByLabelText('The series of planes is')).toBeNull();
+    expect(screen.getAllByLabelText('Points used (complex)')).toHaveLength(1);
+    expect(screen.getByText('16 complex points for each experiment')).toBeTruthy();
+    expect(screen.getByText('NONOE 1, NOE 1, NONOE 2, NOE 2, …')).toBeTruthy();
+    fireEvent.change(field('Rows to split'), { target: { value: '62' } });
+    expect(convert.disabled).toBe(true);
+    fireEvent.change(field('Rows to split'), { target: { value: '60' } });
+    fireEvent.change(field('Plane 1'), { target: { value: 'Ref' } });
+    fireEvent.change(field('Order of the rows'), { target: { value: 'outer' } });
+    fireEvent.click(convert);
+    await waitFor(() => expect(sent('/convert')).toHaveLength(1));
+    expect(sent('/convert')[0][1].conversion.interleave).toMatchObject({
+      names: ['Ref', 'NOE'],
+      order: 'outer',
+      rows: 60,
+    });
+  });
+
+  it('splits a 2D that is not clear only when its user says so', async () => {
+    server.post.mockImplementationOnce(async () => ({ data: interleavedForm(false) }));
+    open();
+    const convert = (await screen.findByRole('button', { name: 'Convert' })) as HTMLButtonElement;
+    expect(convert.disabled).toBe(true);
+    expect(screen.queryByLabelText('Rows to split')).toBeNull();
+    fireEvent.click(screen.getByLabelText('It holds several experiments'));
+    expect(convert.disabled).toBe(false);
+    fireEvent.change(field('Number of experiments'), { target: { value: '' } });
+    expect(convert.disabled).toBe(true);
+    fireEvent.change(field('Number of experiments'), { target: { value: '4' } });
+    expect(field('Plane 1').value).toBe('NONOE');
+    expect(field('Plane 4').value).toBe('Exp4');
+    expect(convert.disabled).toBe(false);
+  });
+
+  it('proposes hetNOE and the order of its planes', async () => {
+    run = processed({
+      recipe: { conversion: interleavedForm(), processing: processingForm(), planes: 2 },
+    });
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: '3. Add to project' }));
+    expect(field('Experiment type').value).toBe('hetNOE');
+    expect(field('Order of the planes').value).toBe('0,1');
   });
 
   it('names the lists that came with the data', async () => {

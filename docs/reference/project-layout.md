@@ -22,7 +22,7 @@ Each processing run holds one experiment, from the copied raw data to the spectr
 
 ```text
 <run-uuid>/
-├── acqus, acqu2s, acqu3s       Copied Bruker parameters
+├── acqus, acqu2s, acqu3s       Copied Bruker parameters (for a 2D: acqu2 and audita.txt, no acqu3s)
 ├── vdlist, vclist, fq3list     Copied lists, as found in the raw folder
 ├── fid.com, nmrproc.com, join.com  NMRPipe scripts, written by spex
 ├── run.log                     Output of the scripts

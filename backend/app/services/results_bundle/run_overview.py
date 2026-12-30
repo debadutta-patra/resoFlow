@@ -383,6 +383,7 @@ def ensure_bundle(run_dir: Path, analysis: Any) -> bool:
             chemex_version=getattr(analysis, "chemex_version", None),
             analysis_name=analysis.name,
             analysis_type=analysis.analysis_type or "CEST",
+            skip_if_current=True,  # another request or the worker may have built it meanwhile
         )
     except Exception as exc:
         logger.warning("run overview: ingest failed for %s: %s", run_dir, exc)

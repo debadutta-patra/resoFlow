@@ -37,6 +37,12 @@ The parser is tested against recorded output trees kept with the test suite, for
 | `results.sqlite` | Relational tables for per-residue, per-step and per-replicate queries |
 | `report_model.json` | The data model reports are rendered from. It names the folder of MCMC and resampling samples instead of containing them |
 
+The full covariance matrices (`evidence.json` and `blocks.json` in `Statistics/`) are parsed but not written to these files: they are megabytes for a large fit, and the Results page does not use them.
+
+Ingestion parses the output tree and loads the samples of each method once. Code that runs during it takes the parsed tree as an argument (`run_result`) and loads samples with `load_replicates_or_fallback`, which `shared_replicates()` serves from memory until the bundle is written.
+
+resoFlow keeps the samples of each method as an array beside ChemEx's `samples.tsv`: `mcmc_chains.npz` or `replicates.npz`. These files are not compressed, so that a request for the distribution of one parameter can read only that parameter (`load_replicates_or_fallback(..., mapped=True)`). Ingestion converts compressed files of older versions.
+
 Ingestion is atomic: a bundle is written to a temporary location and moved into place, so a reader never sees a half-written bundle.
 
 ## Fingerprints and rebuilding

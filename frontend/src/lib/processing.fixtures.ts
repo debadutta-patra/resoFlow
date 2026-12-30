@@ -1,4 +1,5 @@
 /** Forms as spex returns them for a small pseudo-3D, for tests. */
+import type { Interleave } from './interleave';
 import type { ConversionForm, ProcessingAxis, ProcessingForm, ProcessingRunDetail } from './processing';
 
 export const conversionForm = (): ConversionForm => ({
@@ -15,6 +16,25 @@ export const conversionForm = (): ConversionForm => ({
   notes: ['Pseudo-3D: a series of 4 planes.'],
   choices: { carPpm: [{ value: 118, source: '(O1/BF1) 15N' }] },
 });
+
+/** A 2D of a hetNOE and its reference, as spex returns it when the pulse program is clear or not. */
+export const interleavedForm = (certain = true): ConversionForm => {
+  const form = conversionForm();
+  const proposal: Interleave = {
+    names: ['NONOE', 'NOE'],
+    order: 'inner',
+    rows: 64,
+    output: 'separate',
+    coefficients: [],
+  };
+  return {
+    ...form,
+    dims: [form.dims[0], { ...form.dims[2], n: 64, t: 32 }],
+    notes: [],
+    interleave: certain ? proposal : null,
+    interleaveFound: { proposal, certain, evidence: 'x2 loop changes l0, inside igrad EA.' },
+  };
+};
 
 const axis = (patch: Partial<ProcessingAxis>): ProcessingAxis => ({
   sol: 'none',

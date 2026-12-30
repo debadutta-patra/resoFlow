@@ -14,7 +14,7 @@ from .relaxation_noise import (
 from .relaxation_uncertainty import (
     compute_relaxation_covariance,
     compute_hetnoe_covariance,
-    build_covariance_uncertainty_result,
+    covariance_statistics,
     uncertainty_result_to_statistics_payload,
 )
 from .residue_exclusion import is_residue_excluded, normalize_excluded_residues
@@ -540,28 +540,14 @@ def run_relaxation_analysis_task(self, analysis_uuid: str, spectrum_ids: list, w
             peak_results = results
 
         # Build normalized UncertaintyResult for Covariance baseline
-        point_estimates = {}
-        standard_errors = {}
         atype = (analysis.analysis_type or "").upper()
         rate_param_name = "HETNOE" if atype == "HETNOE" else atype
         amp_param_name = "I_REF" if atype == "HETNOE" else "I0"
-
-        for p in peak_results:
-            assign = p["assignment"]
-            point_estimates[f"{rate_param_name}, NUC->{assign}"] = p["rate"]
-            standard_errors[f"{rate_param_name}, NUC->{assign}"] = p["rate_err"]
-            point_estimates[f"{amp_param_name}, NUC->{assign}"] = p["amplitude"]
-            standard_errors[f"{amp_param_name}, NUC->{assign}"] = p["amplitude_err"]
-
-        cov_result = build_covariance_uncertainty_result(
-            point_estimates,
-            standard_errors,
-            noise_source=noise_source,
-            diagnostics={"n_peaks": len(peak_results), "analysis_type": atype},
-        )
+        cov_result, cov_correlations = covariance_statistics(peak_results, atype, noise_source)
+        point_estimates, standard_errors = cov_result.point_estimate, cov_result.sd
 
         unc_results_map = {"covariance": cov_result}
-        correlations_by_method: dict[str, Any] = {}
+        correlations_by_method: dict[str, Any] = {"covariance": cov_correlations}
 
         # Save results
         if res_file and run_dir:
@@ -610,17 +596,11 @@ def run_relaxation_analysis_task(self, analysis_uuid: str, spectrum_ids: list, w
                     df.write('completed_samples = 1\n')
                     df.write('status = "completed"\n')
 
-                param_keys = list(point_estimates.keys())
+                param_keys = cov_correlations["parameters"]
                 with open(corr_tsv_path, "w", encoding="utf-8") as cf:
                     cf.write("\t" + "\t".join(param_keys) + "\n")
-                    for k1 in param_keys:
-                        row = []
-                        for k2 in param_keys:
-                            if k1 == k2:
-                                row.append("1.0")
-                            else:
-                                row.append("0.0")
-                        cf.write(k1 + "\t" + "\t".join(row) + "\n")
+                    for k1, row in zip(param_keys, cov_correlations["matrix"]):
+                        cf.write(k1 + "\t" + "\t".join(f"{r:.4f}" for r in row) + "\n")
             except Exception as exc:
                 logger.warning(f"Could not write covariance files: {exc}")
 

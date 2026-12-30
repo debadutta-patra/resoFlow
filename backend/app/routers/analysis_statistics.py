@@ -166,7 +166,7 @@ def get_statistics_summary(
     total_samples = 0
 
     for m_dir in method_dirs:
-        rep_data = load_replicates_or_fallback(m_dir, method_name)
+        rep_data = load_replicates_or_fallback(m_dir, method_name, mapped=True)
         if rep_data and rep_data.get("replicates") is not None and len(rep_data["parameter_names"]) > 0:
             summary = compute_parameter_summary(
                 rep_data["replicates"],
@@ -204,7 +204,7 @@ def get_parameter_histogram(
     det_vals = _get_step_deterministic_values(analysis, step_name)
 
     for m_dir in method_dirs:
-        rep_data = load_replicates_or_fallback(m_dir, method_name)
+        rep_data = load_replicates_or_fallback(m_dir, method_name, mapped=True)
         if rep_data and rep_data.get("replicates") is not None:
             p_names = rep_data["parameter_names"]
             column = find_parameter(parameter_name, p_names)
@@ -238,7 +238,7 @@ def get_joint_distribution(
     det_vals = _get_step_deterministic_values(analysis, step_name)
     # 1. First check if both parameters reside in the same group
     for m_dir in method_dirs:
-        rep_data = load_replicates_or_fallback(m_dir, method_name)
+        rep_data = load_replicates_or_fallback(m_dir, method_name, mapped=True)
         if rep_data and rep_data.get("replicates") is not None:
             p_names = rep_data["parameter_names"]
             idx_x, idx_y = find_parameter(param_x, p_names), find_parameter(param_y, p_names)
@@ -259,7 +259,7 @@ def get_joint_distribution(
     col_x, col_y = None, None
     name_x, name_y = param_x, param_y
     for m_dir in method_dirs:
-        rep_data = load_replicates_or_fallback(m_dir, method_name)
+        rep_data = load_replicates_or_fallback(m_dir, method_name, mapped=True)
         if rep_data and rep_data.get("replicates") is not None:
             p_names = rep_data["parameter_names"]
             idx_x, idx_y = find_parameter(param_x, p_names), find_parameter(param_y, p_names)
@@ -305,7 +305,7 @@ def download_replicates(
     chisqr_col = None
 
     for m_dir in method_dirs:
-        rep_data = load_replicates_or_fallback(m_dir, method_name)
+        rep_data = load_replicates_or_fallback(m_dir, method_name, mapped=True)
         if rep_data and rep_data.get("replicates") is not None:
             for idx, p in enumerate(rep_data["parameter_names"]):
                 all_p_names.append(p)

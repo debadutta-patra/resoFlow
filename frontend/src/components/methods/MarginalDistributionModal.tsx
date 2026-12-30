@@ -4,6 +4,7 @@ import Plot from '../Plot';
 import { useTheme } from '../../context/ThemeContext';
 import { formatUncertainty } from '../../lib/uncertaintyFormatter';
 import { parseParameterLabel, ppmToHz } from '../../lib/parameterSymbols';
+import { hasNoSamples, NO_ERROR_MESSAGE, normalDistribution, normalParameter } from '../../lib/normalDistribution';
 
 import api from '../../services/api';
 import ModalDialog from '../ModalDialog';
@@ -20,18 +21,13 @@ interface MarginalDistributionModalProps {
 }
 
 interface HistogramData {
-  parameter_name: string;
   sample_count: number;
-  bin_edges: number[];
   bin_centers: number[];
   counts: number[];
-  mean: number;
   median: number;
-  standard_deviation: number;
+  std_dev: number;
   percentile_95_lower: number;
   percentile_95_upper: number;
-  skewness: number;
-  deterministic_value?: number;
 }
 
 export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps> = ({
@@ -46,16 +42,23 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const [data, setData] = useState<HistogramData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loaded, setData] = useState<HistogramData | null>(null);
+  const [requesting, setLoading] = useState(true);
+  const [requestError, setError] = useState<string | null>(null);
   const [unitModeHz, setUnitModeHz] = useState(false);
 
   const parsedLabel = parseParameterLabel(parameterName);
   const isChemicalShift = parsedLabel.category === 'chemical_shift';
 
+  // Without samples, the value and its error give the distribution, and nothing is requested
+  const isNormal = hasNoSamples(methodName);
+  const normal = isNormal ? normalParameter(paramSummary) : null;
+  const data: HistogramData | null = isNormal ? normal && normalDistribution(normal) : loaded;
+  const loading = !isNormal && requesting;
+  const error = isNormal ? (normal ? null : NO_ERROR_MESSAGE) : requestError;
+
   useEffect(() => {
-    if (!isOpen || !parameterName) return;
+    if (!isOpen || !parameterName || isNormal) return;
 
     let isMounted = true;
     setLoading(true);
@@ -85,7 +88,7 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
     return () => {
       isMounted = false;
     };
-  }, [isOpen, projectUuid, analysisUuid, methodName, stepName, parameterName]);
+  }, [isOpen, projectUuid, analysisUuid, methodName, stepName, parameterName, isNormal]);
 
   if (!isOpen) return null;
 
@@ -110,7 +113,19 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
         : isDark ? '#4338ca' : '#c7d2fe'
     );
 
-    plotData = [
+    plotData = isNormal ? [
+      {
+        x: xCenters,
+        y: yCounts,
+        type: 'scatter',
+        mode: 'lines',
+        fill: 'tozeroy',
+        fillcolor: isDark ? 'rgba(129, 140, 248, 0.35)' : 'rgba(99, 102, 241, 0.25)',
+        line: { color: isDark ? '#818cf8' : '#4f46e5', width: 2 },
+        name: 'Normal distribution',
+        hovertemplate: `Value: %{x:.4f} ${currentUnit}<extra></extra>`,
+      },
+    ] : [
       {
         x: xCenters,
         y: yCounts,
@@ -177,7 +192,7 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
       },
       yaxis: {
         title: {
-          text: 'Count',
+          text: isNormal ? 'Relative probability' : 'Count',
           font: { size: 12, color: isDark ? '#94a3b8' : '#64748b', weight: 600 },
         },
         gridcolor: isDark ? '#1e293b' : '#f1f5f9',
@@ -281,7 +296,7 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
               </div>
 
               <div className="flex items-center gap-2 font-mono">
-                <span>N = {data.sample_count}</span>
+                <span>{isNormal ? 'No samples' : `N = ${data.sample_count}`}</span>
                 {isSkewed && (
                   <span className="px-1.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-400 border border-amber-300 dark:border-amber-800">
                     Skewed (γ₁ = {skewVal?.toFixed(2)})
@@ -289,6 +304,13 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
                 )}
               </div>
             </div>
+
+            {isNormal && (
+              <p className="text-xs text-slate-900 dark:text-slate-200">
+                The covariance method draws no samples. This is the normal distribution that the fitted value and its
+                standard error stand for. Monte Carlo, bootstrap and MCMC show the real shape.
+              </p>
+            )}
 
             {/* Plot */}
             <div className="w-full h-80 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 p-2 border border-slate-100 dark:border-slate-800/80">
@@ -308,16 +330,16 @@ export const MarginalDistributionModal: React.FC<MarginalDistributionModalProps>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
-                  SD ({methodName})
+                  {isNormal ? 'Standard error' : `SD (${methodName})`}
                 </span>
                 <span className="text-sm font-semibold font-mono text-slate-900 dark:text-white">
-                  {formatUncertainty(data.standard_deviation * scale, null, { unit: currentUnit }).formatted}
+                  {formatUncertainty(data.std_dev * scale, null, { unit: currentUnit }).formatted}
                 </span>
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-700/50">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 block mb-1">
-                  95% Equal-Tailed
+                  {isNormal ? '95% Confidence' : '95% Equal-Tailed'}
                 </span>
                 <span className="text-xs font-semibold font-mono text-indigo-800 dark:text-indigo-500">
                   [{formatUncertainty(data.percentile_95_lower * scale, null).formatted},{' '}

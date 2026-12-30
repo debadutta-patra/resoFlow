@@ -15,6 +15,7 @@
 
 import numpy as np
 import pytest
+from scipy.optimize import curve_fit
 from app.services.fitting.relaxation_noise import (
     NoiseSource,
     apply_residual_scaling,
@@ -26,6 +27,7 @@ from app.services.fitting.relaxation_noise import (
 from app.services.fitting.relaxation_uncertainty import (
     build_covariance_uncertainty_result,
     compute_hetnoe_covariance,
+    covariance_correlations,
     compute_relaxation_covariance,
     uncertainty_result_to_statistics_payload,
 )
@@ -128,6 +130,33 @@ def test_covariance_baseline_exponential():
     assert diag["chisqr"] > 0.0
 
 
+@pytest.mark.parametrize("unit", [1.0, 1e6, 1e12])
+def test_covariance_errors_do_not_depend_on_the_intensity_unit(unit):
+    """Spectra have intensities of 1e8 and more. The rate and its error stay the same, I0 scales."""
+    times = np.array([0.0, 0.01, 0.03, 0.05, 0.08, 0.12, 0.15])
+    amplitude, rate, sigma = 400.0, 8.3, 6.0
+    intensities = amplitude * np.exp(-rate * times)
+
+    def errors(factor):
+        return compute_relaxation_covariance(
+            times, intensities * factor, np.full_like(times, sigma * factor), amplitude * factor, rate
+        )
+
+    expected, _, reference = errors(1.0)
+    found, cov, diagnostics = errors(unit)
+    assert found["rate_err"] == pytest.approx(expected["rate_err"], rel=1e-9)
+    assert found["amplitude_err"] == pytest.approx(expected["amplitude_err"] * unit, rel=1e-9)
+    assert diagnostics["correlation"] == pytest.approx(reference["correlation"], rel=1e-9)
+    assert 0.3 < diagnostics["correlation"] < 1.0
+
+    # The same as curve_fit gives for data of a size that it handles
+    _, scipy_cov = curve_fit(
+        lambda t, a, r: a * np.exp(-r * t), times, intensities, p0=(amplitude, rate),
+        sigma=np.full_like(times, sigma), absolute_sigma=True,
+    )
+    assert expected["rate_err"] == pytest.approx(np.sqrt(scipy_cov[1, 1]), rel=1e-4)
+
+
 def test_hetnoe_covariance():
     """Verify analytical error propagation for hetNOE intensity ratio."""
     i_sat = 80.0
@@ -192,3 +221,18 @@ def test_canonicalize_relaxation_params():
     canon2 = canonicalize("HETNOE, NUC->22N")
     assert canon2.name == "HETNOE"
     assert canon2.scope == "22N"
+
+
+def test_covariance_correlations_match_samples():
+    """The correlation of NOE and reference, and its place in the matrix of all peaks."""
+    rng = np.random.default_rng(1)
+    for i_sat, i_ref in ((80.0, 100.0), (-60.0, 100.0)):
+        *_, diagnostics = compute_hetnoe_covariance(i_sat, i_ref, 2.0, 1.5)
+        reference = rng.normal(i_ref, 1.5, 200_000)
+        ratio = rng.normal(i_sat, 2.0, 200_000) / reference
+        assert diagnostics["correlation"] == pytest.approx(np.corrcoef(ratio, reference)[0, 1], abs=0.01)
+
+    names = ["R2, NUC->3LYS", "I0, NUC->3LYS", "R2, NUC->4ASN", "I0, NUC->4ASN"]
+    found = covariance_correlations(names, {(names[0], names[1]): 0.6, (names[2], names[3]): 0.7})
+    assert found["parameters"] == names
+    assert found["matrix"] == [[1, 0.6, 0, 0], [0.6, 1, 0, 0], [0, 0, 1, 0.7], [0, 0, 0.7, 1]]

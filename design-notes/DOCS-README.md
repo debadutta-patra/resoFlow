@@ -7,7 +7,7 @@ Drafted Markdown pages for the resoFlow Zensical site, written from the code at 
 | Path | What it is |
 | --- | --- |
 | `zensical.toml` | Site configuration with the full nav. Tested with Zensical 0.1.6 |
-| `docs/` | 102 pages in seven sections, plus `includes/abbreviations.md` (glossary tooltips) and `javascripts/mathjax.js` |
+| `docs/` | 102 pages in seven sections, plus `includes/abbreviations.md` (glossary tooltips) and `javascripts/` (MathJax and its settings) |
 | `docs/assets/screens/` | Empty folder for screenshots |
 | `scripts/docs/generate_experiment_pages.py` | Regenerates the 29 pages in `docs/experiments/` from `MODULE_METADATA` |
 

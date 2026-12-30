@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 from pathlib import Path
 
 import httpx
@@ -32,8 +33,8 @@ from app.services.path_auth import NEUTRAL_DENIED_MESSAGE
 from app.services.processing import engine, runs
 from app.services.processing.errors import ProcessingError
 from app.services.processing.tasks import run_processing_stage_task
-from tests.bruker_pseudo3d import write_pseudo3d
-from tests.processing_forms import CONVERSION, PROCESSING
+from tests.bruker_pseudo3d import write_interleaved, write_pseudo3d
+from tests.processing_forms import CONVERSION, INTERLEAVED, PROCESSING, SPLIT
 from tests.test_path_scoping_matrix import multi_user_env  # noqa: F401
 from tests.test_processing_values import _with, _write_spectrum
 
@@ -487,7 +488,7 @@ def test_sizes_are_compared_with_the_raw_data(env):
 
 def test_what_is_not_a_pseudo3d_leaves_nothing_behind(env, monkeypatch):
     shutil.copytree(env.source, env.source.parent / "11")
-    (env.source.parent / "11" / "acqu3s").unlink()
+    (env.source.parent / "11" / "acqu2s").unlink()
     for path, status in ((env.source.parent / "11", 400), (env.source.parent / "nope", 400)):
         env.call("POST", status=status, name="x", source_path=str(path))
     for change in ({"nus": {"rows": [[1]]}}, {"tauList": None}):
@@ -914,3 +915,133 @@ def test_experiments_recorded_beside_a_run(env):
         ("9", False, "", None),
     ]
     assert Path(found[0]["path"]) == archive / "20"
+
+
+# --- several experiments in one 2D ------------------------------------------------------
+
+
+def _interleaved(env, monkeypatch, name="50", found=None, **data):
+    """A 2D of a hetNOE and its reference, and spex's answer for it."""
+    folder = write_interleaved(env.source.parent / name, **data)
+    form = {**INTERLEAVED, "interleaveFound": {**INTERLEAVED["interleaveFound"], **(found or {})}}
+    if not form["interleaveFound"]["certain"]:
+        form["interleave"] = None
+    monkeypatch.setattr(FakeSpex, "form", form)
+    monkeypatch.setattr(sys.modules[__name__], "PLANES", 2)  # for fake_script
+    return str(folder)
+
+
+def _convert_as_read(env, run, status=202, **changes):
+    form = env.call("POST", f"/{run}/conversion-defaults", 200, calibration="h2o")
+    return env.call("POST", f"/{run}/convert", status, conversion={**form, **changes})
+
+
+def test_experiments_of_one_2d_become_planes(env, monkeypatch):
+    sent = []
+    original = FakeSpex.conversion_script
+    monkeypatch.setattr(
+        FakeSpex, "conversion_script", lambda self, spec: sent.append(spec) or original(self, spec)
+    )
+    run = env.create(source_path=_interleaved(env, monkeypatch))
+    # spex needs these two to tell whether TopSpin has split the data already.
+    assert {"acqu2", "audita.txt"} <= {p.name for p in env.folder(run).iterdir()}
+    assert _convert_as_read(env, run)["warnings"] == []
+    assert sent[0]["interleave"]["names"] == ["NONOE", "NOE"] and sent[0]["tauList"] is None
+    env.work()
+    env.process(run)
+    env.work()
+    detail = env.call("GET", f"/{run}")
+    assert (detail["status"], detail["recipe"]["planes"]) == ("COMPLETED", 2)
+    spectrum = env.call(
+        "POST", f"/{run}/register", 201, name="NOE", experiment_type="hetNOE", hetnoe_mode="0,1"
+    )
+    assert spectrum["hetnoe_mode"] == "0,1"
+
+
+def test_an_unclear_2d_waits_for_its_user(env, monkeypatch):
+    unclear = {"certain": False, "evidence": "Only a phase changes."}
+    first = _interleaved(env, monkeypatch, found=unclear)
+    run = env.create(source_path=first)
+    assert "not clear" in json.dumps(_convert_as_read(env, run, 422))
+    chosen = {**SPLIT, "names": ["IP", "AP"], "order": "middle"}
+    _convert_as_read(env, run, interleave=chosen)
+    env.work()
+    env.process(run)
+    env.work()
+
+    # The answer holds for data recorded with the same loops, whatever their size.
+    fewer = {**unclear, "proposal": {**SPLIT, "rows": 56}}
+    other = env.create(
+        source_path=_interleaved(env, monkeypatch, "51", fewer), values_from=run, start=True
+    )
+    split = env.call("GET", f"/{other}")["recipe"]["conversion"]["interleave"]
+    assert (split["names"], split["order"], split["rows"]) == (["IP", "AP"], "middle", 56)
+    env.work()
+    # With other loops it is asked again.
+    folder = _interleaved(env, monkeypatch, "52", {**unclear, "key": "another"})
+    other = env.create(source_path=folder, values_from=run, start=True)
+    detail = env.call("GET", f"/{other}")
+    assert detail["stage"] == "staged" and "not clear" in detail["error_message"]
+
+
+def test_values_go_from_a_series_to_a_split_2d_and_back(env, monkeypatch):
+    series = _source(env)
+    folder = _interleaved(env, monkeypatch)
+    run = env.create(source_path=folder, values_from=series, start=True)
+    env.work()
+    recipe = env.call("GET", f"/{run}")["recipe"]
+    assert [axis["mode"] for axis in recipe["conversion"]["dims"]] == ["DQD", "States-TPPI"]
+    assert recipe["conversion"]["dims"][0]["carPpm"] == 4.7
+    assert recipe["processing"]["x"]["p0"] == "35.0"
+
+    monkeypatch.setattr(sys.modules[__name__], "PLANES", 4)
+    back = env.create(source_path=_second(env, monkeypatch), values_from=run, start=True)
+    env.work()
+    detail = env.call("GET", f"/{back}")
+    assert (detail["stage"], detail["status"]) == ("process", "COMPLETED")
+    assert detail["recipe"]["planes"] == 4
+
+
+@pytest.mark.parametrize(
+    "split",
+    [
+        {**SPLIT, "rows": 62},
+        {**SPLIT, "rows": 128},  # more than recorded
+        {**SPLIT, "names": ["NOE"]},
+        {**SPLIT, "names": ["NOE", "a b"]},
+        {**SPLIT, "names": ["NOE", "-ov"]},
+        {**SPLIT, "output": "sumDifference"},
+        {**SPLIT, "coefficients": [[1, 1], [1, -1]]},
+    ],
+)
+def test_a_split_that_cannot_be_right_is_refused(env, monkeypatch, split):
+    run = env.create(source_path=_interleaved(env, monkeypatch))
+    _convert_as_read(env, run, 422, interleave=split)
+
+
+def test_a_2d_of_one_experiment_is_refused_with_the_reason(env, monkeypatch):
+    folder = _interleaved(env, monkeypatch, is_split=True)
+    note = "TopSpin's split made this data set."
+    form = {**INTERLEAVED, "interleave": None, "interleaveFound": None, "notes": [note]}
+    monkeypatch.setattr(FakeSpex, "form", form)
+    answer = env.call("POST", status=400, name="x", source_path=folder)
+    assert "one experiment" in answer["detail"] and note in answer["detail"]
+    assert list((env.project_dir / "processing").iterdir()) == []
+
+
+def test_2ds_are_offered_only_beside_a_2d_with_their_pulse_program(env, monkeypatch):
+    archive = env.source.parent
+    series = env.create()
+    folder = _interleaved(env, monkeypatch)
+    write_interleaved(archive / "51")
+    write_interleaved(archive / "52", is_split=True)
+    write_interleaved(archive / "53")
+    other = (archive / "53" / "acqus").read_text()
+    (archive / "53" / "acqus").write_text(other.replace("##$PULPROG= <", "##$PULPROG= <other_"))
+    run = env.create(source_path=folder)
+
+    def names(uuid):
+        return {e["name"] for e in env.call("GET", f"/{uuid}/related-experiments", 200)}
+
+    assert names(run) == {"10", "51"}
+    assert names(series) == set()

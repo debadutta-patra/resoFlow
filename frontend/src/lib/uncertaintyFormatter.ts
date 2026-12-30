@@ -9,6 +9,7 @@
 export interface FormattedUncertainty {
   formatted: string;
   valueStr: string;
+  /** The error on its own, with its power of ten: "0.05 × 10⁸" beside "3.92 × 10⁸". */
   errorStr?: string;
   errorLowStr?: string;
   errorHighStr?: string;
@@ -123,7 +124,7 @@ export function formatUncertainty(
       return {
         formatted,
         valueStr: valStr,
-        errorStr: errStr,
+        errorStr: `${errStr} × 10${expStr}`,
         unit,
         isDerived: options?.isDerived,
       };

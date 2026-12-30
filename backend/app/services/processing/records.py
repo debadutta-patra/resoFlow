@@ -100,7 +100,7 @@ def _record(spectrum: models.Spectrum) -> Dict[str, Any]:
     run = spectrum.processing_run
     recipe = run.recipe
     conversion, processing = recipe["conversion"], recipe["processing"]
-    series = next(i for i in (1, 2) if conversion["dims"][i]["mode"] == "Real")
+    indirect = next(axis for axis in conversion["dims"][1:] if axis["mode"] != "Real")
     return {
         "spectrum": spectrum.name,
         "spectrum_uuid": spectrum.spectrum_uuid,
@@ -108,9 +108,11 @@ def _record(spectrum: models.Spectrum) -> Dict[str, Any]:
         # The folder and what holds it: enough to find it, without the server's paths.
         "experiment": "/".join(Path(run.source_path).parts[-2:]),
         "planes": recipe["planes"],
+        # Experiments recorded together in one 2D, in the order of the planes.
+        "interleaved": (conversion.get("interleave") or {}).get("names"),
         **_carriers(recipe),
         "x": _axis(conversion["dims"][0]["label"], processing["x"], recipe.get("auto_p0")),
-        "y": _axis(conversion["dims"][3 - series]["label"], processing["y"]),
+        "y": _axis(indirect["label"], processing["y"]),
         "nmrpipe_version": run.nmrpipe_version,
         "spex_version": run.spex_version,
         "warnings": run.warnings or [],

@@ -22,6 +22,7 @@ spex validates the values; the patterns here only keep anything but plain text o
 
 from __future__ import annotations
 
+import math
 from typing import Annotated, Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -36,6 +37,9 @@ PAIRED_MODES = ("Complex", "States", "States-TPPI", "Echo-AntiEcho", "Rance-Kay"
 
 Word = Annotated[str, Field(max_length=32, pattern=r"^[A-Za-z0-9+\-.% ]*$")]
 Label = Annotated[str, Field(min_length=1, max_length=16, pattern=r"^[A-Za-z0-9_+\-]+$")]
+ExperimentName = Annotated[
+    str, Field(min_length=1, max_length=24, pattern=r"^[A-Za-z0-9_+.][A-Za-z0-9_+.\-]*$")
+]
 Finite = Annotated[float, Field(allow_inf_nan=False)]
 
 
@@ -81,11 +85,43 @@ class BrukerOptions(_Form):
     dmx: bool = False
 
 
+class Interleave(_Form):
+    """Several experiments in the rows of one 2D. Each becomes a plane, in recorded order.
+
+    ``order``, for experiments A and B with their two rows of one increment: ``inner`` is
+    A1 B1 A2 B2, ``middle`` is A1 A2 B1 B2, ``outer`` is all of A and then all of B.
+    """
+
+    names: List[ExperimentName] = Field(min_length=2, max_length=512)
+    order: Literal["inner", "middle", "outer"]
+    rows: int = Field(gt=0, le=2**24, description="Rows of ser, of all experiments together")
+    # Sums of experiments would not be planes that a list or a reference belongs to.
+    output: Literal["separate"] = "separate"
+    coefficients: List[Any] = Field(default=[], max_length=0)
+    # spex sorts the planes by these; see ``to_spex``.
+    tau: Any = Field(default=None, exclude=True)
+
+    @model_validator(mode="after")
+    def _whole_increments(self) -> "Interleave":
+        group = 2 * len(self.names)
+        if self.rows % group:
+            raise ValueError(
+                f"The rows to split must be a multiple of {group}: two for each increment of "
+                f"{len(self.names)} experiments."
+            )
+        return self
+
+
 class ConversionForm(_Form):
-    """spex's ``ConversionSpec`` for uniformly sampled Bruker data with a series axis."""
+    """spex's ``ConversionSpec`` for uniformly sampled Bruker data with a series.
+
+    The series is an axis of its own, or the experiments ``interleave`` finds in a 2D. The
+    sizes of the indirect axis of such a 2D are not used: its rows are in ``interleave``.
+    """
 
     vendor: Literal["bruker"] = "bruker"
-    dims: List[ConversionAxis] = Field(min_length=3, max_length=3)
+    dims: List[ConversionAxis] = Field(min_length=2, max_length=3)
+    interleave: Optional[Interleave] = None
     aq2d: Word
     options: BrukerOptions
     nus: None = None
@@ -97,9 +133,24 @@ class ConversionForm(_Form):
     tauList: Any = Field(default=None, exclude=True)
     notes: Any = Field(default=None, exclude=True)
     choices: Any = Field(default=None, exclude=True)
+    interleaveFound: Any = Field(default=None, exclude=True)
 
     @model_validator(mode="after")
     def _one_series_axis(self) -> "ConversionForm":
+        if len(self.dims) == 2:
+            if self.interleave is None:
+                raise ValueError(
+                    "It is not clear whether this 2D holds several experiments. Check how its "
+                    "rows are to be split."
+                )
+            if self.dims[1].mode not in PAIRED_MODES:
+                raise ValueError(
+                    "A 2D can only be split if two rows make one complex point of the indirect "
+                    "axis."
+                )
+            return self
+        if self.interleave is not None:
+            raise ValueError("Only the rows of a 2D can be split into experiments.")
         if sum(axis.mode == "Real" for axis in self.dims[1:]) != 1:
             raise ValueError(
                 "One of the Y and Z axes must be the series (mode Real), and only one."
@@ -109,7 +160,7 @@ class ConversionForm(_Form):
     @model_validator(mode="after")
     def _increments_in_pairs(self) -> "ConversionForm":
         # NMRPipe waits forever for the second half of an echo/anti-echo pair.
-        if any(axis.mode in PAIRED_MODES and axis.n % 2 for axis in self.dims[1:]):
+        if self.interleave is None and any(axis.mode in PAIRED_MODES and axis.n % 2 for axis in self.dims[1:]):
             raise ValueError(
                 "The indirect axis needs an even number of recorded points: two make one "
                 "complex point."
@@ -118,13 +169,16 @@ class ConversionForm(_Form):
 
     @property
     def planes(self) -> int:
+        if self.interleave:
+            return len(self.interleave.names)
         return next(axis.n for axis in self.dims[1:] if axis.mode == "Real")
 
     @property
     def ser_bytes(self) -> int:
         """The size of ``ser`` that these values describe."""
-        x, y, z = (axis.n for axis in self.dims)
-        return x * y * z * (8 if self.options.float64 else 4)
+        x, *others = (axis.n for axis in self.dims)
+        rows = self.interleave.rows if self.interleave else math.prod(others)
+        return x * rows * (8 if self.options.float64 else 4)
 
     def to_spex(self) -> Dict[str, Any]:
         """The parameters for the script.
@@ -136,7 +190,8 @@ class ConversionForm(_Form):
             **self.model_dump(),
             "input": "./ser",
             "output": FID_TEMPLATE,
-            "tauList": [float(i) for i in range(1, self.planes + 1)],
+            # spex numbers the planes of a split 2D by itself.
+            "tauList": None if self.interleave else [float(i) for i in range(1, self.planes + 1)],
             "notes": [],
         }
 

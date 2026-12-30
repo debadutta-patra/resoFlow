@@ -41,7 +41,8 @@ from ..fitting.param_canonicalizer import (
     parse_field_mhz,
     varying_conditions,
 )
-from ..fitting.statistics_engine import load_replicates_or_fallback
+from ..fitting.relaxation_uncertainty import correct_saved_covariance
+from ..fitting.statistics_engine import load_replicates_or_fallback, sample_intervals
 from ..fitting.spin_system import SpinSystemKey
 
 logger = logging.getLogger(__name__)
@@ -184,14 +185,16 @@ class UncertaintyResolver:
         analysis_dir: Union[str, Path],
         step_name: Optional[str] = None,
         results_data: Optional[Dict[str, Any]] = None,
+        run_result: Optional[RunResult] = None,
     ):
+        """``run_result`` is the parsed output tree, for a caller that has it already."""
         self.analysis_dir = Path(analysis_dir)
         self.output_dir = self.analysis_dir / "Output" if (self.analysis_dir / "Output").is_dir() else self.analysis_dir
         self.step_name = step_name
 
         # Parse output tree protocol model
         try:
-            self.run_result: Optional[RunResult] = parse_output_tree(str(self.output_dir))
+            self.run_result: Optional[RunResult] = run_result or parse_output_tree(str(self.output_dir))
         except Exception as exc:
             logger.warning("Could not parse output tree in %s: %s", self.output_dir, exc)
             self.run_result = None
@@ -212,7 +215,7 @@ class UncertaintyResolver:
             res_file = self.analysis_dir / "results.json"
             if res_file.is_file():
                 try:
-                    self.results_json = json.loads(res_file.read_text(encoding="utf-8"))
+                    self.results_json = correct_saved_covariance(json.loads(res_file.read_text(encoding="utf-8")))
                 except Exception:
                     pass
 
@@ -712,15 +715,9 @@ class UncertaintyResolver:
                         break
 
             if col_idx is not None:
-                col = replicates[:, col_idx]
-                valid = col[~np.isnan(col)]
-                n_valid = len(valid)
-                if n_valid >= 2:
-                    p16 = float(np.percentile(valid, 15.8655))
-                    p84 = float(np.percentile(valid, 84.1345))
-                    p2_5 = float(np.percentile(valid, 2.5))
-                    p97_5 = float(np.percentile(valid, 97.5))
-                    median_val = float(np.median(valid))
+                intervals = sample_intervals(replicates, col_idx)
+                if intervals is not None and intervals.count >= 2:
+                    n_valid, median_val, p2_5, p97_5, p16, p84 = intervals
                     ref_val = det_val if (det_val is not None and math.isfinite(det_val)) else median_val
 
                     err_low_68 = max(0.0, ref_val - p16)

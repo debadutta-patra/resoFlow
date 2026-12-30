@@ -80,7 +80,32 @@ CONVERSION = {'vendor': 'bruker',
                         {'value': 4.7, 'source': '(O1/BF1) 1H'},
                         {'value': 118.0164672381535, 'source': '(O3/BF3) 15N'},
                         {'value': 118.0164672381535, 'source': '(O1/BF1/acqu2s) 15N'},
-                        {'value': 118.0164672381535, 'source': '(O1/BF1/acqu3s) 15N'}]}}
+                        {'value': 118.0164672381535, 'source': '(O1/BF1/acqu3s) 15N'}]},
+ 'interleave': None,
+ 'interleaveFound': None}
+
+# For tests/bruker_pseudo3d.py's write_interleaved: a hetNOE and its reference in one 2D.
+SPLIT = {
+    'names': ['NONOE', 'NOE'],
+    'order': 'inner',
+    'rows': 64,
+    'output': 'separate',
+    'coefficients': [],
+    'tau': None,
+}
+INTERLEAVED = {
+    **CONVERSION,
+    'dims': [CONVERSION['dims'][0], {**CONVERSION['dims'][2], 'n': 64, 't': 32}],
+    'tauList': None,
+    'notes': [],
+    'interleave': SPLIT,
+    'interleaveFound': {
+        'proposal': SPLIT,
+        'certain': True,
+        'evidence': 'x2 loop changes l0, inside ip5; 64 = 2 x 2 x 16.',
+        'key': '1m iu0 2 | 1m ip5 2 | 1m id0 16',
+    },
+}
 
 PROCESSING = {'input': 'fid/test%03d.fid',
  'output': 'ft/test%03d.ft2',

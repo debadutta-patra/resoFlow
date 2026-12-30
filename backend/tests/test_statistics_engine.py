@@ -3,6 +3,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from app.services.fitting import statistics_engine
 from app.services.fitting.statistics_engine import (
     compute_parameter_summary,
     compute_freedman_diaconis_bins,
@@ -165,3 +166,103 @@ def test_mcmc_chain_persistence():
         assert data["replicates"].shape == (40, 2)  # Flattened draws
         assert data["metadata"]["discarded_steps"] == 5
         assert data["metadata"]["thin"] == 2
+
+
+def _old_archive(folder: Path, chains: np.ndarray) -> Path:
+    """The compressed sample file that versions up to 2026.12 wrote."""
+    folder.mkdir()
+    path = folder / "mcmc_chains.npz"
+    np.savez_compressed(path, chains=chains, parameter_names=np.array(["[KEX_AB]", "[PB]", "[R2_A, NUC->14N]"]))
+    return path
+
+
+@pytest.mark.parametrize("compressed", [True, False])
+def test_mapped_samples_equal_the_loaded_ones(tmp_path, compressed):
+    chains = np.random.default_rng(0).normal(size=(4, 50, 3))
+    folder = tmp_path / "MCMC"
+    path = _old_archive(folder, chains)
+    if not compressed:
+        save_mcmc_chains_npz(path, chains, ["[KEX_AB]", "[PB]", "[R2_A, NUC->14N]"])
+    loaded = load_replicates_or_fallback(folder, "mcmc")
+    mapped = load_replicates_or_fallback(folder, "mcmc", mapped=True)
+    np.testing.assert_array_equal(loaded["chains"], chains)
+    np.testing.assert_array_equal(mapped["replicates"], loaded["replicates"])
+    assert mapped["parameter_names"] == loaded["parameter_names"]
+    assert compute_parameter_histogram(mapped["replicates"], mapped["parameter_names"], "PB") == (
+        compute_parameter_histogram(loaded["replicates"], loaded["parameter_names"], "PB")
+    )
+
+
+def test_mapped_samples_are_not_read_into_memory(tmp_path):
+    path = tmp_path / "MCMC" / "mcmc_chains.npz"
+    save_mcmc_chains_npz(path, np.ones((2, 5, 1)), ["PB"])
+    array = statistics_engine._map_npz_array(path, "chains")
+    while not isinstance(array, np.memmap):  # AttributeError if it was copied
+        array = array.base
+        assert array is not None
+
+
+def test_mapped_replicates_with_pickled_objects_are_refused(tmp_path):
+    folder = tmp_path / "MonteCarlo"
+    folder.mkdir()
+    np.savez(folder / "replicates.npz", replicates=np.array([{"a": 1}], dtype=object), parameter_names=np.array(["p"]))
+    assert load_replicates_or_fallback(folder, "MonteCarlo", mapped=True) is None
+
+
+def test_old_sample_files_are_uncompressed_only_when_asked(tmp_path):
+    chains = np.random.default_rng(0).normal(size=(4, 50, 3))
+    path = _old_archive(tmp_path / "MCMC", chains)
+    with statistics_engine.shared_replicates():
+        load_replicates_or_fallback(path.parent, "MCMC")
+    assert statistics_engine._is_compressed(path)
+    with statistics_engine.shared_replicates(uncompress=True):
+        load_replicates_or_fallback(path.parent, "MCMC")
+    assert not statistics_engine._is_compressed(path)
+    assert [f.name for f in path.parent.iterdir()] == ["mcmc_chains.npz"]  # no temporary file
+    np.testing.assert_array_equal(load_replicates_or_fallback(path.parent, "MCMC")["chains"], chains)
+
+
+def test_failed_write_keeps_the_old_sample_file(tmp_path, monkeypatch):
+    path = _old_archive(tmp_path / "MCMC", np.ones((2, 5, 3)))
+    before = path.read_bytes()
+
+    def full_disk(f, **arrays):
+        f.write(b"part")
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(np, "savez", full_disk)
+    with statistics_engine.shared_replicates(uncompress=True):
+        assert load_replicates_or_fallback(path.parent, "MCMC")["replicates"].shape == (10, 3)
+    assert path.read_bytes() == before
+    assert len(list(path.parent.iterdir())) == 1
+
+
+@pytest.mark.parametrize(
+    "rows, expected",
+    [
+        ("1.5\t2\t9\n\n3\tnan\t8\n", [[1.5, 2.0], [3.0, np.nan]]),  # numpy's reader
+        ("1.5\t2\t9\n3\t\t8\n", [[1.5, 2.0], [3.0, np.nan]]),  # a value is missing
+        ("1.5\tfailed\t9\n", [[1.5, np.nan]]),
+        ("1.5\n", [[1.5, np.nan]]),  # the run stopped while it wrote the row
+        ("", None),
+    ],
+)
+def test_samples_tsv_with_and_without_gaps(tmp_path, rows, expected):
+    path = tmp_path / "samples.tsv"
+    path.write_text("[KEX_AB]\t[PB]\tchisqr\n" + rows)
+    names, samples, chisqr = parse_tsv_samples_matrix(path)
+    assert names == ["[KEX_AB]", "[PB]"]
+    if expected is None:
+        assert samples.shape[0] == 0
+    else:
+        np.testing.assert_array_equal(samples, expected)
+        assert chisqr is None or len(chisqr) <= len(samples)
+
+
+def test_first_read_of_mcmc_samples_equals_the_later_ones(tmp_path):
+    """The first one comes from samples.tsv, the later ones from the file made of it."""
+    (tmp_path / "samples.tsv").write_text("[KEX_AB]\t[PB]\n" + "".join(f"{i}.5\t0.{i}\n" for i in range(6)))
+    (tmp_path / "diagnostics.toml").write_text("walkers = 2\ndiscarded_steps = 4\nthin = 3\n")
+    first, later = (load_replicates_or_fallback(tmp_path, "MCMC") for _ in range(2))
+    assert first["metadata"] == later["metadata"] == {"walkers": 2, "steps": 3, "discarded_steps": 4, "thin": 3}
+    np.testing.assert_array_equal(first["chains"], later["chains"])

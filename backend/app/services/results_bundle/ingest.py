@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Union
 
 from ..fitting.chemex_output import locate, parse_output_tree
+from ..fitting.statistics_engine import shared_replicates
 from ..fitting.chemex_output.grid_parser_v2 import (
     is_v2_grid_dir,
     load_v2_1d_profiles,
@@ -96,7 +97,8 @@ def ingest_results(
             current = _current_bundle_meta(r_dir)
             if current is not None:
                 return current
-        return _ingest_results_locked(r_dir, analysis_uuid, chemex_version, analysis_name, analysis_type)
+        with shared_replicates(uncompress=True):
+            return _ingest_results_locked(r_dir, analysis_uuid, chemex_version, analysis_name, analysis_type)
 
 
 def _current_bundle_meta(r_dir: Path) -> Optional[Dict[str, Any]]:
@@ -268,7 +270,8 @@ def _ingest_results_locked(
         }
 
         full_results = to_json_serializable(full_results)
-        results_text = json.dumps(full_results, indent=2)
+        # Not indented: that takes several times as long to write and to read
+        results_text = json.dumps(full_results)
 
         # 3. Write summary.json
         summary_path = tmp_dir / "summary.json"
@@ -464,10 +467,11 @@ def _ingest_results_locked(
                 # last ingest until step 8.
                 use_cache=False,
                 results_data=full_results,
+                run_result=run_res,
             )
             report_model_dict = report_model.to_dict(include_samples=False)
             (tmp_dir / "report_model.json").write_text(
-                json.dumps(to_json_serializable(report_model_dict), indent=2),
+                json.dumps(to_json_serializable(report_model_dict)),
                 encoding="utf-8",
             )
         except Exception as r_exc:
@@ -487,7 +491,7 @@ def _ingest_results_locked(
                 "ledger": {},
             }
             (tmp_dir / "report_model.json").write_text(
-                json.dumps(minimal_model, indent=2),
+                json.dumps(minimal_model),
                 encoding="utf-8",
             )
 

@@ -9,8 +9,15 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import struct
+import uuid
+import zipfile
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple, Union
 
 import numpy as np
 
@@ -38,6 +45,52 @@ def find_deterministic_value(raw_name: str, values: Dict[str, float]) -> Optiona
     return next((value for name, value in values.items() if canonicalize(name) == wanted), None)
 
 
+@dataclass
+class _SharedReplicates:
+    """What ``shared_replicates`` keeps for the time of its block."""
+
+    #: Whether to write compressed sample files again without compression
+    uncompress: bool = False
+    #: Loaded samples, by folder and method
+    loaded: Dict[Tuple[str, str], Dict[str, Any]] = field(default_factory=dict)
+    #: Percentiles by array, column and interval; the array is kept too, so that its id stays its own
+    intervals: Dict[Tuple[int, int, float], Tuple[np.ndarray, Optional["SampleIntervals"]]] = field(default_factory=dict)
+
+
+_SHARED: ContextVar[Optional[_SharedReplicates]] = ContextVar("shared_replicates", default=None)
+
+
+class SampleIntervals(NamedTuple):
+    """Median and percentile intervals of the samples of one parameter."""
+
+    count: int
+    median: float
+    low: float
+    high: float
+    low_68: float
+    high_68: float
+
+
+def sample_intervals(replicates: np.ndarray, col_idx: int, interval_pct: float = 95.0) -> Optional[SampleIntervals]:
+    """Intervals of one column without its NaNs; None if it has no samples."""
+    shared = _SHARED.get()
+    key = (id(replicates), col_idx, interval_pct)
+    if shared is not None and key in shared.intervals:
+        return shared.intervals[key][1]
+
+    col = replicates[:, col_idx]
+    valid = col[~np.isnan(col)]
+    result = None
+    if len(valid):
+        alpha = (100.0 - interval_pct) / 2.0
+        # In one call: each call partitions all samples again
+        limits = np.percentile(valid, [alpha, 100.0 - alpha, 15.8655, 84.1345])
+        result = SampleIntervals(len(valid), float(np.median(valid)), *(float(v) for v in limits))
+    if shared is not None:
+        shared.intervals[key] = (replicates, result)
+    return result
+
+
 def compute_parameter_summary(
     replicates: np.ndarray,
     parameter_names: List[str],
@@ -54,10 +107,6 @@ def compute_parameter_summary(
     summary: Dict[str, Dict[str, Any]] = {}
     n_samples, n_params = replicates.shape
 
-    alpha = (100.0 - interval_pct) / 2.0
-    p_lower_val = alpha
-    p_upper_val = 100.0 - alpha
-
     for col_idx, (raw_name, param_name) in enumerate(zip(parameter_names, unique_names(parameter_names))):
         det_val = find_deterministic_value(raw_name, deterministic_values)
         col = replicates[:, col_idx]
@@ -66,8 +115,9 @@ def compute_parameter_summary(
         valid_mask = ~np.isnan(col)
         valid_col = col[valid_mask]
         n_valid = len(valid_col)
+        intervals = sample_intervals(replicates, col_idx, interval_pct)
 
-        if n_valid == 0:
+        if intervals is None:
             summary[param_name] = {
                 "parameter_name": param_name,
                 "interval": f"{interval_pct:.0f}% percentile",
@@ -94,19 +144,15 @@ def compute_parameter_summary(
             }
             continue
 
-        median_val = float(np.median(valid_col))
+        _, median_val, p_low, p_high, sig1_low, sig1_high = intervals
         mean_val = float(np.mean(valid_col))
         std_val = float(np.std(valid_col, ddof=1)) if n_valid > 1 else 0.0
         sem_val = float(std_val / np.sqrt(n_valid)) if n_valid > 0 else 0.0
 
-        p_low = float(np.percentile(valid_col, p_lower_val))
-        p_high = float(np.percentile(valid_col, p_upper_val))
-        sig1_low = float(np.percentile(valid_col, 15.8655))
-        sig1_high = float(np.percentile(valid_col, 84.1345))
-
         # Fisher-Pearson Skewness
         if n_valid >= 3 and std_val > 1e-15:
-            m3 = float(np.mean((valid_col - mean_val) ** 3))
+            centred = valid_col - mean_val
+            m3 = float(np.mean(centred * centred * centred))  # ** 3 is many times slower
             skew_val = float((m3 / (std_val ** 3)) * (np.sqrt(n_valid * (n_valid - 1)) / (n_valid - 2)))
         elif std_val > 1e-15:
             skew_val = float(3.0 * (mean_val - median_val) / std_val)
@@ -396,6 +442,57 @@ def propagate_derived_quantities(
 # --- Persistence Layer (.npz) & Fallback Reader ---
 
 
+def _write_npz(npz_path: Path, arrays: Dict[str, Any]) -> None:
+    """Write an .npz without compression, and replace the file only once it is complete.
+
+    Samples are nearly random digits: compression saved a third of the space, but took many
+    times as long to write, and all parameters had to be unpacked to read one.
+    """
+    npz_path.parent.mkdir(parents=True, exist_ok=True)
+    # The suffix .tmp keeps an unfinished file out of the fingerprint of the run
+    tmp_path = npz_path.with_name(f".{npz_path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with tmp_path.open("xb") as f:
+            np.savez(f, **arrays)
+        os.replace(tmp_path, npz_path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def _is_compressed(npz_path: Path) -> bool:
+    with zipfile.ZipFile(npz_path) as archive:
+        return any(info.compress_type != zipfile.ZIP_STORED for info in archive.infolist())
+
+
+def _map_npz_array(npz_path: Path, name: str) -> Optional[np.ndarray]:
+    """An array of an .npz without reading it: only the parts that are used come from the disk.
+
+    None if it is compressed, or not a plain array in C order.
+    """
+    with zipfile.ZipFile(npz_path) as archive:
+        info = next((i for i in archive.infolist() if i.filename == f"{name}.npy"), None)
+    if info is None or info.compress_type != zipfile.ZIP_STORED:
+        return None
+    with npz_path.open("rb") as f:
+        # The header before the data repeats the name, and its extra field can differ from the directory's
+        f.seek(info.header_offset)
+        header = f.read(30)
+        if len(header) != 30 or header[:4] != b"PK\x03\x04":
+            return None
+        f.seek(sum(struct.unpack("<HH", header[26:30])), os.SEEK_CUR)
+        version = np.lib.format.read_magic(f)
+        if version not in ((1, 0), (2, 0)):
+            return None
+        read_header = (
+            np.lib.format.read_array_header_1_0 if version == (1, 0) else np.lib.format.read_array_header_2_0
+        )
+        shape, fortran_order, dtype = read_header(f)
+        if fortran_order or dtype.hasobject or 0 in shape:
+            return None
+        return np.asarray(np.memmap(f, dtype=dtype, mode="r", offset=f.tell(), shape=shape))
+
+
 def save_replicates_npz(
     npz_path: Union[str, Path],
     replicates: np.ndarray,
@@ -403,9 +500,8 @@ def save_replicates_npz(
     chisqr: Optional[np.ndarray] = None,
     metadata: Optional[Dict[str, Any]] = None,
 ) -> None:
-    """Save replicate matrix and parameter list to a compressed .npz archive."""
+    """Save replicate matrix and parameter list to an .npz archive."""
     npz_path = Path(npz_path)
-    npz_path.parent.mkdir(parents=True, exist_ok=True)
 
     arrays: Dict[str, Any] = {
         "replicates": replicates.astype(np.float64),
@@ -417,8 +513,14 @@ def save_replicates_npz(
     if metadata is not None:
         arrays["metadata_json"] = np.array([json.dumps(metadata)], dtype=str)
 
-    np.savez_compressed(npz_path, **arrays)
-    logger.info("Saved compressed replicate archive to %s", npz_path)
+    _write_npz(npz_path, arrays)
+    logger.info("Saved replicate archive to %s", npz_path)
+
+
+def _chain_metadata(chains: np.ndarray, discarded_steps: int = 0, thin: int = 1) -> Dict[str, int]:
+    """What is stored with chains, and given for chains that were just read from samples.tsv."""
+    walkers, steps = chains.shape[:2] if chains.ndim == 3 else (1, chains.shape[0])
+    return {"discarded_steps": discarded_steps, "thin": thin, "walkers": walkers, "steps": steps}
 
 
 def save_mcmc_chains_npz(
@@ -434,21 +536,24 @@ def save_mcmc_chains_npz(
     Shape: (n_walkers, n_steps, n_parameters)
     """
     npz_path = Path(npz_path)
-    npz_path.parent.mkdir(parents=True, exist_ok=True)
 
-    meta = metadata or {}
-    meta["discarded_steps"] = discarded_steps
-    meta["thin"] = thin
-    meta["walkers"] = chains.shape[0] if chains.ndim == 3 else 1
-    meta["steps"] = chains.shape[1] if chains.ndim == 3 else chains.shape[0]
+    meta = {**(metadata or {}), **_chain_metadata(chains, discarded_steps, thin)}
 
-    np.savez_compressed(
-        npz_path,
-        chains=chains.astype(np.float64),
-        parameter_names=np.array(parameter_names, dtype=str),
-        metadata_json=np.array([json.dumps(meta)], dtype=str),
-    )
+    _write_npz(npz_path, {
+        "chains": chains.astype(np.float64),
+        "parameter_names": np.array(parameter_names, dtype=str),
+        "metadata_json": np.array([json.dumps(meta)], dtype=str),
+    })
     logger.info("Saved MCMC chains archive to %s", npz_path)
+
+
+def _read_regular_samples(samples_file: Path, n_columns: int) -> Optional[np.ndarray]:
+    """All rows by numpy's reader, or None if a value is missing or not a number."""
+    try:
+        table = np.loadtxt(samples_file, delimiter="\t", skiprows=1, ndmin=2, comments=None, encoding="utf-8")
+    except ValueError:
+        return None
+    return table if table.shape[1] == n_columns else None
 
 
 def parse_tsv_samples_matrix(samples_file: Path) -> Tuple[List[str], np.ndarray, Optional[np.ndarray]]:
@@ -457,15 +562,16 @@ def parse_tsv_samples_matrix(samples_file: Path) -> Tuple[List[str], np.ndarray,
         return [], np.empty((0, 0)), None
 
     try:
-        lines = samples_file.read_text(encoding="utf-8").splitlines()
+        with samples_file.open(encoding="utf-8") as f:
+            header_line, has_rows = f.readline(), bool(f.readline().strip())
     except Exception as exc:
         logger.warning("Could not read samples.tsv at %s: %s", samples_file, exc)
         return [], np.empty((0, 0)), None
 
-    if not lines:
+    if not header_line:
         return [], np.empty((0, 0)), None
 
-    raw_headers = [h.strip() for h in lines[0].split("\t") if h.strip()]
+    raw_headers = [h.strip() for h in header_line.split("\t") if h.strip()]
     headers = [clean_param_name(h) for h in raw_headers]
 
     chisqr_col = None
@@ -478,6 +584,19 @@ def parse_tsv_samples_matrix(samples_file: Path) -> Tuple[List[str], np.ndarray,
         else:
             param_indices.append(idx)
             param_names.append(raw_headers[idx])
+
+    # The loop below takes any file, but is several times slower, which counts for a long MCMC run
+    table = _read_regular_samples(samples_file, len(headers)) if has_rows else None
+    if table is not None:
+        if chisqr_col is None:
+            return param_names, table, None
+        return param_names, np.take(table, param_indices, axis=1), table[:, chisqr_col].copy()
+
+    try:
+        lines = samples_file.read_text(encoding="utf-8").splitlines()
+    except Exception as exc:
+        logger.warning("Could not read samples.tsv at %s: %s", samples_file, exc)
+        return [], np.empty((0, 0)), None
 
     rows: List[List[float]] = []
     chisqr_vals: List[float] = []
@@ -515,9 +634,54 @@ def parse_tsv_samples_matrix(samples_file: Path) -> Tuple[List[str], np.ndarray,
     return param_names, replicates, chisqr
 
 
+@contextmanager
+def shared_replicates(uncompress: bool = False) -> Iterator[None]:
+    """Load the samples of each folder, and take their percentiles, once for all the work in this block.
+
+    Building the results of a run needs them in the parser and in the uncertainties of each
+    step, and those of a long MCMC run take seconds to load. They are released at the end of
+    the block, as they take hundreds of megabytes. The arrays are shared: do not change them.
+
+    With ``uncompress``, sample files of older versions are written again without compression,
+    so that a request can read one parameter without unpacking all of them.
+    """
+    if _SHARED.get() is not None:  # an outer block shares them already
+        yield
+        return
+    token = _SHARED.set(_SharedReplicates(uncompress=uncompress))
+    try:
+        yield
+    finally:
+        _SHARED.reset(token)
+
+
 def load_replicates_or_fallback(
     method_dir: Union[str, Path],
     method_type: str = "MonteCarlo",
+    *,
+    mapped: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """The samples in a folder, see ``_load_replicates``; read once within ``shared_replicates``.
+
+    ``mapped`` is for a request that needs a few parameters: the samples stay in the file, and
+    only the columns that are used are read. Do not keep them after the request.
+    """
+    shared = _SHARED.get()
+    if shared is None or mapped:
+        return _load_replicates(method_dir, method_type, mapped)
+    key = (str(Path(method_dir).resolve()), method_type.lower())
+    if key not in shared.loaded:
+        loaded = _load_replicates(method_dir, method_type)
+        if loaded is None:
+            return None
+        shared.loaded[key] = loaded
+    return dict(shared.loaded[key])  # callers add keys of their own
+
+
+def _load_replicates(
+    method_dir: Union[str, Path],
+    method_type: str = "MonteCarlo",
+    mapped: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """
     Load replicates array with automatic backfill and fallback.
@@ -536,34 +700,45 @@ def load_replicates_or_fallback(
     # 1. Try loading existing .npz
     if npz_file.is_file():
         try:
-            with np.load(npz_file, allow_pickle=False) as data:
-                if is_mcmc and "chains" in data:
-                    chains = data["chains"]
-                    p_names = [str(x) for x in data["parameter_names"]]
-                    meta = json.loads(str(data["metadata_json"][0])) if "metadata_json" in data else {}
-                    # Flatten chains for summary statistics (n_walkers * n_steps, n_params)
-                    if chains.ndim == 3:
-                        w, s, p = chains.shape
-                        flat_replicates = chains.reshape(w * s, p)
-                    else:
-                        flat_replicates = chains
-                    return {
-                        "replicates": flat_replicates,
-                        "chains": chains,
-                        "parameter_names": p_names,
-                        "chisqr": data.get("chisqr"),
-                        "metadata": meta,
-                        "is_mcmc": True,
-                    }
-                elif "replicates" in data:
-                    p_names = [str(x) for x in data["parameter_names"]]
-                    return {
-                        "replicates": data["replicates"],
-                        "parameter_names": p_names,
-                        "chisqr": data.get("chisqr"),
-                        "metadata": json.loads(str(data["metadata_json"][0])) if "metadata_json" in data else {},
-                        "is_mcmc": False,
-                    }
+            samples_key = "chains" if is_mcmc else "replicates"
+            in_file = _map_npz_array(npz_file, samples_key) if mapped else None
+            with np.load(npz_file, allow_pickle=False) as archive:
+                data = {key: archive[key] for key in archive.files if in_file is None or key != samples_key}
+            if in_file is not None:
+                data[samples_key] = in_file
+            shared = _SHARED.get()
+            if shared is not None and shared.uncompress and _is_compressed(npz_file):
+                try:
+                    _write_npz(npz_file, data)
+                except OSError as exc:
+                    logger.warning("Could not write %s without compression: %s", npz_file, exc)
+            if is_mcmc and "chains" in data:
+                chains = data["chains"]
+                p_names = [str(x) for x in data["parameter_names"]]
+                meta = json.loads(str(data["metadata_json"][0])) if "metadata_json" in data else {}
+                # Flatten chains for summary statistics (n_walkers * n_steps, n_params)
+                if chains.ndim == 3:
+                    w, s, p = chains.shape
+                    flat_replicates = chains.reshape(w * s, p)
+                else:
+                    flat_replicates = chains
+                return {
+                    "replicates": flat_replicates,
+                    "chains": chains,
+                    "parameter_names": p_names,
+                    "chisqr": data.get("chisqr"),
+                    "metadata": meta,
+                    "is_mcmc": True,
+                }
+            elif "replicates" in data:
+                p_names = [str(x) for x in data["parameter_names"]]
+                return {
+                    "replicates": data["replicates"],
+                    "parameter_names": p_names,
+                    "chisqr": data.get("chisqr"),
+                    "metadata": json.loads(str(data["metadata_json"][0])) if "metadata_json" in data else {},
+                    "is_mcmc": False,
+                }
         except Exception as exc:
             logger.warning("Failed to load .npz at %s: %s; attempting fallback", npz_file, exc)
 
@@ -610,7 +785,7 @@ def load_replicates_or_fallback(
                     "chains": chains,
                     "parameter_names": p_names,
                     "chisqr": chisqr,
-                    "metadata": {"walkers": walkers, "discarded_steps": discarded_steps, "thin": thin},
+                    "metadata": _chain_metadata(chains, discarded_steps, thin),
                     "is_mcmc": True,
                 }
             else:
@@ -659,7 +834,7 @@ def load_replicates_or_fallback(
                         "chains": combined_reps[np.newaxis, ...],
                         "parameter_names": all_p_names,
                         "chisqr": combined_chisqr,
-                        "metadata": {},
+                        "metadata": _chain_metadata(combined_reps[np.newaxis, ...]),
                         "is_mcmc": True,
                     }
                 else:

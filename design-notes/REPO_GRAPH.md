@@ -340,7 +340,7 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 
 | Module | Exports | Depends on | Consumed by |
 |---|---|---|---|
-| `recipe.py` | `Carriers`, `ConversionForm`, `ProcessingForm` (every field a client may send; unknown fields refused) | pydantic | `runs`, `schemas` |
+| `recipe.py` | `Carriers`, `ConversionForm`, `ProcessingForm` (every field a client may send; unknown fields refused), `Interleave` (experiments in the rows of one 2D: `ConversionForm` then has two axes) | pydantic | `runs`, `schemas` |
 | `spex_server.py` | `SpexServer` (starts `spex-server` on loopback with a token for one request, root = the run folder), `spex_binary` | the `spex-server` binary | `runs`, `routers/processing_viewer` (API only, never the worker) |
 | `runs.py` | `create_run`, `prepare_conversion`, `prepare_processing`, `submit`, `finish`, `cancel`, `register`, `delete_run`, `read_log` — states change by guarded `UPDATE` on `celery_task_id` | the modules here, `path_auth`, `json_sync` | `routers/processing`, `tasks` |
 | `staging.py` / `lists.py` / `checks.py` | `stage_raw_data`; `parse_list`, `pair_with_planes`; `check_fids`, `check_spectrum` | `path_auth`, nmrglue | `runs`, `tasks` |
@@ -440,7 +440,7 @@ Feature-flagged by `RESOFLOW_ENABLE_PROCESSING` (`features.py`); every route 404
 | `lib/spectrumInfo.ts` / `lib/spectrumSteps.ts` | Form of a spectrum, what its experiment type still needs, request that saves it; note and state of every step | `lib/analysisSteps` | `pages/SpectraAnalysis`, `peakfit/{SpectrumInfoTab,FittingLogTab}` |
 | `components/peakfit/FitResultsTab.tsx` | Peak fitting results: one plane at a time. `PlaneBar`, `PlaneProfile`, `ClusterFigure` (3D/contours, also in the spectra viewer); the table is `analysis/ResidueTable` | `hooks/{useFittedPlanes,useFitResultsView}`, `lib/{peakFitResults,clusterFigure,planeProfile}`, `analysis/*`, `Plot` | `pages/SpectraAnalysis` |
 | `pages/ProcessingRuns.tsx`, `pages/ProcessingRun.tsx` | Raw data processing (`/projects/:p/processing[/:run]`): run list; one run with three steps; spex has the page to itself in step 2 and is beside the forms in 1 and 3; log and scripts | `components/processing/*`, `hooks/useProcessingRun` | `App.tsx` |
-| `components/processing/{ConvertStep,ProcessStep,RegisterForm}.tsx` | The three steps (values only, no script editing). `ProcessStep` loads the values and opens `SpexProcessing` with them; the other two are forms, with `ConversionFields` and the inputs in `fields.tsx` | `lib/processing`, `api` | run page |
+| `components/processing/{ConvertStep,ProcessStep,RegisterForm}.tsx` | The three steps (values only, no script editing). `ProcessStep` loads the values and opens `SpexProcessing` with them; the other two are forms, with `ConversionFields`, `InterleaveFields` (split of a 2D) and the inputs in `fields.tsx` | `lib/{processing,interleave}`, `api` | run page |
 | `components/processing/{NewRunDialog,BatchDialog}.tsx` | Start one run (optionally with another run's values) or several, one request each | `lib/processing`, `api` | runs page, run page |
 | `components/processing/SpectrumPanel.tsx` | `@spex/viewer` (vendored, lazy chunk): the spectrum of a finished run, display only | `lib/spexProvider` | run page |
 | `lib/spexProvider.ts` | `RunSpectrumProvider`: the viewer's calls → `/viewer/api/v1` with resoFlow's login; the server knows no jobs or file writes. Only this file and `spexProcessing.ts` know spex's calls | `api`, `@spex/viewer` | `SpectrumPanel`, `spexProcessing` |

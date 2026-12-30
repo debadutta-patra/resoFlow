@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 # Fixed deterministic timestamp for archive reproducibility
 DETERMINISTIC_DATETIME: Tuple[int, int, int, int, int, int] = (2026, 1, 1, 0, 0, 0)
 
-# Compressed formats: deflating them again takes time and saves next to nothing.
+# Deflating these takes long and saves little: they are compressed, or hold the digits of samples.
 STORED_SUFFIXES = (".npz", ".pdf", ".png")
 
 # Expiration-indexed single-use token registry (jti/token -> exp epoch).

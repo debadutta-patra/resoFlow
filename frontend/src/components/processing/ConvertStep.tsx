@@ -42,7 +42,8 @@ export default function ConvertStep({ projectUuid, run, onSubmitted }: Props) {
       .post<ConversionForm>(`${url}/conversion-defaults`, initialCarriers)
       .then(({ data }) => {
         if (!current) return;
-        setForm(saved ? { ...saved, notes: data.notes, choices: data.choices } : data);
+        const { notes, choices, interleaveFound } = data;
+        setForm(saved ? { ...saved, notes, choices, interleaveFound } : data);
         setError('');
       })
       .catch((err) => {

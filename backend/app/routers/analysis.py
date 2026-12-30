@@ -56,6 +56,7 @@ from ..services.fitting.stop_run import note_stop_in_log, stop_reply, stop_run
 from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config, read_config_file, write_config_file
 from fastapi.responses import StreamingResponse, HTMLResponse, JSONResponse, FileResponse, Response
 from ..services.processing.records import spectra_processing
+from ..services.fitting.relaxation_uncertainty import correct_saved_covariance
 from ..services.results_bundle.headline import read_headline
 from ..services.reporting.model import build_report_model
 from ..services.reporting.render import render_html, render_pdf
@@ -501,7 +502,7 @@ def get_analysis_results(
         return {"status": analysis.status, "results": None}
         
     with open_project_file(analysis.project, analysis.results_path, "r") as f:
-        results = json.load(f)
+        results = correct_saved_covariance(json.load(f))
         
     config_name = "cpmg_config.json" if analysis.analysis_type.upper() == "CPMG" else "config.json"
     config_path = os.path.join(run_dir, config_name)
@@ -544,7 +545,7 @@ def get_analysis_results_summary(
             raise HTTPException(status_code=404, detail="Results bundle not available")
         try:
             from ..services.results_bundle.ingest import ingest_results
-            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST")
+            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST", skip_if_current=True)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to generate summary: {e}")
 
@@ -582,7 +583,7 @@ def get_analysis_residue_details(
             raise HTTPException(status_code=404, detail="Results bundle not available")
         try:
             from ..services.results_bundle.ingest import ingest_results
-            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST")
+            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST", skip_if_current=True)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to ingest bundle: {e}")
 

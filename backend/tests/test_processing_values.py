@@ -27,7 +27,7 @@ from app.services.processing import checks, engine, phasing
 from app.services.processing.errors import ProcessingError
 from app.services.processing.lists import pair_with_planes, parse_list
 from app.services.processing.recipe import AutoPhase, Carriers, ConversionForm, ProcessingForm
-from tests.processing_forms import CONVERSION, PROCESSING
+from tests.processing_forms import CONVERSION, INTERLEAVED, PROCESSING, SPLIT
 
 SHELL_TEXT = ["1`touch MARK`", "1; touch MARK", "1\ntouch MARK", "$HOME", "a|b", "'", '"', "../x"]
 
@@ -68,7 +68,12 @@ AUTO_PHASED = {
 
 @pytest.mark.parametrize(
     "model, form",
-    [(ConversionForm, CONVERSION), (ProcessingForm, PROCESSING), (ProcessingForm, AUTO_PHASED)],
+    [
+        (ConversionForm, CONVERSION),
+        (ConversionForm, INTERLEAVED),
+        (ProcessingForm, PROCESSING),
+        (ProcessingForm, AUTO_PHASED),
+    ],
 )
 def test_no_field_lets_shell_text_through(model, form):
     """Every field of both forms, with every kind of shell text."""
@@ -118,11 +123,23 @@ def test_conversion_needs_exactly_one_series_axis_and_no_nus():
         _with(CONVERSION, ("dims", 2, "mode"), "Real"),
         {**CONVERSION, "nus": {"rows": [[1]]}},
         {**CONVERSION, "dims": CONVERSION["dims"][:2]},
+        {**CONVERSION, "interleave": SPLIT},
+        {**INTERLEAVED, "interleave": None},
+        _with(INTERLEAVED, ("dims", 1, "mode"), "TPPI"),
         _with(CONVERSION, ("dims", 2, "n"), 31),  # half a complex point
         _with(CONVERSION, ("dims", 0, "swHz"), float("nan")),
     ):
         with pytest.raises(ValidationError):
             ConversionForm.model_validate(change)
+
+
+def test_a_split_2d_has_the_rows_of_its_split_and_planes_as_recorded():
+    # The rows count, not the sizes of the axis: TopSpin 4 leaves the inner loop out of those.
+    form = _with(INTERLEAVED, ("dims", 1, "n"), 31)
+    form["interleave"] = {**SPLIT, "tau": [2.0, 1.0]}  # spex would sort the planes by these
+    form = ConversionForm.model_validate(form)
+    assert (form.planes, form.ser_bytes) == (2, 512 * 64 * 4)
+    assert "tau" not in form.to_spex()["interleave"]
 
 
 def test_new_runs_start_from_water_at_the_recorded_temperature():
