@@ -44,6 +44,8 @@
 - Browser tabs are named after the page: the project, spectrum, analysis or run.
 - Password managers recognise the fields for signing in and registering. A *Skip to main content* link comes first when moving with the Tab key.
 - Every dialog closes with Escape, except while something is being copied and when you must sign in again. The Tab key stays inside the dialog, and closing it returns you to the button that opened it. Dialogs that delete or replace results start on *Cancel*.
+- CEST, CPMG and combined exchange: results of large fits appear sooner. After a fit, resoFlow read ChemEx's output again for the report and for each step, which took about a minute with a long MCMC run; it now reads it once, and several times faster. The results page downloads less than half as much, because the full covariance matrices stay in ChemEx's own files (`Statistics/Covariance` and `Statistics/Constrained`). Earlier results are made again when the analysis is next opened.
+- The distributions of single parameters and of parameter pairs open at once, also after a long MCMC run. Each used to take seconds, because all samples were unpacked to show one parameter. resoFlow's copy of the samples (`mcmc_chains.npz`, `replicates.npz`) is no longer compressed for this, so it takes about 60% more space, as it does in ZIP exports. Files of earlier runs are converted when the analysis is next opened.
 - Exporting an analysis as a ZIP takes seconds instead of most of a minute. It uses the PDF report that is prepared after each fit, and leaves out the same residues as the report. PDF reports of fits with several steps are also made faster.
 
 ### Fixed

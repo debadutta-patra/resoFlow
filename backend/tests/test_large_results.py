@@ -14,11 +14,16 @@ import numpy as np
 import pytest
 
 from app.routers import dashboard
+from app.services import results_bundle
+from app.services.fitting import statistics_engine
 from app.services.fitting.chemex_output import parse_output_tree
+from app.services.reporting import uncertainty as uncertainty_module
 from app.services.reporting.model import ReportModel, build_report_model
 from app.services.results_bundle import headline as headline_module
+from app.services.results_bundle import ingest as ingest_module
 from app.services.results_bundle.headline import read_headline
 from app.services.results_bundle.ingest import ingest_results
+from app.services.results_bundle.run_overview import ensure_bundle
 
 FIXTURE = Path(__file__).parent / "fixtures" / "chemex_trees_2026_9" / "stat_fit"
 
@@ -117,3 +122,79 @@ def test_oversized_results_of_an_old_bundle_are_not_parsed(run, monkeypatch):
     monkeypatch.setattr(headline_module, "MAX_RESULTS_BYTES", 10)
     monkeypatch.setattr(headline_module, "_from_results", lambda data: pytest.fail("parsed the file"))
     assert read_headline(_analysis(run, summary_redchi=1.5, summary_n_residues=29)).chi2_red == 1.5
+
+
+@pytest.mark.parametrize("name", ["results.json", "results/summary.json", "results/report_model.json"])
+def test_json_files_hold_no_covariance_evidence(run, name):
+    """Its matrices were three quarters of what the results page downloaded, and nothing read them."""
+    keys = set(_keys(json.loads((run / name).read_text())))
+    assert "covariance_status" in keys
+    assert not keys & {"covariance_evidence", "constrained_evidence", "covariance_blocks"}
+
+
+def test_parser_still_gives_the_covariance_evidence():
+    assert parse_output_tree(FIXTURE).primary_step.statistical_analyses.covariance_evidence
+
+
+def test_ingest_parses_the_output_and_loads_the_samples_once(tmp_path, monkeypatch):
+    """The report model parsed the output again for the run and for each step."""
+    run_dir = tmp_path / "run"
+    shutil.copytree(FIXTURE, run_dir)
+    parsed, loaded = [], []
+    parse, load = ingest_module.parse_output_tree, statistics_engine._load_replicates
+
+    def counted_parse(path, *args, **kwargs):
+        parsed.append(str(path))
+        return parse(path, *args, **kwargs)
+
+    def counted_load(folder, method):
+        result = load(folder, method)
+        if result is not None:
+            loaded.append((str(folder), method.lower()))
+        return result
+
+    monkeypatch.setattr(ingest_module, "parse_output_tree", counted_parse)
+    monkeypatch.setattr(uncertainty_module, "parse_output_tree", counted_parse)
+    monkeypatch.setattr(statistics_engine, "_load_replicates", counted_load)
+    ingest_results(run_dir, analysis_uuid="u")
+    assert len(parsed) == 1
+    assert loaded and len(loaded) == len(set(loaded))
+
+
+def test_samples_are_released_after_the_shared_block():
+    folder = FIXTURE / "Statistics" / "MonteCarlo"
+    load = statistics_engine.load_replicates_or_fallback
+    with statistics_engine.shared_replicates():
+        first = load(folder, "MonteCarlo")
+        assert load(folder, "MonteCarlo")["replicates"] is first["replicates"]
+    assert load(folder, "MonteCarlo")["replicates"] is not first["replicates"]
+    assert statistics_engine._SHARED.get() is None
+
+
+def test_sample_intervals_are_the_percentiles_of_the_valid_samples():
+    samples = np.random.default_rng(1).normal(size=(501, 2))
+    samples[::7, 0] = np.nan
+    samples[:, 1] = np.nan
+    valid = samples[~np.isnan(samples[:, 0]), 0]
+    with statistics_engine.shared_replicates():
+        for _ in range(2):  # the second time from the shared block
+            assert statistics_engine.sample_intervals(samples, 0) == (
+                len(valid),
+                np.median(valid),
+                *(np.percentile(valid, q) for q in (2.5, 97.5, 15.8655, 84.1345)),
+            )
+            assert statistics_engine.sample_intervals(samples, 1) is None
+
+
+def test_page_request_does_not_repeat_an_ingest_it_waited_for(tmp_path, monkeypatch):
+    """The worker can finish the bundle between the check of a request and its turn to build it."""
+    run_dir = tmp_path / "run"
+    shutil.copytree(FIXTURE, run_dir / "Output")
+    ingest_results(run_dir, analysis_uuid="u")
+    valid, first_answers = results_bundle.is_bundle_valid, iter([False])
+    monkeypatch.setattr(results_bundle, "is_bundle_valid", lambda folder: next(first_answers, valid(folder)))
+    monkeypatch.setattr(ingest_module, "_ingest_results_locked", lambda *a: pytest.fail("built the bundle again"))
+    analysis = SimpleNamespace(
+        status="COMPLETED", analysis_uuid="u", name="u", analysis_type="CEST", chemex_version=None
+    )
+    assert ensure_bundle(run_dir, analysis)

@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 BUNDLE_SCHEMA_VERSION = 1
-PARSER_VERSION = "2026.9.2-p14"  # p14: versions and seeds from the run record of ChemEx 2026.9
+PARSER_VERSION = "2026.9.2-p15"  # p15: no covariance evidence in the results
 
 SQLITE_INIT_DDL = """
 PRAGMA journal_mode = DELETE;

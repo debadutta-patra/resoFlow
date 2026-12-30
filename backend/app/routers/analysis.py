@@ -545,7 +545,7 @@ def get_analysis_results_summary(
             raise HTTPException(status_code=404, detail="Results bundle not available")
         try:
             from ..services.results_bundle.ingest import ingest_results
-            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST")
+            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST", skip_if_current=True)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to generate summary: {e}")
 
@@ -583,7 +583,7 @@ def get_analysis_residue_details(
             raise HTTPException(status_code=404, detail="Results bundle not available")
         try:
             from ..services.results_bundle.ingest import ingest_results
-            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST")
+            ingest_results(run_dir, analysis_uuid=analysis.analysis_uuid, chemex_version=analysis.chemex_version, analysis_name=analysis.name, analysis_type=analysis.analysis_type or "CEST", skip_if_current=True)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to ingest bundle: {e}")
 

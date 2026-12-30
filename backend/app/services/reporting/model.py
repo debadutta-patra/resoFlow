@@ -31,8 +31,10 @@ from .provenance import (
     ReportProvenance,
     DegreeOfFreedomAccounting,
 )
+from ..fitting.chemex_output import RunResult
 from ..fitting.relaxation_uncertainty import correct_saved_covariance
 from ..fitting.sdm_runner import NOE_THRESHOLD_UNSET
+from ..fitting.statistics_engine import shared_replicates
 from ..fitting.param_canonicalizer import (
     canonicalize,
     conditions_sort_key,
@@ -1019,6 +1021,7 @@ class ReportModel:
         )
 
 
+@shared_replicates()
 def build_report_model(
     analysis_dir: Union[str, Path],
     analysis_name: str,
@@ -1029,6 +1032,7 @@ def build_report_model(
     noe_threshold: Any = NOE_THRESHOLD_UNSET,
     use_cache: bool = True,
     results_data: Optional[Dict[str, Any]] = None,
+    run_result: Optional[RunResult] = None,
 ) -> ReportModel:
     """
     Build the canonical ReportModel from an analysis output directory.
@@ -1037,7 +1041,8 @@ def build_report_model(
     residue flag indexing, and pre-render validation. Raises RuntimeError early if
     resampling statistics artifacts exist but 0 parameters resolve to them.
 
-    ``results_data`` is the content of results.json, for a caller that has it already.
+    ``results_data`` is the content of results.json and ``run_result`` the parsed output
+    tree, for a caller that has them already.
     """
     a_dir = Path(analysis_dir)
     a_type = analysis_type.upper()
@@ -1114,7 +1119,7 @@ def build_report_model(
             excluded_residues = results_data.get("excluded_residues") or results_data.get("excludedResidues")
 
     # 3. Initialize UncertaintyResolver
-    resolver = UncertaintyResolver(a_dir, results_data=results_data)
+    resolver = UncertaintyResolver(a_dir, results_data=results_data, run_result=run_result)
 
     is_relaxation = a_type in ("R1", "R2", "HETNOE")
     is_sdm = a_type == "SDM"
@@ -1352,7 +1357,9 @@ def build_report_model(
     if is_multi_step and step_order:
         for s_idx, sname in enumerate(step_order):
             s_res = resolver.run_result.steps.get(sname)
-            s_resolver = UncertaintyResolver(a_dir, step_name=sname, results_data=results_data)
+            s_resolver = UncertaintyResolver(
+                a_dir, step_name=sname, results_data=results_data, run_result=resolver.run_result
+            )
 
             s_globals, s_derived = resolve_kinetics(s_resolver)
 
