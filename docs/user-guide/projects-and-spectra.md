@@ -25,9 +25,8 @@ If a directory already holds a `project.json` index, for example a project moved
 
 The sequence is used to label residues by type (for example `G14` rather than `14`), for reports, and to check the residue offset in the structure viewer.
 
-!!! example "Screenshot placeholder · `project-tabs`"
-    A project's **Spectra** tab with three spectra, one marked **Fitted**, and the four project tabs visible.
-    Save as `assets/screens/project-tabs-light.png` and `-dark.png`.
+![Spectra of a project, with the sections of the project in the sidebar](../assets/screens/project-tabs-light.png#only-light)
+![Spectra of a project, with the sections of the project in the sidebar](../assets/screens/project-tabs-dark.png#only-dark)
 
 ## Adding a spectrum
 
@@ -49,16 +48,15 @@ Open a spectrum and fill in its **General Information**. Required fields depend 
 | `T2` | VC List, Delay (s) | Cycle counts and the delay per cycle |
 | `hetNOE` | hetNOE Sequence | Plane order: `0, 1` (no saturation, saturation) or `1, 0` |
 | `CPMG` or `CPMG-RD` | VC List or VD List, T-Relax (s) | VC list: CPMG cycles per plane. VD list: frequencies in Hz or delays in s |
-| `CEST` | F3 List, B1 (Hz) | Offsets in Hz from the carrier; offsets below −10 kHz are reference planes |
+| `CEST` | F3 List, B1 (Hz) | Offsets in absolute ppm, in the order recorded; offsets more than 10 kHz below the carrier are reference planes |
 
 Every spectrum also takes **B0 (MHz)**, **Temperature (K)**, **Carrier (ppm)** and a **Peaklist** path.
 
 !!! warning "How a CPMG plane list is read"
     resoFlow reads a VC list as cycle counts. If a list's largest value is above 80, or the file is a VD list, values of 1 or more are read as frequencies in Hz and values below 1 as delays in seconds. Check the generated experiment file on the analysis's **Experiments** tab to confirm the cycle counts are what you recorded.
 
-!!! example "Screenshot placeholder · `spectrum-general-information`"
-    A spectrum's **General Information** with Experiment Type `CEST`, F3 list, B1 and T-Relax filled in.
-    Save as `assets/screens/spectrum-general-information-light.png` and `-dark.png`.
+![General Information of a CEST spectrum with its F3 list, B1, T-Relax and carrier filled in](../assets/screens/spectrum-general-information-light.png#only-light)
+![General Information of a CEST spectrum with its F3 list, B1, T-Relax and carrier filled in](../assets/screens/spectrum-general-information-dark.png#only-dark)
 
 ## Creating an analysis
 

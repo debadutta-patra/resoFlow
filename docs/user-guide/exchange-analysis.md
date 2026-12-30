@@ -23,9 +23,8 @@ For when this helps, see [Fitting strategy](../concepts/fitting-strategy.md#comb
 3. Generate the experiment files. resoFlow writes one experiment file per spectrum and runs them as a single ChemEx job.
 4. Review residues on **Pick CEST** and **Inspect Dispersion**. See [Pick CEST](cest-analysis.md#pick-cest) and [Inspect Dispersion](cpmg-analysis.md#inspect-dispersion).
 
-!!! example "Screenshot placeholder · `exchange-experiments`"
-    Combined analysis **Experiments** with the CEST and CPMG setup sections both filled in.
-    Save as `assets/screens/exchange-experiments-light.png` and `-dark.png`.
+![Experiments step of a combined analysis with CEST and CPMG spectra selected](../assets/screens/exchange-experiments-light.png#only-light)
+![Experiments step of a combined analysis with CEST and CPMG spectra selected](../assets/screens/exchange-experiments-dark.png#only-dark)
 
 ## How the parameters are shared
 

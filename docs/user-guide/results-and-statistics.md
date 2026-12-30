@@ -14,9 +14,8 @@ The residue table lists each residue's **Δω** with its uncertainty, **R₂**, 
 
 If a step has data at several temperatures or concentrations, ChemEx fits separate values at each of them. The kinetics cards, the residue table, the plots and the report then show every value with its conditions, for example `25.0 °C`. The reduced χ² belongs to all conditions together.
 
-!!! example "Screenshot placeholder · `results-thumbnails`"
-    Results with the thumbnails grid, one residue highlighted, and the per-residue table beside it.
-    Save as `assets/screens/results-thumbnails-light.png` and `-dark.png`.
+![CEST results with the thumbnails of all residues beside the residue table](../assets/screens/results-thumbnails-light.png#only-light)
+![CEST results with the thumbnails of all residues beside the residue table](../assets/screens/results-thumbnails-dark.png#only-dark)
 
 ## Reading a fit
 
@@ -49,9 +48,8 @@ The errors on the cards and in the residue table are those from the covariance o
 
 In the report and the archive, errors are propagated from Monte Carlo, bootstrap or MCMC samples when they exist, otherwise from the full covariance of kex and pB, and only as a last resort by independent quadrature (labelled as such). The last applies to fits made with ChemEx before 2026.9, which did not record the correlation of kex and pB, and to errors from a grid.
 
-!!! example "Screenshot placeholder · `results-kinetics`"
-    The derived kinetics cards with kex, pB, kAB, kBA and τB.
-    Save as `assets/screens/results-kinetics-light.png` and `-dark.png`.
+![Kinetics cards with kex, pB, kAB, kBA and τB, and the fit quality](../assets/screens/results-kinetics-light.png#only-light)
+![Kinetics cards with kex, pB, kAB, kBA and τB, and the fit quality](../assets/screens/results-kinetics-dark.png#only-dark)
 
 ## Step statistics
 
@@ -78,13 +76,15 @@ The **Exchange Regime** badge beside the cards compares kex with |Δω| using α
 | **Prior Bounds** | The bounds used as the prior support. Set them on the Parameters tab |
 | **Chain Length Recommendation** | Whether the chain is long enough. Summaries are withheld when the chain is shorter than 50 autocorrelation times |
 
-!!! example "Screenshot placeholder · `results-statistics`"
-    Step statistics with MC and bootstrap distributions for PB and KEX_AB, a joint distribution plot, and the download buttons.
-    Save as `assets/screens/results-statistics-light.png` and `-dark.png`.
+![Step statistics with the Monte Carlo and bootstrap distributions of the fitted parameters](../assets/screens/results-statistics-light.png#only-light)
+![Step statistics with the Monte Carlo and bootstrap distributions of the fitted parameters](../assets/screens/results-statistics-dark.png#only-dark)
 
 ## Grid landscape
 
-When a step ran a grid search, the χ² landscape shows the profiled χ² over each pair of grid axes, with the committed minimum. Choose the **Axis pair** to view. If the experiments differ in temperature or concentration, each set of conditions has its own axes and landscape, such as `KEX_AB, T->25.0C`. A landscape from a previous method is drawn dashed.
+When a step ran a grid search, the χ² landscape shows the profiled χ² over each pair of grid axes, with the committed minimum. Choose the two parameters under **X** and **Y**; on the Methods tab, choose the **Axis pair**. If the experiments differ in temperature or concentration, each set of conditions has its own axes and landscape, such as `KEX_AB, T->25.0C`. A landscape from a previous method is drawn dashed.
+
+![Grid landscape of a step over KEX_AB and PB with its minimum](../assets/screens/results-grid-light.png#only-light)
+![Grid landscape of a step over KEX_AB and PB with its minimum](../assets/screens/results-grid-dark.png#only-dark)
 
 A minimum on the edge of the grid means the true minimum may lie outside the scanned range; the Methods tab warns about this.
 

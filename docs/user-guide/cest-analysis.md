@@ -28,9 +28,8 @@ The bar across the top lists the steps of the analysis in order. See [The step b
     - Residues are matched by number, amino acid and nucleus. Residues without a rate start from ChemEx's default and are listed. Residues excluded in the relaxation analysis are left out.
     - Relaxation rates depend on the field. resoFlow says so when the rates were measured at another field than the CEST data.
 
-!!! example "Screenshot placeholder · `cest-experiments`"
-    CEST **Experiments** with two B1 spectra selected, module and kinetic model chosen, and the generated experiment preview.
-    Save as `assets/screens/cest-experiments-light.png` and `-dark.png`.
+![CEST Experiments step with two B1 spectra selected and the generated experiment files](../assets/screens/cest-experiments-light.png#only-light)
+![CEST Experiments step with two B1 spectra selected and the generated experiment files](../assets/screens/cest-experiments-dark.png#only-dark)
 
 ## Pick CEST
 
@@ -55,9 +54,8 @@ Pick CEST shows each residue's profile, I/I0 against offset, for every B1 field.
 
 **Re-run the one-state fit** repeats it for all residues using the current masks.
 
-!!! example "Screenshot placeholder · `cest-pick`"
-    **Pick CEST** with one residue selected: profiles at two B1 fields, A and B picks, the difference trace, and the residue list with statuses.
-    Save as `assets/screens/cest-pick-light.png` and `-dark.png`.
+![Pick CEST for one residue: profiles at two B1 fields, the A and B picks, the difference trace and the residue list](../assets/screens/cest-pick-light.png#only-light)
+![Pick CEST for one residue: profiles at two B1 fields, the A and B picks, the difference trace and the residue list](../assets/screens/cest-pick-dark.png#only-dark)
 
 ### Masking planes and offsets
 

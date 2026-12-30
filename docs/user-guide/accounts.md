@@ -22,9 +22,8 @@ Choose the sign-out icon in the top bar. This ends all your sessions, including 
 
 Choose the key icon in the top bar. Enter your current password and a new one of at least 8 characters. Your other sessions are signed out; the one you are using stays signed in.
 
-!!! example "Screenshot placeholder · `accounts-sign-in`"
-    The sign-in page with the **Create an account** link and the theme toggle visible.
-    Save as `assets/screens/accounts-sign-in-light.png` and `-dark.png`.
+![The sign-in page with the Create an account link and the theme button](../assets/screens/accounts-sign-in-light.png#only-light)
+![The sign-in page with the Create an account link and the theme button](../assets/screens/accounts-sign-in-dark.png#only-dark)
 
 ## Approving accounts
 
@@ -39,9 +38,8 @@ Administrators (superusers) see an **Admin Console** link, a shield icon, on the
 
 You cannot change your own superuser status, deactivate yourself or delete yourself, so an administrator cannot lock themselves out.
 
-!!! example "Screenshot placeholder · `accounts-admin-console`"
-    The **Admin Console** with one active user, one pending user, and the action buttons.
-    Save as `assets/screens/accounts-admin-console-light.png` and `-dark.png`.
+![Platform Administration with an active user and one waiting for activation](../assets/screens/accounts-admin-console-light.png#only-light)
+![Platform Administration with an active user and one waiting for activation](../assets/screens/accounts-admin-console-dark.png#only-dark)
 
 ## The first administrator
 

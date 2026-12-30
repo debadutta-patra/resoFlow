@@ -1,0 +1,470 @@
+{
+  "base": "http://127.0.0.1:8090",
+  "viewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "login": {
+    "email": "demo@example.org"
+  },
+  "vars": {
+    "cestProject": "/projects/3b53d3bb74454972bacf32c5515b0e43",
+    "relaxProject": "/projects/992fd1a3a7f1472386e28fb6fe765d9e",
+    "cest": "/projects/3b53d3bb74454972bacf32c5515b0e43/analysis/c3fbebc3-503d-4ab0-bb0d-4c22466b8e7e",
+    "stats": "/projects/3b53d3bb74454972bacf32c5515b0e43/analysis/d32e1a80-f4e5-4251-9e4a-f4a41c8d330c",
+    "cpmg": "/projects/3b53d3bb74454972bacf32c5515b0e43/analysis/d523ca79-b374-46bd-a003-b5b98d6957ed",
+    "exchange": "/projects/3b53d3bb74454972bacf32c5515b0e43/analysis/62bd38ff-295e-4e09-a641-01b9f0403015",
+    "r2": "/projects/992fd1a3a7f1472386e28fb6fe765d9e/analysis/8e206f35-0601-43b4-91ac-9d9251122101",
+    "sdm": "/projects/992fd1a3a7f1472386e28fb6fe765d9e/analysis/3ccbf4da-fa64-4e89-a02f-4dc47bf3fe26"
+  },
+  "shots": [
+    {
+      "name": "dashboard-overview",
+      "page": "/dashboard",
+      "wait": 6000,
+      "busy": true
+    },
+    {
+      "name": "running-action-bar",
+      "page": "{stats}?tab=logs",
+      "clip": {
+        "x": 56,
+        "y": 0,
+        "width": 1384,
+        "height": 720
+      },
+      "wait": 6000,
+      "busy": true
+    },
+    {
+      "name": "accounts-sign-in",
+      "page": "/login",
+      "signedOut": true,
+      "viewport": {
+        "width": 1440,
+        "height": 800
+      }
+    },
+    {
+      "name": "accounts-admin-console",
+      "page": "/admin",
+      "viewport": {
+        "width": 1440,
+        "height": 560
+      },
+      "before": [
+        {
+          "click": "button[title='Collapse sidebar']"
+        }
+      ]
+    },
+    {
+      "name": "project-tabs",
+      "page": "{cestProject}?tab=spectra",
+      "viewport": {
+        "width": 1440,
+        "height": 640
+      }
+    },
+    {
+      "name": "spectrum-general-information",
+      "page": "{cestProject}/spectra/c4a1dfb02190429d98f4ea6809823753?tab=general",
+      "viewport": {
+        "width": 1440,
+        "height": 780
+      }
+    },
+    {
+      "name": "walkthrough-cpmg-spectrum-metadata",
+      "page": "{cestProject}/spectra/2b1da0b360944109846340c081ce4ead?tab=general",
+      "viewport": {
+        "width": 1440,
+        "height": 820
+      }
+    },
+    {
+      "name": "raw-data-processing",
+      "page": "{cestProject}/processing/d58bd29501cd4ce19fab23d61785d8cb?tab=process",
+      "wait": 9000
+    },
+    {
+      "name": "raw-data-split",
+      "page": "{relaxProject}/processing/613262e011a04ea99eb75a60951f714d?tab=convert",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "clip": {
+        "x": 56,
+        "y": 0,
+        "width": 960,
+        "height": 780
+      }
+    },
+    {
+      "name": "peak-fitting-viewer",
+      "page": "{cestProject}/spectra/c4a1dfb02190429d98f4ea6809823753?tab=viewer",
+      "wait": 6000,
+      "viewport": {
+        "width": 1440,
+        "height": 1720
+      },
+      "before": [
+        {
+          "click": "button:has-text('Load Peaks')",
+          "wait": 6000
+        },
+        {
+          "click": "tr:has-text('14CYS') td:nth-child(2)",
+          "wait": 3000
+        }
+      ]
+    },
+    {
+      "name": "peak-fitting-results",
+      "page": "{cestProject}/spectra/c4a1dfb02190429d98f4ea6809823753?tab=fitting",
+      "wait": 5000,
+      "viewport": {
+        "width": 1440,
+        "height": 1240
+      },
+      "before": [
+        {
+          "click": "tr:has-text('14CYS')",
+          "wait": 4000
+        }
+      ]
+    },
+    {
+      "name": "relaxation-results",
+      "page": "{r2}?tab=results",
+      "viewport": {
+        "width": 1440,
+        "height": 920
+      },
+      "before": [
+        {
+          "click": "tr[data-row='48GLN']",
+          "wait": 1500
+        }
+      ]
+    },
+    {
+      "name": "sdm-setup",
+      "page": "{sdm}?tab=setup",
+      "viewport": {
+        "width": 1440,
+        "height": 720
+      }
+    },
+    {
+      "name": "sdm-densities",
+      "page": "{sdm}?tab=results",
+      "viewport": {
+        "width": 1440,
+        "height": 970
+      },
+      "before": [
+        {
+          "fill": [
+            "input[aria-label='hetNOE exclusion threshold']",
+            ""
+          ],
+          "wait": 2500
+        },
+        {
+          "click": "tr[data-row='48GLN']",
+          "wait": 1500
+        }
+      ]
+    },
+    {
+      "name": "sdm-correlation-plot",
+      "page": "{sdm}?tab=results",
+      "viewport": {
+        "width": 1440,
+        "height": 1650
+      },
+      "before": [
+        {
+          "fill": [
+            "input[aria-label='hetNOE exclusion threshold']",
+            ""
+          ],
+          "wait": 2500
+        }
+      ],
+      "clip": {
+        "x": 88,
+        "y": 955,
+        "width": 1318,
+        "height": 650
+      }
+    },
+    {
+      "name": "cest-experiments",
+      "page": "{cest}?tab=experiments",
+      "viewport": {
+        "width": 1440,
+        "height": 1310
+      }
+    },
+    {
+      "name": "cest-pick",
+      "page": "{cest}?tab=pick_cest",
+      "wait": 5000,
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "before": [
+        {
+          "select": [
+            "select[aria-label='Residue']",
+            "14N"
+          ],
+          "wait": 2000
+        },
+        {
+          "click": "button:has-text('Difference trace')",
+          "wait": 1500
+        }
+      ]
+    },
+    {
+      "name": "cpmg-experiments",
+      "page": "{cpmg}?tab=experiments",
+      "viewport": {
+        "width": 1440,
+        "height": 960
+      }
+    },
+    {
+      "name": "cpmg-inspect-dispersion",
+      "page": "{cpmg}?tab=dispersion",
+      "wait": 4000,
+      "viewport": {
+        "width": 1440,
+        "height": 1300
+      },
+      "before": [
+        {
+          "select": [
+            "select[aria-label='Residue']",
+            "14N"
+          ],
+          "wait": 2000
+        },
+        {
+          "click": "button:has-text('Rex cutoff')",
+          "wait": 1500
+        }
+      ]
+    },
+    {
+      "name": "walkthrough-cpmg-results",
+      "page": "{cpmg}?tab=results",
+      "wait": 4000,
+      "viewport": {
+        "width": 1440,
+        "height": 1100
+      }
+    },
+    {
+      "name": "exchange-experiments",
+      "page": "{exchange}?tab=experiments",
+      "viewport": {
+        "width": 1440,
+        "height": 1100
+      },
+      "before": [
+        {
+          "click": "label:has-text('cest_28hz')"
+        },
+        {
+          "click": "label:has-text('cest_66hz')"
+        },
+        {
+          "click": "label:has-text('cpmg_600')"
+        }
+      ]
+    },
+    {
+      "name": "parameters-overview",
+      "page": "{cest}?tab=parameters",
+      "wait": 4000,
+      "viewport": {
+        "width": 1440,
+        "height": 1250
+      }
+    },
+    {
+      "name": "methods-overview",
+      "page": "{stats}?tab=methods",
+      "wait": 5000,
+      "viewport": {
+        "width": 1440,
+        "height": 1400
+      }
+    },
+    {
+      "name": "home-hero",
+      "page": "{cest}?tab=results",
+      "wait": 5000,
+      "viewport": {
+        "width": 1440,
+        "height": 980
+      },
+      "before": [
+        {
+          "click": "tr[data-row='14N']",
+          "wait": 1500
+        }
+      ]
+    },
+    {
+      "name": "results-thumbnails",
+      "page": "{cest}?tab=results",
+      "wait": 5000,
+      "viewport": {
+        "width": 1440,
+        "height": 1100
+      },
+      "before": [
+        {
+          "click": "button:has-text('Thumbnails')",
+          "wait": 2500
+        }
+      ]
+    },
+    {
+      "name": "results-kinetics",
+      "page": "{cest}?tab=results",
+      "wait": 4000,
+      "clip": {
+        "x": 88,
+        "y": 203,
+        "width": 1318,
+        "height": 64
+      }
+    },
+    {
+      "name": "results-grid",
+      "page": "{cest}?tab=results&step=STEP1",
+      "wait": 5000,
+      "viewport": {
+        "width": 1440,
+        "height": 1170
+      },
+      "before": [
+        {
+          "waitFor": "button[title='Expand section'], button[title='Collapse section']",
+          "wait": 9000
+        }
+      ],
+      "hide": [
+        ".modebar"
+      ]
+    },
+    {
+      "name": "results-statistics",
+      "page": "{stats}?tab=results",
+      "wait": 4000,
+      "viewport": {
+        "width": 1440,
+        "height": 1560
+      },
+      "before": [
+        {
+          "click": "button:has-text('Step Statistics')",
+          "wait": 3500
+        }
+      ]
+    },
+    {
+      "name": "report-html",
+      "page": "{cest}/report",
+      "wait": 1000,
+      "before": [
+        {
+          "waitFor": "iframe",
+          "wait": 4000
+        }
+      ]
+    },
+    {
+      "name": "structure-upload",
+      "page": "{cestProject}/structure",
+      "wait": 9000,
+      "viewport": {
+        "width": 1440,
+        "height": 1060
+      },
+      "before": [
+        {
+          "select": [
+            "#structure-palette",
+            "blue_white_red"
+          ],
+          "wait": 2500
+        },
+        {
+          "scroll": "h3:has-text('Residue Mapping')",
+          "wait": 1000
+        }
+      ]
+    },
+    {
+      "name": "structure-linked-views",
+      "page": "{cestProject}/structure",
+      "wait": 9000,
+      "viewport": {
+        "width": 1440,
+        "height": 1100
+      },
+      "before": [
+        {
+          "select": [
+            "#structure-palette",
+            "blue_white_red"
+          ],
+          "wait": 2500
+        },
+        {
+          "click": "tr[data-nmr-key='14N']",
+          "wait": 3500
+        },
+        {
+          "scroll": "input[placeholder='Filter residues...']",
+          "wait": 500
+        },
+        {
+          "hover": "tr[data-nmr-key='14N']",
+          "wait": 1200
+        }
+      ]
+    },
+    {
+      "name": "structure-export-menu",
+      "page": "{cestProject}/structure",
+      "wait": 9000,
+      "before": [
+        {
+          "select": [
+            "#structure-palette",
+            "blue_white_red"
+          ],
+          "wait": 2500
+        },
+        {
+          "scroll": "h3:has-text('Export')",
+          "wait": 1000
+        }
+      ],
+      "viewport": {
+        "width": 1440,
+        "height": 1060
+      }
+    }
+  ]
+}

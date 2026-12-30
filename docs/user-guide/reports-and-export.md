@@ -10,9 +10,8 @@ resoFlow produces four kinds of output from a completed analysis: an interactive
 - **Data Model (JSON)** shows the values behind the report, for use in your own scripts. **HTML Report** goes back.
 - **Print**, **Export All Plots** and **Download PDF** are at the top right.
 
-!!! example "Screenshot placeholder · `report-html`"
-    The interactive report for a CEST analysis: summary page, palette selector and the download buttons.
-    Save as `assets/screens/report-html-light.png` and `-dark.png`.
+![Interactive report of a CEST analysis with the palette selector and the download buttons](../assets/screens/report-html-light.png#only-light)
+![Interactive report of a CEST analysis with the palette selector and the download buttons](../assets/screens/report-html-dark.png#only-dark)
 
 ## The PDF report
 

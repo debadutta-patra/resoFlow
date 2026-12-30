@@ -28,9 +28,8 @@ The row above it has the name of the spectrum, whether it is fitted, its file, a
 3. **X Radius** and **Y Radius** (ppm) set the fitting window around a peak: for the selected peaks, or for all peaks when none is selected. **Apply to All Peaks** copies the current radius to every peak.
 4. Choose **Save Peaks to JSON Sidecar** after editing. The sidecar sits next to the spectrum and keeps your positions and radii, independent of the original peak list.
 
-!!! example "Screenshot placeholder · `peak-fitting-viewer`"
-    The contour plot with peak markers, one cluster selected and its fitting window shown, and the peak-fitting controls beside it.
-    Save as `assets/screens/peak-fitting-viewer-light.png` and `-dark.png`.
+![Spectra Viewer zoomed in on a selected peak, with its fitting window and the peak-fitting controls](../assets/screens/peak-fitting-viewer-light.png#only-light)
+![Spectra Viewer zoomed in on a selected peak, with its fitting window and the peak-fitting controls](../assets/screens/peak-fitting-viewer-dark.png#only-dark)
 
 ## Fitting options
 
@@ -173,9 +172,8 @@ Both buttons are at the top of the results.
 !!! note "Algorithm of older fits"
     Older versions always fitted with Levenberg–Marquardt, whatever algorithm was chosen, but showed the chosen one in the results. Run such a fit again to use the algorithm you chose.
 
-!!! example "Screenshot placeholder · `peak-fitting-results`"
-    The results table beside the 3D view of a cluster, after a completed fit.
-    Save as `assets/screens/peak-fitting-results-light.png` and `-dark.png`.
+![Peak fitting results: the peak table beside the 3D view of a cluster and its height over the planes](../assets/screens/peak-fitting-results-light.png#only-light)
+![Peak fitting results: the peak table beside the 3D view of a cluster and its height over the planes](../assets/screens/peak-fitting-results-dark.png#only-dark)
 
 !!! tip "Height or amplitude"
     Exchange analyses let you choose peak **Height** or fitted **Amplitude** (volume) as the intensity. Height is less sensitive to lineshape errors in crowded regions; amplitude uses more of the peak. Use the same choice for every spectrum in one analysis.

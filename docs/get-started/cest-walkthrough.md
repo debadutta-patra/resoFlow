@@ -9,7 +9,7 @@ For the reasoning behind each choice, see [CEST and D-CEST](../concepts/cest.md)
 | Item | Details |
 | --- | --- |
 | Spectra | One processed pseudo-3D spectrum per B1 field: NMRPipe `.ft2` or a Bruker `pdata` directory. Each plane is one saturation offset. Two B1 fields are strongly recommended. |
-| Offset list | An **F3 list** of saturation offsets in Hz from the carrier. Offsets below −10 kHz are treated as reference planes (no saturation). |
+| Offset list | An **F3 list** of saturation offsets in absolute ppm, one per plane in the order recorded. A first line such as `bf ppm` is skipped. Offsets more than 10 kHz below the carrier are treated as reference planes (no saturation). |
 | B1 field | The nominal B1 strength in Hz for each spectrum, for example `13` and `26`. |
 | Saturation time | `T_relax` in seconds, for example `0.4`. |
 | Peak list | An assigned peak list in NMRPipe, Sparky, Analysis v2/v3 or CSV format. |
@@ -37,9 +37,8 @@ On **Experiments**:
 2. Choose the module. For pure in-phase 15N CEST that is `cest_15n`.
 3. Leave **Kinetic Model** at `2st`, choose **Height** or **Amplitude** as the intensity, and generate the experiment files.
 
-!!! example "Screenshot placeholder · `walkthrough-cest-experiments`"
-    CEST **Experiments** tab with two B1 spectra selected, module `cest_15n`, and the B1 fields and colours legend.
-    Save as `assets/screens/walkthrough-cest-experiments-light.png` and `-dark.png`.
+![CEST Experiments step with two B1 spectra selected and the generated experiment files](../assets/screens/cest-experiments-light.png#only-light)
+![CEST Experiments step with two B1 spectra selected and the generated experiment files](../assets/screens/cest-experiments-dark.png#only-dark)
 
 ## 4. Pick the dips
 
@@ -51,9 +50,8 @@ On **Experiments**:
 4. Use the **difference trace** (lowest B1 minus highest B1) to find weak minor dips.
 5. Optionally run the **one-state fit**. It fits each profile without exchange. Residues whose fitted R2 is unusually high are flagged, because a hidden minor dip often shows up as a broadened main dip.
 
-!!! example "Screenshot placeholder · `walkthrough-cest-pick`"
-    **Pick CEST** for one residue with a visible minor dip: profiles at two B1 fields, the A and B picks marked, and the difference trace below.
-    Save as `assets/screens/walkthrough-cest-pick-light.png` and `-dark.png`.
+![Pick CEST for one residue: profiles at two B1 fields, the A and B picks and the difference trace](../assets/screens/cest-pick-light.png#only-light)
+![Pick CEST for one residue: profiles at two B1 fields, the A and B picks and the difference trace](../assets/screens/cest-pick-dark.png#only-dark)
 
 See [CEST analysis](../user-guide/cest-analysis.md#pick-cest) for every control.
 
@@ -71,9 +69,8 @@ On **Parameters**, picks become starting values: `CS_A` from the A pick, and `DW
 
 On **Results**, check each residue's fitted profile, reduced χ² and `DW_AB`, then the global kinetics cards. A CEST fit determines the sign of `DW_AB`, which the [Structure viewer](../user-guide/structure-viewer.md) can show.
 
-!!! example "Screenshot placeholder · `walkthrough-cest-results`"
-    CEST **Results** tab with residue thumbnails, fitted profiles at two B1 fields, and the derived kinetics cards.
-    Save as `assets/screens/walkthrough-cest-results-light.png` and `-dark.png`.
+![CEST results: kinetics cards, residue table and the fitted profiles of one residue at two B1 fields](../assets/screens/home-hero-light.png#only-light)
+![CEST results: kinetics cards, residue table and the fitted profiles of one residue at two B1 fields](../assets/screens/home-hero-dark.png#only-dark)
 
 ## Next steps
 

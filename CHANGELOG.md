@@ -38,6 +38,7 @@
 - The app follows the light or dark theme of the system, also when it changes, until you choose the other one. Choosing the system's theme again makes it follow once more.
 - On narrow screens, the menu closes with Escape, and the Tab key stays inside it.
 - Scrollbars are easier to see.
+- The documentation shows the app in pictures, in the light and the dark theme. It now says that CEST offset lists are in ppm, not in Hz from the carrier, and that CPMG studies need data at several fields.
 - Animations stop when the system asks for reduced motion. Spinners fade instead of turning.
 - The app opens faster, above all on a slow connection. Signing in and the dashboard no longer wait for the plotting code, which is fetched with the first page that needs it, and the icons are a few kilobytes instead of several megabytes.
 - The link of a page names its open step or tab, in every analysis, on the spectrum page, in the structure viewer, in administration and in raw data processing. Reloading keeps your place, and a copied link opens it.

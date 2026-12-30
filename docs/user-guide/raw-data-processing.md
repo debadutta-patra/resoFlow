@@ -19,9 +19,8 @@ Turn a raw Bruker pseudo-3D experiment (relaxation, CPMG or CEST) into a spectru
 
 resoFlow copies the files it needs into the project. The original folder is only read.
 
-!!! example "Screenshot placeholder · `raw-data-processing`"
-    A processed run in **2. Process**: spex's form on the left, the spectrum with the phasing row open on the right.
-    Save as `assets/screens/raw-data-processing-light.png` and `-dark.png`.
+![A processed run in the Process step: the form of spex on the left, the spectrum with the phasing row on the right](../assets/screens/raw-data-processing-light.png#only-light)
+![A processed run in the Process step: the form of spex on the left, the spectrum with the phasing row on the right](../assets/screens/raw-data-processing-dark.png#only-dark)
 
 ## 1. Convert
 
@@ -50,6 +49,9 @@ The form shows what was found under **Experiments in this 2D**:
 | **Plane 1**, **Plane 2**, … | Their names. A hetNOE is named **NONOE** (the reference) and **NOE** (saturated) if the pulse program shows which comes first; others are **Exp1**, **Exp2** and so on. |
 | **Order of the rows** | Which loop runs first. The line below shows the first rows as recorded; 1 and 2 are the two rows of one increment. |
 | **Rows to split** | Rows of all experiments together. Smaller than planned if the experiment was stopped early. |
+
+![Convert step of a hetNOE recorded as one 2D, with the two experiments found in the pulse program](../assets/screens/raw-data-split-light.png#only-light)
+![Convert step of a hetNOE recorded as one 2D, with the two experiments found in the pulse program](../assets/screens/raw-data-split-dark.png#only-dark)
 
 If the pulse program is not clear, resoFlow says why and does not split by itself. Compare the values with the pulse program, then tick **It holds several experiments**. When you [use the values for other experiments](#using-the-values-for-other-experiments), your answer applies to all data recorded with the same loops.
 

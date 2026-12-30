@@ -26,9 +26,8 @@ Three **completed** relaxation analyses in the same project, one each of R1, R2 
 !!! danger "Fields must match"
     resoFlow refuses to map sources recorded at different fields, and refuses sources with no recorded B0. A 600 MHz R1 combined with an 800 MHz R2 gives J values that look reasonable and are wrong.
 
-!!! example "Screenshot placeholder · `sdm-setup`"
-    The SDM **Setup** step with three sources at the same field, R2 source type, constants and error method.
-    Save as `assets/screens/sdm-setup-light.png` and `-dark.png`.
+![Setup step of a spectral density mapping with its three sources, the constants and the error method](../assets/screens/sdm-setup-light.png#only-light)
+![Setup step of a spectral density mapping with its three sources, the constants and the error method](../assets/screens/sdm-setup-dark.png#only-dark)
 
 ## Where R2 comes from
 
@@ -48,6 +47,9 @@ A multi-field CPMG fit stores one R2,0 per field. resoFlow uses the field that m
 
 ## Reading the results
 
+![Summary, residue table and the three spectral densities over the sequence](../assets/screens/sdm-densities-light.png#only-light)
+![Summary, residue table and the three spectral densities over the sequence](../assets/screens/sdm-densities-dark.png#only-dark)
+
 - **Summary.** τm, the number of residues mapped, flagged and excluded, the constants, the error method and the field.
 - **Residue table.** The three densities of every residue. Scroll sideways for R1, R2, hetNOE, τc and the flags. A flag next to the name marks a flagged residue; **Flagged only** shows just those.
 - **Spectral densities.** J(0), J(ωN) and J(0.87ωH) above each other on one residue axis. Click a point or a table row to choose a residue; it is ringed in every plot.
@@ -60,9 +62,8 @@ A multi-field CPMG fit stores one R2,0 per field. resoFlow uses the field that m
 !!! warning "Interpreting J(0)"
     Base RSDM assumes no chemical exchange. R1 and the NOE carry no exchange contribution, so any exchange lands entirely on J(0). A high J(0) fits microsecond–millisecond exchange as well as slow tumbling, and the mapping alone cannot tell them apart.
 
-!!! example "Screenshot placeholder · `sdm-correlation-plot`"
-    The J(ωN) versus J(0) plot with the fixed-τc line, the τc sweep, the fitted line and error ellipses.
-    Save as `assets/screens/sdm-correlation-plot-light.png` and `-dark.png`.
+![J(ωN) against J(0) with the rigid-rotor curve, the fitted line and the roots for τm](../assets/screens/sdm-correlation-plot-light.png#only-light)
+![J(ωN) against J(0) with the rigid-rotor curve, the fitted line and the roots for τm](../assets/screens/sdm-correlation-plot-dark.png#only-dark)
 
 ## The hetNOE filter
 

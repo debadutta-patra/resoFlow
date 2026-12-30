@@ -134,21 +134,23 @@ Find them all:
 grep -rn "Screenshot placeholder" docs/
 ```
 
-Screenshots are phase 1 work, not phase 0: leave the placeholders in place until the images
-exist. Do not delete one, and do not drop a comment that says the same thing.
+Leave a placeholder in place until its images exist. Do not delete one, and do not drop a
+comment that says the same thing.
 
 ## Capturing
 
-Reuse the `ui-change-review` screenshot procedure: `dev/screenshots/seed_demo.py --with-run`
-for demo data, then `dev/screenshots/shoot.cjs` for the views named in a shots file, at a
-fixed 1440-pixel-wide viewport.
+Every view of the site is an entry of `dev/screenshots/docs-shots.json`; add one for a new
+picture. `dev/screenshots/shoot.cjs` takes them in both themes, 1440 pixels wide (`--only a,b`
+for some; password in `SHOTS_PASSWORD`). Take them on a copy of the demo project with a demo
+account, one browser at a time, and look at each: no private names, no loading message.
 
 !!! danger "No test fixture data in the docs"
     Nothing under `backend/tests/fixtures/` is cleared for distribution. Never copy, include
-    or reference it from `docs/`, a screenshot or a figure. `seed_demo.py` currently seeds
-    from the `cest_15n` fixture, so do not publish screenshots made with it as it stands:
-    seed from profiles simulated with ChemEx (`resoflow.chemex_api.simulate`) instead. The
-    docs CI job fails if a page mentions that directory.
+    or reference it from `docs/`, a screenshot or a figure. `seed_demo.py` seeds from the
+    `cest_15n` fixture, so its screenshots are for UI review only. Docs pictures show the
+    published demo data (doi.org/10.1021/jacs.5c02057) or profiles simulated with ChemEx; the
+    raw data of the demo project are never distributed. The docs CI job fails if a page
+    mentions the fixtures directory.
 
 ## Embedding
 
