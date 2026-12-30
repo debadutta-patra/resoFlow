@@ -28,7 +28,7 @@ import pytest
 from app import models
 from app.services.processing.records import _record, spectra_processing
 from app.services.results_bundle.artifacts import render_key
-from tests.processing_forms import CONVERSION, PROCESSING
+from tests.processing_forms import CONVERSION, PROCESSING, SPLIT
 from tests.test_path_scoping_matrix import multi_user_env  # noqa: F401
 from tests.test_processing_api import env  # noqa: F401
 
@@ -105,6 +105,19 @@ def test_a_phase_found_by_nmrpipe_is_reported_as_a_number(env):  # noqa: F811
     assert (record["x"]["p0"], record["x"]["p0_source"]) == ("-98.0", "nmrpipe")
     assert record["y"]["p0_source"] == "form"
     assert record["values"]["auto_p0"] == -98.0
+
+
+def test_experiments_split_from_one_2d_are_named(env, analysis):  # noqa: F811
+    uuid, run_dir, spectra = analysis
+    with env.session() as db:
+        run = db.get(models.Spectrum, spectra[0]["id"]).processing_run
+        hn, _, nitrogen = CONVERSION["dims"]
+        conversion = {**CONVERSION, "dims": [hn, nitrogen], "interleave": SPLIT}
+        run.recipe = {**run.recipe, "conversion": conversion, "planes": 2}
+        db.commit()
+    first, second = _records(env, uuid, run_dir)
+    assert first["interleaved"] == ["NONOE", "NOE"] and second["interleaved"] is None
+    assert first["y"]["label"] == "15N"
 
 
 def test_spectral_density_mapping_reports_its_sources(env):  # noqa: F811

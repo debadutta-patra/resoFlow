@@ -4,6 +4,7 @@ import {
   AQ2D_MODES,
   DIRECT_MODES,
   INDIRECT_MODES,
+  is2D,
   seriesAxis,
   updateDim,
   withCurrent,
@@ -13,6 +14,7 @@ import {
   type Problems,
 } from '../../lib/processing';
 import { CheckField, Group, More, Notice, NumberField, SelectField, TextField } from './fields';
+import InterleaveFields from './InterleaveFields';
 import { isComposing } from '../../lib/composing';
 
 interface Props {
@@ -64,26 +66,36 @@ export default function ConversionFields({ form, onChange, carriers, onCarriers,
         )}
       </Group>
 
-      <Group title="Order of the loops">
-        <SelectField
-          label="The series of planes is"
-          value={String(series)}
-          onChange={(value) => {
-            if (value !== '0') onChange(withSeriesAxis(form, Number(value) as 1 | 2));
-          }}
-          options={[
-            ...(series === 0 ? [{ value: '0', label: 'Not clear' }] : []),
-            { value: '1', label: 'Inner loop (planes first)' },
-            { value: '2', label: 'Outer loop (one plane after the other)' },
-          ]}
+      {!is2D(form) && (
+        <Group title="Order of the loops">
+          <SelectField
+            label="The series of planes is"
+            value={String(series)}
+            onChange={(value) => {
+              if (value !== '0') onChange(withSeriesAxis(form, Number(value) as 1 | 2));
+            }}
+            options={[
+              ...(series === 0 ? [{ value: '0', label: 'Not clear' }] : []),
+              { value: '1', label: 'Inner loop (planes first)' },
+              { value: '2', label: 'Outer loop (one plane after the other)' },
+            ]}
+          />
+        </Group>
+      )}
+      {is2D(form) && form.interleaveFound && (
+        <InterleaveFields
+          split={form.interleave ?? null}
+          found={form.interleaveFound}
+          onChange={(interleave) => onChange({ ...form, interleave })}
+          problems={problems}
         />
-      </Group>
+      )}
 
       {form.dims.map((dim, i) => {
         const at = (field: string) => problems[`dims.${i}.${field}`];
         const set = (patch: Partial<typeof dim>) => onChange(updateDim(form, i, patch));
         const number = (value: number | undefined) => value ?? NaN;
-        if (i === series) {
+        if (series !== 0 && i === series) {
           return (
             <Group key={i} title={`${'XYZ'[i]}: series of planes`}>
               <div className="grid grid-cols-2 gap-3">
@@ -106,21 +118,26 @@ export default function ConversionFields({ form, onChange, carriers, onCarriers,
         return (
           <Group key={i} title={`${'XYZ'[i]}: ${i === 0 ? 'direct' : 'indirect'} dimension`}>
             <div className="grid grid-cols-2 gap-3">
-              <NumberField
-                label="Points recorded (real + imaginary)"
-                value={dim.n}
-                problem={at('n')}
-                onChange={(value) => set({ n: number(value) })}
-              />
-              <NumberField
-                label="Points used (complex)"
-                value={dim.t}
-                problem={at('t')}
-                onChange={(value) => set({ t: number(value) })}
-              />
+              {!(is2D(form) && i === 1) && (
+                <>
+                  <NumberField
+                    label="Points recorded (real + imaginary)"
+                    value={dim.n}
+                    problem={at('n')}
+                    onChange={(value) => set({ n: number(value) })}
+                  />
+                  <NumberField
+                    label="Points used (complex)"
+                    value={dim.t}
+                    problem={at('t')}
+                    onChange={(value) => set({ t: number(value) })}
+                  />
+                </>
+              )}
               <SelectField
                 label="Acquisition mode"
                 value={dim.mode}
+                problem={at('mode')}
                 options={withCurrent(i === 0 ? DIRECT_MODES : INDIRECT_MODES, dim.mode)}
                 onChange={(mode) => set({ mode })}
               />

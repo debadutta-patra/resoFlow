@@ -1681,7 +1681,7 @@
       },
       "ConversionForm": {
         "additionalProperties": false,
-        "description": "spex's ``ConversionSpec`` for uniformly sampled Bruker data with a series axis.",
+        "description": "spex's ``ConversionSpec`` for uniformly sampled Bruker data with a series.\n\nThe series is an axis of its own, or the experiments ``interleave`` finds in a 2D. The\nsizes of the indirect axis of such a 2D are not used: its rows are in ``interleave``.",
         "properties": {
           "aq2d": {
             "maxLength": 32,
@@ -1697,12 +1697,25 @@
               "$ref": "#/components/schemas/ConversionAxis"
             },
             "maxItems": 3,
-            "minItems": 3,
+            "minItems": 2,
             "title": "Dims",
             "type": "array"
           },
           "input": {
             "title": "Input"
+          },
+          "interleave": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interleave"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interleaveFound": {
+            "title": "Interleavefound"
           },
           "notes": {
             "title": "Notes"
@@ -2341,6 +2354,63 @@
           }
         },
         "title": "HighlightSpec",
+        "type": "object"
+      },
+      "Interleave": {
+        "additionalProperties": false,
+        "description": "Several experiments in the rows of one 2D. Each becomes a plane, in recorded order.\n\n``order``, for experiments A and B with their two rows of one increment: ``inner`` is\nA1 B1 A2 B2, ``middle`` is A1 A2 B1 B2, ``outer`` is all of A and then all of B.",
+        "properties": {
+          "coefficients": {
+            "default": [],
+            "items": {},
+            "maxItems": 0,
+            "title": "Coefficients",
+            "type": "array"
+          },
+          "names": {
+            "items": {
+              "maxLength": 24,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_+.][A-Za-z0-9_+.\\-]*$",
+              "type": "string"
+            },
+            "maxItems": 512,
+            "minItems": 2,
+            "title": "Names",
+            "type": "array"
+          },
+          "order": {
+            "enum": [
+              "inner",
+              "middle",
+              "outer"
+            ],
+            "title": "Order",
+            "type": "string"
+          },
+          "output": {
+            "const": "separate",
+            "default": "separate",
+            "title": "Output",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Rows of ser, of all experiments together",
+            "exclusiveMinimum": 0.0,
+            "maximum": 16777216.0,
+            "title": "Rows",
+            "type": "integer"
+          },
+          "tau": {
+            "title": "Tau"
+          }
+        },
+        "required": [
+          "names",
+          "order",
+          "rows"
+        ],
+        "title": "Interleave",
         "type": "object"
       },
       "JobStatus": {
@@ -18486,7 +18556,7 @@
     },
     "/api/projects/{project_uuid}/processing/{run_uuid}/conversion-defaults": {
       "post": {
-        "description": "The conversion form filled in from the parameter files.\n\nCarriers come from the water signal at the recorded temperature unless asked otherwise.",
+        "description": "The conversion form filled in from the parameter files.\n\nCarriers come from the water signal at the recorded temperature unless asked otherwise.\nFor a 2D, ``interleaveFound`` says which experiments its pulse program shows. ``interleave``\nis filled in only when that is certain; otherwise the client has to send it.",
         "operationId": "get_conversion_defaults_api_projects__project_uuid__processing__run_uuid__conversion_defaults_post",
         "parameters": [
           {

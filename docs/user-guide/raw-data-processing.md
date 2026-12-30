@@ -9,6 +9,7 @@ Turn a raw Bruker pseudo-3D experiment (relaxation, CPMG or CEST) into a spectru
 
 - The numbered experiment folder, which holds the file `ser`, the `acqus` files and the list of delays, counts or offsets. It must be in a directory the server can browse.
 - One series of planes. Ordinary 3D experiments are not supported.
+- A 2D works if several experiments were recorded in it, such as a hetNOE with its reference. See [Several experiments in one 2D](#several-experiments-in-one-2d).
 
 ## Starting a run
 
@@ -36,6 +37,23 @@ The form is filled in from the parameter files. Check these values first:
 Changing the source or the temperature replaces the carrier positions below it, so do that before you edit them.
 
 If the experiment came with a list (`vdlist`, `vclist` or `fq1list` to `fq8list`), the form names it. The planes are only numbered here; you choose their list in [step 3](#3-add-to-project).
+
+### Several experiments in one 2D
+
+Some pulse programs record two or more experiments in turn and store them as one 2D: hetNOE and reference, in-phase and anti-phase, or a list of delays. The folder then has no `acqu3s`. resoFlow finds the experiments in the pulse program and makes one plane of each, in the order they were recorded. From there on, the data are treated like any other series.
+
+The form shows what was found under **Experiments in this 2D**:
+
+| Value | What to check |
+| --- | --- |
+| **Number of experiments** | How many were recorded together. |
+| **Plane 1**, **Plane 2**, … | Their names. A hetNOE is named **NONOE** (the reference) and **NOE** (saturated) if the pulse program shows which comes first; others are **Exp1**, **Exp2** and so on. |
+| **Order of the rows** | Which loop runs first. The line below shows the first rows as recorded; 1 and 2 are the two rows of one increment. |
+| **Rows to split** | Rows of all experiments together. Smaller than planned if the experiment was stopped early. |
+
+If the pulse program is not clear, resoFlow says why and does not split by itself. Compare the values with the pulse program, then tick **It holds several experiments**. When you [use the values for other experiments](#using-the-values-for-other-experiments), your answer applies to all data recorded with the same loops.
+
+Data that TopSpin's `split` command has already separated are refused, because each part holds only one experiment. Choose the original experiment instead. Sums and differences of the experiments are not available.
 
 Choose **Convert**. When it is done, the next step opens with the FIDs of the converted data. **Z** chooses the plane of the series, and **Mouse ▸ 1D Horizontal** shows the FID of one increment.
 
@@ -89,6 +107,8 @@ Choose the experiment type and the list that belongs to the planes. The settings
 
 If a frequency list is the only list that came with the data, **CEST** and the list are chosen for you. The ¹⁵N carrier is filled in from the spectrometer's own values (O/BF), the scale that `bf ppm` lists use. It can differ by some hundredths of a ppm from the centre of the spectrum, whose carrier is calculated from the water signal.
 
+For a hetNOE split from one 2D, the experiment type and the order of the planes are filled in from the names of the planes.
+
 A CEST list may have fewer offsets than there are planes. resoFlow then treats the extra planes at the start as reference planes and asks you to confirm it. A list that cannot belong to the planes is not offered, and the page says why.
 
 Choose **Add spectrum to project**. The spectrum opens, ready for [peak fitting](peak-fitting.md). The copy of the raw data is removed; the run keeps its values, scripts and log. To change the processing later, see [Processing again](#processing-again).
@@ -118,7 +138,7 @@ After a replacement the old run is marked **No longer in the project**. It still
 
 Experiments recorded in the same way usually need the same phases and windows. Process one, then hand its values on:
 
-1. Open the processed run and choose **Use for other experiments**. The list shows the pseudo-3D experiments beside the original folder, those with the same pulse program first. Add others with **Browse**.
+1. Open the processed run and choose **Use for other experiments**. The list shows the pseudo-3D experiments beside the original folder, those with the same pulse program first. If the run was split from a 2D, other 2Ds with its pulse program are listed too. Add others with **Browse**.
 2. Tick the experiments.
 3. Leave **Convert and process right away** on to process them all, or turn it off to check the values of each run yourself.
 4. Choose **Start**, and leave the dialog open until every experiment has been copied. The jobs then run in the background; the list of runs shows how far they are.
@@ -152,6 +172,8 @@ An experiment is refused if its two dimensions were recorded with other nuclei. 
 | All peaks are shifted by half the ¹⁵N width | **Rotate** under **Y axis** does not fit the data. resoFlow sets it from the recorded acquisition mode (`FnMODE`). Change it and process again. |
 | All peaks are mirrored about the centre of the ¹⁵N axis | **Reverse** under **Y axis** does not fit the data. resoFlow sets it from TopSpin's `REVERSE` in `pdata/1`. Change it and process again. |
 | Every peak appears twice | The acquisition mode of the indirect dimension is wrong. Convert again. |
+| "This looks like a 2D of one experiment" | The folder holds a single 2D, or a part that TopSpin's `split` made. Choose the original experiment. |
+| In a split 2D, every peak appears several times or at a wrong ¹⁵N shift | **Order of the rows** or **Number of experiments** does not fit the pulse program. Convert again. |
 | "No plane has a clear peak" | Check the order of the loops, the acquisition mode and the carriers, then convert again. |
 | "These sizes describe … bytes, but ser has only …" | The experiment was stopped early. Reduce **Planes**, or the points of the indirect dimension if the series is the inner loop. |
 | "Planes without any signal or noise" | As above: these planes were not recorded. |

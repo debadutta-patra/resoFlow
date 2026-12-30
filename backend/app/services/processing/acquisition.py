@@ -43,6 +43,8 @@ def _quadrature_axis(run_dir: Path) -> tuple[Optional[int], str]:
     modes = {}
     for number in (2, 3):
         path = run_dir / f"acqu{number}s"
+        if number == 3 and not path.is_file():
+            return 2, modes.get(2, "")  # a 2D has no other
         with open_beneath(run_dir, path, encoding="utf-8", errors="replace") as f:
             found = _FNMODE.search(f.read(_MAX_BYTES))
         if found and found[1] not in _NOT_QUADRATURE:

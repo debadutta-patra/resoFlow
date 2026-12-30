@@ -22,6 +22,7 @@ release and after changing the pinned spex commit or NMRPipe checksums.
 
 from __future__ import annotations
 
+import copy
 import subprocess
 
 import numpy as np
@@ -30,8 +31,8 @@ import pytest
 from app.routers import processing_viewer
 from app.services.processing import engine, runs
 from app.services.processing.spex_server import SpexServer, spex_binary
-from tests.bruker_pseudo3d import write_pseudo3d
-from tests.processing_forms import CONVERSION, PROCESSING
+from tests.bruker_pseudo3d import write_interleaved, write_pseudo3d
+from tests.processing_forms import CONVERSION, INTERLEAVED, PROCESSING
 from tests.test_path_scoping_matrix import multi_user_env  # noqa: F401
 from tests.test_processing_api import env  # noqa: F401
 from tests.test_processing_values import SHELL_TEXT, _leaves, _with
@@ -79,6 +80,34 @@ def test_stand_in_forms_are_what_spex_returns(tmp_path):
         assert spex.inspect_conversion("h2o", None) == CONVERSION
         script = spex.processing_script(runs.ProcessingForm.model_validate(PROCESSING).to_spex())
         assert "pipe2xyz -out ft/test%03d.ft2 -ov" in script
+
+
+def test_stand_in_for_a_2d_of_two_experiments_is_what_spex_returns(tmp_path):
+    write_interleaved(tmp_path)
+    with SpexServer(tmp_path) as spex:
+        read = spex.inspect_conversion("h2o", None)
+    # The text is spex's to choose; what is used of it is that it names the loops.
+    for form in (read, expected := copy.deepcopy(INTERLEAVED)):
+        assert form["interleaveFound"].pop("key") and form["interleaveFound"].pop("evidence")
+    for unused in ("choices", "notes", "output"):
+        read.pop(unused), expected.pop(unused)
+    assert read == expected
+
+
+@pytest.mark.parametrize(
+    "data, certain",
+    [({}, True), ({"is_clear": False}, False), ({"is_split": True}, None)],
+)
+def test_a_2d_is_split_only_when_its_pulse_program_is_clear(real, data, certain):
+    folder = str(write_interleaved(real.source.parent / "40", **data))
+    if certain is None:
+        answer = real.call("POST", status=400, name="x", source_path=folder)
+        assert "split made this data set" in answer["detail"]
+        return
+    run = real.create(source_path=folder)
+    form = real.call("POST", f"/{run}/conversion-defaults", 200, calibration="h2o")
+    assert form["interleaveFound"]["certain"] is certain
+    assert bool(form["interleave"]) is certain
 
 
 def test_spex_gets_none_of_our_environment_and_ends(tmp_path, monkeypatch):
@@ -221,6 +250,45 @@ def test_the_peak_does_not_depend_on_how_the_axis_was_recorded(real):
     assert peak(real.create(source_path=both)) == expected
 
 
+@needs_image
+@pytest.mark.parametrize(
+    "order, echo, heights",
+    [
+        ("inner", True, (1.0, 0.8)),
+        ("inner", False, (1.0, 0.8)),
+        ("middle", False, (1.0, 0.5, -0.3)),
+        ("outer", True, (1.0, -0.3)),
+    ],
+)
+def test_experiments_of_one_2d_are_separated(real, order, echo, heights):
+    """Each plane has the peak where a recorded series has it, with its own height."""
+    import nmrglue as ng
+
+    folder = write_interleaved(real.source.parent / "41", heights, order, echo)
+    run = real.create(source_path=str(folder))
+    form = real.call("POST", f"/{run}/conversion-defaults", 200, calibration="h2o")
+    assert form["interleave"]["order"] == order
+    real.call("POST", f"/{run}/convert", 202, conversion=form)
+    _finished(real, run)
+    values = real.call("GET", f"/{run}/processing-defaults", 200)
+    if echo:
+        values["y"]["p0"] = "-90"  # the phase these made-up signals have
+    real.call("POST", f"/{run}/process", 202, processing=values)
+    assert _finished(real, run)["warnings"] == []
+
+    dic, data = ng.pipe.read(str(real.folder(run) / "spectrum.ft2"))
+    assert data.shape[0] == len(heights)
+    _, y, x = np.unravel_index(np.argmax(np.abs(data)), data.shape)
+    axes = [ng.pipe.make_uc(dic, data, dim=dim) for dim in (1, 2)]
+    assert abs(axes[1].ppm(x) - (4.7715 + 900 / 600.263)) < 0.03
+    assert abs(abs(axes[0].ppm(y) - 117.805) - 300 / 60.831) < 0.6
+    assert data[:, y, x] / data[0, y, x] == pytest.approx(heights, abs=0.02)
+    # Rows of another experiment, or in the wrong place, would show the peak a second time.
+    rest = np.abs(data).max(axis=2)
+    near = np.minimum(abs(np.arange(rest.shape[1]) - y), rest.shape[1] - abs(np.arange(rest.shape[1]) - y))
+    assert rest[:, near > 12].max() < 0.1 * rest[0].max()
+
+
 def test_spex_refuses_shell_text_in_every_value(tmp_path):
     """Second line of defence: the same values sent to spex past resoFlow's own patterns."""
     write_pseudo3d(tmp_path)
@@ -228,6 +296,11 @@ def test_spex_refuses_shell_text_in_every_value(tmp_path):
     with SpexServer(tmp_path) as spex:
         for form, emit, skip in (
             (CONVERSION, spex.conversion_script, {"input", "output", "notes", "choices"}),
+            (
+                {**INTERLEAVED, "output": "./fid/test%03d.fid"},
+                spex.conversion_script,
+                {"input", "output", "notes", "choices", "interleaveFound"},
+            ),
             (PROCESSING, spex.processing_script, {"input", "output"}),
         ):
             for path in _leaves(form):

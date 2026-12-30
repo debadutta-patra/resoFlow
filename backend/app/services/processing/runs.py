@@ -229,6 +229,11 @@ def _refuse_unsupported(form: Dict[str, Any]) -> None:
     if form.get("nus"):
         raise ProcessingError("Non-uniformly sampled data is not supported yet.")
     dims = form.get("dims") or []
+    if form.get("vendor") == "bruker" and len(dims) == 2:
+        if form.get("interleaveFound"):
+            return
+        reason = "This looks like a 2D of one experiment, not like a series of planes."
+        raise ProcessingError(" ".join([reason, *form.get("notes", [])]))
     if form.get("vendor") != "bruker" or len(dims) != 3 or not form.get("tauList"):
         raise ProcessingError(
             "This is not a pseudo-3D experiment: no axis of the data is a series of planes."
@@ -255,6 +260,8 @@ def _complete_pairs(form: Dict[str, Any]) -> Dict[str, Any]:
 
     Only for the outer loop: in the inner one, every plane would have to be cut.
     """
+    if len(form["dims"]) == 2:
+        return form  # spex proposes whole groups of rows
     x, y, z = form["dims"]
     if z["mode"] not in PAIRED_MODES or z["n"] % 2 == 0 or z["n"] < 3:
         return form

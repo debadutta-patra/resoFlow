@@ -79,7 +79,8 @@ export default function NewRunDialog({ projectUuid, runs, onClose, onCreated }: 
           </h2>
           <p className="text-sm text-slate-900 dark:text-slate-200">
             Choose the folder of a Bruker pseudo-3D experiment: the numbered one that holds the
-            file ser. It is copied, never changed.
+            file ser. A 2D also works if several experiments were recorded in it, such as a hetNOE
+            with its reference. The folder is copied, never changed.
           </p>
           <div className="flex items-end gap-2">
             <div className="flex-1 min-w-0">

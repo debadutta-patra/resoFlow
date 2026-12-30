@@ -11,6 +11,7 @@ import {
   type ExperimentType,
   type ProcessingRunDetail,
 } from '../../lib/processing';
+import { hetnoeModeOf } from '../../lib/interleave';
 import { CheckField, Notice, NumberField, PRIMARY_BUTTON, SelectField, SubmitBar, TextField } from './fields';
 
 interface Props {
@@ -32,14 +33,15 @@ export default function RegisterForm({ projectUuid, run, onRegistered }: Props) 
       ? `${run.name} (reprocessed)`
       : run.name,
   );
+  const planesOfNoe = hetnoeModeOf(run.recipe.conversion?.interleave?.names);
   const [type, setType] = useState<ExperimentType | ''>(
     () =>
       EXPERIMENTS.find(({ value }) => value === earlier?.experiment_type)?.value ??
-      likelyType(run.lists),
+      (planesOfNoe ? 'hetNOE' : likelyType(run.lists)),
   );
   const [listFile, setListFile] = useState(() => likelyList(run.lists, type));
   const [confirmed, setConfirmed] = useState(false);
-  const [hetnoeMode, setHetnoeMode] = useState(earlier?.hetnoe_mode ?? '');
+  const [hetnoeMode, setHetnoeMode] = useState(earlier?.hetnoe_mode ?? planesOfNoe);
   const [numbers, setNumbers] = useState<Partial<Record<NumberKey, number>>>({
     // The temperature the carriers were calculated from: recorded, or typed by the user.
     temperature: earlier?.temperature ?? run.recipe.conversion?.temperature ?? undefined,

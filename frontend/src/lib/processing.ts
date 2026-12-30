@@ -6,6 +6,7 @@
  * decides whether values are valid; the checks here only spare a round trip.
  */
 import axios from 'axios';
+import { interleaveProblems, type Interleave, type InterleaveFound } from './interleave';
 
 export type RunStage = 'staged' | 'convert' | 'process' | 'registered';
 export type RunStatus = 'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
@@ -32,6 +33,7 @@ export interface SuggestedValue {
 
 export interface ConversionForm {
   vendor: 'bruker';
+  /** Three axes, or two for a 2D that is split into the planes of a series. */
   dims: ConversionAxis[];
   aq2d: string;
   options: {
@@ -45,6 +47,9 @@ export interface ConversionForm {
   temperature: number | null;
   notes?: string[];
   choices?: Partial<Record<'swHz' | 'obsMhz' | 'carPpm', SuggestedValue[]>>;
+  /** How the rows of a 2D are split; null until the user has said that they are to be. */
+  interleave?: Interleave | null;
+  interleaveFound?: InterleaveFound | null;
 }
 
 export interface ProcessingAxis {
@@ -232,8 +237,12 @@ export const AQ2D_MODES = ['Complex', 'States', 'Real', 'TPPI', 'Magnitude'];
 export const withCurrent = (options: string[], value: string): string[] =>
   options.includes(value) ? options : [value, ...options];
 
-/** Which of the two indirect axes (1 = Y, 2 = Z) is the series of planes; 0 when unclear. */
+/** Whether the data is a 2D, whose rows belong to several experiments. */
+export const is2D = (form: ConversionForm): boolean => form.dims.length === 2;
+
+/** Which of the two indirect axes (1 = Y, 2 = Z) is the series of planes; 0 when unclear or a 2D. */
 export function seriesAxis(form: ConversionForm): 0 | 1 | 2 {
+  if (is2D(form)) return 0;
   const real = ([1, 2] as const).filter((i) => form.dims[i].mode === 'Real');
   return real.length === 1 ? real[0] : 0;
 }
@@ -275,18 +284,32 @@ const isCount = (value: number): boolean => Number.isInteger(value) && value > 0
 
 const UNPAIRED_MODES = ['Real', 'TPPI', 'Sequential'];
 
+function checkSizes(
+  dim: ConversionAxis,
+  index: number,
+  at: (field: string) => string,
+  problems: Problems,
+): void {
+  if (!isCount(dim.n)) problems[at('n')] = 'Enter a whole number of points.';
+  else if (index > 0 && !UNPAIRED_MODES.includes(dim.mode) && dim.n % 2) {
+    problems[at('n')] = 'Enter an even number: two make one complex point.';
+  }
+  if (!isCount(dim.t)) problems[at('t')] = 'Enter a whole number of points.';
+  else if (isCount(dim.n) && dim.t > dim.n) {
+    problems[at('t')] = 'Cannot be more than the recorded points.';
+  }
+}
+
 export function conversionProblems(form: ConversionForm): Problems {
-  const problems: Problems = {};
+  const problems: Problems = is2D(form) ? interleaveProblems(form) : {};
   form.dims.forEach((dim, i) => {
     const at = (field: string) => `dims.${i}.${field}`;
-    if (!isCount(dim.n)) problems[at('n')] = 'Enter a whole number of points.';
-    else if (i > 0 && !UNPAIRED_MODES.includes(dim.mode) && dim.n % 2) {
-      problems[at('n')] = 'Enter an even number: two make one complex point.';
-    }
-    if (!isCount(dim.t)) problems[at('t')] = 'Enter a whole number of points.';
-    else if (isCount(dim.n) && dim.t > dim.n) {
-      problems[at('t')] = 'Cannot be more than the recorded points.';
-    }
+    // The rows to split say how many points the indirect axis of a 2D has.
+    if (is2D(form) && i === 1) {
+      if (UNPAIRED_MODES.includes(dim.mode)) {
+        problems[at('mode')] = 'Two rows must make one complex point. Choose another mode.';
+      }
+    } else checkSizes(dim, i, at, problems);
     if (!(dim.swHz > 0)) problems[at('swHz')] = 'Enter a spectral width above 0.';
     if (!(dim.obsMhz > 0)) problems[at('obsMhz')] = 'Enter a frequency above 0.';
     if (!Number.isFinite(dim.carPpm)) problems[at('carPpm')] = 'Enter a number.';

@@ -17,6 +17,9 @@
 """
 Process raw Bruker pseudo-3D data into spectra of a project.
 
+A 2D that holds several experiments recorded in turn, such as a hetNOE with its reference, is
+split into one plane for each.
+
 A run goes create → convert → process → register. Convert and process are queued jobs;
 poll the run for its status. Clients send form values only: the scripts are written by spex
 from those values and can be read, never sent.
@@ -140,6 +143,8 @@ def get_conversion_defaults(
     """The conversion form filled in from the parameter files.
 
     Carriers come from the water signal at the recorded temperature unless asked otherwise.
+    For a 2D, ``interleaveFound`` says which experiments its pulse program shows. ``interleave``
+    is filled in only when that is certain; otherwise the client has to send it.
     """
     return runs.conversion_defaults(run, _context(run.project), carriers)
 

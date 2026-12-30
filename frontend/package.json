@@ -12,7 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@spex/viewer": "file:vendor/spex-viewer-0.1.0-ae71444.tgz",
+    "@spex/viewer": "file:vendor/spex-viewer-0.1.2-5d5df10.tgz",
     "axios": "^1.13.6",
     "buffer": "^6.0.3",
     "clsx": "^2.1.1",

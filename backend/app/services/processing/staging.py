@@ -39,6 +39,9 @@ from .errors import ProcessingError
 from .lists import LIST_NAME
 
 _PARAMETER_FILE = re.compile(r"^(?:acqu[234]?s|pulseprogram(?:\.precomp)?|nuslist)$")
+# Tell spex of a 2D whether it holds several experiments: the size asked for, and whether
+# TopSpin has already split them.
+_ABOUT_2D = ("acqu2", "audita.txt")
 # Parameter files and lists are small; one of this size is not what its name says.
 _MAX_TEXT_BYTES = 64 * 1024 * 1024
 
@@ -59,14 +62,16 @@ def stage_raw_data(
     if folder is None or not folder.canonical_path.is_dir():
         raise ProcessingError("The experiment folder was not found.")
     try:
-        names = sorted(name for name in os.listdir(folder.canonical_path) if _is_wanted(name))
+        present = os.listdir(folder.canonical_path)
     except PermissionError:
         raise ProcessingError("resoFlow has no permission to read the experiment folder.")
-    for needed in ("ser", "acqus", "acqu2s", "acqu3s"):
+    extra = () if "acqu3s" in present else _ABOUT_2D
+    names = sorted(name for name in present if _is_wanted(name) or name in extra)
+    for needed in ("ser", "acqus", "acqu2s"):
         if needed not in names:
             raise ProcessingError(
                 f"The folder has no file {needed}. Choose the numbered folder of a Bruker "
-                "pseudo-3D experiment."
+                "pseudo-3D experiment, or of a 2D that holds several experiments."
             )
     for name in names:
         with (

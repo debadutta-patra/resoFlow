@@ -1,6 +1,6 @@
 # Pseudo-3D spectrum processing with NMRPipe
 
-**Status:** phase 1 (backend) done on `feat/pseudo3d-processing`, off by default; phases 2 and 3 done as described in §5.6 and §5.7. Tried with all 339 recorded local 3D sets (§5.8), and on a fresh install with its own Podman storage. Open: spex has no tagged release, and the flag stays off (§5.7) · **Date:** 2026-12-24 (fifth version, with the decisions of §8)
+**Status:** phase 1 (backend) done on `feat/pseudo3d-processing`, off by default; phases 2 and 3 done as described in §5.6 and §5.7. Tried with all 339 recorded local 3D sets (§5.8), and on a fresh install with its own Podman storage. Built on spex v0.1.2 since 2026-12-30, with 2Ds of several experiments (§5.11). Open: the flag stays off (§5.7) · **Date:** 2026-12-24 (fifth version, with the decisions of §8)
 **spex reviewed at:** `ae71444` (`main`) · **resoFlow reviewed at:** `0c0dc38` (`main`, same content as `7d37c86`)
 
 **resoFlow can start now; no spex change blocks it.** Since the fourth version (`621ebec`), spex has rebuilt its conversion page. That settles the carrier question: the form can now take carriers from `O1/BF1`, which reproduces the existing spectrum of experiment 10 exactly. The other requests to spex are still open: no tagged release, no documented provider, no switches for single features, and the phasing sliders still count a phase twice (§4).
@@ -235,6 +235,17 @@ All 339 local 3D sets went through the module on copies: 104 series sets end in 
 - A finished run stays closed: its raw copy is gone, and reports refer to it. **Process again** is the existing create request with `values_from` and `start`, so the new run has all steps, FIDs included.
 - `POST /replace-spectrum` moves an existing spectrum to the new run. It keeps its UUID, settings, lists (copied, so that the old run can be deleted) and peaks, whose points are calculated from ppm at every use. The peak fit is unlinked.
 - Which spectra qualify follows from `source_path`; nothing extra is stored. Refused with a reason while an analysis uses the spectrum (`records.analysis_spectra`: report records are read through the spectrum's run, so they would change afterwards), while its peaks are fitted, or with another number of planes.
+
+### 5.11 Several experiments in one 2D
+
+spex v0.1.2 (`5d5df10`) reads the loops of the pulse program and proposes how to split a 2D. Its script writes one FID per experiment (`fid/test%03d.fid`), which is the plane series resoFlow already handles, so the steps after Convert did not change.
+
+- `interleaveFound` (what was found, how sure, why) goes to the form but is never accepted back. `interleave` is the split itself. A certain proposal is filled in, an unclear one must be confirmed, and a 2D without a proposal is refused with spex's reasons.
+- Only `output: separate` is accepted. Sums, differences and custom coefficients make planes that match neither a list nor a reference.
+- spex can sort planes by `tau`. resoFlow leaves that out: planes stay as recorded and the list is paired with them in step 3.
+- Detection needs `pulseprogram`, `acqu2` and `audita.txt`, so staging copies them. The audit trail also shows the parts made by TopSpin's `split`, which are not split again.
+- A split confirmed by the user is reused only for data with the same loops (`key`).
+- Checked on one recorded hetNOE: both planes equal TopSpin's own split to float precision.
 
 ## 6. Phases
 

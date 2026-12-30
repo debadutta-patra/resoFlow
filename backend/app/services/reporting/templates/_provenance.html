@@ -86,7 +86,8 @@
   <tbody>
     {% for s in prov.spectra %}
     <tr>
-      <td><strong>{{ s.spectrum }}</strong><br>{{ s.planes }} planes</td>
+      <td><strong>{{ s.spectrum }}</strong><br>{{ s.planes }} planes
+        {%- if s.interleaved %}, recorded together in one 2D{% if s.interleaved|length <= 4 %}: {{ s.interleaved|join(', ') }}{% endif %}{% endif %}</td>
       <td>{{ s.experiment }}</td>
       <td>{{ s.carriers }}</td>
       {% for axis in [s.x, s.y] %}

@@ -52,6 +52,8 @@ def _series_index(dims: List[Dict[str, Any]]) -> int:
 
 def _axes(form: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     """The axes by what they are, since Y and Z change places with the order of the loops."""
+    if len(form["dims"]) == 2:
+        return dict(zip(("x", "indirect"), form["dims"]))
     series = _series_index(form["dims"])
     return {"x": form["dims"][0], "indirect": form["dims"][3 - series], "series": form["dims"][series]}
 
@@ -75,9 +77,35 @@ def reusable_values(
             if form["options"][k] != read["options"].get(k, False)
         },
     }
-    if _series_index(form["dims"]) != _series_index(read["dims"]):
+    if form["interleave"]:
+        # Confirmed by its user, so it holds for every experiment with the same loops.
+        edits["interleave"] = {
+            "loops": _loops(read),
+            **{k: form["interleave"][k] for k in ("names", "order")},
+        }
+    elif _series_index(form["dims"]) != _series_index(read["dims"]):
         edits["series_index"] = _series_index(form["dims"])
     return {"nuclei": _nuclei(read), "edits": edits, "flags": flags}
+
+
+def _loops(form: Dict[str, Any]) -> str:
+    """The loops of the pulse program as text, the same for programs that record alike."""
+    return " ".join(((form.get("interleaveFound") or {}).get("key") or "").split())
+
+
+def _split_like(form: Dict[str, Any], theirs: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """The 2D ``form`` split as the other run's data were, if it was recorded with the same loops."""
+    if not theirs or not _loops(form) or _loops(form) != theirs["loops"]:
+        return form
+    proposal = form["interleaveFound"]["proposal"]
+    group = 2 * len(theirs["names"])
+    split = {
+        "names": theirs["names"],
+        "order": theirs["order"],
+        "rows": proposal["rows"] // group * group,
+        "output": "separate",
+    }
+    return {**form, "interleave": split} if split["rows"] else form
 
 
 def _nuclei(form: Dict[str, Any]) -> List[str]:
@@ -141,9 +169,13 @@ def apply_to(
         }
         for role, axis in _axes(form).items()
     }
-    series = edits.get("series_index", _series_index(form["dims"]))
-    dims = [axes["x"], axes["indirect"], axes["indirect"]]
-    dims[series] = axes["series"]
+    if "series" in axes:
+        series = edits.get("series_index", _series_index(form["dims"]))
+        dims = [axes["x"], axes["indirect"], axes["indirect"]]
+        dims[series] = axes["series"]
+    else:
+        dims = [axes["x"], axes["indirect"]]
+        form = _split_like(form, edits.get("interleave"))
     return {
         **form,
         **edits["form"],
@@ -158,6 +190,8 @@ MAX_FOLDERS = 1000
 _MAX_BYTES = 1024 * 1024
 _PULSE_PROGRAM = re.compile(r"^##\$PULPROG= *<([^>\n]*)>", re.MULTILINE)
 _NUCLEUS = re.compile(r"^##\$NUC1= *<([^>\n]*)>", re.MULTILINE)
+# The first entry of audita.txt: (1,<when>,<who>,<where>,<process>,...
+_MADE_BY_SPLIT = re.compile(r"^\(\s*1,\s*(?:<[^>]*>,\s*){3}<split", re.MULTILINE | re.IGNORECASE)
 
 
 def _read_text(ctx: PathAuthContext, path: Path, db: Session) -> str:
@@ -183,7 +217,11 @@ def _number(name: str) -> tuple[int, str]:
 def related_experiments(
     db: Session, run: models.ProcessingRun, ctx: PathAuthContext
 ) -> List[Dict[str, Any]]:
-    """The pseudo-3D experiments in the folder this run's data came from, likely ones first."""
+    """The pseudo-3D experiments in the folder this run's data came from, likely ones first.
+
+    For a 2D of several experiments also the 2Ds with its pulse program, but not the parts
+    into which TopSpin has split one.
+    """
     source = Path(run.source_path)
     try:
         parent = authorize_existing_path(
@@ -205,14 +243,20 @@ def related_experiments(
             models.ProcessingRun.name,
         ).filter(models.ProcessingRun.project_id == run.project_id)
     }
+    is_2d = "acqu3s" not in run.recipe["source"]["files"]
     found = []
     for name in sorted(names, key=_number):
         folder = parent.canonical_path / name
         path = str(Path(parent.str_path) / name)
-        if path == run.source_path or not all((folder / f).is_file() for f in ("ser", "acqu3s")):
+        has_series = (folder / "acqu3s").is_file()
+        if path == run.source_path or not (folder / "ser").is_file() or not (has_series or is_2d):
             continue
         signature = _signature(ctx, folder, db)
         if signature is None:
+            continue
+        if not has_series and (
+            signature != own or _MADE_BY_SPLIT.search(_read_text(ctx, folder / "audita.txt", db))
+        ):
             continue
         title = _read_text(ctx, folder / "pdata" / "1" / "title", db).strip().splitlines()
         found.append(
