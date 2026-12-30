@@ -77,10 +77,19 @@ To fill one, capture the light and dark images, save them under `docs/assets/scr
 ![Experiments with two fields selected](../assets/screens/cpmg-experiments-dark.png#only-dark)
 ```
 
-Capture screenshots with `dev/screenshots/seed_demo.py` and `dev/screenshots/shoot.cjs`, at a fixed 1440-pixel-wide viewport.
+The views of this site are listed in `dev/screenshots/docs-shots.json`: page, window size, and the clicks before each picture. Point its `base` and `vars` at a resoFlow with the demo project, then take all of them, or some with `--only`:
+
+```bash
+SHOTS_PASSWORD=… NODE_PATH=frontend/node_modules \
+  node dev/screenshots/shoot.cjs dev/screenshots/docs-shots.json /tmp/shots --only cest-pick,home-hero
+```
+
+Every view is taken in both themes, 1440 pixels wide. Look at each picture before you add it: no private names, no loading message, no half-drawn plot. Add a view to the list when you add a picture, so that it can be taken again.
 
 !!! danger "No test fixture data in the docs"
-    The spectra-derived data in the repository's test fixtures is not cleared for distribution. Never copy, include or reference it from `docs/`, a screenshot or a figure; the docs CI job fails if a page so much as names the fixtures directory. `seed_demo.py` currently seeds from the `cest_15n` fixture, so do not publish screenshots made with it as it stands. Seed demo projects from profiles simulated with ChemEx (`resoflow.chemex_api.simulate`) instead.
+    The spectra-derived data in the repository's test fixtures is not cleared for distribution. Never copy, include or reference it from `docs/`, a screenshot or a figure; the docs CI job fails if a page so much as names the fixtures directory. `seed_demo.py` seeds from the `cest_15n` fixture, so its screenshots are for reviewing changes only.
+
+    Pictures in the docs show published data ([doi.org/10.1021/jacs.5c02057](https://doi.org/10.1021/jacs.5c02057)) or profiles simulated with ChemEx (`resoflow.chemex_api.simulate`). The raw data of the published spectra are not distributed: never add them to the repository.
 
 ## Examples that cannot drift
 

@@ -18,9 +18,10 @@ Structures are often numbered differently from the NMR assignment (for example 1
 
 If the numbers line up but the chemistry does not, the mapping panel warns that a number of residues have a different type in the structure — usually the sign that the offset is wrong.
 
-!!! example "Screenshot placeholder · `structure-upload`"
-    The **Structure** tab with the Upload and Fetch controls, a structure selected, and the Residue Mapping panel showing the offset and match report.
-    Save as `assets/screens/structure-upload-light.png` and `-dark.png`.
+![Structure Viewer with a structure selected and the Residue Mapping panel with its match report](../assets/screens/structure-upload-light.png#only-light)
+![Structure Viewer with a structure selected and the Residue Mapping panel with its match report](../assets/screens/structure-upload-dark.png#only-dark)
+
+The structure in these pictures is a model predicted with [AlphaFold Server](https://alphafoldserver.com) ([Abramson et al., 2024](https://doi.org/10.1038/s41586-024-07487-w)).
 
 ## Choosing what to display
 
@@ -101,9 +102,8 @@ Display options in **Residue Mapping**:
 - **Residue numbering**, **Chain** and **Map to all chains** (homo-oligomers).
 - **Model** — only for a multi-model file (an NMR ensemble). The mapping and the 3D view both use the model you pick; a single-model file hides the control.
 
-!!! example "Screenshot placeholder · `structure-linked-views`"
-    The 3D putty view coloured by signed Δω with the colour bar, the sequence track, the bar chart and the residue table, with one residue selected in all views.
-    Save as `assets/screens/structure-linked-views-light.png` and `-dark.png`.
+![One residue selected in the 3D view, the sequence track, the bar chart and the residue table, coloured by signed Δω](../assets/screens/structure-linked-views-light.png#only-light)
+![One residue selected in the 3D view, the sequence track, the bar chart and the residue table, coloured by signed Δω](../assets/screens/structure-linked-views-dark.png#only-dark)
 
 ## Saving and reusing a view
 
@@ -120,11 +120,11 @@ If the view cannot be loaded, the page says so and saves nothing, so the stored 
 | Export | What you get |
 |---|---|
 | **Everything (.zip)** | The structure file, both scripts, the `.defattr`, the values CSV, the colour-bar legend and a README — everything needed to reproduce the figure elsewhere |
-| **PyMOL (.pml)** | Loads the structure and shows it as a putty tube with the colours and widths of the view, or as a plain cartoon when only colour shows the metric |
-| **ChimeraX (.zip)** | `.defattr` attribute files plus a `.cxc` script; the structure file is shipped inside the zip |
+| **PyMOL Script (.pml)** | Loads the structure and shows it as a putty tube with the colours and widths of the view, or as a plain cartoon when only colour shows the metric |
+| **ChimeraX (.defattr + .cxc)** | A zip with `.defattr` attribute files plus a `.cxc` script; the structure file is in the zip too |
 | **Structure with values** | The structure file with the metric, sign included, written into the B-factor column; occupancy 0 marks a residue with no value. Opens colour-by-B in any viewer. mmCIF keeps full precision, PDB rounds to two decimals |
-| **CSV** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
-| **PNG** | A snapshot of the current 3D view, rendered off-screen in the browser at 1×, 2× or 4× the on-screen size, optionally with a transparent background, and with the colour bar composited in |
+| **CSV Mapping Table** | The residue mapping table (NMR key, positions, value, error, scope, probe) |
+| **PNG Snapshot** | A snapshot of the current 3D view, rendered off-screen in the browser at 1×, 2× or 4× the on-screen size, optionally with a transparent background, and with the colour bar composited in |
 | **Copy script** | The same PyMOL script, on the clipboard, for pasting into a running PyMOL session |
 
 Exports are generated from the saved view, not from loose query parameters, so a downloaded script reproduces the screen exactly — same scale, range, palette direction, representation and no-data styling.
@@ -148,9 +148,8 @@ In both scripts the colour and the width are those of the 3D view: the width fol
 - **ChimeraX attributes.** The metric, with its sign, is always the residue attribute `resoFlow_metric`. The tube width is `resoFlow_width`, and when the colour follows a magnitude or a logarithm that number is `resoFlow_color`. Each has its own `.defattr` file.
 - **ChimeraX insertion codes** cannot be expressed in an atom spec, so those residues are matched by number only and the `.defattr` files list them in a comment.
 
-!!! example "Screenshot placeholder · `structure-export-menu`"
-    The export menu open, listing Everything (.zip), PyMOL, ChimeraX, Structure with values, CSV, PNG and Copy script.
-    Save as `assets/screens/structure-export-menu-light.png` and `-dark.png`.
+![Export panel of the Structure Viewer](../assets/screens/structure-export-menu-light.png#only-light)
+![Export panel of the Structure Viewer](../assets/screens/structure-export-menu-dark.png#only-dark)
 
 !!! warning "Export scripts from resoFlow 2026.12.0 again"
     The PyMOL scripts of 2026.12.0 drew every residue in the same grey and at the same width, and the ChimeraX scripts drew the most negative values thinnest. With **|abs|** or a log scale, the colours of the ChimeraX scripts were wrong too, and on a log scale also those of the app and its PNG images. If you made a figure with that version, open the view again and export it once more.
@@ -161,9 +160,9 @@ After choosing an analysis, step, and metric, check the **residues** counter nex
 
 - A matched count equal to the number of NMR residues means every residue was placed. If it reads 0, press **Auto-detect Offset** or set the offset by hand until residues line up.
 - A row showing `-` in **Value** is not fitted: check the **Status** column — *Fit failed* means the fit produced no value, *No data* means the metric was never computed for that residue, and *Missing from structure* means the residue has no counterpart in the file (usually a wrong offset).
-- Residue numbers in **Struct Pos** should increase in step with the NMR keys; a constant difference is the offset.
+- Residue numbers in **Pos** should increase in step with the NMR keys; a constant difference is the offset.
 
-Then hover a table row: the same residue should highlight in the 3D view. Download a **CSV** and confirm the `struct_res_num` column equals `nmr_res_num` plus the shown offset.
+Then hover a table row: the same residue should highlight in the 3D view. Download the **CSV Mapping Table** and confirm the `struct_res_num` column equals `nmr_res_num` plus the shown offset.
 
 ## Troubleshooting
 

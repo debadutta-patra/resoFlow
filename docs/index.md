@@ -11,9 +11,10 @@ Current release: **2026.12.0**. See the [changelog](reference/changelog.md) for 
 
 In an installed deployment these pages ship inside the web interface at `/docs`, so they are readable on a machine with no internet access.
 
-!!! example "Screenshot placeholder · `home-hero`"
-    A completed CEST analysis: the **Results** tab with the residue thumbnails grid and the derived kinetics cards.
-    Save as `assets/screens/home-hero-light.png` and `home-hero-dark.png`.
+![Results of a CEST analysis: kinetics cards, residue table and the fitted profiles of one residue at two B1 fields](assets/screens/home-hero-light.png#only-light)
+![Results of a CEST analysis: kinetics cards, residue table and the fitted profiles of one residue at two B1 fields](assets/screens/home-hero-dark.png#only-dark)
+
+The CEST and CPMG data in the pictures of this documentation are published ([Patra et al., 2025](https://doi.org/10.1021/jacs.5c02057)).
 
 ## What it does
 

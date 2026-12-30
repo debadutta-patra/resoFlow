@@ -33,9 +33,8 @@ For the reasoning behind each choice, see [CPMG relaxation dispersion](../concep
     - **Peaklist** path and format.
 3. Save, then repeat for the spectrum at the second field.
 
-!!! example "Screenshot placeholder · `walkthrough-cpmg-spectrum-metadata`"
-    Spectrum **General Information** tab with Experiment Type `CPMG`, a VC list path, T-Relax and B0 filled in.
-    Save as `assets/screens/walkthrough-cpmg-spectrum-metadata-light.png` and `-dark.png`.
+![General Information of a CPMG spectrum with its VD list, T-Relax and B0 filled in](../assets/screens/walkthrough-cpmg-spectrum-metadata-light.png#only-light)
+![General Information of a CPMG spectrum with its VD list, T-Relax and B0 filled in](../assets/screens/walkthrough-cpmg-spectrum-metadata-dark.png#only-dark)
 
 ## 3. Fit the peaks
 
@@ -64,9 +63,11 @@ On **Experiments**:
 5. Choose the **Uncertainty Error Mode**: **Duplicates** if you recorded repeated CPMG frequencies, otherwise **File** to use the peak-fitting errors.
 6. Generate the experiment files and preview them.
 
-!!! example "Screenshot placeholder · `walkthrough-cpmg-experiments`"
-    CPMG **Experiments** tab with two spectra selected, module `cpmg_15n_tr`, and the generated experiment preview open.
-    Save as `assets/screens/walkthrough-cpmg-experiments-light.png` and `-dark.png`.
+![CPMG Experiments step with one spectrum selected, its settings and the generated experiment file](../assets/screens/cpmg-experiments-light.png#only-light)
+![CPMG Experiments step with one spectrum selected, its settings and the generated experiment file](../assets/screens/cpmg-experiments-dark.png#only-dark)
+
+!!! note "Record several B0 fields"
+    The example shows one field, to keep it short. For a real study, record CPMG data at two or more static fields and fit them together. One field cannot separate pB from |Δω|, so its values can look precise and still be wrong. See [Why two fields help](../concepts/cpmg.md#why-two-fields-help).
 
 ## 6. Inspect the dispersion curves
 
@@ -101,9 +102,8 @@ On **Results**:
 - Check each residue's fitted curve and reduced χ². Values well above 1 mean the model or the errors do not describe the data.
 - Read the global `KEX_AB` and `PB` and the derived rates and lifetimes in the kinetics cards.
 
-!!! example "Screenshot placeholder · `walkthrough-cpmg-results`"
-    CPMG **Results** tab, last step selected, residue thumbnails with fitted curves and the derived kinetics cards.
-    Save as `assets/screens/walkthrough-cpmg-results-light.png` and `-dark.png`.
+![CPMG results: kinetics cards, residue table and the dispersion curve of one residue with its fit](../assets/screens/walkthrough-cpmg-results-light.png#only-light)
+![CPMG results: kinetics cards, residue table and the dispersion curve of one residue with its fit](../assets/screens/walkthrough-cpmg-results-dark.png#only-dark)
 
 ## Next steps
 

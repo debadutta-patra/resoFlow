@@ -38,6 +38,7 @@
 - The app follows the light or dark theme of the system, also when it changes, until you choose the other one. Choosing the system's theme again makes it follow once more.
 - On narrow screens, the menu closes with Escape, and the Tab key stays inside it.
 - Scrollbars are easier to see.
+- The documentation shows the app in pictures, in the light and the dark theme. It now says that CEST offset lists are in ppm, not in Hz from the carrier, and that CPMG studies need data at several fields.
 - Animations stop when the system asks for reduced motion. Spinners fade instead of turning.
 - The app opens faster, above all on a slow connection. Signing in and the dashboard no longer wait for the plotting code, which is fetched with the first page that needs it, and the icons are a few kilobytes instead of several megabytes.
 - The link of a page names its open step or tab, in every analysis, on the spectrum page, in the structure viewer, in administration and in raw data processing. Reloading keeps your place, and a copied link opens it.
@@ -50,6 +51,7 @@
 
 ### Fixed
 
+- The server stopped answering, sign-in included, when about ten pages asked for running analyses at the same moment, and had to be restarted. The requests now share one question to the workers, wait for it only a few seconds, and leave the database free meanwhile. A run is also no longer marked as failed when the workers cannot be asked.
 - Structure viewer: a step with resampling statistics in which a correlation has no value offered no metrics, because the server answered with an error.
 - In the structure viewer, sidechains as sticks, probe spheres and residue labels were never drawn, and choosing another model of an NMR ensemble still showed the first one.
 - Structure viewer: the PyMOL script drew every residue in the same grey and at the same width. It now shows the colours of the view, and a tube as wide as the magnitude of the value. Views that show the metric by colour only keep a uniform width.
@@ -144,6 +146,7 @@
 - A password that is too short turned the registration page blank, and an administrator saw "[object Object]". Both now say what is wrong with it.
 - The PDF report prepared after a fit was never used by the report button, which made it again after every restart.
 - When a session ended while a page was open, saving failed and logs stopped without saying why, and signing in again meant losing unsaved changes. The page now asks for the password in place, keeps the changes and finishes what was waiting.
+- CEST, CPMG and combined exchange: an analysis made with *Continue from Run* could not run until its files were generated again, because it lacked the generated data files, and for CPMG all settings. It also showed and used the starting values of the earlier run instead of its final state. It now has its own copy of all files and settings and can run at once. If something cannot be copied, the page says so and no analysis is made.
 - The saved configuration of a CEST, CPMG or Exchange analysis could be lost. A save that was interrupted, or ran out of disk space, left a damaged file; CPMG and Exchange then opened with empty settings, and the next save erased the rest. A save now replaces the file whole or not at all, and a damaged file is reported and never overwritten.
 - Peak fits with the Gaussian or PV_PV lineshape could lose the peak and save a meaningless position and amplitude without a message, mostly when the peak list has no linewidths. Fits now start from a width of at least two points. Run such a fit again if its residuals are large or a position is far from its peak.
 - Neighbouring peaks could be fitted in separate clusters although their fitting windows reached each other, mostly after the radii were made larger. Neither fit knew about the other peak, so heights could be wrong. Such peaks are now fitted together. Run a fit again if peaks in it have a high Q.

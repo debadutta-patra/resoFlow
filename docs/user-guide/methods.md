@@ -16,9 +16,8 @@ For strategy, see [Fitting strategy](../concepts/fitting-strategy.md). For the f
 
 The toolbar has **Templates**, **Import TOML**, **Load from run…**, **Save as template**, **Checks**, **Test on 1 residue**, and undo/redo (++ctrl+z++ and ++ctrl+shift+z++).
 
-!!! example "Screenshot placeholder · `methods-overview`"
-    Methods tab with two steps (grid, then refine), the pipeline strip, the roles section and the generated method.toml panel.
-    Save as `assets/screens/methods-overview-light.png` and `-dark.png`.
+![Methods step with a grid step and a refinement step, the pipeline and the generated method.toml](../assets/screens/methods-overview-light.png#only-light)
+![Methods step with a grid step and a refinement step, the pipeline and the generated method.toml](../assets/screens/methods-overview-dark.png#only-dark)
 
 ## Steps
 

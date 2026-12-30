@@ -6,12 +6,15 @@ the job id each of them takes as its last argument.
 """
 
 import logging
+import time
 from datetime import datetime, timezone
+from functools import partial
 from typing import Optional
 
 from ... import models
 from ...celery_app import celery_app
 from .service import compile_results_task, fit_cluster_task
+from .worker_status import SharedAnswer, broker_connection
 
 logger = logging.getLogger(__name__)
 
@@ -39,21 +42,24 @@ def is_quiet(job: models.Job, log_mtime: Optional[float]) -> bool:
 
 
 class PeakFitTaskProbe:
-    """Celery's view of the peak-fitting tasks, asked for at most once per timeout.
+    """Celery's view of the peak-fitting tasks.
 
-    Create one per reconciliation: the answers are kept for its lifetime.
+    Create one per reconciliation, after its jobs are read from the database: a job is given up
+    only on answers to questions asked after that. End the transaction before asking.
     """
 
     def __init__(self) -> None:
-        self._snapshots: dict[float, tuple[bool, set[int]]] = {}
+        self._created = time.monotonic()
 
     def may_have_tasks(self, job_id: int) -> bool:
         """False only when Celery answered and holds no task that can be this job's."""
         try:
+            # An answer of the last seconds is enough to keep the job
+            waiting, held = _SNAPSHOTS[_INSPECT_TIMEOUTS[0]].get()
+            if waiting or job_id in held:
+                return True
             for timeout in _INSPECT_TIMEOUTS:
-                if timeout not in self._snapshots:
-                    self._snapshots[timeout] = _snapshot(timeout)
-                waiting, held = self._snapshots[timeout]
+                waiting, held = _SNAPSHOTS[timeout].get(asked_after=self._created)
                 if waiting or job_id in held:
                     return True
         except Exception as e:
@@ -69,10 +75,17 @@ def _snapshot(timeout: float) -> tuple[bool, set[int]]:
     Asked in the order a task moves (queue, reserved, active), so that a task
     that moves on in between is not missed.
     """
-    inspector = celery_app.control.inspect(timeout=timeout)
-    waiting = _queue_length() > 0 and _queue_is_served(inspector)
-    held = _job_ids(inspector.reserved()) | _job_ids(inspector.active())
+    with broker_connection() as connection:
+        inspector = celery_app.control.inspect(timeout=timeout, connection=connection)
+        waiting = _queue_length() > 0 and _queue_is_served(inspector)
+        held = _job_ids(inspector.reserved()) | _job_ids(inspector.active())
     return waiting, held
+
+
+# Up to three broadcasts each, and the time to connect
+_SNAPSHOTS = {
+    timeout: SharedAnswer(partial(_snapshot, timeout), limit=3 * timeout + 2.5) for timeout in _INSPECT_TIMEOUTS
+}
 
 
 def _queue_length() -> int:

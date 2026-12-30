@@ -12,9 +12,8 @@ CPMG, CEST and combined exchange analyses share one action bar and one step bar 
 | **Stop Run** | Cancels a queued or running fit |
 | **Starting values** | Writes values from the last completed run into the next run's parameters. See [Parameters tab](parameters.md#writing-values-from-the-last-run) |
 
-!!! example "Screenshot placeholder · `running-action-bar`"
-    The action bar during a running fit: Fit mode, Run ChemEx disabled, Stop Run, and the run status badges.
-    Save as `assets/screens/running-action-bar-light.png` and `-dark.png`.
+![Action bar and log during a running fit, with Stop Run and the run status](../assets/screens/running-action-bar-light.png#only-light)
+![Action bar and log during a running fit, with Stop Run and the run status](../assets/screens/running-action-bar-dark.png#only-dark)
 
 When **Run ChemEx** is greyed out, point at it to see why: a run is in progress, there are no experiment files yet, the parameters are not configured, or the method has an error.
 

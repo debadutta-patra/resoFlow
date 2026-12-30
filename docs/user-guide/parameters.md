@@ -14,9 +14,8 @@ For how to choose values, see [Choosing starting values and bounds](../concepts/
 
 The toolbar has **Import TOML** and **Inherit from run**.
 
-!!! example "Screenshot placeholder · `parameters-overview`"
-    Parameters tab with global values, the residue table with profile thumbnails and source badges, and one validation warning.
-    Save as `assets/screens/parameters-overview-light.png` and `-dark.png`.
+![Parameters step with the global starting values, a validation warning and the residue table](../assets/screens/parameters-overview-light.png#only-light)
+![Parameters step with the global starting values, a validation warning and the residue table](../assets/screens/parameters-overview-dark.png#only-dark)
 
 ## Values and bounds
 

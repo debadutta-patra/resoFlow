@@ -288,7 +288,8 @@ graph TD
 | Module | Exports | Depends on | Consumed by |
 |---|---|---|---|
 | `service.py` | `dispatch_fitting_job`, `fit_cluster_task`, `compile_results_task`, `preview_clusters`, `recluster_peaks`, `export_clusters_pdf` | `io`, `fitting`, `lineshapes`, `json_sync` | `routers/peak_fitting` |
-| `job_liveness.py` | `PeakFitTaskProbe` (does Celery still hold tasks of a job), `is_quiet` | `celery_app`, `service` | `routers/dashboard` |
+| `worker_status.py` | `SharedAnswer` (one question to the workers at a time, shared by all requests, with a time limit), `held_task_ids`, `broker_connection`, `Unanswered` | `celery_app` | `job_liveness`, `stop_run`, `routers/dashboard` |
+| `job_liveness.py` | `PeakFitTaskProbe` (does Celery still hold tasks of a job), `is_quiet` | `celery_app`, `service`, `worker_status` | `routers/dashboard` |
 | `io.py` | `Peaklist`, `PeaklistFormat`, `Pseudo3D`, `StrucEl` | `utils`, `fitting`, nmrglue | `service`, `plotting` |
 | `fitting.py` / `lineshapes.py` | lineshape models, `make_mask`, fit drivers | `constants` | `service`, `io` |
 | `cluster_surfaces.py` | `cluster_surface`, `peak_residuals`, `spectrum_noise`: data, model and residuals of a saved fit, rebuilt from `peak_fitting` JSON and the spectrum | `io`, `fitting`, `lineshapes`, nmrglue | `routers/peak_fitting`, `service` |
@@ -300,7 +301,8 @@ graph TD
 | `method_emitter.py` | `emit_method_toml`, `parse_method_toml`, `validate_method_config`, `MethodConfigModel` | pydantic | `routers/analysis` |
 | `cest_tasks.py` | `run_cest_analysis_task`, `_update_experiment_toml_exclusions`, `_parse_chemex_output` | `chemex_runner`, `run_backup`, `chemex_output`, `path_utils` | `routers/analysis`, `cpmg_tasks` |
 | `run_backup.py` | `backup_run`, `restore_run`: the previous run of an analysis (output, bundle, log, run record), kept and swapped back as one | `run_dirs`, `results_bundle.fingerprint` | `cest_tasks`, `cpmg_tasks`, `exchange_tasks`, `routers/{analysis,cpmg,exchange}` |
-| `stop_run.py` | `stop_run`, `stop_reply`, `note_stop_in_log`: asks the worker to end the run of an analysis (`cancel_requested`, seen by `wait_for_job`) and waits for it; closes a run no worker has | `chemex_runner`, `celery_app` | `routers/{analysis,cpmg,exchange,dashboard}` |
+| `continue_run.py` | `continue_run`, `ContinueRunError`: a new analysis from the `restart.toml` of a finished one; copies its input files and moves every path in them, the config and `analysis.parameters` to the new run folder | `run_dirs`, `config_paths`, `config_normalizer`, `path_auth` | `routers/analysis` |
+| `stop_run.py` | `stop_run`, `stop_reply`, `note_stop_in_log`: asks the worker to end the run of an analysis (`cancel_requested`, seen by `wait_for_job`) and waits for it; closes a run no worker has | `chemex_runner`, `celery_app`, `worker_status` | `routers/{analysis,cpmg,exchange,dashboard}` |
 | `cpmg_tasks.py` | `run_cpmg_analysis_task` | `cest_tasks` helpers, `chemex_runner`, `chemex_output` | `routers/cpmg` |
 | `exchange_tasks.py` | `run_exchange_analysis_task` | `chemex_runner`, `chemex_output`, `config_paths` | `routers/exchange` |
 | `sdm_runner.py` / `sdm_sources.py` | `run_mapping`, `run_multifield_mapping`, `apply_exclusions`, `build_csv`; `build_dataset`, `load_rate_series`, `align_datasets` | `services/sdm/*` | `routers/sdm` |

@@ -35,7 +35,7 @@ The repo already holds much of the raw material. Most of it needs restructuring,
 | Architecture and invariants | `CLAUDE.md`, 13 skills in `.claude/skills/` | Written for agents, terse | Expand into Developer pages |
 | Design plans | `docs/plans/` (3 files, 1,599 lines), `docs/reporting/weasyprint-design.md` | Internal working notes | Keep out of the public nav (decision below) |
 | Python API | `resoflow/` (54 of 73 public definitions have docstrings); `backend/app/services` (514 of 854) | Partial | API reference for `resoflow/` only, at first |
-| Screenshots | `dev/screenshots/seed_demo.py` and `shoot.cjs`, light and dark | Working pipeline, no images committed; the seed script loads the \`cest\_15n\` fixture | Reuse for every UI page, once the seed uses simulated data |
+| Screenshots | `dev/screenshots/seed_demo.py` and `shoot.cjs`, light and dark | Working pipeline, no images committed; the seed script loads the \`cest\_15n\` fixture | `shoot.cjs` for every UI page, on the published demo project |
 | Fixture data | ChemEx baseline fixtures for `cest_15n` (B1 13 Hz and 26 Hz) and `cpmg_15n_ip` (500 and 800 MHz) | Test inputs; not cleared for distribution | Stay in tests only: not on the site, not as downloads, not in screenshots or figures |
 | Releases | No git tags; frontend `0.0.0`, backend `0.1.0` with a placeholder description; 24-line CHANGELOG | None yet | A version number the site can show |
 
@@ -211,11 +211,11 @@ The agent tooling needs the same update. The `docs-page` skill and `CLAUDE.md` s
 
 ## Screenshots, figures and media
 
-Screenshots come from the existing pipeline: `seed_demo.py --with-run` seeds a demo project with a completed run, and `shoot.cjs` captures named views in light and dark themes.
+Screenshots come from a demo project with published data (doi.org/10.1021/jacs.5c02057), processed from the raw data in resoFlow. `shoot.cjs` captures the views listed in `dev/screenshots/docs-shots.json` in light and dark themes. The raw data are not distributed.
 
-The seed currently builds its demo project from the `cest_15n` fixture, which is not cleared for distribution. Before any screenshot is published, the seed must use CEST and CPMG profiles simulated with ChemEx through `resoflow.chemex_api.simulate`, from parameter values stated in the script.
+`seed_demo.py` builds its project from the `cest_15n` fixture, which is not cleared for distribution. Its screenshots are for reviewing changes, never for the site.
 
-- **One manifest per page.** Each user-guide page has a shots file listing its views, so one command regenerates that page's images.
+- **One manifest.** `docs-shots.json` lists every view of the site, so one command regenerates all images, or some of them with `--only`.
 - **Naming.** `<page>-<view>-light.png` and `-dark.png` under `docs/assets/screens/`, shown with `#only-light` and `#only-dark`.
 - **When to regenerate.** Before each release and after UI changes to a tab, not on every pull request, to avoid binary churn in git.
 - **Size.** A fixed 1440-wide viewport, cropped to the element named in the manifest; the optimize plugin compresses the images (it needs `pngquant` on the build machine).
@@ -329,7 +329,7 @@ Eleven choices needed an answer before phase 0 ended. All eleven were accepted a
 | Python API scope | `resoflow/` only, or `backend/app/services` too | `resoflow/` only; services docstrings are 60% complete and internal | `resoflow/` only |
 | REST API page | Link to a running instance's `/docs`, or a static page from an exported schema | A static page, so readers need no running server | A static page; export in phase 1, the placeholder stays for now |
 | Docs inside the app | Serve at `/docs` from the web image | Yes, in phase 5 | Yes, in phase 5 |
-| Demo data for screenshots and figures | Profiles simulated with ChemEx, or wait for permission to use the fixtures | Simulate now; the docs ship no downloadable data, and walkthroughs use the reader's own spectra | Simulate with ChemEx; screenshots and figures follow the fixture rule below |
+| Demo data for screenshots and figures | Profiles simulated with ChemEx, or wait for permission to use the fixtures | Simulate now; the docs ship no downloadable data, and walkthroughs use the reader's own spectra | Screenshots: the published demo project. Figures: simulated with ChemEx. Both follow the fixture rule below |
 | Docs licence | Same GPL-3.0 as code, or CC BY 4.0 for prose | CC BY 4.0 for text and figures, stated in the footer | CC BY 4.0 for text and figures; the footer statement is phase 1 work |
 | Writing voice | Imperative throughout, or by page type | Imperative for how-to and admin, plain second person for Concepts | Imperative for how-to and admin; plain second person for Concepts |
 
@@ -366,7 +366,7 @@ The biggest risk is the UI changing under the docs: the Methods and Parameters t
 | One maintainer | Writing stalls | Phases ship on their own; the `docs-page` skill lets agents draft pages for review |
 | Shallow CI clones | Wrong "last updated" dates | Full-history checkout in the docs job |
 
-Fixture data must not reach the site by accident. The seed and figure scripts read only simulated data, and the docs CI job fails if any file under `docs/` comes from `backend/tests/fixtures/`.
+Fixture data must not reach the site by accident. Screenshots show the published demo project and figures simulated data, and the docs CI job fails if any file under `docs/` comes from `backend/tests/fixtures/`.
 
 ## Sources
 

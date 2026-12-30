@@ -8,8 +8,7 @@ The **Workspace Dashboard** is the first page after you sign in. It has three pa
 | **Projects** | Your projects as cards. **New Project** and **Import Project** are in the header |
 | **Recent analyses** | Your most recently created or completed analyses, for quick navigation back to results |
 
-!!! example "Screenshot placeholder · `dashboard-overview`"
-    The dashboard with one active ChemEx run, three project cards and a recent-analyses list.
-    Save as `assets/screens/dashboard-overview-light.png` and `-dark.png`.
+![Dashboard with one active run, the project cards and the recent analyses](../assets/screens/dashboard-overview-light.png#only-light)
+![Dashboard with one active run, the project cards and the recent analyses](../assets/screens/dashboard-overview-dark.png#only-dark)
 
 Cancelling from the dashboard is the same as **Stop Run** inside the analysis. See [Running and monitoring fits](running-fits.md).

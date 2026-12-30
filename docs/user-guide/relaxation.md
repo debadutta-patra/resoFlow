@@ -60,9 +60,8 @@ When **Run Analysis** is greyed out, point at it to see why.
 
 **Download Rates (CSV)** (**Download Ratios (CSV)** for hetNOE) saves the table. **Report (PDF)** creates a report with the decay of every residue; this can take half a minute.
 
-!!! example "Screenshot placeholder · `relaxation-results`"
-    An R2 analysis **Results** page: rates against residue number, and the decay fit for one selected residue.
-    Save as `assets/screens/relaxation-results-light.png` and `-dark.png`.
+![R2 results: residue table, the decay of one residue with its fit, and R2 over the sequence](../assets/screens/relaxation-results-light.png#only-light)
+![R2 results: residue table, the decay of one residue with its fit, and R2 over the sequence](../assets/screens/relaxation-results-dark.png#only-dark)
 
 ## Filtering planes
 

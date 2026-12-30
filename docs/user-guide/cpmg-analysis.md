@@ -39,11 +39,13 @@ The row above the steps holds **Fit mode** (Global or Individual), **Starting va
 
 4. **Generate** the experiment files and open the preview to check them, in particular the cycle counts and `time_t2`.
 
-A **Single Static Field** notice appears when all spectra share one field. One-field CPMG data constrain `KEX_AB`, `PB` and `DW_AB` poorly; add a second field if you can.
+A **Single Static Field** notice appears when all spectra share one field.
 
-!!! example "Screenshot placeholder · `cpmg-experiments`"
-    **Experiments** with two fields selected, the per-field settings, and the generated experiment preview open.
-    Save as `assets/screens/cpmg-experiments-light.png` and `-dark.png`.
+![CPMG Experiments step with one spectrum selected, its settings and the generated experiment file](../assets/screens/cpmg-experiments-light.png#only-light)
+![CPMG Experiments step with one spectrum selected, its settings and the generated experiment file](../assets/screens/cpmg-experiments-dark.png#only-dark)
+
+!!! note "Record several B0 fields"
+    The example shows one field, to keep it short. For a real study, record CPMG data at two or more static fields and fit them together. One field cannot separate pB from |Δω|, so its values can look precise and still be wrong. See [Why two fields help](../concepts/cpmg.md#why-two-fields-help).
 
 ## Inspect Dispersion
 
@@ -76,9 +78,8 @@ Notes and flags on a residue are saved with the analysis and copied into the rep
 
 After a fit, the fitted curves are drawn over the data with their residuals.
 
-!!! example "Screenshot placeholder · `cpmg-inspect-dispersion`"
-    **Inspect Dispersion** for one residue at two fields, with the Rex bar chart and cutoff line, and the residue status controls.
-    Save as `assets/screens/cpmg-inspect-dispersion-light.png` and `-dark.png`.
+![Inspect Dispersion for one residue, with the Rex bar chart and its cutoff line above and the residue list beside the curve](../assets/screens/cpmg-inspect-dispersion-light.png#only-light)
+![Inspect Dispersion for one residue, with the Rex bar chart and its cutoff line above and the residue list beside the curve](../assets/screens/cpmg-inspect-dispersion-dark.png#only-dark)
 
 ## Parameters, Methods and running
 

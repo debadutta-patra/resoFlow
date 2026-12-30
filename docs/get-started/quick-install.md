@@ -37,9 +37,8 @@ podman system migrate
 
 2. Open `http://127.0.0.1:8080` and sign in with the administrator account.
 
-!!! example "Screenshot placeholder · `install-first-login`"
-    The resoFlow sign-in page in a browser at `http://127.0.0.1:8080`.
-    Save as `assets/screens/install-first-login-light.png` and `install-first-login-dark.png`.
+![The resoFlow sign-in page](../assets/screens/accounts-sign-in-light.png#only-light)
+![The resoFlow sign-in page](../assets/screens/accounts-sign-in-dark.png#only-dark)
 
 ## Check it worked
 

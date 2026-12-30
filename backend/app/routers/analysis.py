@@ -20,7 +20,6 @@ from ..services.path_auth import (
     PathCapability,
     authorize_path,
     build_path_auth_context,
-    copy_beneath,
     open_project_file,
     safe_delete_tree,
     validate_clean_child_name,
@@ -51,6 +50,7 @@ from ..services.inspection.cest_sources import sync_masks_into_experiments, writ
 from ..services.fitting.param_catalog import method_parameters_response
 from ..services.fitting.config_normalizer import merge_chemex_config, normalize_chemex_config, requested_exclusions
 from ..services.fitting.config_paths import confine_config_paths, read_experiment_toml, data_file_allowed
+from ..services.fitting.continue_run import ContinueRunError, continue_run
 from ..services.fitting.run_backup import NoPreviousRunError, backup_run, restore_run
 from ..services.fitting.stop_run import note_stop_in_log, stop_reply, stop_run
 from ..services.fitting.run_dirs import chemex_run_dir, load_chemex_config, read_config_file, write_config_file
@@ -68,7 +68,6 @@ from ..services.export.zip_export import generate_export_token, verify_export_to
 
 from ..services.analysis_paths import (
     get_analysis_run_dir as _get_analysis_run_dir,
-    locate_analysis_run_dir as _locate_analysis_run_dir,
 )
 from ..services.json_utils import sanitize_floats_for_json
 
@@ -146,63 +145,11 @@ def continue_from_run(
     db: Session = Depends(database.get_db),
 ):
     """Create a new analysis initialized from <source>/run_info/restart.toml."""
-    source_dir = _locate_analysis_run_dir(analysis)
-    restart_toml = source_dir / "run_info" / "restart.toml"
-    if not restart_toml.exists():
-        restart_toml = source_dir / "Output" / "run_info" / "restart.toml"
+    try:
+        return continue_run(db, analysis, name)
+    except ContinueRunError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
-    if not restart_toml.exists():
-        raise HTTPException(
-            status_code=400,
-            detail=f"No restart.toml found in {source_dir}. Source run must have completed or created a checkpoint.",
-        )
-
-    new_uuid = str(uuid.uuid4())
-    new_name = name or f"{analysis.name} (continued)"
-
-    new_analysis = models.Analysis(
-        analysis_uuid=new_uuid,
-        name=new_name,
-        analysis_type=analysis.analysis_type,
-        project_id=analysis.project_id,
-        status="NOT_STARTED",
-        parameters=analysis.parameters,
-        use_height=analysis.use_height,
-    )
-    if hasattr(analysis, "spectra"):
-        new_analysis.spectra = list(analysis.spectra)
-
-    db.add(new_analysis)
-    db.commit()
-    db.refresh(new_analysis)
-
-    new_run_dir = _locate_analysis_run_dir(new_analysis)
-    project_dir = analysis.project.local_directory_path
-    new_run_dir.mkdir(parents=True, exist_ok=True)
-
-    # 1. Copy Experiments and Data
-    if (source_dir / "Experiments").exists():
-        copy_beneath(project_dir, source_dir / "Experiments", new_run_dir / "Experiments")
-    if (source_dir / "Data").exists():
-        copy_beneath(project_dir, source_dir / "Data", new_run_dir / "Data")
-
-    # 2. Copy Methods
-    if (source_dir / "Methods").exists():
-        copy_beneath(project_dir, source_dir / "Methods", new_run_dir / "Methods")
-
-    # 3. Parameters: copy restart.toml as parameters.toml
-    new_param_dir = new_run_dir / "Parameters"
-    new_param_dir.mkdir(parents=True, exist_ok=True)
-    copy_beneath(project_dir, restart_toml, new_param_dir / "parameters.toml")
-
-    # 4. Copy config.json if exists
-    if (source_dir / "config.json").exists():
-        try:
-            copy_beneath(project_dir, source_dir / "config.json", new_run_dir / "config.json")
-        except Exception:
-            pass
-
-    return new_analysis
 
 @router.put("/{analysis_uuid}/spectra")
 def update_analysis_spectra(
