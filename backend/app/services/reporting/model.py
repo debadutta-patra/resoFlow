@@ -31,6 +31,7 @@ from .provenance import (
     ReportProvenance,
     DegreeOfFreedomAccounting,
 )
+from ..fitting.relaxation_uncertainty import correct_saved_covariance
 from ..fitting.sdm_runner import NOE_THRESHOLD_UNSET
 from ..fitting.param_canonicalizer import (
     canonicalize,
@@ -1079,7 +1080,7 @@ def build_report_model(
     res_file = a_dir / "results.json"
     if results_data is None and res_file.is_file():
         try:
-            results_data = json.loads(res_file.read_text(encoding="utf-8"))
+            results_data = correct_saved_covariance(json.loads(res_file.read_text(encoding="utf-8")))
         except Exception as exc:
             logger.warning("Could not read results.json: %s", exc)
     results_data = results_data or {}

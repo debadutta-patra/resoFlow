@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Union
 
 from .fingerprint import compute_bundle_fingerprint
 from .schema import BUNDLE_SCHEMA_VERSION, PARSER_VERSION, ManifestModel
+from ..fitting.relaxation_uncertainty import correct_saved_covariance
 from ..reporting.model import ReportModel
 
 logger = logging.getLogger(__name__)
@@ -91,7 +92,7 @@ def get_summary(run_dir: Union[str, Path]) -> Dict[str, Any]:
 
     compat_path = r_dir / "results.json"
     if compat_path.is_file():
-        return json.loads(compat_path.read_text(encoding="utf-8"))
+        return correct_saved_covariance(json.loads(compat_path.read_text(encoding="utf-8")))
 
     raise FileNotFoundError(f"Neither summary.json nor results.json found in {r_dir}")
 

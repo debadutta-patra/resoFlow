@@ -33,6 +33,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from ..path_utils import resolve_existing_path
+from .relaxation_uncertainty import correct_saved_covariance
 from .spin_system import SpinSystemKey
 
 # Two spectrometers described as "600 MHz" rarely report identical 1H
@@ -175,7 +176,7 @@ def load_rate_series(analysis) -> RateSeries:
         )
 
     with open(path, "r", encoding="utf-8") as handle:
-        payload = json.load(handle)
+        payload = correct_saved_covariance(json.load(handle))
 
     peak_results = payload.get("peak_results") or []
     if not peak_results:

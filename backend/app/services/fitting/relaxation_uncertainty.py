@@ -105,10 +105,14 @@ def compute_relaxation_covariance(
 
     j_weighted = np.column_stack([j_amp / safe_sigmas, j_rate / safe_sigmas])
 
-    # Fisher information matrix
-    fim = j_weighted.T @ j_weighted
+    # Fisher information matrix, of columns scaled to length 1. An amplitude of 1e8 beside a rate
+    # of 10 makes the unscaled matrix look singular, and the pseudo-inverse then drops the
+    # amplitude: its error becomes zero and that of the rate up to half of what it is.
+    scale = np.linalg.norm(j_weighted, axis=0)
+    scale = np.where(scale > 0, scale, 1.0)
+    j_scaled = j_weighted / scale
+    fim = j_scaled.T @ j_scaled
 
-    cov = np.zeros((2, 2), dtype=np.float64)
     cond_num = float(np.linalg.cond(fim)) if np.all(np.isfinite(fim)) else float("inf")
 
     if cond_num < 1e14:
@@ -118,6 +122,7 @@ def compute_relaxation_covariance(
             cov = np.linalg.pinv(fim)
     else:
         cov = np.linalg.pinv(fim)
+    cov = cov / np.outer(scale, scale)
 
     amp_var = max(float(cov[0, 0]), 0.0)
     rate_var = max(float(cov[1, 1]), 0.0)
@@ -175,7 +180,8 @@ def compute_hetnoe_covariance(
     rel_sat = abs(sigma_sat / i_sat) if abs(i_sat) > 1e-12 else 0.0
     rel_unsat = abs(sigma_unsat / i_unsat) if abs(i_unsat) > 1e-12 else 0.0
 
-    ratio_err = float(abs(ratio) * np.sqrt(rel_sat**2 + rel_unsat**2))
+    rel_err = float(np.sqrt(rel_sat**2 + rel_unsat**2))
+    ratio_err = abs(ratio) * rel_err
 
     int_68 = (float(ratio - ratio_err), float(ratio + ratio_err))
     int_95 = (float(ratio - 1.95996 * ratio_err), float(ratio + 1.95996 * ratio_err))
@@ -184,9 +190,26 @@ def compute_hetnoe_covariance(
         "snr_sat": float(abs(i_sat) / max(sigma_sat, 1e-12)),
         "snr_unsat": float(abs(i_unsat) / max(sigma_unsat, 1e-12)),
         "relative_error": float(ratio_err / max(abs(ratio), 1e-12)),
+        # Of the ratio and I_unsat: a larger reference makes the ratio smaller
+        "correlation": -float(np.sign(ratio * i_unsat)) * rel_unsat / rel_err if rel_err > 0 else 0.0,
     }
 
     return ratio, ratio_err, int_68, int_95, diagnostics
+
+
+def covariance_correlations(
+    parameters: List[str],
+    pairs: Dict[Tuple[str, str], float],
+) -> Dict[str, Any]:
+    """
+    Correlation matrix of a covariance fit. Only the two parameters of one peak are in ``pairs``:
+    peaks are fitted one by one, so those of different peaks do not correlate.
+    """
+    index = {name: i for i, name in enumerate(parameters)}
+    matrix = np.eye(len(parameters))
+    for (a, b), r in pairs.items():
+        matrix[index[a], index[b]] = matrix[index[b], index[a]] = r
+    return {"parameters": list(parameters), "matrix": matrix.tolist()}
 
 
 def build_covariance_uncertainty_result(
@@ -294,4 +317,78 @@ def uncertainty_result_to_statistics_payload(
         "methods": methods_dict,
         # Also provide top-level keys for backward-compatibility with ChemEx convention
         **{k: methods_dict[k] for k in methods_dict},
+    }
+
+
+def covariance_statistics(
+    peak_results: List[Dict[str, Any]],
+    analysis_type: str,
+    noise_source: str = "lineshape",
+) -> Tuple[UncertaintyResult, Dict[str, Any]]:
+    """The covariance errors of all peaks of an analysis, and the correlations of its parameters."""
+    rate_name, amplitude_name = ("HETNOE", "I_REF") if analysis_type == "HETNOE" else (analysis_type, "I0")
+    estimates: Dict[str, float] = {}
+    errors: Dict[str, float] = {}
+    pairs: Dict[Tuple[str, str], float] = {}
+    for peak in peak_results:
+        rate, amplitude = (f"{name}, NUC->{peak['assignment']}" for name in (rate_name, amplitude_name))
+        estimates[rate], estimates[amplitude] = peak["rate"], peak["amplitude"]
+        # Resampling replaces the errors of a peak and keeps those of the covariance beside them
+        errors[rate] = peak.get("rate_err_cov", peak["rate_err"])
+        errors[amplitude] = peak.get("amplitude_err_cov", peak["amplitude_err"])
+        pairs[rate, amplitude] = peak["covariance_diagnostics"].get("correlation", 0.0)
+    result = build_covariance_uncertainty_result(
+        estimates,
+        errors,
+        noise_source=noise_source,
+        diagnostics={"n_peaks": len(peak_results), "analysis_type": analysis_type},
+    )
+    return result, covariance_correlations(list(estimates), pairs)
+
+
+def correct_saved_covariance(results: Any) -> Any:
+    """
+    Calculate the covariance errors of an R1, R2 or hetNOE run made before 2027.1 again.
+
+    Those of R1 and R2 were too small for large intensities (see compute_relaxation_covariance),
+    and no run had correlations, by which it is recognised. The fit is not repeated: its values,
+    data and noise are in the results. Changes ``results`` in place; the file stays as it is.
+    """
+    try:
+        saved = results["uncertainty_results"]["covariance"]
+        statistics = results["uncertainty_statistics"]
+        if statistics["methods"]["covariance"]["correlations"]["matrix"]:
+            return results
+        analysis_type = saved["diagnostics"]["analysis_type"]
+        corrected = [_with_covariance(peak, analysis_type) for peak in results["peak_results"]]
+        result, correlations = covariance_statistics(corrected, analysis_type)
+    except (KeyError, TypeError, IndexError, ValueError):
+        return results  # Of another kind of analysis, or without the data that this needs
+
+    result.provenance = ProvenanceInfo(**saved["provenance"])
+    method = uncertainty_result_to_statistics_payload(
+        {"covariance": result}, {"covariance": correlations}
+    )["covariance"]
+    results["peak_results"] = corrected
+    results["uncertainty_results"]["covariance"] = result.model_dump()
+    statistics["methods"]["covariance"] = statistics["covariance"] = method
+    return results
+
+
+def _with_covariance(peak: Dict[str, Any], analysis_type: str) -> Dict[str, Any]:
+    """A saved peak with its covariance errors calculated from its data."""
+    if analysis_type == "HETNOE":
+        (reference, saturated), (reference_err, saturated_err) = peak["intensities"], peak["intensities_err"]
+        *_, diagnostics = compute_hetnoe_covariance(saturated, reference, saturated_err, reference_err)
+        return {**peak, "covariance_diagnostics": diagnostics}
+
+    errors, cov, diagnostics = compute_relaxation_covariance(
+        peak["times"], peak["intensities"], peak["intensities_err"], peak["amplitude"], peak["rate"]
+    )
+    suffix = "_cov" if "rate_err_cov" in peak else ""
+    return {
+        **peak,
+        **{f"{name}{suffix}": error for name, error in errors.items()},
+        "cov_matrix": cov.tolist(),
+        "covariance_diagnostics": diagnostics,
     }

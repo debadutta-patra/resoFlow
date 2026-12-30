@@ -15,6 +15,7 @@ import { isParameterExcluded, filterCorrelations } from '../../lib/residueExclus
 import ParameterSparkline from './ParameterSparkline';
 import MarginalDistributionModal from './MarginalDistributionModal';
 import JointDistributionModal from './JointDistributionModal';
+import { hasNoSamples } from '../../lib/normalDistribution';
 import DerivedQuantitiesCards from './DerivedQuantitiesCards';
 import MethodComparisonTab from './MethodComparisonTab';
 import McmcDiagnosticsTab from './McmcDiagnosticsTab';
@@ -94,6 +95,8 @@ export interface StatisticsResultsSectionProps {
 
 function normalizeCorrelations(corrObj: any): { parameters: string[]; matrix: number[][] } | undefined {
   if (!corrObj) return undefined;
+  // Older R1, R2 and hetNOE runs have an empty matrix for the covariance method: nothing to show, not zeros
+  if (Array.isArray(corrObj.matrix) && corrObj.matrix.length === 0) return undefined;
   if (Array.isArray(corrObj.parameters) && Array.isArray(corrObj.matrix) && corrObj.parameters.length > 0) {
     return corrObj;
   }
@@ -261,15 +264,18 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
 
   // Modals state
   const [selectedParamForModal, setSelectedParamForModal] = useState<string | null>(null);
-  const [jointModalParams, setJointModalParams] = useState<{ x: string; y: string } | null>(null);
+  const [jointModalParams, setJointModalParams] = useState<{ x: string; y: string; r: number } | null>(null);
 
   const isComparisonTab = activeTab === 'comparison';
   const isMcmcTab = activeTab === 'mcmc';
   const activeMethod = !isComparisonTab ? methods[activeTab] : undefined;
+  // The comparison has no method of its own: show one that has samples
+  const shownMethod = isComparisonTab ? availableMethods.find(k => !hasNoSamples(k)) ?? availableMethods[0] : activeTab;
+  const canDownloadSamples = !hasNoSamples(shownMethod);
 
   const handleDownload = async (format: 'csv' | 'npz' | 'pdf') => {
     setExportDropdownOpen(false);
-    const methodKey = isComparisonTab ? availableMethods[0] : activeTab;
+    const methodKey = shownMethod;
     const stepParam = stepName ? `&step_name=${encodeURIComponent(stepName)}` : '';
 
     try {
@@ -490,22 +496,30 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
 
             {exportDropdownOpen && (
               <div className="absolute right-0 mt-1.5 w-56 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl z-30 py-1 text-xs">
-                <button
-                  type="button"
-                  onClick={() => handleDownload('csv')}
-                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-900 dark:text-slate-200 flex items-center gap-2"
-                >
-                  <FileSpreadsheet className="w-4 h-4 text-emerald-800 dark:text-emerald-700" />
-                  <span>Download Replicates (.csv)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDownload('npz')}
-                  className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-900 dark:text-slate-200 flex items-center gap-2"
-                >
-                  <FileArchive className="w-4 h-4 text-indigo-800 dark:text-indigo-500" />
-                  <span>Download Archive (.npz)</span>
-                </button>
+                {canDownloadSamples ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleDownload('csv')}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-900 dark:text-slate-200 flex items-center gap-2"
+                    >
+                      <FileSpreadsheet className="w-4 h-4 text-emerald-800 dark:text-emerald-700" />
+                      <span>Download Replicates (.csv)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownload('npz')}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-900 dark:text-slate-200 flex items-center gap-2"
+                    >
+                      <FileArchive className="w-4 h-4 text-indigo-800 dark:text-indigo-500" />
+                      <span>Download Archive (.npz)</span>
+                    </button>
+                  </>
+                ) : (
+                  <p className="px-3 py-2 text-slate-900 dark:text-slate-200">
+                    The covariance method draws no samples to download.
+                  </p>
+                )}
                 {activeMethod?.has_plots_pdf && (
                   <button
                     type="button"
@@ -881,7 +895,7 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
                                     key={pCol}
                                     onClick={() => {
                                       if (!isDiag) {
-                                        setJointModalParams({ x: pCol, y: pRow });
+                                        setJointModalParams({ x: pCol, y: pRow, r: val });
                                       }
                                     }}
                                     className={`py-2 px-2.5 text-center transition-all ${bgStyle} ${
@@ -923,9 +937,9 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
           projectUuid={projectUuid}
           analysisUuid={analysisUuid}
           stepName={stepName}
-          methodName={isComparisonTab ? availableMethods[0] : activeTab}
+          methodName={shownMethod}
           parameterName={selectedParamForModal}
-          paramSummary={activeMethod?.summary?.[selectedParamForModal]}
+          paramSummary={methods[shownMethod]?.summary?.[selectedParamForModal]}
         />
       )}
 
@@ -936,9 +950,14 @@ export const StatisticsResultsSection: React.FC<StatisticsResultsSectionProps> =
           projectUuid={projectUuid}
           analysisUuid={analysisUuid}
           stepName={stepName}
-          methodName={isComparisonTab ? availableMethods[0] : activeTab}
+          methodName={shownMethod}
           paramX={jointModalParams.x}
           paramY={jointModalParams.y}
+          covariance={{
+            x: methods[shownMethod]?.summary?.[jointModalParams.x],
+            y: methods[shownMethod]?.summary?.[jointModalParams.y],
+            r: jointModalParams.r,
+          }}
         />
       )}
     </div>

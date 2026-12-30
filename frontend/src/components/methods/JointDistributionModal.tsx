@@ -3,9 +3,11 @@ import { X, Activity, GitCommit, Layers } from 'lucide-react';
 import Plot from '../Plot';
 import { useTheme } from '../../context/ThemeContext';
 import { parseParameterLabel } from '../../lib/parameterSymbols';
+import { hasNoSamples, NO_ERROR_MESSAGE, normalJointDistribution, normalParameter } from '../../lib/normalDistribution';
 
 import api from '../../services/api';
 import ModalDialog from '../ModalDialog';
+import type { ParameterStatItem } from './StatisticsResultsSection';
 
 interface JointDistributionModalProps {
   isOpen: boolean;
@@ -16,11 +18,11 @@ interface JointDistributionModalProps {
   stepName?: string;
   paramX: string;
   paramY: string;
+  /** For the covariance method, which has no samples: the summary of both parameters and their correlation. */
+  covariance?: { x?: ParameterStatItem; y?: ParameterStatItem; r: number };
 }
 
 interface JointData {
-  param_x: string;
-  param_y: string;
   sample_count: number;
   correlation_r: number;
   x_bins?: number[];
@@ -43,18 +45,30 @@ export const JointDistributionModal: React.FC<JointDistributionModalProps> = ({
   stepName,
   paramX,
   paramY,
+  covariance,
 }) => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const [data, setData] = useState<JointData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loaded, setData] = useState<JointData | null>(null);
+  const [requesting, setLoading] = useState(true);
+  const [requestError, setError] = useState<string | null>(null);
 
   const labelX = parseParameterLabel(paramX);
   const labelY = parseParameterLabel(paramY);
 
+  // Without samples, the errors and the correlation give the distribution, and nothing is requested
+  const isNormal = hasNoSamples(methodName);
+  const normalX = normalParameter(covariance?.x);
+  const normalY = normalParameter(covariance?.y);
+  const normal = isNormal && covariance && normalX && normalY
+    ? normalJointDistribution(normalX, normalY, covariance.r)
+    : null;
+  const data: JointData | null = isNormal ? normal : loaded;
+  const loading = !isNormal && requesting;
+  const error = isNormal ? (normal ? null : NO_ERROR_MESSAGE) : requestError;
+
   useEffect(() => {
-    if (!isOpen || !paramX || !paramY) return;
+    if (!isOpen || !paramX || !paramY || isNormal) return;
 
     let isMounted = true;
     setLoading(true);
@@ -84,7 +98,7 @@ export const JointDistributionModal: React.FC<JointDistributionModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, projectUuid, analysisUuid, methodName, stepName, paramX, paramY]);
+  }, [isOpen, projectUuid, analysisUuid, methodName, stepName, paramX, paramY, isNormal]);
 
   if (!isOpen) return null;
 
@@ -135,7 +149,7 @@ export const JointDistributionModal: React.FC<JointDistributionModalProps> = ({
           tickfont: { size: 10, color: isDark ? '#94a3b8' : '#64748b' },
           len: 0.8,
         },
-        hovertemplate: `${labelX.displaySymbol}: %{x:.4f}<br>${labelY.displaySymbol}: %{y:.4f}<br>Count: %{z}<extra></extra>`,
+        hovertemplate: `${labelX.displaySymbol}: %{x:.4f}<br>${labelY.displaySymbol}: %{y:.4f}<br>${isNormal ? 'Relative probability: %{z:.2f}' : 'Count: %{z}'}<extra></extra>`,
       },
     ];
 
@@ -168,7 +182,7 @@ export const JointDistributionModal: React.FC<JointDistributionModalProps> = ({
     };
   }
 
-  const rVal = data?.correlation_r ?? 0;
+  const rVal = data?.correlation_r ?? covariance?.r ?? 0;
   const absR = Math.abs(rVal);
   const isHighCorr = absR >= 0.7;
 
@@ -242,6 +256,13 @@ export const JointDistributionModal: React.FC<JointDistributionModalProps> = ({
                   Strong linear dependence (|r| ≥ 0.70) detected. One parameter may not be independently identifiable with the current data set.
                 </span>
               </div>
+            )}
+
+            {isNormal && (
+              <p className="text-xs text-slate-900 dark:text-slate-200">
+                The covariance method draws no samples. This is the normal distribution that the standard errors and the
+                correlation stand for. Monte Carlo, bootstrap and MCMC show the real shape.
+              </p>
             )}
 
             <div className="w-full h-96 rounded-xl bg-slate-50/50 dark:bg-slate-950/40 p-2 border border-slate-100 dark:border-slate-800/80">

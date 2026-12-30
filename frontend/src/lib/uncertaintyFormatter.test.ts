@@ -19,6 +19,7 @@ describe('formatUncertainty', () => {
   it('formats prompt Example 3 with grouped scientific notation: 0.0036 / 6.3330e-5 -> (3.60 ± 0.06) × 10⁻³', () => {
     const res = formatUncertainty(0.0036, 6.3330e-5);
     expect(res.formatted).toBe('(3.60 ± 0.06) × 10⁻³');
+    expect(res.errorStr).toBe('0.06 × 10⁻³');
   });
 
   it('formats chemical shifts with decimal uncertainties (e.g. cs_a / dw_ab)', () => {

@@ -58,7 +58,7 @@ In the report and the archive, errors are propagated from Monte Carlo, bootstrap
 **Step Statistics** opens the uncertainty analyses of the selected step: Monte Carlo, bootstrap, nucleus bootstrap and MCMC.
 
 - Each parameter shows its deterministic value and the distribution summary: median and percentile intervals.
-- **Joint** and **marginal** distribution plots open from the parameter table, for any pair of parameters.
+- **Joint** and **marginal** distribution plots open from the parameter table, for any pair of parameters. The covariance method of R1, R2 and hetNOE analyses has no samples, so these plots show the normal distribution that its errors and correlations stand for.
 - Cards show kex, pB, kAB, kBA and τB with their errors from the samples.
 - If only some replicates succeeded, the summary is withheld and marked **Partial Replicates Retained — Summary Withheld**.
 

@@ -41,6 +41,7 @@ from ..fitting.param_canonicalizer import (
     parse_field_mhz,
     varying_conditions,
 )
+from ..fitting.relaxation_uncertainty import correct_saved_covariance
 from ..fitting.statistics_engine import load_replicates_or_fallback
 from ..fitting.spin_system import SpinSystemKey
 
@@ -212,7 +213,7 @@ class UncertaintyResolver:
             res_file = self.analysis_dir / "results.json"
             if res_file.is_file():
                 try:
-                    self.results_json = json.loads(res_file.read_text(encoding="utf-8"))
+                    self.results_json = correct_saved_covariance(json.loads(res_file.read_text(encoding="utf-8")))
                 except Exception:
                     pass
 
