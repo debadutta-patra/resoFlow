@@ -30,7 +30,7 @@ class FakeCelery:
         self.on_ask = None
         self.asked = 0
 
-    def inspect(self, timeout):
+    def inspect(self, timeout, connection=None):
         self.asked += 1
         if self.broker_down:
             raise ConnectionError("broker is down")

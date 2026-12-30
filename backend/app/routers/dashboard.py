@@ -2,6 +2,7 @@ import os
 import json
 import logging
 import signal
+import time
 from datetime import datetime, timezone
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, HTTPException, status, Query
@@ -14,6 +15,7 @@ from ..services.log_parser import extract_failure_reason, extract_current_step
 from ..services.fitting.chemex_runner import is_chemex_container_running
 from ..services.fitting.job_liveness import PeakFitTaskProbe, is_quiet
 from ..services.fitting.stop_run import note_stop_in_log, stop_reply, stop_run
+from ..services.fitting.worker_status import Unanswered, broker_connection, held_task_ids
 from ..services.results_bundle.headline import read_headline
 from ..services.path_auth import (
     open_project_file,
@@ -38,11 +40,31 @@ def _can_read_path(ctx: Optional[PathAuthContext], path: Optional[str]) -> bool:
 
 def _job_stopped(db: Session, job: models.Job, task_probe: PeakFitTaskProbe) -> bool:
     """True when a RUNNING job has no Celery task left and did not finish meanwhile."""
-    if task_probe.may_have_tasks(job.id):
+    job_id = job.id
+    db.commit()  # gives the connection back while Celery is asked
+    if task_probe.may_have_tasks(job_id):
         return False
     # The worker may have finished the job while Celery was asked
     db.refresh(job)
     return job.status == "RUNNING"
+
+
+def _analysis_stopped(db: Session, analysis: models.Analysis, read_at: float) -> bool:
+    """True when no worker has the task of an active analysis, read at ``read_at``, and it did not end meanwhile."""
+    task_id = analysis.celery_task_id
+    if not task_id:
+        return True
+    status = analysis.status
+    db.commit()  # gives the connection back while Celery is asked
+    try:
+        if task_id in held_task_ids(asked_after=read_at):
+            return False
+    except Unanswered as e:
+        # An unreachable broker says nothing about the run
+        logger.warning(f"Could not ask Celery about analysis runs: {e}")
+        return False
+    db.refresh(analysis)
+    return analysis.status == status and analysis.celery_task_id == task_id
 
 
 def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAuthContext] = None):
@@ -53,34 +75,23 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
         owner = db.query(models.User).filter(models.User.id == user_id).first()
         auth_ctx = build_path_auth_context(db, owner)
     # 1. Check running or pending analyses
-    active_analyses = (
+    active_query = (
         db.query(models.Analysis)
         .join(models.Project)
         .filter(
             models.Project.user_id == user_id,
             models.Analysis.status.in_(["RUNNING", "PENDING"]),
         )
-        .all()
     )
-
-    if not active_analyses:
-        active_celery_task_ids = set()
-    else:
-        # Check Celery active/reserved tasks
-        active_celery_task_ids = set()
+    active_celery_task_ids = set()
+    if active_query.filter(models.Analysis.celery_task_id.isnot(None)).first():
+        db.commit()  # gives the connection back while Celery is asked
         try:
-            from ..celery_app import celery_app
-            insp = celery_app.control.inspect(timeout=0.5)
-            if insp:
-                active_dict = insp.active() or {}
-                reserved_dict = insp.reserved() or {}
-                for worker_tasks in list(active_dict.values()) + list(reserved_dict.values()):
-                    if isinstance(worker_tasks, list):
-                        for task in worker_tasks:
-                            if isinstance(task, dict) and task.get("id"):
-                                active_celery_task_ids.add(task["id"])
-        except Exception as e:
+            active_celery_task_ids = held_task_ids()
+        except Unanswered as e:
             logger.debug(f"Could not inspect Celery active tasks: {e}")
+    active_analyses = active_query.all()
+    read_at = time.monotonic()
 
     for analysis in active_analyses:
         project = analysis.project
@@ -118,6 +129,8 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
         if analysis.status == "PENDING":
             now_tz = datetime.now(timezone.utc)
             if ref_time and (now_tz - ref_time).total_seconds() < 300:
+                continue
+            if not _analysis_stopped(db, analysis, read_at):
                 continue
             if analysis.celery_task_id:
                 try:
@@ -174,6 +187,8 @@ def reconcile_orphaned_runs(db: Session, user_id: int, auth_ctx: Optional[PathAu
                 pass
 
         # 1g. Truly orphaned run: mark as FAILED
+        if not _analysis_stopped(db, analysis, read_at):
+            continue
         analysis.status = "FAILED"
         safe_log = analysis.log_path if _can_read_path(auth_ctx, analysis.log_path) else None
         analysis.error_message = extract_failure_reason(
@@ -595,14 +610,18 @@ def cancel_user_run(
 
         if job.celery_task_id:
             try:
-                celery_app.control.revoke(job.celery_task_id, terminate=True, signal="SIGKILL")
+                with broker_connection() as connection:
+                    celery_app.control.revoke(
+                        job.celery_task_id, terminate=True, signal="SIGKILL", connection=connection
+                    )
             except Exception:
                 pass
 
         # Broadcast shutdown to worker node
         try:
             worker_node = f"celery@worker_job_{job.id}"
-            celery_app.control.broadcast("shutdown", destination=[worker_node])
+            with broker_connection() as connection:
+                celery_app.control.broadcast("shutdown", destination=[worker_node], connection=connection)
         except Exception:
             pass
 

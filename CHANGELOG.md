@@ -50,6 +50,7 @@
 
 ### Fixed
 
+- The server stopped answering, sign-in included, when about ten pages asked for running analyses at the same moment, and had to be restarted. The requests now share one question to the workers, wait for it only a few seconds, and leave the database free meanwhile. A run is also no longer marked as failed when the workers cannot be asked.
 - Structure viewer: a step with resampling statistics in which a correlation has no value offered no metrics, because the server answered with an error.
 - In the structure viewer, sidechains as sticks, probe spheres and residue labels were never drawn, and choosing another model of an NMR ensemble still showed the first one.
 - Structure viewer: the PyMOL script drew every residue in the same grey and at the same width. It now shows the colours of the view, and a tube as wide as the magnitude of the value. Views that show the metric by colour only keep a uniform width.

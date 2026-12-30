@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 from ..path_auth import open_project_file
 from .chemex_runner import cancel_chemex_job
+from .worker_status import SharedAnswer, Unanswered, broker_connection
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ def stop_run(db, analysis) -> bool:
 
     end = time.monotonic() + _WAIT_SECONDS
     while True:
+        db.commit()  # gives the connection back while the workers are asked
         held = _worker_has(task_id)
         db.refresh(analysis)
         if analysis.status not in STOPPABLE:
@@ -98,22 +100,35 @@ def _discard_if_queued(task_id: str) -> None:
     from ...celery_app import celery_app
 
     try:
-        celery_app.control.revoke(task_id)
+        with broker_connection() as connection:
+            celery_app.control.revoke(task_id, connection=connection)
     except Exception as exc:
         logger.warning("Could not revoke task %s: %s", task_id, exc)
+
+
+def _ask_active_task_ids() -> set[str]:
+    from ...celery_app import celery_app
+
+    with broker_connection() as connection:
+        # A busy worker can miss the first question.
+        replies = (
+            celery_app.control.inspect(timeout=1.0, connection=connection).active()
+            or celery_app.control.inspect(timeout=2.0, connection=connection).active()
+        )
+    return {task.get("id") for tasks in (replies or {}).values() for task in tasks or []}
+
+
+_active_task_ids = SharedAnswer(_ask_active_task_ids, limit=6.0)
 
 
 def _worker_has(task_id: str | None) -> bool:
     """Whether a worker is at work on the task. Takes a second, in which the workers answer."""
     if not task_id:
         return False
-    from ...celery_app import celery_app
-
     try:
-        # A busy worker can miss the first question.
-        replies = celery_app.control.inspect(timeout=1.0).active() or celery_app.control.inspect(timeout=2.0).active()
-    except Exception as exc:  # without the broker nobody knows, but the worker still sees the request
+        # Never an earlier answer: the task may have started since, and ChemEx with it
+        return task_id in _active_task_ids.get(asked_after=time.monotonic())
+    except Unanswered as exc:  # without the broker nobody knows, but the worker still sees the request
         logger.warning("Could not ask the workers about task %s: %s", task_id, exc)
         time.sleep(1)
         return True
-    return any(task.get("id") == task_id for tasks in (replies or {}).values() for task in tasks or [])
