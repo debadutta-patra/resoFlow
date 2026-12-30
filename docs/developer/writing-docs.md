@@ -25,6 +25,11 @@ strict. Anything that changes the URL scheme — the `offline` plugin, for
 example, which turns pages into `page.html` — is wrong for this site: the
 published URLs and the README links depend on directory style.
 
+The app's content security policy allows only scripts that are files of the site.
+The image build therefore runs `scripts/docs/externalize_scripts.py`, which moves
+the theme's inline scripts into files. The preview and the published site have no
+such policy, so check changes to the theme or its scripts in the app too.
+
 ## Layout
 
 | Folder | Kind of page | Write it as |
@@ -107,3 +112,5 @@ Edit the registry or the generator, not the pages. The hand-written section of `
 ## Maths
 
 Write inline maths as `\(k_{ex}\)` and display maths in `$$` blocks. MathJax renders them.
+
+MathJax is in `docs/javascripts/mathjax-3.2.2/`, so equations also work in the app, where the security policy allows no other site, and without a network. It holds three things from the `mathjax` package on npm: `es5/tex-chtml.js`, `es5/output/chtml/fonts/woff-v2/` and the licence. To update it, replace them, rename the folder and change the path in `zensical.toml`. An extension that `tex-chtml.js` does not include, such as `mhchem`, must be added there too.

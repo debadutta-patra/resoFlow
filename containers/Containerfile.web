@@ -30,7 +30,10 @@ RUN uv sync --frozen --project scripts/docs
 COPY zensical.toml CHANGELOG.md ./
 COPY docs ./docs
 COPY resoflow ./resoflow
-RUN uv run --project scripts/docs zensical build
+COPY scripts/docs/externalize_scripts.py scripts/docs/
+# The Caddyfile's policy allows no inline scripts, and the theme needs its own to work.
+RUN uv run --project scripts/docs zensical build \
+    && uv run --project scripts/docs python scripts/docs/externalize_scripts.py site
 
 FROM ${CADDY_IMAGE}
 LABEL io.resoflow.managed="true" \
