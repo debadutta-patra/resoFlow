@@ -178,6 +178,9 @@ first and let it tell you what you missed.
 
 - [ ] `backend/pyproject.toml` — `version = "YYYY.M.PATCH"`
 - [ ] `frontend/package.json` — `"version": "YYYY.M.PATCH"`
+- [ ] `backend/uv.lock` and `frontend/package-lock.json` — the same version; the test does not
+      read them (`uv lock --check` does the first)
+- [ ] `docs/index.md` — the current release, not read by the test either
 - [ ] `backend/app/services/reporting/provenance.py` — `RESOFLOW_VERSION`, which
       is what a run records and a report prints
 - [ ] `backend/tests/fixtures/golden_reports/*.json` — `resoflow_version` (they

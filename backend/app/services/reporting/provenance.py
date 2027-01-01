@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 from ..fitting.chemex_output.provenance import parse_run_toml
 from ..fitting.param_canonicalizer import condition_label, varying_conditions
 
-RESOFLOW_VERSION = "2026.12.0"
+RESOFLOW_VERSION = "2027.1.0"
 
 
 def get_git_commit_sha() -> Optional[str]:

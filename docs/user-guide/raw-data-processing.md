@@ -2,8 +2,8 @@
 
 Turn a raw Bruker pseudo-3D experiment (relaxation, CPMG or CEST) into a spectrum of your project, without leaving resoFlow. You fill in values, [NMRPipe](https://www.ibbr.umd.edu/nmrpipe/) processes the data, and you check the result and correct its phase in the browser.
 
-!!! note "Experimental"
-    The feature is off by default. The **Process Raw Data** button appears once an administrator has turned it on. See [Raw spectrum processing](../administration/nmr-processing.md).
+!!! note "Set up by an administrator"
+    The **Process Raw Data** button appears once an administrator has installed NMRPipe for resoFlow. See [Raw spectrum processing](../administration/nmr-processing.md).
 
 ## Prerequisites
 

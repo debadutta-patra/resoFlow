@@ -7,7 +7,7 @@ description: Self-hosted web platform for NMR relaxation and chemical exchange a
 
 resoFlow is a self-hosted web application for analysing NMR relaxation and chemical exchange data. It takes processed spectra from peak fitting through to [ChemEx](https://github.com/gbouvignies/ChemEx) fits of CPMG relaxation dispersion and CEST data, and then to uncertainty analysis, structure mapping and publication-ready reports.
 
-Current release: **2026.12.0**. See the [changelog](reference/changelog.md) for what changed and what a version means for reproducibility.
+Current release: **2027.1.0**. See the [changelog](reference/changelog.md) for what changed and what a version means for reproducibility.
 
 In an installed deployment these pages ship inside the web interface at `/docs`, so they are readable on a machine with no internet access.
 

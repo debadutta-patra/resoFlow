@@ -552,7 +552,7 @@ if [ "$IS_TTY" = true ]; then
     # NMRPipe prompt, unless it is in use already
     if [ "${WITH_NMRPIPE}" = false ] && [ "${PROCESSING_ON}" = false ] && [ "${CAN_GET_NMRPIPE}" = true ]; then
         echo ""
-        echo "resoFlow can process raw Bruker pseudo-3D data with NMRPipe (experimental)."
+        echo "resoFlow can process raw Bruker pseudo-3D data with NMRPipe."
         echo "NMRPipe is downloaded from its official site, about 230 MB."
         read -r -p "Set up raw data processing? [y/N]: " input_nmrpipe
         case "${input_nmrpipe}" in
