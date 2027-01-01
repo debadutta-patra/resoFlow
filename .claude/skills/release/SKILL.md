@@ -190,7 +190,8 @@ first and let it tell you what you missed.
 - [ ] `CHANGELOG.md` — dated section at top
 - [ ] `containers/images.env` — base image digests current?
 - [ ] `backend/tests/test_upgrade.py` — after the release, set `LAST_RELEASE` to its
-      newest migration, so the next upgrade is tested from there
+      newest migration and have `_fill` save what that release saves, so the next
+      upgrade is tested from there
 
 ---
 
