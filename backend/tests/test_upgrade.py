@@ -16,18 +16,18 @@ from app.database import normalize_database_url
 from app.models import Base
 
 MIGRATIONS = pathlib.Path(__file__).resolve().parents[1] / "migrations"
-# The newest migration in the last release, 2026.12.0. Move it on after each release.
-LAST_RELEASE = "a7b8c9d0e1f2"
+# The newest migration in the last release, 2027.1.0. Move it on after each release, and have _fill
+# save what that release saves.
+LAST_RELEASE = "e1f2a3b4c5d6"
 
-LOST = "Analysis queued but never started by worker"
-# name: (status, error message, has a log file and a task, status after the upgrade)
+# name: (status, error message, has a log file and a task)
 ANALYSES = {
-    "never run": ("PENDING", None, False, "NOT_STARTED"),
-    "never run, seen on the dashboard": ("FAILED", LOST, False, "NOT_STARTED"),
-    "queued": ("PENDING", None, True, "PENDING"),
-    "lost in the queue": ("FAILED", LOST, True, "FAILED"),
-    "failed mapping": ("FAILED", "No R1 data", False, "FAILED"),
-    "done": ("COMPLETED", None, True, "COMPLETED"),
+    "never run": ("NOT_STARTED", None, False),
+    "queued": ("PENDING", None, True),
+    "lost in the queue": ("FAILED", "Analysis queued but never started by worker", True),
+    "failed mapping": ("FAILED", "No R1 data", False),
+    "stopped": ("CANCELLED", None, True),
+    "done": ("COMPLETED", None, True),
 }
 
 
@@ -77,14 +77,25 @@ def _fill(engine) -> None:
 
     with engine.begin() as connection:
         add(connection, "users", id=1, email="ann@example.org", hashed_password="x", full_name="Änn", is_active=True,
-            preferences={"method_templates": ["två"]})
+            external_principal="ann", token_version=3, preferences={"method_templates": ["två"]})
+        add(connection, "path_groups", id=1, name="lab", external_group_id="nmr")
+        add(connection, "user_path_groups", user_id=1, group_id=1, added_by_user_id=1)
+        rights = dict.fromkeys(("can_browse", "can_read", "can_create", "can_write", "allow_project_root"), True)
+        add(connection, "path_grants", id=1, grant_uuid="own", user_id=1, root_path="/data/ann", root_kind="workspace",
+            can_delete=False, is_default_workspace=True, is_active=True, **rights)
+        add(connection, "path_grants", id=2, grant_uuid="lab", group_id=1, root_path="/data/lab", root_kind="shared",
+            can_delete=False, is_default_workspace=False, is_active=False, **rights)
+        add(connection, "path_audit_events", id=1, actor_user_id=1, subject_user_id=1, event_type="grant_created",
+            path="/data/ann", decision="mutated", details={"root_kind": "workspace"})
         add(connection, "projects", id=1, project_uuid="p", name="protein", user_id=1, settings={"structure_viewer": {}})
+        add(connection, "processing_runs", id=1, run_uuid="r", project_id=1, name="t1", stage="registered",
+            status="COMPLETED", source_path="/data/raw/12", recipe={"processing": {"p0": -12.5}}, warnings=["Two scans"])
         add(connection, "spectra", id=1, spectrum_uuid="s", name="t1", project_id=1, excluded_residues=["23"],
-            x_shift_offset=-0.031)
+            x_shift_offset=-0.031, processing_run_id=1)
         add(connection, "jobs", id=1, job_uuid="j", status="COMPLETED", project_id=1, spectrum_id=1)
-        for number, (name, (status, error, ran, _)) in enumerate(ANALYSES.items(), start=1):
+        for number, (name, (status, error, ran)) in enumerate(ANALYSES.items(), start=1):
             add(connection, "analyses", id=number, analysis_uuid=name, name=name, status=status, error_message=error,
-                completed_at=None if status == "PENDING" else datetime(2026, 12, 12, tzinfo=UTC),
+                completed_at=None if status in ("NOT_STARTED", "PENDING") else datetime(2027, 1, 2, tzinfo=UTC),
                 project_id=1, log_path="/data/run.log" if ran else None, celery_task_id="task" if ran else None)
             add(connection, "analysis_spectra", analysis_id=number, spectrum_id=1)
 
@@ -98,14 +109,10 @@ def test_upgrade_from_the_last_release(database):
         _migrate(command.upgrade, "head")
         new = _read(engine)
 
-        assert {a["name"]: a["status"] for a in new["analyses"]} == {name: a[3] for name, a in ANALYSES.items()}
-        assert [(a["error_message"], a["completed_at"]) for a in new["analyses"]][:2] == [(None, None)] * 2
-        # Everything else is as it was.
+        assert all(old.values())  # _fill has a row for every table
         for table, rows in old.items():
             for before, after in zip(rows, new[table], strict=True):
-                changed = {key for key in before if before[key] != after[key]}
-                never_run = table == "analyses" and after["status"] == "NOT_STARTED"
-                assert changed <= ({"status", "error_message", "completed_at"} if never_run else set()), (table, before)
+                assert before == {key: after[key] for key in before}, table
 
         # The app finds every table and column it uses.
         found = inspect(engine)
@@ -113,8 +120,6 @@ def test_upgrade_from_the_last_release(database):
             assert {c.name for c in table.columns} == {c["name"] for c in found.get_columns(table.name)}
 
         _migrate(command.downgrade, LAST_RELEASE)
-        back = _read(engine)
-        assert {a["name"]: a["status"] for a in back["analyses"]}["never run"] == "PENDING"
-        assert back.keys() == old.keys() and back["users"] == old["users"] and back["spectra"] == old["spectra"]
+        assert _read(engine) == old
     finally:
         engine.dispose()
